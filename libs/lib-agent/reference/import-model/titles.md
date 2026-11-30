@@ -10,11 +10,12 @@ second title for a slot that already exists replaces it rather than adding to
 it, so a source carrying two candidates for the same slot needs a decision, not
 two operations.
 
-| type | languages in use |
-|---|---|
-| `mainTitle` | `bo`, `Bo-Ltn`, `en`, `Sa-Ltn` |
-| `longTitle` | `bo`, `Bo-Ltn`, `en`, `Sa-Ltn`, `zh` |
-| `otherTitle` | any of the above |
+| type         | languages in use                      |
+| ------------ | ------------------------------------- |
+| `mainTitle`  | `bo`, `Bo-Ltn`, `en`, `Sa-Ltn`        |
+| `longTitle`  | `bo`, `Bo-Ltn`, `en`, `Sa-Ltn`, `zh`  |
+| `subtitle`   | any of `bo`, `Bo-Ltn`, `en`, `Sa-Ltn` |
+| `otherTitle` | any of the above                      |
 
 `bo` is Tibetan script, `Bo-Ltn` Tibetan in Wylie transliteration, `Sa-Ltn`
 Sanskrit in transliteration, `zh` Chinese.

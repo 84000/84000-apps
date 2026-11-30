@@ -278,9 +278,9 @@ describe('getTranslationImprints', () => {
       titles: {
         data: [
           title('eft:longTitle', 'Sa-Ltn', 'Ārya Sūtra'),
+          title('eft:subtitle', 'en', 'Another Toh', 'toh628'),
           title('eft:subtitle', 'en', 'Chapter 3', TOH),
           title('eft:subtitle', 'bo', 'ལེའུ་གསུམ་པ།'),
-          title('eft:subtitle', 'en', 'Another Toh', 'toh628'),
         ],
         error: null,
       },
