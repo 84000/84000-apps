@@ -88,12 +88,23 @@ const NO_PASSAGE_UUID = '00000000-0000-0000-0000-000000000000';
 type PassageKey = { sort: number; uuid: string };
 
 /**
- * PostgREST `or` filter for the passages on one side of `key` in the work's
- * order. `sort` is not unique within a work, so the keyset is (sort, uuid).
+ * Narrows a passage query to one side of `key` in the work's order. `sort` is
+ * not unique within a work, so the keyset is (sort, uuid). The plain `sort`
+ * bound is redundant but lets the planner use the (work, sort) index.
  */
-function passageKeyset(op: 'gt' | 'gte' | 'lt', key: PassageKey): string {
-  const sortOp = op === 'lt' ? 'lt' : 'gt';
-  return `sort.${sortOp}.${key.sort},and(sort.eq.${key.sort},uuid.${op}.${key.uuid})`;
+function applyPassageKeyset<T>(
+  query: T,
+  op: 'gt' | 'gte' | 'lt',
+  key: PassageKey,
+): T {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one shape for both query builders
+  const narrowed = query as any;
+  const isBefore = op === 'lt';
+  const keyset = `sort.${isBefore ? 'lt' : 'gt'}.${key.sort},and(sort.eq.${key.sort},uuid.${op}.${key.uuid})`;
+
+  return (
+    isBefore ? narrowed.lte('sort', key.sort) : narrowed.gte('sort', key.sort)
+  ).or(keyset) as T;
 }
 
 async function getPassageKey(
@@ -190,7 +201,7 @@ export const getWorkPassagesConnection = async ({
     .limit(clampedLimit + 1);
 
   if (cursorKey) {
-    query = query.or(passageKeyset(isForward ? 'gt' : 'lt', cursorKey));
+    query = applyPassageKeyset(query, isForward ? 'gt' : 'lt', cursorKey);
   }
 
   query = applyPassageFilter(query, filter);
@@ -269,7 +280,6 @@ export const getWorkPassagesAround = async ({
     .from(relation)
     .select<string, PassageRowDTO>(baseSelect)
     .eq('work_uuid', workUuid)
-    .or(passageKeyset('lt', cursorKey))
     .order('sort', { ascending: false })
     .order('uuid', { ascending: false })
     .limit(limitBefore + 1);
@@ -278,13 +288,18 @@ export const getWorkPassagesAround = async ({
     .from(relation)
     .select<string, PassageRowDTO>(baseSelect)
     .eq('work_uuid', workUuid)
-    .or(passageKeyset('gte', cursorKey))
     .order('sort', { ascending: true })
     .order('uuid', { ascending: true })
     .limit(limitAfter + 1);
 
-  beforeQuery = applyPassageFilter(beforeQuery, filter);
-  afterQuery = applyPassageFilter(afterQuery, filter);
+  beforeQuery = applyPassageFilter(
+    applyPassageKeyset(beforeQuery, 'lt', cursorKey),
+    filter,
+  );
+  afterQuery = applyPassageFilter(
+    applyPassageKeyset(afterQuery, 'gte', cursorKey),
+    filter,
+  );
 
   const [beforeResult, afterResult] = await Promise.all([
     beforeQuery,
