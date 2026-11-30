@@ -31,4 +31,7 @@ fragment ImprintFields on Imprint {
   longTitles {
     ...TitlesByLanguageFields
   }
+  subtitles {
+    ...TitlesByLanguageFields
+  }
 }

@@ -569,6 +569,8 @@ export type Imprint = {
   section?: Maybe<Scalars['String']['output']>;
   /** Description of the source text */
   sourceDescription?: Maybe<Scalars['String']['output']>;
+  /** Subtitles by language, shown beneath the title in the same language */
+  subtitles?: Maybe<TitlesByLanguage>;
   /** Names of Tibetan authors */
   tibetanAuthors?: Maybe<Array<Scalars['String']['output']>>;
   /** Names of Tibetan translators */
@@ -1613,7 +1615,7 @@ export type Title = {
   content: Scalars['String']['output'];
   /** Language code (e.g., "en", "bo", "Sa-Ltn", "Bo-Ltn") */
   language: Scalars['String']['output'];
-  /** Type of title (e.g., "mainTitle", "longTitle", "otherTitle", "toh", "shortcode") */
+  /** Type of title (e.g., "mainTitle", "longTitle", "subtitle", "otherTitle", "toh", "shortcode") */
   type: Scalars['String']['output'];
   /** Unique identifier for the title */
   uuid: Scalars['ID']['output'];
@@ -2029,6 +2031,9 @@ export type ImprintFieldsFragment = { __typename?: 'Imprint', toh: string, secti
   ) | null, longTitles?: (
     { __typename?: 'TitlesByLanguage' }
     & TitlesByLanguageFieldsFragment
+  ) | null, subtitles?: (
+    { __typename?: 'TitlesByLanguage' }
+    & TitlesByLanguageFieldsFragment
   ) | null };
 
 export type PassageFieldsFragment = { __typename?: 'Passage', uuid: string, workUuid: string, content: string, label?: string | null, sort: number, type: string, xmlId?: string | null };
@@ -2348,6 +2353,9 @@ export const ImprintFieldsFragmentDoc = gql`
     ...TitlesByLanguageFields
   }
   longTitles {
+    ...TitlesByLanguageFields
+  }
+  subtitles {
     ...TitlesByLanguageFields
   }
 }

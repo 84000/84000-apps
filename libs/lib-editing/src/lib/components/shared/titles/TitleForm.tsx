@@ -39,6 +39,7 @@ export const TITLE_TYPE_LABELS: Record<TitleType, string> = {
   mainTitle: 'Main title',
   mainTitleOutsideCatalogueSection: 'Main title outside catalogue section',
   longTitle: 'Long title',
+  subtitle: 'Subtitle',
   otherTitle: 'Other title',
   toh: 'Tohoku number',
   shortcode: 'Short code',

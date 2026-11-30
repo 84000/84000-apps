@@ -37,6 +37,9 @@ const GET_WORK_WITH_IMPRINT = gql`
     longTitles {
       ...TitlesByLanguageFields
     }
+    subtitles {
+      ...TitlesByLanguageFields
+    }
   }
 
   query GetWorkWithImprint($uuid: ID!, $toh: String) {
@@ -75,6 +78,12 @@ type GetWorkWithImprintResponse = {
         sanskrit?: string | null;
       } | null;
       longTitles?: {
+        tibetan?: string | null;
+        english?: string | null;
+        wylie?: string | null;
+        sanskrit?: string | null;
+      } | null;
+      subtitles?: {
         tibetan?: string | null;
         english?: string | null;
         wylie?: string | null;

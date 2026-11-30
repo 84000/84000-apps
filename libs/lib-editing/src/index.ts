@@ -11,4 +11,3 @@ export {
 } from '@eightyfourthousand/lib-doc-model';
 export * from './lib/components';
 export * from './lib/passage';
-export * from './lib/titles';

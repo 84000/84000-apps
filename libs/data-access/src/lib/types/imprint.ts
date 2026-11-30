@@ -21,6 +21,8 @@ export type Imprint = {
   };
   mainTitles?: Partial<{ [key in TranslationLanguage]: string }>;
   longTitles?: Partial<{ [key in TranslationLanguage]: string }>;
+  /** Shown on the title page beneath the title in the same language. */
+  subtitles?: Partial<{ [key in TranslationLanguage]: string }>;
 };
 
 const ALL_SECTIONS = [...FRONT_MATTER, ...BODY_MATTER, ...BACK_MATTER];

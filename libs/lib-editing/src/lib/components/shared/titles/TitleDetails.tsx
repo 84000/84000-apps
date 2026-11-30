@@ -1,15 +1,19 @@
-import { Imprint } from '@eightyfourthousand/data-access';
+import { Imprint, TranslationLanguage } from '@eightyfourthousand/data-access';
+import { Fragment } from 'react';
 import { LongTitle } from './LongTitle';
+import { Subtitle } from './Subtitle';
 
 const DOT = `·` as const;
 
-export const TitleDetails = ({ imprint }: { imprint: Imprint }) => {
-  const { mainTitles, longTitles, toh } = imprint;
+const TITLE_PAGE_LANGUAGES: TranslationLanguage[] = [
+  'bo',
+  'Bo-Ltn',
+  'en',
+  'Sa-Ltn',
+];
 
-  const longBoTitle = longTitles?.bo || mainTitles?.bo;
-  const longBoLtnTitle = longTitles?.['Bo-Ltn'] || mainTitles?.['Bo-Ltn'];
-  const longEnTitle = longTitles?.en || mainTitles?.en;
-  const longSaLtnTitle = longTitles?.['Sa-Ltn'] || mainTitles?.['Sa-Ltn'];
+export const TitleDetails = ({ imprint }: { imprint: Imprint }) => {
+  const { mainTitles, longTitles, subtitles, toh } = imprint;
 
   const translators =
     imprint?.tibetanTranslators
@@ -19,10 +23,16 @@ export const TitleDetails = ({ imprint }: { imprint: Imprint }) => {
 
   return (
     <div className="pb-4 mx-auto max-2-2xl items-center text-center text-xs font-serif text-foreground/75">
-      {longBoTitle && <LongTitle title={longBoTitle} language="bo" />}
-      {longBoLtnTitle && <LongTitle title={longBoLtnTitle} language="Bo-Ltn" />}
-      {longEnTitle && <LongTitle title={longEnTitle} language="en" />}
-      {longSaLtnTitle && <LongTitle title={longSaLtnTitle} language="Sa-Ltn" />}
+      {TITLE_PAGE_LANGUAGES.map((language) => {
+        const title = longTitles?.[language] || mainTitles?.[language];
+        const subtitle = subtitles?.[language];
+        return (
+          <Fragment key={language}>
+            {title && <LongTitle title={title} language={language} />}
+            {subtitle && <Subtitle title={subtitle} language={language} />}
+          </Fragment>
+        );
+      })}
       {toh && <div className="pt-8">{`${DOT} ${toh} ${DOT}`}</div>}
       {imprint.sourceDescription && <div>{imprint.sourceDescription}</div>}
       {translators.length > 0 && (

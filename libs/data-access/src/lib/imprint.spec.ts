@@ -154,6 +154,7 @@ const fullReads = () => ({
       title('eft:mainTitle', 'en', 'The Sūtra'),
       title('eft:mainTitle', 'bo', 'མདོ'),
       title('eft:longTitle', 'en', 'The Noble Sūtra'),
+      title('eft:subtitle', 'en', 'Chapter 1 of the Catalog'),
       title('eft:toh', 'en', 'Toh 312'),
     ],
     error: null,
@@ -267,6 +268,37 @@ describe('getTranslationImprints', () => {
       },
       mainTitles: { en: 'The Sūtra', bo: 'མདོ' },
       longTitles: { en: 'The Noble Sūtra' },
+      subtitles: { en: 'Chapter 1 of the Catalog' },
+    });
+  });
+
+  it('reads subtitles by language without mixing them into other title slots', async () => {
+    const { client, queries } = createMockClient({
+      ...fullReads(),
+      titles: {
+        data: [
+          title('eft:longTitle', 'Sa-Ltn', 'Ārya Sūtra'),
+          title('eft:subtitle', 'en', 'Another Toh', 'toh628'),
+          title('eft:subtitle', 'en', 'Chapter 3', TOH),
+          title('eft:subtitle', 'bo', 'ལེའུ་གསུམ་པ།'),
+        ],
+        error: null,
+      },
+    });
+
+    const imprint = (await getTranslationImprints({ client, keys: [KEY] })).get(
+      imprintKey(KEY),
+    );
+
+    expect(imprint?.subtitles).toEqual({ en: 'Chapter 3', bo: 'ལེའུ་གསུམ་པ།' });
+    expect(imprint?.longTitles).toEqual({ 'Sa-Ltn': 'Ārya Sūtra' });
+    expect(imprint?.mainTitles).toEqual({});
+
+    const [titles] = forTable(queries, 'titles');
+    expect(titles.filters).toContainEqual({
+      op: 'in',
+      column: 'type',
+      value: expect.arrayContaining(['eft:subtitle']),
     });
   });
 

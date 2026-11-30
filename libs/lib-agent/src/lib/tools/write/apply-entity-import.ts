@@ -39,7 +39,9 @@ export const importAnnotationSchema = z.object({
 /** A title by slot, as an import writes it. */
 export const importTitleSchema = z.object({
   content: z.string().describe('Title text.'),
-  type: z.string().describe('Title type: mainTitle, longTitle, or otherTitle.'),
+  type: z
+    .string()
+    .describe('Title type: mainTitle, longTitle, subtitle, or otherTitle.'),
   language: z
     .string()
     .optional()

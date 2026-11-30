@@ -27,11 +27,11 @@ The fundamental content unit. A passage is a block of translated text within a w
 
 **Body item types** define the structure of a translation. They are grouped into:
 
-| Group | Types |
-|-------|-------|
-| Front matter | acknowledgment, summary, introduction |
-| Body | prelude, prologue, translation, appendix, colophon, homage |
-| Back matter | abbreviations, endnotes |
+| Group        | Types                                                      |
+| ------------ | ---------------------------------------------------------- |
+| Front matter | acknowledgment, summary, introduction                      |
+| Body         | prelude, prologue, translation, appendix, colophon, homage |
+| Back matter  | abbreviations, endnotes                                    |
 
 Each type also has a corresponding `*Header` variant. See `BODY_ITEM_TYPES` in `libs/data-access/src/lib/types/passage.ts`.
 
@@ -67,7 +67,7 @@ A physical page from a Tibetan source text. Identified by volume number, folio n
 
 Works have titles in multiple languages and types:
 
-- **Types**: `toh`, `mainTitle`, `longTitle`, `otherTitle`, `shortcode`, `mainTitleOutsideCatalogueSection`
+- **Types**: `toh`, `mainTitle`, `longTitle`, `subtitle`, `otherTitle`, `shortcode`, `mainTitleOutsideCatalogueSection`
 - **Languages**: Tibetan (`bo`), English (`en`), Wylie transliteration (`Bo-Ltn`), Sanskrit (`Sa-Ltn`), plus extended languages (Chinese, Japanese, Mongolian, Pali, Pinyin)
 
 - Types: `Title`, `TitleDTO` in `libs/data-access/src/lib/types/title.ts`
