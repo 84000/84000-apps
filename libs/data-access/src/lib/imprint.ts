@@ -37,11 +37,15 @@ export type ImprintKey = { uuid: string; toh: string };
 
 export const imprintKey = ({ uuid, toh }: ImprintKey) => `${uuid}:${toh}`;
 
-/** Title types the imprint projects into `mainTitles`, `longTitles` and `toh`. */
+/**
+ * Title types the imprint projects into `mainTitles`, `longTitles`,
+ * `subtitles` and `toh`.
+ */
 const MAIN_TITLE = 'eft:mainTitle';
 const LONG_TITLE = 'eft:longTitle';
+const SUBTITLE = 'eft:subtitle';
 const TOH_TITLE = 'eft:toh';
-const IMPRINT_TITLE_TYPES = [MAIN_TITLE, LONG_TITLE, TOH_TITLE];
+const IMPRINT_TITLE_TYPES = [MAIN_TITLE, LONG_TITLE, SUBTITLE, TOH_TITLE];
 
 /** `catalog_names` types its rows without the `eft:` prefix `titles` carries. */
 const SECTION_NAME_TYPE = 'mainTitle';
@@ -417,6 +421,7 @@ const assembleImprint = ({
     },
     mainTitles: titlesByLanguage(applicable, MAIN_TITLE),
     longTitles: titlesByLanguage(applicable, LONG_TITLE),
+    subtitles: titlesByLanguage(applicable, SUBTITLE),
   };
 };
 

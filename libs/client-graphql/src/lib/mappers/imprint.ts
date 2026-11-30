@@ -1,4 +1,8 @@
-import type { Imprint, SemVer, TranslationLanguage } from '@eightyfourthousand/data-access';
+import type {
+  Imprint,
+  SemVer,
+  TranslationLanguage,
+} from '@eightyfourthousand/data-access';
 
 /**
  * GraphQL TitlesByLanguage type
@@ -31,6 +35,7 @@ export type GraphQLImprint = {
   } | null;
   mainTitles?: GraphQLTitlesByLanguage | null;
   longTitles?: GraphQLTitlesByLanguage | null;
+  subtitles?: GraphQLTitlesByLanguage | null;
 };
 
 /**
@@ -75,5 +80,6 @@ export function imprintFromGraphQL(
     },
     mainTitles: titlesFromGraphQL(gqlImprint.mainTitles),
     longTitles: titlesFromGraphQL(gqlImprint.longTitles),
+    subtitles: titlesFromGraphQL(gqlImprint.subtitles),
   };
 }

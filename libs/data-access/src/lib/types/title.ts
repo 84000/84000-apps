@@ -5,6 +5,7 @@ export const TITLE_TYPES = [
   'mainTitle',
   'mainTitleOutsideCatalogueSection',
   'longTitle',
+  'subtitle',
   'otherTitle',
   'shortcode',
 ] as const;

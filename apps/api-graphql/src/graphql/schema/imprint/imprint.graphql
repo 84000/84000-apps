@@ -111,4 +111,9 @@ type Imprint {
   Long titles by language
   """
   longTitles: TitlesByLanguage
+
+  """
+  Subtitles by language, shown beneath the title in the same language
+  """
+  subtitles: TitlesByLanguage
 }

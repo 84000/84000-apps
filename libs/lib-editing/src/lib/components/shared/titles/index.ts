@@ -1,6 +1,7 @@
 export * from './FramedCard';
 export * from './LongTitle';
 export * from './LongTitles';
+export * from './Subtitle';
 export * from './Title';
 export * from './TitleDetails';
 export * from './TitleForm';

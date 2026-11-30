@@ -56,5 +56,13 @@ export const imprintResolver = async (
           sanskrit: imprint.longTitles['Sa-Ltn'] ?? null,
         }
       : null,
+    subtitles: imprint.subtitles
+      ? {
+          tibetan: imprint.subtitles.bo ?? null,
+          english: imprint.subtitles.en ?? null,
+          wylie: imprint.subtitles['Bo-Ltn'] ?? null,
+          sanskrit: imprint.subtitles['Sa-Ltn'] ?? null,
+        }
+      : null,
   };
 };
