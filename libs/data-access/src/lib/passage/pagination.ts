@@ -85,6 +85,42 @@ function applyPassageFilter<T>(
 /** A uuid no passage has, so an empty `uuids` filter matches nothing. */
 const NO_PASSAGE_UUID = '00000000-0000-0000-0000-000000000000';
 
+type PassageKey = { sort: number; uuid: string };
+
+/**
+ * Narrows a passage query to one side of `key` in the work's order. `sort` is
+ * not unique within a work, so the keyset is (sort, uuid). The plain `sort`
+ * bound is redundant but lets the planner use the (work, sort) index.
+ */
+function applyPassageKeyset<T>(
+  query: T,
+  op: 'gt' | 'gte' | 'lt',
+  key: PassageKey,
+): T {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- one shape for both query builders
+  const narrowed = query as any;
+  const isBefore = op === 'lt';
+  const keyset = `sort.${isBefore ? 'lt' : 'gt'}.${key.sort},and(sort.eq.${key.sort},uuid.${op}.${key.uuid})`;
+
+  return (
+    isBefore ? narrowed.lte('sort', key.sort) : narrowed.gte('sort', key.sort)
+  ).or(keyset) as T;
+}
+
+async function getPassageKey(
+  client: DataClient,
+  relation: string,
+  uuid: string,
+): Promise<PassageKey | null> {
+  const { data } = await client
+    .from(relation)
+    .select<string, PassageKey>('sort, uuid')
+    .eq('uuid', uuid)
+    .single();
+
+  return data ?? null;
+}
+
 function buildPassageConnection(
   nodes: PassageConnectionNode[],
   nextCursor: string | null,
@@ -152,30 +188,20 @@ export const getWorkPassagesConnection = async ({
   }
 
   const isForward = direction === 'FORWARD';
-  let cursorSort: number | null = null;
-  if (cursor) {
-    const { data: cursorPassage } = await client
-      .from(relation)
-      .select('sort')
-      .eq('uuid', cursor)
-      .single();
-
-    if (cursorPassage) {
-      cursorSort = cursorPassage.sort;
-    }
-  }
+  const cursorKey = cursor
+    ? await getPassageKey(client, relation, cursor)
+    : null;
 
   let query = client
     .from(relation)
     .select<string, PassageRowDTO>(passageColumnsFor(source))
     .eq('work_uuid', workUuid)
     .order('sort', { ascending: isForward })
+    .order('uuid', { ascending: isForward })
     .limit(clampedLimit + 1);
 
-  if (cursorSort !== null) {
-    query = isForward
-      ? query.gt('sort', cursorSort)
-      : query.lt('sort', cursorSort);
+  if (cursorKey) {
+    query = applyPassageKeyset(query, isForward ? 'gt' : 'lt', cursorKey);
   }
 
   query = applyPassageFilter(query, filter);
@@ -195,8 +221,8 @@ export const getWorkPassagesConnection = async ({
     resultPassages = resultPassages.reverse();
   }
 
-  const hasMoreAfter = isForward ? hasMore : cursorSort !== null;
-  const hasMoreBefore = isForward ? cursorSort !== null : hasMore;
+  const hasMoreAfter = isForward ? hasMore : cursorKey !== null;
+  const hasMoreBefore = isForward ? cursorKey !== null : hasMore;
 
   if (resultPassages.length === 0) {
     return buildPassageConnection([], null, null, false, hasMoreBefore);
@@ -239,18 +265,13 @@ export const getWorkPassagesAround = async ({
 
   const relation = relationFor('passages', source);
 
-  const { data: cursorPassage } = await client
-    .from(relation)
-    .select('sort')
-    .eq('uuid', cursor)
-    .single();
+  const cursorKey = await getPassageKey(client, relation, cursor);
 
-  if (!cursorPassage) {
+  if (!cursorKey) {
     console.error('Cursor passage not found');
     return EMPTY_PASSAGE_CONNECTION;
   }
 
-  const cursorSort = cursorPassage.sort;
   const limitBefore = Math.floor(limit / 2);
   const limitAfter = limit - limitBefore;
   const baseSelect = passageColumnsFor(source);
@@ -259,20 +280,26 @@ export const getWorkPassagesAround = async ({
     .from(relation)
     .select<string, PassageRowDTO>(baseSelect)
     .eq('work_uuid', workUuid)
-    .lt('sort', cursorSort)
     .order('sort', { ascending: false })
+    .order('uuid', { ascending: false })
     .limit(limitBefore + 1);
 
   let afterQuery = client
     .from(relation)
     .select<string, PassageRowDTO>(baseSelect)
     .eq('work_uuid', workUuid)
-    .gte('sort', cursorSort)
     .order('sort', { ascending: true })
+    .order('uuid', { ascending: true })
     .limit(limitAfter + 1);
 
-  beforeQuery = applyPassageFilter(beforeQuery, filter);
-  afterQuery = applyPassageFilter(afterQuery, filter);
+  beforeQuery = applyPassageFilter(
+    applyPassageKeyset(beforeQuery, 'lt', cursorKey),
+    filter,
+  );
+  afterQuery = applyPassageFilter(
+    applyPassageKeyset(afterQuery, 'gte', cursorKey),
+    filter,
+  );
 
   const [beforeResult, afterResult] = await Promise.all([
     beforeQuery,
