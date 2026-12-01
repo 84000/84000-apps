@@ -18,6 +18,7 @@ import type {
   PublishedPassage,
 } from '../types';
 import { readDraftGlossary } from './glossary';
+import { readGlossaryDetails, type GlossaryDetails } from './glossary-records';
 import {
   DRAFT_PAGE_SIZE,
   IN_BATCH_SIZE,
@@ -48,6 +49,8 @@ export interface DraftRows {
   glossary: PublishedGlossaryTerm[];
   /** Glossary uuid an instance may cite (term or child name) to its term uuid. */
   glossaryTermOf: Map<string, string>;
+  /** What `raw/glossary.jsonl` adds to each term. */
+  glossaryDetails: GlossaryDetails;
   bibliographies: PublishedBibliography[];
   alignments: DraftAlignment[];
 }
@@ -228,12 +231,21 @@ export const readDraftRows = async ({
     ],
   );
 
+  const glossaryDetails = await readGlossaryDetails({
+    client,
+    workUuid: work.uuid,
+    source: 'draft',
+    terms: glossary.terms,
+    standardDefinitions: glossary.standardDefinitions,
+  });
+
   return {
     work,
     passages,
     annotations,
     glossary: glossary.terms,
     glossaryTermOf: glossary.termOf,
+    glossaryDetails,
     bibliographies,
     alignments,
   };

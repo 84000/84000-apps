@@ -18,6 +18,7 @@ import type {
   PublishedPassage,
 } from '../types';
 import { makeAnchors } from './anchors';
+import { glossaryRecord, type GlossaryDetails } from './glossary-records';
 import {
   htmlToText,
   normalizeText,
@@ -303,9 +304,10 @@ export const renderRawPassages = (
   ]);
 };
 
-/** `glossary.md`, one term per line, and `raw/glossary.jsonl`, as stored. */
+/** `glossary.md`, one term per line, and `raw/glossary.jsonl`, one record per term. */
 export const renderGlossaryFiles = (
   glossary: readonly PublishedGlossaryTerm[],
+  details: GlossaryDetails,
 ): SnapshotPart => {
   const gAnchor = glossaryAnchors(glossary);
   return new Map([
@@ -319,13 +321,9 @@ export const renderGlossaryFiles = (
       'raw/glossary.jsonl',
       body(
         glossary.map((g) =>
-          JSON.stringify({
-            uuid: g.glossary_uuid,
-            authority: g.authority_uuid,
-            anchor: anchorOf(gAnchor, g.glossary_uuid),
-            english: g.english,
-            alternatives: g.alternatives,
-          }),
+          JSON.stringify(
+            glossaryRecord(g, anchorOf(gAnchor, g.glossary_uuid), details),
+          ),
         ),
       ),
     ],

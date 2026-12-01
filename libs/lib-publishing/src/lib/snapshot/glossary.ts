@@ -11,6 +11,7 @@ import {
   type DataClient,
 } from '@eightyfourthousand/data-access';
 import type { PublishedGlossaryTerm } from '../types';
+import { standardDefinitionsOf } from './glossary-records';
 import { readByIn, readKeyset } from './paging';
 
 export interface GlossaryRow {
@@ -215,6 +216,8 @@ export interface DraftGlossary {
   terms: PublishedGlossaryTerm[];
   /** Glossary uuid (term or child) to term uuid. */
   termOf: Map<string, string>;
+  /** Authority uuid to standard definition, when the read had the authorities. */
+  standardDefinitions?: Map<string, string>;
 }
 
 /** Reads and assembles a work's draft glossary terms. */
@@ -289,5 +292,9 @@ export const readDraftGlossary = async ({
     names,
     authorities,
   });
-  return { terms, termOf: glossaryTermOf(terms, edges) };
+  return {
+    terms,
+    termOf: glossaryTermOf(terms, edges),
+    standardDefinitions: standardDefinitionsOf(authorities),
+  };
 };
