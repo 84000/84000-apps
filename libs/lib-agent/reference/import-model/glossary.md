@@ -13,10 +13,13 @@ entry of the call (and every new authority) is written, or none is. A call may
 name an entry in at most one glossary op.
 
 Read the entry before changing it. `get-glossary-term` with `source: "draft"`
-gives its authority, definition and names by language. The whole stored
-entry, with every field `expect` can name (`definitionRend`, `glossMode`, each
-name's `attestation` and `termType`), is the `before` of a dry run of any op on
-it.
+returns the whole stored entry as `entry`: its `authorityUuid`, `definition`,
+`definitionRend` and `glossMode`, and every name (the root first) with its
+`language`, `content`, `contentTransformed`, `termType`, `attestation` and
+`nameUuid`. That is every field `expect` can name, and it is the same object a
+dry run reports as `before`. `authorityRecord` beside it gives the authority's
+`uuid`, `xmlId` and `headword`. The published read (the default) has none of
+this: the draft tables need `editor.read`.
 
 ## The four ops
 
@@ -146,6 +149,6 @@ glossary group then failed, the instances would cite entries that do not
 exist.
 
 If the group comes back `applied: "unknown"`, read the entries again with
-`get-glossary-term` before sending anything. An upsert without `uuid` is safe
+`get-glossary-term` with `source: "draft"` before sending anything. An upsert without `uuid` is safe
 to resend; a patch or relink whose write landed is refused, because its
 `expect` no longer matches.
