@@ -415,6 +415,24 @@ export const resolveToh = async ({
   }));
 };
 
+/**
+ * The `works` columns `workFromDTO` reads. Every work metadata read selects this
+ * list, so a lookup by Toh carries the same publication state as one by uuid.
+ */
+const WORK_METADATA_COLUMNS = `
+  uuid,
+  title,
+  description,
+  tohs:work_toh!inner(toh:toh_clean),
+  publicationDate,
+  publicationVersion,
+  pages:source_pages,
+  restriction,
+  breadcrumb,
+  published_version_uuid,
+  publicationStatus
+`;
+
 export const getTranslationMetadataByUuid = async ({
   client,
   uuid,
@@ -424,21 +442,7 @@ export const getTranslationMetadataByUuid = async ({
 }) => {
   const { data, error } = await client
     .from('works')
-    .select(
-      `
-      uuid,
-      title,
-      description,
-      tohs:work_toh!inner(toh:toh_clean),
-      publicationDate,
-      publicationVersion,
-      pages:source_pages,
-      restriction,
-      breadcrumb,
-      published_version_uuid,
-      publicationStatus
-    `,
-    )
+    .select(WORK_METADATA_COLUMNS)
     .eq('uuid', uuid)
     .single();
 
@@ -460,22 +464,7 @@ export const getTranslationMetadataByToh = async ({
 }) => {
   const { data, error } = await client
     .from('work_toh')
-    .select(
-      `
-      work_uuid,
-      works!inner(
-        uuid,
-        title,
-        description,
-        tohs:work_toh!inner(toh:toh_clean),
-        publicationDate,
-        publicationVersion,
-        pages:source_pages,
-        restriction,
-        breadcrumb
-      )
-    `,
-    )
+    .select(`work_uuid, works!inner(${WORK_METADATA_COLUMNS})`)
     .eq('toh_clean', toh)
     .single();
 
@@ -496,21 +485,7 @@ export const getTranslationsMetadata = async ({
 }): Promise<Work[]> => {
   const { data, error } = await client
     .from('works')
-    .select(
-      `
-      uuid,
-      title,
-      description,
-      tohs:work_toh!inner(toh:toh_clean),
-      publicationDate,
-      publicationVersion,
-      pages:source_pages,
-      restriction,
-      breadcrumb,
-      published_version_uuid,
-      publicationStatus
-    `,
-    )
+    .select(WORK_METADATA_COLUMNS)
     .not('toh', 'like', 'toh00%');
   if (error) {
     console.error('Error fetching translations metadata:', error);
@@ -536,22 +511,7 @@ export const getWorksPage = async ({
 
   let query = client
     .from('works')
-    .select(
-      `
-      uuid,
-      title,
-      description,
-      tohs:work_toh!inner(toh:toh_clean),
-      publicationDate,
-      publicationVersion,
-      pages:source_pages,
-      restriction,
-      breadcrumb,
-      published_version_uuid,
-      publicationStatus
-    `,
-      { count: 'exact' },
-    )
+    .select(WORK_METADATA_COLUMNS, { count: 'exact' })
     .not('toh', 'like', 'toh00%')
     .order('title', { ascending: true })
     .limit(clampedLimit + 1);
