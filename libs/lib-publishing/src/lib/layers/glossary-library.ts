@@ -4,7 +4,7 @@
  * the entries are read by version and checked against the live versions afterwards.
  */
 
-import type { DataClient } from '@eightyfourthousand/data-access';
+import { parseTohList, type DataClient } from '@eightyfourthousand/data-access';
 import { z } from 'zod';
 import { readByIn, readKeyset } from '../snapshot/paging';
 import { sha256 } from '../serialize';
@@ -34,12 +34,14 @@ export interface LibraryEntryRow {
   alternatives: string | null;
   wylie: string | null;
   sanskrit_attested: string | null;
+  sanskrit_plain: string | null;
   chinese: string | null;
   pali: string | null;
   definition: string | null;
   term_number: number | null;
 }
 
+/** An authority, as `authorities` holds it. */
 export interface LibraryAuthorityRow {
   uuid: string;
   headword: string | null;
@@ -59,7 +61,7 @@ export interface GlossaryLibrarySource {
 
 const ENTRY_COLUMNS =
   'glossary_uuid, authority_uuid, work_uuid, version_uuid, english, alternatives, ' +
-  'wylie, sanskrit_attested, chinese, pali, definition, term_number';
+  'wylie, sanskrit_attested, sanskrit_plain, chinese, pali, definition, term_number';
 
 /** Reads through the request's service_role client. */
 export const databaseLibrarySource: GlossaryLibrarySource = {
@@ -80,10 +82,7 @@ export const databaseLibrarySource: GlossaryLibrarySource = {
     return rows.map((w) => ({
       uuid: w.uuid,
       versionUuid: w.published_version_uuid,
-      tohs: String(w.toh ?? '')
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tohs: parseTohList(w.toh),
     }));
   },
   entries: (client, versionUuids) =>
@@ -171,7 +170,7 @@ export const renderGlossaryLibrary = ({
   authorities: readonly LibraryAuthorityRow[];
 }): LayerFiles => {
   const workByUuid = new Map(works.map((w) => [w.uuid, w]));
-  const primary = (uuid: string) => workByUuid.get(uuid)?.tohs[0] ?? '￿';
+  const primary = (uuid: string) => workByUuid.get(uuid)?.tohs[0] ?? '\uffff';
   const sorted = [...entries].sort(
     (a, b) =>
       collator.compare(primary(a.work_uuid), primary(b.work_uuid)) ||
@@ -194,7 +193,7 @@ export const renderGlossaryLibrary = ({
             e.english,
             e.alternatives,
             e.wylie,
-            e.sanskrit_attested,
+            e.sanskrit_attested || e.sanskrit_plain,
             e.chinese,
             e.pali,
             e.definition,
@@ -236,7 +235,7 @@ export const createGlossaryLibraryLayer = (
   scope: 'canon',
   options,
   sources: ['published'],
-  typicalSize: 'about 31 MB uncompressed, 10 MB compressed',
+  typicalSize: 'about 31 MB uncompressed, 9 MB compressed',
   prebuilt: false,
   // No Tibetan script, so any bundle format.
   tibetanFormats: TIBETAN_FORMATS,
@@ -285,7 +284,7 @@ export const createGlossaryLibraryLayer = (
       'From the live PUBLISHED version of every work. Entries only in a draft are not here.',
       '',
       `- \`${dir}/${LIBRARY_PATHS.entries}\`: one published glossary entry per line, by Toh then term number, with a header row: ${ENTRY_HEADER.map((h) => `\`${h}\``).join(', ')}. \`uuid\` is the entry, \`authority\` its authority, \`work\` its work; \`toh\` lists the work's Toh numbers, primary first, comma-separated. \`wylie\` holds the Tibetan names in Wylie only; convert them with the CLI's conversion tools. \`sanskrit\` carries attestations as \`glossary.md\` does. \`definition\` is the definition the reader shows, as stored (HTML).`,
-      `- \`${dir}/${LIBRARY_PATHS.authorities}\`: one authority per line that those entries use, by uuid, with a header row: ${AUTHORITY_HEADER.map((h) => `\`${h}\``).join(', ')}. \`definition\` is the standard definition, empty when it has none.`,
+      `- \`${dir}/${LIBRARY_PATHS.authorities}\`: one authority per line that those entries use, by uuid, with a header row: ${AUTHORITY_HEADER.map((h) => `\`${h}\``).join(', ')}. \`definition\` is the current standard definition, empty when it has none; authorities are not versioned, so this file can lag an edit by up to a day.`,
       '- Cells are exactly as stored, with `\\` written `\\\\`, and a tab, newline or carriage return written `\\t`, `\\n` or `\\r`. An empty cell is an empty value.',
     ].join('\n'),
 });

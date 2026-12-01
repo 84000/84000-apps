@@ -38,6 +38,7 @@ const entry = (
   alternatives: null,
   wylie: 'kun tu bzang po',
   sanskrit_attested: 'samantabhadra (Attested Source)',
+  sanskrit_plain: 'samantabhadra',
   chinese: null,
   pali: null,
   definition: '<p class="definition">A bodhisattva.</p>',
@@ -48,7 +49,10 @@ const entry = (
 const entries = [
   entry(11, works[0], 2, 201),
   entry(12, works[0], 1, 202, { definition: 'Two\tcells\nand \\ a line' }),
-  entry(13, works[1], 1, 201, { definition: null }),
+  entry(13, works[1], 1, 201, {
+    definition: null,
+    sanskrit_attested: null,
+  }),
 ];
 
 const authorities: LibraryAuthorityRow[] = [
@@ -116,6 +120,7 @@ describe('renderGlossaryLibrary', () => {
     ]);
     expect(rows[1][10]).toBe('Two\\tcells\\nand \\\\ a line');
     expect(rows[0][10]).toBe('');
+    expect(rows[0][7]).toBe('samantabhadra');
   });
 
   it('writes each authority the entries use, with its standard definition', () => {
