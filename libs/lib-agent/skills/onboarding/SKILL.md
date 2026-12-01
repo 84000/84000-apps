@@ -28,9 +28,9 @@ Greet the user by `name` and say what their 84000 `role` is. Read
 `reference/plugins.md` and recommend each plugin whose roles include theirs.
 Recommend by role alone: the permissions they hold add no plugin.
 
-If no plugin suits their role (a `scholar` or `reader`), tell them in one
-sentence that no 84000 plugins are recommended for their role, and stop there:
-give no install steps and skip the remaining steps.
+If no plugin suits their role (a `scholar` or `reader`), tell them in
+one sentence that no 84000 plugins are recommended for their role, and stop
+there: give no install steps and skip the remaining steps.
 
 Compare the recommendations with what is installed: a plugin is installed when
 its skills or agents are available to you. Present one short list:
