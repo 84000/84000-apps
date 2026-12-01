@@ -3,6 +3,7 @@
  */
 
 import { etextsCatalogLayer, etextsTextLayer } from './etexts';
+import { createGlossaryLibraryLayer } from './glossary-library';
 import { createLayerRegistry } from './registry';
 import type { SnapshotLayer, SnapshotPreset } from './types';
 import { workDraftLayer } from './work-draft';
@@ -15,6 +16,7 @@ export const SNAPSHOT_LAYERS: readonly SnapshotLayer[] = [
   ...createWorkLayers(),
   etextsCatalogLayer,
   etextsTextLayer,
+  createGlossaryLibraryLayer(),
 ] as SnapshotLayer[];
 
 /** The `dataset` forms of `download-snapshot`, served as before. */
