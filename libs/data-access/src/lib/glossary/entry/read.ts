@@ -41,6 +41,47 @@ export const getGlossaryEntry = async ({
   return entry ? { status: 'found', entry } : { status: 'not-found' };
 };
 
+/** The authority an entry points at, as its glossary reports name it. */
+export type GlossaryEntryAuthority = {
+  uuid: string;
+  xmlId: string;
+  headword: string;
+};
+
+export type GlossaryEntryAuthorityRead =
+  | { status: 'found'; authority: GlossaryEntryAuthority }
+  | { status: 'not-found' }
+  | { status: 'failed'; error: string };
+
+/** An authority's uuid, `xmlId` and headword, telling a missing one apart from a failed read. */
+export const getGlossaryEntryAuthority = async ({
+  client,
+  uuid,
+}: {
+  client: DataClient;
+  uuid: string;
+}): Promise<GlossaryEntryAuthorityRead> => {
+  const { data, error } = await client
+    .from('authorities')
+    .select('uuid,xmlId,headword')
+    .eq('uuid', uuid)
+    .maybeSingle();
+  if (error) {
+    console.error(`Error reading authority ${uuid}:`, error);
+    return { status: 'failed', error: error.message };
+  }
+  return data
+    ? {
+        status: 'found',
+        authority: {
+          uuid: data.uuid,
+          xmlId: data.xmlId,
+          headword: data.headword,
+        },
+      }
+    : { status: 'not-found' };
+};
+
 /**
  * The names rows of an entry that are shared: also used by another entry, in
  * any work, or by a creator. A save that changes a shared name's text copies

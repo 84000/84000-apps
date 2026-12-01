@@ -2,6 +2,7 @@ import type { DataClient } from '../../types';
 import {
   getGlossaryEntries,
   getGlossaryEntry,
+  getGlossaryEntryAuthority,
   getGlossaryEntrySharedNames,
 } from './read';
 import type { GlossaryEntry, GlossaryEntryDTO } from './types';
@@ -119,6 +120,49 @@ describe('getGlossaryEntry', () => {
         uuids: [E1],
       }),
     ).toBeNull();
+  });
+});
+
+describe('getGlossaryEntryAuthority', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const clientReading = (result: unknown) => {
+    const eq = jest.fn(() => ({ maybeSingle: async () => result }));
+    const select = jest.fn(() => ({ eq }));
+    const from = jest.fn(() => ({ select }));
+    return { client: { from } as unknown as DataClient, from, select, eq };
+  };
+
+  it('reads the uuid, xmlId and headword, and tells a missing authority apart from a failed read', async () => {
+    const found = clientReading({
+      data: { uuid: 'a1', xmlId: 'entity-7', headword: 'citta', extra: 1 },
+      error: null,
+    });
+    expect(
+      await getGlossaryEntryAuthority({ client: found.client, uuid: 'a1' }),
+    ).toEqual({
+      status: 'found',
+      authority: { uuid: 'a1', xmlId: 'entity-7', headword: 'citta' },
+    });
+    expect(found.from).toHaveBeenCalledWith('authorities');
+    expect(found.select).toHaveBeenCalledWith('uuid,xmlId,headword');
+    expect(found.eq).toHaveBeenCalledWith('uuid', 'a1');
+
+    const missing = clientReading({ data: null, error: null });
+    expect(
+      await getGlossaryEntryAuthority({ client: missing.client, uuid: 'a1' }),
+    ).toEqual({ status: 'not-found' });
+
+    const refused = clientReading({ data: null, error: { message: 'denied' } });
+    expect(
+      await getGlossaryEntryAuthority({ client: refused.client, uuid: 'a1' }),
+    ).toEqual({ status: 'failed', error: 'denied' });
   });
 });
 
