@@ -218,8 +218,20 @@ const find = (snap, out, many, only) => {
         if (clash.end - clash.start === h.end - h.start) clash.overlap = true;
       }
     }
-    for (const k of kept.sort((a, b) => a.start - b.start)) {
-      if (!mine(k)) continue;
+    for (const match of kept.sort((a, b) => a.start - b.start)) {
+      let k = match;
+      if (!mine(k)) {
+        // A form two entries share is held by the first; the other still has it.
+        if (!k.also.has(only)) continue;
+        k = {
+          ...k,
+          term: inScope[0],
+          also: new Set([
+            k.term.anchor,
+            ...[...k.also].filter((a) => a !== only),
+          ]),
+        };
+      }
       const flags = [];
       if (k.also.size || k.overlap) flags.push('ambiguous');
       if ((foreign.get(p.anchor) ?? []).some((r) => overlaps(r, k)))
@@ -310,15 +322,21 @@ const ops = (out, chunk) => {
   );
   const remembered = readRejections(rejections.file);
   // Decisions for candidates this run did not find no longer apply. A drop the
-  // run did not find because it is already remembered still does.
+  // run did not find because it is already remembered still does; choosing a
+  // term for one does not.
+  const found = new Set(candidates.map((c) => c.id));
   const ids = new Set([
-    ...candidates.map((c) => c.id),
+    ...found,
     ...remembered
       .filter((r) => holds(r, passages.get(r.passage)?.content))
       .map((r) => r.id),
   ]);
   const unmatched = [
-    ...[...drop, ...Object.keys(pick)].filter((id) => !ids.has(id)),
+    ...[...drop].filter((id) => !ids.has(id)),
+    ...Object.keys(pick).filter(
+      // Choosing a term needs the candidate itself.
+      (id) => !(pick[id] === 'none' ? ids : found).has(id),
+    ),
     ...[...dropTerms].filter((t) => !terms.has(t)),
   ];
   // The editor confirmed these drops: remember each span, for any entry.

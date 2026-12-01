@@ -330,6 +330,17 @@ describe('remembered rejections', () => {
     ).toThrow();
   });
 
+  it('reports a term picked for a remembered span as unmatched', () => {
+    const first = find('run1');
+    decide(first.out, { drop: ['p-1:4'] });
+    const second = find('run2');
+    const result = decide(second.out, { pick: { 'p-1:4': 'g-nat' } });
+    expect(result.unmatched).toEqual(['p-1:4']);
+    expect(decide(second.out, { pick: { 'p-1:4': 'none' } }).unmatched).toBe(
+      undefined,
+    );
+  });
+
   it('does not report a remembered drop as unmatched after a re-find', () => {
     const first = find('run1');
     decide(first.out, { drop: ['p-1:4'] });
@@ -390,6 +401,24 @@ describe('one entry at a time', () => {
       whole.candidates.filter((c) => c.term === 'g-min'),
     );
     expect(one.summary.byTerm.map((t) => t.term)).toEqual(['g-min']);
+  });
+
+  it('proposes a form two entries share to either of them, as ambiguous', () => {
+    const twin: Term = { uuid: 'u-twin', anchor: 'g-twin', english: 'Nature' };
+    writeSnapshot([nature, twin], [p1]);
+    const whole = find('whole');
+    expect(whole.candidates).toHaveLength(1);
+    const owner = whole.candidates[0].term;
+    const other = owner === 'g-nat' ? 'g-twin' : 'g-nat';
+    const one = find('one', '--term', other);
+    expect(one.candidates).toHaveLength(1);
+    expect(one.candidates[0]).toMatchObject({
+      id: whole.candidates[0].id,
+      term: other,
+      alsoMatches: [owner],
+      flags: ['ambiguous'],
+    });
+    expect(one.summary.byTerm.map((t) => t.term)).toEqual([other]);
   });
 
   it('does not propose a short match the whole-work run gives to a longer entry', () => {
