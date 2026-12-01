@@ -16,10 +16,14 @@ Read the entry before changing it. `get-glossary-term` with `source: "draft"`
 returns the whole stored entry as `entry`: its `authorityUuid`, `definition`,
 `definitionRend` and `glossMode`, and every name (the root first) with its
 `language`, `content`, `contentTransformed`, `termType`, `attestation` and
-`nameUuid`. That is every field `expect` can name, and it is the same object a
-dry run reports as `before`. `authorityRecord` beside it gives the authority's
-`uuid`, `xmlId` and `headword`. The published read (the default) has none of
-this: the draft tables need `editor.read`.
+`nameUuid`. It is the same object a dry run reports as `before`, so you need
+no dry run to see it. `authorityRecord` beside it gives the authority's `uuid`,
+`xmlId` and `headword`. The published read (the default) has none of this: the
+draft tables need `editor.read`.
+
+To build an `expect` from it, copy `definition`, `definitionRend`, `glossMode`
+and `names`, and send `authorityUuid` as `authority`; leave out `uuid` and
+`workUuid`.
 
 ## The four ops
 
