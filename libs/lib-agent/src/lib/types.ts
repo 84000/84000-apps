@@ -55,12 +55,8 @@ export interface McpHandlerOptions {
   name?: string;
   version?: string;
   description?: string;
-  /**
-   * The server's instructions, or a function producing them. Only the
-   * `initialize` result carries instructions, so a function is called for that
-   * request alone.
-   */
-  instructions?: string | (() => Promise<string>);
+  /** The server's instructions, sent in the `initialize` result. */
+  instructions?: string;
   tools: McpToolDefinition[];
   prompts?: McpPromptDefinition[];
   resources?: McpResourceDefinition[];

@@ -19,8 +19,8 @@ Run onboarding whether or not the profile's `tags` include
 reason to skip it.
 
 If the studio tools are unavailable or the call fails, say in one sentence
-that the 84000 studio connector is not connected, and stop. Do not retry in a
-loop.
+that the 84000 studio connector is not connected, and stop onboarding. Do not
+retry in a loop. Carry on with any other request the user made.
 
 ## 2. Welcome and recommend
 
@@ -29,8 +29,9 @@ Greet the user by `name` and say what their 84000 `role` is. Read
 Recommend by role alone: the permissions they hold add no plugin.
 
 If no plugin suits their role (a `scholar` or `reader`), tell them in
-one sentence that no 84000 plugins are recommended for their role, and stop
-there: give no install steps and skip the remaining steps.
+one sentence that no 84000 plugins are recommended for their role. Give no
+install steps and skip steps 3 to 5, then carry on with the user's original
+request, if they had one.
 
 Compare the recommendations with what is installed: a plugin is installed when
 its skills or agents are available to you. Present one short list:

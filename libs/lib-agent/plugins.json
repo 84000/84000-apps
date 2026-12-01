@@ -144,7 +144,7 @@
     {
       "name": "84000-core",
       "displayName": "84000 Core",
-      "description": "Core tooling for everyone using the 84000 plugins. Onboarding that recommends the 84000 plugins for the user's role, feature requests, bug reports and feedback sent to the 84000 team from the conversation, drafted for review before anything is filed, and a tidy-up of the files the 84000 skills leave on the user's computer, removing only what the user confirms.",
+      "description": "Core tooling for every user of the 84000 plugins. Onboarding that recommends the 84000 plugins for the user's role, feature requests, bug reports and feedback sent to the 84000 team from the conversation, drafted for review before anything is filed, and a tidy-up of the files the 84000 skills leave on the user's computer, removing only what the user confirms.",
       "keywords": [
         "84000",
         "onboarding",

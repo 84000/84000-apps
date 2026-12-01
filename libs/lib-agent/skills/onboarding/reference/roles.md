@@ -11,7 +11,8 @@ plugins suit which role comes from `plugins.md`, not from here.
   useful if they review texts themselves; 84000 Core covers feedback.
 - **Editor:** reviews and copyedits translations with 84000 Translator Tools,
   and brings finished translations into the studio with
-  84000 Digital Editor Tools (docx import, folio markers).
+  84000 Digital Editor Tools (docx import, folio markers). 84000 Core covers
+  feedback.
 - **Translator:** researches a text and drafts translations through the
   Stage 0 to Stage 2 workflows in 84000 Translator Tools, saving each stage's
   documents to the studio. 84000 Core covers feedback.
