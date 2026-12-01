@@ -11,7 +11,6 @@ import {
   type DataClient,
 } from '@eightyfourthousand/data-access';
 import type { PublishedGlossaryTerm } from '../types';
-import { standardDefinitionsOf } from './glossary-records';
 import { readByIn, readKeyset } from './paging';
 
 export interface GlossaryRow {
@@ -43,6 +42,12 @@ export interface AuthorityRow {
   headword_language: string | null;
   definition: string | null;
 }
+
+/** Authority uuid to its standard definition, `''` when it has none. Pure. */
+export const standardDefinitionsOf = (
+  authorities: readonly Pick<AuthorityRow, 'uuid' | 'definition'>[],
+): Map<string, string> =>
+  new Map(authorities.map((a) => [a.uuid, a.definition ?? '']));
 
 const GLOSSARY_COLUMNS =
   'uuid, work_uuid, authority_uuid, name_uuid, definition, definition_rend, termType, attestation';

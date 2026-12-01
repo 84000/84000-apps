@@ -577,18 +577,22 @@ describe('source', () => {
     });
   });
 
-  it('turns published annotations over daily, as glossary edges are not versioned', async () => {
+  it('turns published annotations and glossary over daily, as glossary edges and authorities are not versioned', async () => {
     const { run } = setup();
     const bundle = ready(
       await run([
         { layer: 'work.annotations', work: 'toh145' },
         { layer: 'work.glossary', work: 'toh145' },
+        { layer: 'work.bibliography', work: 'toh145' },
       ]),
     );
     expect(bundle.layers[0].dataVersion).toMatch(
       new RegExp(`published:${VERSION}:day:\\d+$`),
     );
     expect(bundle.layers[1].dataVersion).toMatch(
+      new RegExp(`published:${VERSION}:day:\\d+$`),
+    );
+    expect(bundle.layers[2].dataVersion).toMatch(
       new RegExp(`published:${VERSION}$`),
     );
   });

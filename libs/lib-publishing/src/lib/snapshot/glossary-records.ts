@@ -15,7 +15,7 @@ import {
   type GlossaryEntry,
 } from '@eightyfourthousand/data-access';
 import type { PublishedGlossaryTerm } from '../types';
-import type { AuthorityRow } from './glossary';
+import { standardDefinitionsOf, type AuthorityRow } from './glossary';
 import { chunk, readByIn } from './paging';
 
 /** What a record needs beyond a term row. */
@@ -39,6 +39,7 @@ export interface GlossaryReaderFields {
   readerDefinition: string;
 }
 
+/** One `raw/glossary.jsonl` line: a draft's full entry, or a published term's uuids, with the reader fields. */
 export type GlossaryRecord =
   | (GlossaryEntry & GlossaryReaderFields)
   | ({
@@ -46,12 +47,6 @@ export type GlossaryRecord =
       workUuid: string;
       authorityUuid: string;
     } & GlossaryReaderFields);
-
-/** Authority uuid to its standard definition, `''` when it has none. Pure. */
-export const standardDefinitionsOf = (
-  authorities: readonly Pick<AuthorityRow, 'uuid' | 'definition'>[],
-): Map<string, string> =>
-  new Map(authorities.map((a) => [a.uuid, a.definition ?? '']));
 
 /** Reads each term's full draft entry; throws when one is missing or a read fails. */
 const readDraftEntries = async (

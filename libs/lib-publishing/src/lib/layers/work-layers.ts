@@ -181,6 +181,11 @@ interface WorkPart {
    * versioned; a published version's output also turns over daily.
    */
   readsGlossaryEdges?: boolean;
+  /**
+   * The part reads authorities, which are not versioned; a published version's
+   * output also turns over daily.
+   */
+  readsAuthorities?: boolean;
   generate(rows: WorkRows): Promise<LayerFiles>;
   readme(dir: string, source: LayerSource): string;
 }
@@ -281,6 +286,7 @@ const PARTS: WorkPart[] = [
       "A work's glossary: one term per line with English, alternatives, Tibetan, Wylie, Sanskrit and definition (`glossary.md`), and each entry as JSON (`raw/glossary.jsonl`): from the draft, the full entry the write tools take (names with language, term type and attestation, definition, `definitionRend`, `glossMode`), with its authority's headword and standard definition and the definition the reader shows.",
     typicalSize: '5 KB to 1 MB',
     claims: PART_PATHS.glossary,
+    readsAuthorities: true,
     generate: async (rows) => {
       const glossary = await rows.glossary();
       const details = await rows.glossaryDetails(glossary);
@@ -292,8 +298,8 @@ const PARTS: WorkPart[] = [
         '',
         `- \`${dir}/glossary.md\`: one term per line, \`[g-<id> #<n>] en: … | alt: … | bo: … | wylie: … | sa: … | def: …\`.`,
         source === 'draft'
-          ? `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: the entry as stored, the shape \`apply-work-edits\` reports as a glossary op's \`before\` (\`uuid\`, \`workUuid\`, \`authorityUuid\`, \`definition\`, \`definitionRend\`, \`glossMode\`, and \`names\`, each with \`glossaryUuid\`, \`nameUuid\`, \`language\`, \`content\`, \`contentTransformed\`, \`termType\`, \`attestation\`), plus reader-only fields: \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows (\`""\` when none).`
-          : `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: \`uuid\`, \`workUuid\`, \`authorityUuid\`, \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows. A published version stores only what readers show; request \`source: "draft"\` for the full entries.`,
+          ? `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: the entry as stored, the shape \`apply-work-edits\` reports as a glossary op's \`before\` (\`uuid\`, \`workUuid\`, \`authorityUuid\`, \`definition\`, \`definitionRend\`, \`glossMode\`, and \`names\`, each with \`glossaryUuid\`, \`nameUuid\`, \`nameAuthorityUuid\`, \`language\`, \`content\`, \`contentTransformed\`, \`termType\`, \`attestation\`), plus reader-only fields: \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows (\`""\` when none). In an \`expect\`, \`authority\` is the uuid: take it from \`authorityUuid\`, not the reader-only object.`
+          : `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: \`uuid\`, \`workUuid\`, \`authorityUuid\`, \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows. The authority's standard definition is current, not as at publication. A published version stores only what readers show; request \`source: "draft"\` for the full entries.`,
         `- Anchors are the first ${MIN_ANCHOR_HEX} hex digits of the uuid, longer only where two would collide; \`raw/glossary.jsonl\` maps each to its uuid.`,
       ].join('\n'),
   },
@@ -381,10 +387,11 @@ const workLayer = (
       target.source === 'draft'
         ? `draft:${target.draftTouchedAt ?? 'never'}`
         : `published:${target.versionUuid}`;
-    // Alignments, published glossary edges and a never-edited draft have no key.
+    // Alignments, published glossary edges and authorities, and a never-edited draft have no key.
     const untracked =
       part.readsAlignments ||
-      (part.readsGlossaryEdges && target.source === 'published') ||
+      ((part.readsGlossaryEdges || part.readsAuthorities) &&
+        target.source === 'published') ||
       (target.source === 'draft' && !target.draftTouchedAt);
     const day = untracked ? `:day:${Math.floor(ctx.now() / DAY_MS)}` : '';
     const stored = await data.storedSnapshot(ctx, target.uuid);
