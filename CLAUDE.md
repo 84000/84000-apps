@@ -40,9 +40,9 @@ outside `src/` and are not compiled:
   runs), copied to the plugin's `hooks/` by its `hooks` entry in `plugins.json`.
   The generator fails if `hooks.json` runs a `${CLAUDE_PLUGIN_ROOT}/hooks/`
   script that is not in that directory
-- **Audience**: each plugin's `audience` in `plugins.json` (roles and/or
-  permissions); the generator renders it into the onboarding skill's
-  `reference/plugins.md`
+- **Audience**: each plugin's `audience` in `plugins.json` (the roles it is
+  recommended to; permissions play no part); the generator renders it into the
+  onboarding skill's `reference/plugins.md`
 
 Before adding an MCP tool, an `eft` command or a skill that reads or writes
 studio data, read [`docs/agent-tooling.md`](docs/agent-tooling.md): the MCP stays

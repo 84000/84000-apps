@@ -11,7 +11,6 @@ export {
   publicInstructions,
   readToolInstructions,
   studioInstructions,
-  studioInstructionsFor,
 } from './lib/instructions';
 export type { ReadToolInstructionsOptions } from './lib/instructions';
 export { createReadTools } from './lib/tools/read';
@@ -98,12 +97,6 @@ export {
   createAddProfileTagTool,
   PROFILE_TOOL_NAMES,
 } from './lib/tools/profile';
-export {
-  onboardingCheck,
-  withOnboardingNote,
-  ONBOARDING_NOTE,
-  ONBOARDING_COMPLETED_TAG,
-} from './lib/tools/profile/onboarding-note';
 export {
   withInstrumentation,
   MCP_TOOL_CALL_EVENT,

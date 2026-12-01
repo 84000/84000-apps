@@ -32,8 +32,7 @@
         "annotations"
       ],
       "audience": {
-        "roles": ["editor", "admin"],
-        "permissions": ["editor.edit"]
+        "roles": ["admin", "editor"]
       },
       "skills": [
         "libs/lib-agent/skills/docx-import",
@@ -76,7 +75,7 @@
         "copyediting"
       ],
       "audience": {
-        "roles": ["translator", "editor", "admin"]
+        "roles": ["admin", "manager", "editor", "translator"]
       },
       "skills": [
         "libs/lib-agent/skills/text-analysis-and-retrieval",
@@ -135,8 +134,7 @@
         "authoring"
       ],
       "audience": {
-        "roles": ["admin"],
-        "permissions": ["harness.admin"]
+        "roles": ["admin", "manager"]
       },
       "skills": ["libs/lib-agent/skills/policy-authoring"],
       "agents": [],
@@ -156,7 +154,7 @@
         "files"
       ],
       "audience": {
-        "everyone": true
+        "roles": ["admin", "manager", "editor", "translator"]
       },
       "skills": [
         "libs/lib-agent/skills/send-feedback",
