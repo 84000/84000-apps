@@ -1,0 +1,148 @@
+# Assigning authorities to new glossary entries
+
+Every glossary entry points at an **authority**, the term's library-wide record
+that every work glossing the same thing shares. When a skill adds entries to a
+work, this step picks the authority for each one, or proposes a new one, and
+gets the editor's approval before anything is written. It is the slowest part
+of the editors' glossary work by hand, so do it carefully rather than quickly:
+a wrong link is a wrong result someone has to notice later.
+
+It applies to **new** entries only. It never relinks an entry that already
+exists, and it never changes an existing authority: not its headword,
+definition, names, relations or classifications. How the entry itself is
+written is in `reference/import-model/glossary.md`.
+
+## What you start with
+
+Each new entry as the `entry` of an `upsert-glossary-entry` op, without
+`authority`, plus an `id` of your choosing (a row number, say) and, when you
+have them, the passages of the work that use the term. Names need Wylie for the
+Tibetan (`Bo-Ltn`): if you have only Tibetan script, convert it with
+`transliterate` and add the Wylie as a name.
+
+Same-named authorities are common and are separate things: Ānanda the Buddha's
+disciple and Ānanda the nāga are two authorities. A name match is where the
+work starts, not the answer. The old classification typology is attached to
+the authority, not the entry, so do not decide by it.
+
+## 1. Get the library
+
+Call `download-snapshot` with `layers: [{ "layer": "glossary.library" }]` and
+fetch it with the command it returns into `84000/cache/bundles/`
+(`reference/local-files/layout.md`). Its `entries.tsv` holds every published
+glossary entry with its authority, work and Toh numbers, and `authorities.tsv`
+each authority's headword and standard definition. Reuse an unpacked copy less
+than a day old. The URL is a credential: do not log or share it.
+
+If the layer is not offered or the call is refused, look each entry up instead:
+`search-entities` with `types: ["glossary"]` for each Wylie and Sanskrit name,
+then `get-glossary-term` with `source: "draft"` for each hit to read its
+`authorityRecord`. Group the hits by authority and decide as below. This is
+slow, so say which way you looked.
+
+## 2. Find the candidates
+
+Write the entries to `84000/scratch/<toh>/glossary-authorities/entries.json`, a
+JSON array of `{ "id": …, "names": [...], "definition": … }`, and run:
+
+```sh
+node "<this reference>/authority-candidates.mjs" <library> <entries.json> <out> --work <work uuid>
+```
+
+`<this reference>` is the directory this file is in; `<library>` is the folder
+holding `entries.tsv` and `authorities.tsv`; `<out>` is a new run folder,
+`84000/scratch/<toh>/glossary-authorities/run1/`. `--work` leaves out the
+work's own published entries, so every candidate is one other works use.
+Matching ignores case, soft hyphens, apostrophe style, a closing shad,
+Sanskrit hyphens and attestation notes, and diacritics in English only.
+
+It writes `candidates.json`, one item per entry in input order:
+
+- `status`: `single` (exactly one authority shares a Tibetan or Sanskrit name
+  with the entry, and it shares both where the entry has both), `several` (two
+  or more authorities share one), `partial` (the names only partly agree, or
+  only the English matches), or `none`;
+- `candidates`, the strongest first, each with `authority` (uuid), `headword`,
+  `standardDefinition`, `strength` (`strong` when it shares the Tibetan and,
+  where the entry has one, the Sanskrit), `matched` (the names that matched),
+  `works` (how many works use it) and `tohs`, the other `names` those works
+  give it, and up to three of their entry `definitions` with a Toh;
+- `newAuthority`, the headword a new authority would get: the first Sanskrit
+  name, else the Wylie, else the English;
+- `warnings`, such as `no-sanskrit` (matched on Tibetan alone).
+
+The status says only which names matched. The proposal is yours.
+
+## 3. Propose one outcome per entry
+
+Each entry gets exactly one proposal: an existing authority (its uuid and
+headword), **needs review**, or **new authority**.
+
+| status    | propose                                                                                                                                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `single`  | That authority, when the entry's definition (or, without one, its passages) describes the same thing as the candidate's standard definition and the other works' definitions. Otherwise needs review                                         |
+| `several` | One candidate only when the entry's definition and passages pick it out and rule out every other: a nāga is not a disciple, a place is not a person, a deity of one tantra cycle is not the vidyārāja of another. Otherwise needs review     |
+| `partial` | Needs review                                                                                                                                                                                                                                 |
+| `none`    | First search the draft (`search-entities` with `source: "draft"`, `types: ["glossary"]`) for the Wylie and Sanskrit: the library holds published works only. A hit there makes it needs review, with that authority as a candidate; else new |
+
+Compare meaning, not wording: a shorter or longer definition of the same thing
+is compatible; one that names a different kind of being, place, text or
+practice is not. The works a candidate appears in are evidence too: the same
+canon section, or a work the entry's passages quote, points to it. Never
+propose an authority on the English alone, and when an entry has neither a
+definition nor passages, propose an existing authority only for `single`, and
+say so. When in doubt, it is needs review: the editor decides those, while a
+confident proposal is easy to approve without looking.
+
+## 4. Report, grouped
+
+Write the report to `84000/deliverables/<toh>/<toh>_glossary-authorities.md`
+and summarize it in the conversation. Group the entries in this order:
+
+1. **Needs review.** For each entry: its names and definition, then **every**
+   candidate with its headword, uuid, standard definition (or, without one, an
+   entry definition from another work), and the works that use it (count and
+   Toh numbers), then your reasoning: what points to each and what is missing.
+2. **Confident.** The entry's English and Wylie, the authority's headword and
+   uuid, and one line on why.
+3. **New authority.** The entry's names and the headword the new authority
+   would get. Where two new entries are the same thing, say so: they can share
+   one new authority.
+
+Give the counts per group first.
+
+## 5. Approval
+
+Write nothing before the editor approves. The editor may change any proposal:
+accept it, pick another candidate or a different authority by uuid, make it a
+new authority, or leave the entry out. Each needs-review entry needs a
+decision before it can be written; an entry still undecided is not written.
+Record the decisions in `<out>/decisions.json`, one per `id`: an authority
+uuid, `"new"`, or `"skip"`. Decisions live in this conversation, not in a
+store.
+
+## 6. Write
+
+Set each approved entry's `authority`:
+
+- an existing authority: its uuid, as a string;
+- a new authority:
+  `{ "new": { "headword": "<newAuthority.headword>", "headwordLanguage": "<newAuthority.headwordLanguage>", "definition": null } }`,
+  with the headword the editor approved. For two entries that share one new
+  authority, give it a `uuid` in the first op and name that uuid as the second
+  op's `authority`.
+
+Call `apply-work-edits` with the `upsert-glossary-entry` ops and
+`dryRun: true` first, in calls of about 50 entries. Check the result before
+writing: each entry is a `create`, the authority it names is the approved one,
+and the group's `authorities` lists only the new authorities the editor
+approved. Then call again without `dryRun`. A new authority's `xmlId` is
+`null` in the dry run and assigned when applied.
+
+These ops cannot change an existing authority, and this step uses no other op
+that could: no `relink`, `patch` or `delete` on an entry it did not create.
+If a call comes back `applied: "unknown"`, follow
+`reference/import-model/glossary.md` before resending.
+
+Tell the editor what was written: entries created, linked to existing
+authorities, and new authorities created, with their `xmlId`s.
