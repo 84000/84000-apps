@@ -193,6 +193,35 @@ describeLive('glossary ops in the apply-work-edits tool, live', () => {
         alternatives: s.label('create alternative'),
       },
     });
+
+    // The full entry is the `before` a dry run of an op on it reports.
+    expect(term.body.authorityRecord).toEqual({
+      uuid: n.authorityUuid,
+      xmlId: created.xmlId,
+      headword: n.headword,
+    });
+    expect(term.body.entry).toMatchObject({
+      uuid: n.entryUuid,
+      authorityUuid: n.authorityUuid,
+      definition: 'The entry definition.',
+      definitionRend: 'incompatibleWithStandard',
+    });
+    const preview = await edit(
+      c.editor,
+      [
+        {
+          op: 'patch-glossary-entry',
+          uuid: n.entryUuid,
+          set: { definition: 'Another definition.' },
+          expect: { definition: term.body.entry.definition },
+        },
+      ],
+      true,
+    );
+    expect(preview.isError).toBe(false);
+    expect(glossary(preview.body).changes.entries[0].before).toEqual(
+      term.body.entry,
+    );
   });
 
   it('refuses a patch-glossary-entry with a stale expect, writing nothing, and applies it with the stored one', async () => {
