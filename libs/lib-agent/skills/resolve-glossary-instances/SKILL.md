@@ -75,9 +75,10 @@ The second form runs on one entry, by its `g-` anchor from `glossary.md`, when
 the editor asks about a single term. It proposes what the whole-work run would
 for that entry, and applies remembered rejections the same way.
 
-`<snapshot>/<toh>` is the unpacked tree in `84000/cache/work/<toh>/<generated>/`,
-which is where `find` looks for the work's remembered rejections. `<this skill>`
-is the directory this file is in. `<out>` is a new run folder,
+`<snapshot>` is the folder you unpacked into,
+`84000/cache/work/<toh>/<generated>/`; the work's remembered rejections are two
+levels above the tree, in `84000/cache/work/<toh>/`. `<this skill>` is the
+directory this file is in. `<out>` is a new run folder,
 `84000/scratch/<toh>/glossary-instances/run1/`, then `run2/` and so on. The
 script reads
 `raw/passages.jsonl`, `raw/glossary.jsonl`, `anchors.tsv` and the files under

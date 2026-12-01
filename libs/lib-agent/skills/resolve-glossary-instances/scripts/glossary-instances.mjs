@@ -45,7 +45,11 @@ const flag = (name, fallback) => {
 };
 const textFlag = (name) => {
   const at = process.argv.indexOf(`--${name}`);
-  return at > 0 ? process.argv[at + 1] : undefined;
+  if (at < 0) return undefined;
+  const value = process.argv[at + 1];
+  if (!value || value.startsWith('--'))
+    throw new Error(`--${name} needs a value`);
+  return value;
 };
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 const byPassage = (rows) => {
@@ -61,9 +65,12 @@ const byPassage = (rows) => {
 const isMarked = (term) => term.glossMode === 'marked';
 
 /** The work's folder is the parent of its snapshot's `<generated>/<toh>/` folder. */
-const rejectionsPath = (snap) =>
-  textFlag('rejections') ??
-  join(resolve(snap), '..', '..', 'glossary-rejections.json');
+const rejectionsPath = (snap) => {
+  const given = textFlag('rejections');
+  return given
+    ? resolve(given)
+    : join(resolve(snap), '..', '..', 'glossary-rejections.json');
+};
 
 const readRejections = (path) => {
   if (!existsSync(path)) return [];
@@ -250,7 +257,7 @@ const find = (snap, out, many, only) => {
     glossMode: {
       // A snapshot from before the field existed lists no modes at all.
       available: terms.some((t) => 'glossMode' in t),
-      marked: terms.filter(isMarked).length,
+      marked: inScope.filter(isMarked).length,
     },
     rejections: {
       file: rejectionsFile,
@@ -288,6 +295,8 @@ const ops = (out, chunk) => {
   const { snapshot, rejections } = JSON.parse(
     readFileSync(join(out, 'summary.json'), 'utf8'),
   );
+  if (!rejections)
+    throw new Error(`${out} predates remembered rejections: run find again`);
   const terms = new Map(
     jsonl(join(snapshot, 'raw/glossary.jsonl')).map((t) => [t.anchor, t]),
   );
@@ -315,8 +324,10 @@ const ops = (out, chunk) => {
   // The editor confirmed these drops: remember each span, for any entry.
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const dropped = [
-    ...drop,
-    ...Object.keys(pick).filter((id) => pick[id] === 'none'),
+    ...new Set([
+      ...drop,
+      ...Object.keys(pick).filter((id) => pick[id] === 'none'),
+    ]),
   ]
     .map((id) => byId.get(id))
     .filter(Boolean);

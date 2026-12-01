@@ -303,6 +303,33 @@ describe('remembered rejections', () => {
     expect(stored.rejections).toHaveLength(2);
   });
 
+  it('remembers a span once when it is both dropped and picked as none', () => {
+    const first = find('run1');
+    const result = decide(first.out, {
+      drop: ['p-1:4'],
+      pick: { 'p-1:4': 'none' },
+    });
+    expect(result).toMatchObject({ rejected: 1, remembered: 1 });
+  });
+
+  it('refuses an ops run from before rejections were remembered', () => {
+    const first = find('run1');
+    const path = join(first.out, 'summary.json');
+    const summary = JSON.parse(readFileSync(path, 'utf8'));
+    delete summary.rejections;
+    writeFileSync(path, JSON.stringify(summary));
+    expect(() => decide(first.out, { drop: ['p-1:4'] })).toThrow(
+      /run find again/,
+    );
+  });
+
+  it('refuses --term or --rejections without a value', () => {
+    expect(() => run(['find', snap, join(root, 'o'), '--term'])).toThrow();
+    expect(() =>
+      run(['find', snap, join(root, 'o'), '--rejections', '--many', '5']),
+    ).toThrow();
+  });
+
   it('does not report a remembered drop as unmatched after a re-find', () => {
     const first = find('run1');
     decide(first.out, { drop: ['p-1:4'] });
