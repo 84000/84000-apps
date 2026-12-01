@@ -14,13 +14,10 @@ import {
   createWriteTools,
   hasRole,
   linearFeedbackConfigFromEnv,
-  onboardingCheck,
   studioInstructions,
-  studioInstructionsFor,
   validateBearerToken,
   withCorsHeaders,
   withInstrumentation,
-  withOnboardingNote,
 } from '@eightyfourthousand/lib-agent';
 import { createServerCapture } from '@eightyfourthousand/lib-instr/ssr';
 // The app's build output, a generated HTML string, not its source; `build` and
@@ -116,8 +113,7 @@ export async function POST(req: Request) {
       : []),
     ...(hasRole(auth.role, 'editor') ? createWriteTools(auth.client) : []),
   ];
-  // Report each call to PostHog, keyed by the user's uuid. Innermost, so the
-  // duration is the tool's own and not the onboarding lookup's. The wrapper
+  // Report each call to PostHog, keyed by the user's uuid. The wrapper
   // never alters a result or an error, and `after` below flushes the events
   // once the response is on its way, so analytics never delays a tool call.
   const analytics = createServerCapture();
@@ -130,23 +126,10 @@ export async function POST(req: Request) {
       app: process.env.NEXT_PUBLIC_APPLICATION_NAME ?? null,
     },
   });
-  // Until an internal user (manager and above) is onboarded, the server's
-  // instructions and its tool results carry a short offer of onboarding. Both
-  // come from the profile tag, so they hold on every device and surface.
-  // Scholars and readers are not internal users and are never prompted. The
-  // tag is read lazily, at most once per request.
-  const needsOnboarding = hasRole(auth.role, 'manager')
-    ? onboardingCheck(auth.client, auth.userId)
-    : null;
-  const servedTools = needsOnboarding
-    ? withOnboardingNote(instrumentedTools, needsOnboarding)
-    : instrumentedTools;
   const handler = createMcpHandler({
     description,
-    instructions: needsOnboarding
-      ? async () => studioInstructionsFor(await needsOnboarding())
-      : studioInstructions,
-    tools: servedTools,
+    instructions: studioInstructions,
+    tools: instrumentedTools,
     resources: [createPolicyEditorResource(POLICY_EDITOR_APP_HTML)],
   });
   try {

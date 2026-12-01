@@ -3,20 +3,21 @@
 Read this only when the user asks what a plugin is for in their work. Which
 plugins suit which role comes from `plugins.md`, not from here.
 
+- **Admin:** everything below, plus bringing finished translations into the
+  studio with 84000 Digital Editor Tools (docx import, folio markers) and
+  maintaining the translation policies with 84000 Admin.
+- **Manager:** follows projects in the studio and maintains the translation
+  policies with 84000 Admin. The research tools in 84000 Translator Tools are
+  useful if they review texts themselves; 84000 Core covers feedback.
+- **Editor:** reviews and copyedits translations with 84000 Translator Tools,
+  and brings finished translations into the studio with
+  84000 Digital Editor Tools (docx import, folio markers). 84000 Core covers
+  feedback.
 - **Translator:** researches a text and drafts translations through the
   Stage 0 to Stage 2 workflows in 84000 Translator Tools, saving each stage's
-  documents to the studio.
-- **Editor:** reviews and copyedits translations with 84000 Translator Tools. If
-  they are a digital editor, they also bring finished translations into studio
-  with 84000 Digital Editor Tools (docx import, folio markers).
-- **Manager:** follows projects in the studio and reads the translation
-  policies. 84000 Core covers feedback; the research tools in 84000 Translator
-  Tools are useful if they review texts themselves.
-- **Admin:** everything above, plus maintaining the translation policies with
-  84000 Admin.
-- **Scholar or reader:** Should not have access to the plugins, but if they do,
-  they can read the translation policies and research texts with 84000 Translator
-  Tools.
+  documents to the studio. 84000 Core covers feedback.
+- **Scholar:** no 84000 plugins are recommended.
+- **Reader:** no 84000 plugins are recommended.
 
-A user whose permissions were granted individually may suit a plugin their
-role alone would not; `plugins.md` accounts for that through permissions.
+Recommendations follow the role alone. Permissions granted to a role or to a
+user individually add no plugin.
