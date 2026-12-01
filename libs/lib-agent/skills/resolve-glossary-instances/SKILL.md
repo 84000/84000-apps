@@ -11,7 +11,12 @@ term in a work and adds the missing instances. It is exhaustive by design: link
 every use, then let the editor remove the senses that are not the term.
 
 It **adds only.** Never update or remove an existing annotation, and never add
-one that overlaps an existing glossary instance.
+one that overlaps an existing glossary instance. Its only database writes are
+the instances the editor confirmed.
+
+It also remembers what the editor rejected, so a later run does not propose the
+same spans again, and it skips entries whose matching mode is `marked`. See
+"Remembered rejections" below.
 
 Read `reference/whole-work-analysis/snapshot.md` first: it describes the
 snapshot, its freshness line and the `raw/` files the script reads. The
@@ -63,9 +68,17 @@ refreshed the same way.
 
 ```sh
 node "<this skill>/scripts/glossary-instances.mjs" find <snapshot>/<toh> <out>
+node "<this skill>/scripts/glossary-instances.mjs" find <snapshot>/<toh> <out> --term g-3074e30d
 ```
 
-`<this skill>` is the directory this file is in. `<out>` is a new run folder,
+The second form runs on one entry, by its `g-` anchor from `glossary.md`, when
+the editor asks about a single term. It proposes what the whole-work run would
+for that entry, and applies remembered rejections the same way.
+
+`<snapshot>` is the folder you unpacked into,
+`84000/cache/work/<toh>/<generated>/`; the work's remembered rejections are two
+levels above the tree, in `84000/cache/work/<toh>/`. `<this skill>` is the
+directory this file is in. `<out>` is a new run folder,
 `84000/scratch/<toh>/glossary-instances/run1/`, then `run2/` and so on. The
 script reads
 `raw/passages.jsonl`, `raw/glossary.jsonl`, `anchors.tsv` and the files under
@@ -74,13 +87,24 @@ script reads
 - `candidates.jsonl`: one proposed instance per line, with `id`
   (`<passage anchor>:<start>`), `label`, `start`, `end`, `text`, the `term`
   anchor, the `form` that matched, `flags`, and `context` around it;
-- `summary.json`: totals, the flag counts, what was skipped and why, and per
-  term (`byTerm`) the existing and found counts and its `flags`.
+- `summary.json`: totals, the flag counts, what was skipped and why
+  (`skipped`, with the `marked` entries under `skipped.terms`), the remembered
+  rejections (`rejections`) and per term (`byTerm`) the existing and found
+  counts and its `flags`.
 
 Matching is case-insensitive on whole words, over each term's `en` and `alt`
 forms, allowing soft hyphens inside a word and an `s` or `es` plural. Where
 matches overlap, the longest wins. Spans that overlap an existing glossary
-instance are skipped.
+instance are skipped, and so are spans the editor rejected before.
+
+**Matching mode.** An entry whose `glossMode` in `raw/glossary.jsonl` is exactly
+`marked` is one where only a few matches are the term. It is not searched, and
+`summary.json` lists it under `skipped.terms` with the reason `marked`. Any other
+value (`match`, null, `'NULL'`, a missing field) is `match`. If
+`summary.json`'s `glossMode.available` is `false`, the snapshot is in an older
+format that does not carry the mode: marked entries could not be told apart, so
+say so in the report, treat every entry that reads like a common word as an ask,
+and download the snapshot again once the studio serves the newer format.
 
 ### 3. Review what is flagged
 
@@ -109,7 +133,10 @@ holds:
   are in endnotes;
 - a table per term: anchor, English, existing, to add;
 - every flagged term and candidate, with its context and your recommendation;
-- what was skipped and why, from `summary.json`'s `skipped`.
+- what was skipped and why, from `summary.json`'s `skipped`: the `marked`
+  entries by anchor and English, and how many remembered rejections were applied
+  (`rejections.applied`, from earlier runs on this machine; `rejections.lapsed`
+  counts those whose text has since changed and can be proposed again).
 
 Then summarize it in the conversation and ask the editor to confirm or adjust.
 Decisions live in this conversation, not in a store.
@@ -122,20 +149,24 @@ Write `<out>/decisions.json`:
 { "dropTerms": ["g-3074e30d"], "drop": ["p-77f13182:65"], "pick": { "p-944e1b2a:146": "g-9e85815c" } }
 ```
 
-`dropTerms` excludes a term entirely, `drop` excludes candidates by `id`, and
-`pick` chooses the term for an ambiguous candidate (`"none"` drops it). An `id`
-is the passage anchor and start offset, so decisions carry over to a re-run
-unless the passage itself was edited. Then:
+`dropTerms` excludes a term for this run, `drop` excludes candidates by `id`,
+and `pick` chooses the term for an ambiguous candidate (`"none"` drops it). An
+`id` is the passage anchor and start offset, so decisions carry over to a re-run
+unless the passage itself was edited. Record a candidate in `drop` or `pick`
+only once the editor has confirmed it: that is what the next step remembers.
+Then:
 
 ```sh
 node "<this skill>/scripts/glossary-instances.mjs" ops <out>
 ```
 
 It writes `ops-001.json`, `ops-002.json`, … each about 50 edits, keeping a
-passage's edits together. If it prints `unmatched`, those decisions name a
-candidate or term this run did not find, usually because the passage was
-edited: find the candidates they meant and decide them again before applying. Keep files small: a dry run returns the full text of
-every passage it touches.
+passage's edits together, and remembers each dropped candidate's span as a
+rejection (`rejected` in its output counts the new ones). Running it again
+changes nothing. If it prints `unmatched`, those decisions name a candidate or
+term this run did not find, usually because the passage was edited: find the
+candidates they meant and decide them again before applying. Keep files small: a
+dry run returns the full text of every passage it touches.
 
 ### 6. Check the snapshot is still current
 
@@ -164,3 +195,23 @@ Download the snapshot once more. Its `annotations/glossary-instances.tsv` should
 hold the instances you added, and `find` should report no remaining candidates
 except the ones the editor declined. Tell the editor what landed, per
 `reference/passage-editing/preview.md`.
+
+## Remembered rejections
+
+A span the editor rejected is not a glossary term instance, whichever entry it
+was proposed for. `ops` saves each confirmed `drop`, and each `pick` of
+`"none"`, as a rejection, and every later `find` on the work proposes nothing
+that overlaps one, for any entry and with or without `--term`. A `dropTerms`
+entry is not remembered: it applies to that run only.
+
+- **Where.** `84000/cache/work/<toh>/glossary-rejections.json`, in the work's
+  folder beside its snapshot folders (`reference/local-files/layout.md`). It holds
+  each span's passage, offsets and text, and survives a newer snapshot.
+- **Local.** The file is on this machine only. Nothing is written to the
+  database, and nobody else sees it: on another machine the editor reviews the
+  proposals again.
+- **While the text is unchanged.** A rejection applies only while the passage
+  still has the rejected text at its offsets. If the passage is edited there, or
+  an earlier edit moves the span, it lapses and the span can be proposed again.
+- **Forget them.** Delete the file to forget every rejection, or remove one
+  entry from its `rejections` list to forget that span.
