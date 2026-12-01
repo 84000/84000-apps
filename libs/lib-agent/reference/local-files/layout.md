@@ -73,6 +73,11 @@ it gets a new folder.
 Never write into a cache folder: it is the server's data as downloaded. Put
 anything you derive from it in `scratch/`.
 
+One exception: a skill may keep the user's own decisions about a work in a file
+beside its snapshot folders, `cache/work/<toh>/<name>.json`, so they outlive
+each new snapshot. It is not a download and `tidy-local-files` leaves it alone;
+deleting it forgets the decisions.
+
 **Tools.** A skill that downloads a program on first use, rather than shipping
 it as a script, keeps it under `cache/bin/<tool>/<version>/`, one folder per
 version, with any per-platform detail inside it as that skill says. Fetch it

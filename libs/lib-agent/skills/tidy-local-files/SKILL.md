@@ -42,7 +42,9 @@ Measure each entry with `du -sk`, and list:
 | the working folder, from before the convention | file or folder                                    |
 
 Anything else under the root is not recognised: list it as such and leave it
-alone.
+alone. That includes a file beside a work's snapshot folders, such as
+`cache/work/<toh>/glossary-rejections.json`: it holds the user's decisions, not
+a download.
 
 ## 3. Decide what to propose
 
