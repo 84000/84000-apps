@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { createFeedbackTools, FEEDBACK_TOOL_NAMES } from './index';
+import {
+  createFeedbackTools,
+  FEEDBACK_TOOL_NAMES,
+  PREPARE_FEEDBACK_UPLOAD_TOOL_NAME,
+} from './index';
 import { createFeedbackIssue } from './linear';
 import type { LinearFeedbackConfig } from './linear';
 import type { DataClient } from '@eightyfourthousand/data-access';
@@ -70,14 +74,16 @@ describe('feedback tools', () => {
     mockedHasPermission.mockResolvedValue(true);
     mockedCreate.mockResolvedValue({
       ok: true,
+      id: 'issue-uuid',
       identifier: 'AIT-7',
       url: 'https://linear.app/84000/issue/AIT-7',
       duplicate: false,
     });
   });
 
-  it('registers one tool per pathway', () => {
+  it('registers an upload tool and one tool per pathway', () => {
     expect(tools.map((t) => t.name)).toEqual([
+      PREPARE_FEEDBACK_UPLOAD_TOOL_NAME,
       FEEDBACK_TOOL_NAMES.feature,
       FEEDBACK_TOOL_NAMES.bug,
       FEEDBACK_TOOL_NAMES.feedback,
@@ -210,6 +216,7 @@ describe('feedback tools', () => {
   it('flags a report that was already filed', async () => {
     mockedCreate.mockResolvedValue({
       ok: true,
+      id: 'issue-uuid',
       identifier: 'AIT-7',
       url: 'https://linear.app/84000/issue/AIT-7',
       duplicate: true,

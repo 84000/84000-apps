@@ -106,6 +106,7 @@ describe('createFeedbackIssue', () => {
 
     expect(result).toEqual({
       ok: true,
+      id: await feedbackIssueId('bug', 'T', 'D'),
       identifier: 'AIT-1',
       url: 'https://linear.app/84000/AIT-1',
       duplicate: false,
@@ -298,6 +299,7 @@ describe('createFeedbackIssue', () => {
 
     expect(result).toEqual({
       ok: true,
+      id: await feedbackIssueId('bug', 'T', 'D'),
       identifier: 'AIT-0',
       url: 'https://linear.app/84000/AIT-0',
       duplicate: true,
@@ -345,5 +347,29 @@ describe('feedbackIssueId', () => {
     expect(await feedbackIssueId('feedback', 'T', 'D')).not.toBe(a);
     expect(await feedbackIssueId('bug', 'T2', 'D')).not.toBe(a);
     expect(await feedbackIssueId('bug', 'T', 'D2')).not.toBe(a);
+  });
+
+  it('is unchanged for a report without files', async () => {
+    const before = '6a83e01f-e2c3-4ecf-8af3-d806d8022802';
+
+    expect(await feedbackIssueId('bug', 'T', 'D')).toBe(before);
+    expect(await feedbackIssueId('bug', 'T', 'D', [])).toBe(before);
+  });
+
+  it('depends on file names and types, not where they were uploaded', async () => {
+    const file = (filename = 'a.png', assetUrl = 'https://u.test/1') => ({
+      filename,
+      contentType: 'image/png',
+      assetUrl,
+    });
+    const a = await feedbackIssueId('bug', 'T', 'D', [file()]);
+
+    expect(a).not.toBe(await feedbackIssueId('bug', 'T', 'D'));
+    expect(
+      await feedbackIssueId('bug', 'T', 'D', [
+        file('a.png', 'https://u.test/2'),
+      ]),
+    ).toBe(a);
+    expect(await feedbackIssueId('bug', 'T', 'D', [file('b.png')])).not.toBe(a);
   });
 });

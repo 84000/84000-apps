@@ -1,6 +1,8 @@
+import type { FeedbackFile } from './files';
+
 /**
- * A minimal Linear client for filing feedback as issues: one GraphQL mutation
- * over `fetch`, with no SDK dependency.
+ * A minimal Linear client for filing feedback as issues: GraphQL over `fetch`,
+ * with no SDK dependency.
  *
  * The API key is server-side only. Nothing this module returns carries the key
  * or Linear's own error text; failures are logged on the server and reported
@@ -27,7 +29,7 @@ export const FEEDBACK_LABEL_IDS: Readonly<Record<FeedbackKind, string>> =
 
 export const LINEAR_GRAPHQL_ENDPOINT = 'https://api.linear.app/graphql';
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TIMEOUT_MS = 10_000;
 
 /** Where and how feedback issues are filed. */
 export interface LinearFeedbackConfig {
@@ -43,6 +45,9 @@ export interface LinearFeedbackConfig {
   /** Request timeout in milliseconds. Defaults to 10 seconds. */
   timeoutMs?: number;
 }
+
+/** A config whose key is known to be present. */
+export type AuthedLinearConfig = LinearFeedbackConfig & { apiKey: string };
 
 const envValue = (value: string | undefined): string | undefined => {
   const trimmed = value?.trim();
@@ -84,7 +89,13 @@ export function linearFeedbackConfigFromEnv(
  * the issue may exist. `duplicate` marks an identical report filed earlier.
  */
 export type CreateFeedbackIssueResult =
-  | { ok: true; identifier: string; url: string; duplicate: boolean }
+  | {
+      ok: true;
+      id: string;
+      identifier: string;
+      url: string;
+      duplicate: boolean;
+    }
   | { ok: false; reason: 'not-configured' | 'error' | 'unknown' };
 
 const ISSUE_CREATE_MUTATION = `mutation FeedbackIssueCreate($input: IssueCreateInput!) {
@@ -115,18 +126,24 @@ type GraphQLOutcome =
     };
 
 /**
- * Derives a UUID v4-shaped issue id from the report, so resubmitting the same
- * report after an unconfirmed attempt finds the first issue instead of filing
- * a second.
+ * Derives a UUID v4-shaped issue id from the report and its files' names and
+ * types, so resubmitting the same report after an unconfirmed attempt, even
+ * with the files uploaded again, finds the first issue instead of filing a
+ * second.
  */
 export async function feedbackIssueId(
   kind: FeedbackKind,
   title: string,
   description: string,
+  files: readonly FeedbackFile[] = [],
 ): Promise<string> {
+  const report: unknown[] = [kind, title, description];
+  if (files.length) {
+    report.push(files.map((f) => [f.filename, f.contentType]));
+  }
   const digest = await crypto.subtle.digest(
     'SHA-256',
-    new TextEncoder().encode(JSON.stringify([kind, title, description])),
+    new TextEncoder().encode(JSON.stringify(report)),
   );
   const bytes = new Uint8Array(digest).slice(0, 16);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -138,8 +155,8 @@ export async function feedbackIssueId(
 }
 
 /** One GraphQL request. Never throws, and never puts the key in `detail`. */
-async function linearRequest(
-  config: LinearFeedbackConfig & { apiKey: string },
+export async function linearRequest(
+  config: AuthedLinearConfig,
   query: string,
   variables: Record<string, unknown>,
 ): Promise<GraphQLOutcome> {
@@ -203,20 +220,32 @@ const asIssue = (fields: IssueFields) =>
     : null;
 
 /**
- * Files one issue in Linear. Never throws: a missing key is `not-configured`,
- * a definite failure is `error`, and an unconfirmed attempt is `unknown`, with
- * the detail kept in the server log. When the create fails, the issue is
- * looked up by its id, so a report that already exists is returned as filed.
+ * Files one issue in Linear. `files` only shape the issue id; attach them with
+ * `attachFeedbackFiles` once the issue exists. Never throws: a missing key is
+ * `not-configured`, a definite failure is `error`, and an unconfirmed attempt
+ * is `unknown`, with the detail kept in the server log. When the create fails,
+ * the issue is looked up by its id, so a report that already exists is
+ * returned as filed.
  */
 export async function createFeedbackIssue(
   config: LinearFeedbackConfig,
-  issue: { kind: FeedbackKind; title: string; description: string },
+  issue: {
+    kind: FeedbackKind;
+    title: string;
+    description: string;
+    files?: readonly FeedbackFile[];
+  },
 ): Promise<CreateFeedbackIssueResult> {
   const { apiKey } = config;
   if (!apiKey) return { ok: false, reason: 'not-configured' };
   const authed = { ...config, apiKey };
 
-  const id = await feedbackIssueId(issue.kind, issue.title, issue.description);
+  const id = await feedbackIssueId(
+    issue.kind,
+    issue.title,
+    issue.description,
+    issue.files,
+  );
   const created = await linearRequest(authed, ISSUE_CREATE_MUTATION, {
     input: {
       id,
@@ -235,7 +264,7 @@ export async function createFeedbackIssue(
       | null
       | undefined;
     const filed = payload?.success ? asIssue(payload.issue) : null;
-    if (filed) return { ok: true, ...filed, duplicate: false };
+    if (filed) return { ok: true, id, ...filed, duplicate: false };
     rejected = payload?.success === false;
   }
 
@@ -243,7 +272,7 @@ export async function createFeedbackIssue(
   const found = existing.ok
     ? asIssue(existing.data['issue'] as IssueFields)
     : null;
-  if (found) return { ok: true, ...found, duplicate: true };
+  if (found) return { ok: true, id, ...found, duplicate: true };
 
   // Report `error` only when nothing can have been filed: the key was refused,
   // or Linear rejected the create and the lookup positively found no issue.
