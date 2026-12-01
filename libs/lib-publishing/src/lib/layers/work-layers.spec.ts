@@ -1,8 +1,14 @@
 import { createHash } from 'node:crypto';
-import type { DataClient } from '@eightyfourthousand/data-access';
+import type {
+  DataClient,
+  GlossaryEntry,
+} from '@eightyfourthousand/data-access';
 import { untarGzTree } from '../snapshot/archive';
 import { anchorOfLine } from '../snapshot/anchors';
-import { renderSnapshotTree } from '../snapshot/render';
+import {
+  renderSnapshotTree,
+  SNAPSHOT_FORMAT_VERSION,
+} from '../snapshot/render';
 import type { DraftAlignment, DraftRows } from '../snapshot/read-draft';
 import type { SourceWork } from '../snapshot/read-source';
 import type {
@@ -88,6 +94,27 @@ const term = (english: string, number: number): PublishedGlossaryTerm => ({
   headword_sort: english.toLowerCase(),
   term_number: number,
   search_text: null,
+});
+
+const entryOf = (t: PublishedGlossaryTerm): GlossaryEntry => ({
+  uuid: t.glossary_uuid,
+  workUuid: t.work_uuid,
+  authorityUuid: t.authority_uuid,
+  definition: t.definition,
+  definitionRend: 'incompatibleWithStandard',
+  glossMode: 'match',
+  names: [
+    {
+      glossaryUuid: t.glossary_uuid,
+      nameUuid: nextUuid(),
+      nameAuthorityUuid: t.authority_uuid,
+      language: 'en',
+      content: t.english ?? '',
+      contentTransformed: null,
+      termType: 'translationMain',
+      attestation: null,
+    },
+  ],
 });
 
 /** A multi-Toh work with chapters, colliding anchors, notes and alignments. */
@@ -185,6 +212,17 @@ const fixture = (label = 'draft'): DraftRows => {
       [other.glossary_uuid, other.glossary_uuid],
       [child, samanta.glossary_uuid],
     ]),
+    glossaryDetails: {
+      // A published version stores no full entries.
+      entries:
+        label === 'published'
+          ? null
+          : new Map([samanta, other].map((t) => [t.glossary_uuid, entryOf(t)])),
+      standardDefinitions: new Map([
+        [samanta.authority_uuid, '<p>A great bodhisattva.</p>'],
+        [other.authority_uuid, ''],
+      ]),
+    },
     bibliographies,
     alignments,
   };
@@ -238,6 +276,7 @@ const fakeSource = ({
           terms: rows.glossary,
           termOf: rows.glossaryTermOf,
         }),
+        glossaryDetails: read('glossary-details', rows.glossaryDetails),
         bibliographies: read('bibliographies', rows.bibliographies),
         alignments: read('alignments', rows.alignments),
       };
@@ -371,6 +410,7 @@ describe('the work preset', () => {
         'draft:annotations',
         'draft:bibliographies',
         'draft:glossary',
+        'draft:glossary-details',
         'draft:note-links',
         'draft:passages',
       ].sort(),
@@ -470,7 +510,7 @@ describe('estimates', () => {
     data.source.storedSnapshot = async () => ({
       archiveBytes: 1000,
       manifest: {
-        formatVersion: 2,
+        formatVersion: SNAPSHOT_FORMAT_VERSION,
         totals: { files: 3, bytes: 4000, lines: 0 },
         files: [
           { path: 'glossary.md', bytes: 1000, lines: 1, sha256: '' },
@@ -537,18 +577,22 @@ describe('source', () => {
     });
   });
 
-  it('turns published annotations over daily, as glossary edges are not versioned', async () => {
+  it('turns published annotations and glossary over daily, as glossary edges and authorities are not versioned', async () => {
     const { run } = setup();
     const bundle = ready(
       await run([
         { layer: 'work.annotations', work: 'toh145' },
         { layer: 'work.glossary', work: 'toh145' },
+        { layer: 'work.bibliography', work: 'toh145' },
       ]),
     );
     expect(bundle.layers[0].dataVersion).toMatch(
       new RegExp(`published:${VERSION}:day:\\d+$`),
     );
     expect(bundle.layers[1].dataVersion).toMatch(
+      new RegExp(`published:${VERSION}:day:\\d+$`),
+    );
+    expect(bundle.layers[2].dataVersion).toMatch(
       new RegExp(`published:${VERSION}$`),
     );
   });

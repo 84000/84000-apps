@@ -7,6 +7,7 @@ import type {
 import { sha256 } from '../serialize';
 import { anchorOfLine } from './anchors';
 import { SOFT_HYPHEN } from './normalize';
+import type { GlossaryEntry } from '@eightyfourthousand/data-access';
 import type { DraftAlignment, DraftRows } from './read-draft';
 import { renderSnapshotTree } from './render';
 
@@ -52,6 +53,27 @@ const annotation = (
   end,
   content,
   toh: 'toh145',
+});
+
+const entryOf = (term: PublishedGlossaryTerm): GlossaryEntry => ({
+  uuid: term.glossary_uuid,
+  workUuid: term.work_uuid,
+  authorityUuid: term.authority_uuid,
+  definition: '<p>A bodhisattva.</p>',
+  definitionRend: null,
+  glossMode: 'match',
+  names: [
+    {
+      glossaryUuid: term.glossary_uuid,
+      nameUuid: CHILD_NAME,
+      nameAuthorityUuid: term.authority_uuid,
+      language: 'en',
+      content: term.english ?? '',
+      contentTransformed: null,
+      termType: 'translationMain',
+      attestation: null,
+    },
+  ],
 });
 
 const fixture = (): DraftRows => {
@@ -164,6 +186,10 @@ const fixture = (): DraftRows => {
       [term.glossary_uuid, term.glossary_uuid],
       [CHILD_NAME, term.glossary_uuid],
     ]),
+    glossaryDetails: {
+      entries: new Map([[term.glossary_uuid, entryOf(term)]]),
+      standardDefinitions: new Map([[term.authority_uuid, '']]),
+    },
     bibliographies,
     alignments,
   };
@@ -343,11 +369,16 @@ describe('renderSnapshotTree', () => {
 
     const [term] = rows.glossary;
     expect(JSON.parse(tree.get('raw/glossary.jsonl') ?? '')).toEqual({
-      uuid: term.glossary_uuid,
-      authority: term.authority_uuid,
+      ...entryOf(term),
       anchor: expect.stringMatching(/^g-[0-9a-f]{8}$/),
       english: term.english,
       alternatives: term.alternatives,
+      authority: {
+        uuid: term.authority_uuid,
+        headword: 'samantabhadra',
+        definition: '',
+      },
+      readerDefinition: '<p>A bodhisattva.</p>',
     });
   });
 

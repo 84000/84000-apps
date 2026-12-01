@@ -20,6 +20,11 @@ import {
   renderPassagesPart,
   renderRawPassages,
 } from '../snapshot/parts';
+import type { DraftGlossary } from '../snapshot/glossary';
+import {
+  readGlossaryDetails,
+  type GlossaryDetails,
+} from '../snapshot/glossary-records';
 import { readAlignments } from '../snapshot/read-draft';
 import {
   isPublishedVersionLive,
@@ -56,6 +61,8 @@ export interface WorkRows {
   noteLinks(): Promise<Awaited<ReturnType<typeof readSourceAnnotations>>>;
   annotations(): Promise<Awaited<ReturnType<typeof readSourceAnnotations>>>;
   glossary(): Promise<Awaited<ReturnType<typeof readSourceGlossary>>>;
+  /** What `raw/glossary.jsonl` adds to each term of `glossary`. */
+  glossaryDetails(glossary: DraftGlossary): Promise<GlossaryDetails>;
   bibliographies(): Promise<
     Awaited<ReturnType<typeof readSourceBibliographies>>
   >;
@@ -114,6 +121,14 @@ export const databaseWorkSource: WorkLayerSource = {
       annotations: async () =>
         readSourceAnnotations(client, work, await uuids()),
       glossary: () => readSourceGlossary(client, work),
+      glossaryDetails: (glossary) =>
+        readGlossaryDetails({
+          client,
+          workUuid: work.uuid,
+          source: work.source,
+          terms: glossary.terms,
+          standardDefinitions: glossary.standardDefinitions,
+        }),
       bibliographies: () => readSourceBibliographies(client, work),
       alignments: async () =>
         readAlignments(client, await uuids(), work.tohs[0]),
@@ -139,6 +154,8 @@ const sharedRows = (
     noteLinks: () => ctx.memo(key('note-links'), rows.noteLinks),
     annotations: () => ctx.memo(key('annotations'), rows.annotations),
     glossary: () => ctx.memo(key('glossary'), rows.glossary),
+    glossaryDetails: (glossary) =>
+      ctx.memo(key('glossary-details'), () => rows.glossaryDetails(glossary)),
     bibliographies: () => ctx.memo(key('bibliographies'), rows.bibliographies),
     alignments: () => ctx.memo(key('alignments'), rows.alignments),
   };
@@ -164,6 +181,11 @@ interface WorkPart {
    * versioned; a published version's output also turns over daily.
    */
   readsGlossaryEdges?: boolean;
+  /**
+   * The part reads authorities, which are not versioned; a published version's
+   * output also turns over daily.
+   */
+  readsAuthorities?: boolean;
   generate(rows: WorkRows): Promise<LayerFiles>;
   readme(dir: string, source: LayerSource): string;
 }
@@ -261,17 +283,23 @@ const PARTS: WorkPart[] = [
   {
     name: 'work.glossary',
     description:
-      "A work's glossary: one term per line with English, alternatives, Tibetan, Wylie, Sanskrit and definition (`glossary.md`), and the stored names as JSON (`raw/glossary.jsonl`).",
+      "A work's glossary: one term per line with English, alternatives, Tibetan, Wylie, Sanskrit and definition (`glossary.md`), and each entry as JSON (`raw/glossary.jsonl`): from the draft, the full entry the write tools take (names with language, term type and attestation, definition, `definitionRend`, `glossMode`), with its authority's headword and standard definition and the definition the reader shows.",
     typicalSize: '5 KB to 1 MB',
     claims: PART_PATHS.glossary,
-    generate: async (rows) =>
-      renderGlossaryFiles((await rows.glossary()).terms),
+    readsAuthorities: true,
+    generate: async (rows) => {
+      const glossary = await rows.glossary();
+      const details = await rows.glossaryDetails(glossary);
+      return renderGlossaryFiles(glossary.terms, details);
+    },
     readme: (dir, source) =>
       [
         sourceLine(source),
         '',
         `- \`${dir}/glossary.md\`: one term per line, \`[g-<id> #<n>] en: … | alt: … | bo: … | wylie: … | sa: … | def: …\`.`,
-        `- \`${dir}/raw/glossary.jsonl\`: one term per line, \`{"uuid", "authority", "anchor", "english", "alternatives"}\`, as stored.`,
+        source === 'draft'
+          ? `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: the entry as stored, the shape \`apply-work-edits\` reports as a glossary op's \`before\` (\`uuid\`, \`workUuid\`, \`authorityUuid\`, \`definition\`, \`definitionRend\`, \`glossMode\`, and \`names\`, each with \`glossaryUuid\`, \`nameUuid\`, \`nameAuthorityUuid\`, \`language\`, \`content\`, \`contentTransformed\`, \`termType\`, \`attestation\`), plus reader-only fields: \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows (\`""\` when none). To build an \`expect\`, send \`authorityUuid\` as \`authority\` (not the reader-only object) and leave out \`uuid\` and \`workUuid\`.`
+          : `- \`${dir}/raw/glossary.jsonl\`: one term per line, in \`glossary.md\` order: \`uuid\`, \`workUuid\`, \`authorityUuid\`, \`anchor\`, \`english\`, \`alternatives\`, \`authority\` (\`uuid\`, \`headword\`, standard \`definition\`, \`""\` when it has none) and \`readerDefinition\`, the definition the reader shows. The authority's standard definition is current, not as at publication. A published version stores only what readers show; request \`source: "draft"\` for the full entries.`,
         `- Anchors are the first ${MIN_ANCHOR_HEX} hex digits of the uuid, longer only where two would collide; \`raw/glossary.jsonl\` maps each to its uuid.`,
       ].join('\n'),
   },
@@ -359,10 +387,11 @@ const workLayer = (
       target.source === 'draft'
         ? `draft:${target.draftTouchedAt ?? 'never'}`
         : `published:${target.versionUuid}`;
-    // Alignments, published glossary edges and a never-edited draft have no key.
+    // Alignments, published glossary edges and authorities, and a never-edited draft have no key.
     const untracked =
       part.readsAlignments ||
-      (part.readsGlossaryEdges && target.source === 'published') ||
+      ((part.readsGlossaryEdges || part.readsAuthorities) &&
+        target.source === 'published') ||
       (target.source === 'draft' && !target.draftTouchedAt);
     const day = untracked ? `:day:${Math.floor(ctx.now() / DAY_MS)}` : '';
     const stored = await data.storedSnapshot(ctx, target.uuid);

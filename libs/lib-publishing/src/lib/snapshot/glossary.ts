@@ -43,6 +43,12 @@ export interface AuthorityRow {
   definition: string | null;
 }
 
+/** Authority uuid to its standard definition, `''` when it has none. Pure. */
+export const standardDefinitionsOf = (
+  authorities: readonly Pick<AuthorityRow, 'uuid' | 'definition'>[],
+): Map<string, string> =>
+  new Map(authorities.map((a) => [a.uuid, a.definition ?? '']));
+
 const GLOSSARY_COLUMNS =
   'uuid, work_uuid, authority_uuid, name_uuid, definition, definition_rend, termType, attestation';
 
@@ -215,6 +221,8 @@ export interface DraftGlossary {
   terms: PublishedGlossaryTerm[];
   /** Glossary uuid (term or child) to term uuid. */
   termOf: Map<string, string>;
+  /** Authority uuid to standard definition, when the read had the authorities. */
+  standardDefinitions?: Map<string, string>;
 }
 
 /** Reads and assembles a work's draft glossary terms. */
@@ -289,5 +297,9 @@ export const readDraftGlossary = async ({
     names,
     authorities,
   });
-  return { terms, termOf: glossaryTermOf(terms, edges) };
+  return {
+    terms,
+    termOf: glossaryTermOf(terms, edges),
+    standardDefinitions: standardDefinitionsOf(authorities),
+  };
 };

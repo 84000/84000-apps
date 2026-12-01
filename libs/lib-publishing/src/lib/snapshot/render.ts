@@ -26,7 +26,7 @@ import {
 import type { DraftRows } from './read-draft';
 
 /** Bumped when the layout changes, so stored snapshots in an older format are refreshed. */
-export const SNAPSHOT_FORMAT_VERSION = 2;
+export const SNAPSHOT_FORMAT_VERSION = 3;
 
 export type SnapshotTree = Map<string, string>;
 
@@ -96,7 +96,7 @@ const readme = (
     '- `annotations/glossary-instances.tsv`: every glossary instance with the text it covers.',
     '- `annotations/annotations.jsonl`: every other non-layout annotation; `layout.jsonl` holds lines, paragraphs and headings.',
     '- Soft hyphens are removed; line breaks become spaces (Tibetan folio line breaks are dropped). Annotation `start`/`end` are offsets into the stored passage text, which may still contain soft hyphens; `text` is the normalized span.',
-    '- `raw/passages.jsonl`: one passage per line, `{"uuid", "anchor", "content"}`, in reading order, with `content` exactly as stored. Offsets for the write tools index this text. `raw/glossary.jsonl`: one term per line, `{"uuid", "authority", "anchor", "english", "alternatives"}`, as stored. For scripts; `work-grep` skips `raw/` unless its `path` names it.',
+    '- `raw/passages.jsonl`: one passage per line, `{"uuid", "anchor", "content"}`, in reading order, with `content` exactly as stored. Offsets for the write tools index this text. `raw/glossary.jsonl`: one term per line, the full entry as stored (`uuid`, `workUuid`, `authorityUuid`, `definition`, `definitionRend`, `glossMode`, `names`), plus `anchor`, `english`, `alternatives`, `authority` (`uuid`, `headword`, standard `definition`) and `readerDefinition`, the definition the reader shows. For scripts; `work-grep` skips `raw/` unless its `path` names it.',
     '',
     '## Counts',
     ...Object.entries(counts).map(([k, v]) => `- ${k}: ${v}`),
@@ -135,7 +135,7 @@ export const renderSnapshotTree = ({
     glossary,
     bibliographies,
   });
-  const glossaryFiles = renderGlossaryFiles(glossary);
+  const glossaryFiles = renderGlossaryFiles(glossary, rows.glossaryDetails);
   const anchors = anchorFiles.anchors;
 
   for (const [path, content] of passageText.files) tree.set(path, content);
