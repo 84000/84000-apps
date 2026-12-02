@@ -114,7 +114,7 @@ const entryNames = (entry) => {
   for (const { language, content } of entry.names ?? []) {
     if (!content) continue;
     if (language === 'Bo-Ltn') names.tibetan.push(content);
-    else if (language === 'Bo') names.tibetanScript.push(content);
+    else if (language === 'bo') names.tibetanScript.push(content);
     else if (language?.startsWith('Sa')) names.sanskrit.push(content);
     else if (language === 'en') names.english.push(content);
   }
@@ -189,6 +189,19 @@ const loadLibrary = (dir, work) => {
     if (definition && !u.definitions.has(definition))
       u.definitions.set(definition, toh || null);
   }
+  // An authority's own headword is one of its names, even where no entry gives it.
+  const HEADWORD_KIND = {
+    'Sa-Ltn': 'sanskrit',
+    'Bo-Ltn': 'tibetan',
+    en: 'english',
+  };
+  for (const [uuid, u] of usage) {
+    const a = authorities.get(uuid);
+    const kind = HEADWORD_KIND[a?.headwordLanguage];
+    if (!kind || !a.headword) continue;
+    add(kind, a.headword, uuid);
+    u.names[kind].add(a.headword);
+  }
   return { authorities, usage, index };
 };
 
@@ -243,14 +256,24 @@ const findCandidates = (library, item) => {
   const englishOnly = [...hits].filter(
     ([, m]) => !m.tibetan.length && !m.sanskrit.length,
   );
+  // An English-only match whose authority has no Tibetan or Sanskrit name at
+  // all cannot be told apart by its names, so it stays a rival.
+  const nameless = englishOnly.filter(([uuid]) => {
+    const n = library.usage.get(uuid).names;
+    return !n.tibetan.size && !n.sanskrit.size;
+  });
 
   let status;
   let chosen;
   if (source.length) {
-    chosen = source.sort(
-      (a, b) => Number(isStrong(b[1])) - Number(isStrong(a[1])) || byUse(a, b),
-    );
-    if (source.length > 1) status = 'several';
+    chosen = [
+      ...source.sort(
+        (a, b) =>
+          Number(isStrong(b[1])) - Number(isStrong(a[1])) || byUse(a, b),
+      ),
+      ...nameless.sort(byUse),
+    ];
+    if (chosen.length > 1) status = 'several';
     else status = isStrong(source[0][1]) ? 'single' : 'partial';
   } else if (englishOnly.length) {
     status = 'partial';

@@ -23,6 +23,9 @@ const FIELD = 'a0000000-0000-4000-8000-000000000005';
 const VAJRA = 'a0000000-0000-4000-8000-000000000006';
 const VAJRIN = 'a0000000-0000-4000-8000-000000000007';
 const PALE = 'a0000000-0000-4000-8000-000000000008';
+const HOLDER = 'a0000000-0000-4000-8000-000000000009';
+const NAMELESS = 'a0000000-0000-4000-8000-000000000010';
+const LORD = 'a0000000-0000-4000-8000-000000000011';
 
 const TARGET = 'w0000000-target';
 
@@ -113,6 +116,22 @@ const rows: Row[] = [
     english: 'pale body',
     wylie: 'lus skya',
   },
+  {
+    authority: HOLDER,
+    work: 'w1',
+    toh: '1',
+    english: 'Vajradhara',
+    wylie: "rdo rje 'dzin",
+    sanskrit: 'vajradhara',
+  },
+  { authority: NAMELESS, work: 'w2', toh: '2', english: 'Vajra Holder' },
+  {
+    authority: LORD,
+    work: 'w3',
+    toh: '4',
+    english: 'protector',
+    wylie: 'gtso bo',
+  },
 ];
 
 const authorities = [
@@ -124,6 +143,9 @@ const authorities = [
   [VAJRA, 'vajra', 'Sa-Ltn', ''],
   [VAJRIN, 'vajrin', 'Sa-Ltn', ''],
   [PALE, 'lus skya', 'Bo-Ltn', ''],
+  [HOLDER, 'vajradhara', 'Sa-Ltn', ''],
+  [NAMELESS, 'Vajra Holder', 'en', ''],
+  [LORD, 'nātha', 'Sa-Ltn', ''],
 ];
 
 type Entry = {
@@ -369,6 +391,37 @@ describe('authority-candidates.mjs', () => {
     expect(proc.status).toBe(0);
     const [x] = JSON.parse(readFileSync(join(out, 'candidates.json'), 'utf8'));
     expect(x.status).toBe('single');
+  });
+
+  it('keeps a same-named rival with no Tibetan or Sanskrit name', () => {
+    const [x] = run([
+      {
+        id: 'r',
+        names: [en('vajra holder'), bo("rdo rje 'dzin"), sa('vajradhara')],
+      },
+    ]).results();
+    expect(x.status).toBe('several');
+    expect(x.candidates.map((c) => [c.authority, c.strength])).toEqual([
+      [HOLDER, 'strong'],
+      [NAMELESS, 'partial'],
+    ]);
+  });
+
+  it("matches an authority's headword where no entry gives that name", () => {
+    const [x] = run([
+      { id: 'h', names: [en('lord'), bo('gtso bo'), sa('nātha')] },
+    ]).results();
+    expect(x.status).toBe('single');
+    expect(x.candidates[0].authority).toBe(LORD);
+  });
+
+  it('warns when Tibetan is given only in script', () => {
+    const [x] = run([
+      { id: 't', names: [en('x'), { language: 'bo', content: 'སེམས' }] },
+    ]).results();
+    expect(x.warnings).toContain(
+      'tibetan-script-only: transliterate to Wylie and run again',
+    );
   });
 
   it('refuses --work without a value', () => {

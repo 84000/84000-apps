@@ -37,8 +37,10 @@ than a day old. The URL is a credential: do not log or share it.
 If the layer is not offered or the call is refused, look each entry up instead:
 `search-entities` with `types: ["glossary"]` for each Wylie and Sanskrit name,
 then `get-glossary-term` with `source: "draft"` for each hit to read its
-`authorityRecord`. Group the hits by authority and decide as below. This is
-slow, so say which way you looked.
+`authorityRecord`. Search with `limit: 50`: a search that returns 50 hits may
+have missed an authority, so every entry it bears on is needs review. Group
+the hits by authority and decide as below. This is slow, so say which way you
+looked.
 
 ## 2. Find the candidates
 
@@ -53,7 +55,7 @@ node "<this reference>/authority-candidates.mjs" <library> <entries.json> <out> 
 holding `entries.tsv` and `authorities.tsv`; `<out>` is a new run folder,
 `84000/scratch/<toh>/glossary-authorities/run1/`. `--work` leaves out the
 work's own published entries, so every candidate is one other works use.
-Matching ignores case (so Wylie `kA` matches `ka`), soft hyphens, apostrophe
+An authority's headword counts as one of its names. Matching ignores case (so Wylie `kA` matches `ka`), soft hyphens, apostrophe
 style and a closing shad; in Sanskrit, attestation notes, spaces, hyphens and
 `ṁ` for `ṃ`; in English, diacritics and a leading article.
 
@@ -61,7 +63,8 @@ It writes `candidates.json`, one item per entry in input order:
 
 - `status`: `single` (exactly one authority shares a Tibetan or Sanskrit name
   with the entry, and it shares both where the entry has both), `several` (two
-  or more authorities share one), `partial` (the names only partly agree, or
+  or more authorities share one, or one does and another matches the English
+  and has no Tibetan or Sanskrit name to tell it apart), `partial` (the names only partly agree, or
   only the English matches), or `none`; the `strength` of each candidate
   below is what the rules in step 3 weigh;
 - `candidates`, the strongest first, each with `authority` (uuid), `headword`,
