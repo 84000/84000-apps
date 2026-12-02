@@ -256,11 +256,14 @@ const findCandidates = (library, item) => {
   const englishOnly = [...hits].filter(
     ([, m]) => !m.tibetan.length && !m.sanskrit.length,
   );
-  // An English-only match whose authority has no Tibetan or Sanskrit name at
-  // all cannot be told apart by its names, so it stays a rival.
-  const nameless = englishOnly.filter(([uuid]) => {
+  // An English-only match stays a rival unless its Tibetan or Sanskrit names
+  // can be compared with the entry's in some language and differ there.
+  const rivals = englishOnly.filter(([uuid]) => {
     const n = library.usage.get(uuid).names;
-    return !n.tibetan.size && !n.sanskrit.size;
+    return !(
+      (names.tibetan.length && n.tibetan.size) ||
+      (names.sanskrit.length && n.sanskrit.size)
+    );
   });
 
   let status;
@@ -271,7 +274,7 @@ const findCandidates = (library, item) => {
         (a, b) =>
           Number(isStrong(b[1])) - Number(isStrong(a[1])) || byUse(a, b),
       ),
-      ...nameless.sort(byUse),
+      ...rivals.sort(byUse),
     ];
     if (chosen.length > 1) status = 'several';
     else status = isStrong(source[0][1]) ? 'single' : 'partial';

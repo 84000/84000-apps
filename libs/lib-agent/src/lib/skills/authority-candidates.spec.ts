@@ -26,6 +26,7 @@ const PALE = 'a0000000-0000-4000-8000-000000000008';
 const HOLDER = 'a0000000-0000-4000-8000-000000000009';
 const NAMELESS = 'a0000000-0000-4000-8000-000000000010';
 const LORD = 'a0000000-0000-4000-8000-000000000011';
+const GUARD = 'a0000000-0000-4000-8000-000000000012';
 
 const TARGET = 'w0000000-target';
 
@@ -126,6 +127,13 @@ const rows: Row[] = [
   },
   { authority: NAMELESS, work: 'w2', toh: '2', english: 'Vajra Holder' },
   {
+    authority: GUARD,
+    work: 'w2',
+    toh: '2',
+    english: 'Protector',
+    wylie: 'mgon po',
+  },
+  {
     authority: LORD,
     work: 'w3',
     toh: '4',
@@ -146,6 +154,7 @@ const authorities = [
   [HOLDER, 'vajradhara', 'Sa-Ltn', ''],
   [NAMELESS, 'Vajra Holder', 'en', ''],
   [LORD, 'nātha', 'Sa-Ltn', ''],
+  [GUARD, 'mgon po', 'Bo-Ltn', ''],
 ];
 
 type Entry = {
@@ -405,6 +414,14 @@ describe('authority-candidates.mjs', () => {
       [HOLDER, 'strong'],
       [NAMELESS, 'partial'],
     ]);
+  });
+
+  it('keeps an English rival whose source names are in another language', () => {
+    const [x] = run([
+      { id: 'q', names: [en('protector'), sa('nātha')] },
+    ]).results();
+    expect(x.status).toBe('several');
+    expect(x.candidates.map((c) => c.authority)).toEqual([LORD, GUARD]);
   });
 
   it("matches an authority's headword where no entry gives that name", () => {

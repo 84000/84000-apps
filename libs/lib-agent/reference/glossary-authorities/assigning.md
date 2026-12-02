@@ -64,7 +64,8 @@ It writes `candidates.json`, one item per entry in input order:
 - `status`: `single` (exactly one authority shares a Tibetan or Sanskrit name
   with the entry, and it shares both where the entry has both), `several` (two
   or more authorities share one, or one does and another matches the English
-  and has no Tibetan or Sanskrit name to tell it apart), `partial` (the names only partly agree, or
+  and has no Tibetan or Sanskrit name in a language the entry also has, so
+  nothing tells it apart), `partial` (the names only partly agree, or
   only the English matches), or `none`; the `strength` of each candidate
   below is what the rules in step 3 weigh;
 - `candidates`, the strongest first, each with `authority` (uuid), `headword`,
