@@ -19,7 +19,7 @@ describes; that is not this skill.
 
 Resolve the work with `resolve-toh`. Check the term is not glossed already:
 `search-entities` with the work's `workUuid`, `types: ["glossary"]` and
-`source: "draft"` for each English name. An entry that already exists is not
+`source: "draft"` for each English name and each Wylie name. An entry that already exists is not
 added again; tell the editor and leave it.
 
 ## 2. Build the entries

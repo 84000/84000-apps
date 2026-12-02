@@ -53,46 +53,52 @@ node "<this reference>/authority-candidates.mjs" <library> <entries.json> <out> 
 holding `entries.tsv` and `authorities.tsv`; `<out>` is a new run folder,
 `84000/scratch/<toh>/glossary-authorities/run1/`. `--work` leaves out the
 work's own published entries, so every candidate is one other works use.
-Matching ignores case, soft hyphens, apostrophe style, a closing shad,
-Sanskrit hyphens and attestation notes, and diacritics in English only.
+Matching ignores case (so Wylie `kA` matches `ka`), soft hyphens, apostrophe
+style and a closing shad; in Sanskrit, attestation notes, spaces, hyphens and
+`ṁ` for `ṃ`; in English, diacritics and a leading article.
 
 It writes `candidates.json`, one item per entry in input order:
 
 - `status`: `single` (exactly one authority shares a Tibetan or Sanskrit name
   with the entry, and it shares both where the entry has both), `several` (two
   or more authorities share one), `partial` (the names only partly agree, or
-  only the English matches), or `none`;
+  only the English matches), or `none`; the `strength` of each candidate
+  below is what the rules in step 3 weigh;
 - `candidates`, the strongest first, each with `authority` (uuid), `headword`,
   `standardDefinition`, `strength` (`strong` when it shares the Tibetan and,
   where the entry has one, the Sanskrit), `matched` (the names that matched),
-  `works` (how many works use it) and `tohs`, the other `names` those works
-  give it, and up to three of their entry `definitions` with a Toh;
+  `works` (how many works use it) and `tohs` (bare catalogue numbers such as
+  `335` or `4568-1`), the other `names` those works give it, and up to three of their entry `definitions` with a Toh;
 - `newAuthority`, the headword a new authority would get: the first Sanskrit
   name, else the Wylie, else the English;
 - `warnings`, such as `no-sanskrit` (matched on Tibetan alone).
 
-The status says only which names matched. The proposal is yours.
+`summary.json` counts the entries per status. The status says only which
+names matched. The proposal is yours.
 
 ## 3. Propose one outcome per entry
 
 Each entry gets exactly one proposal: an existing authority (its uuid and
 headword), **needs review**, or **new authority**.
 
-| status    | propose                                                                                                                                                                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `single`  | That authority, when the entry's definition (or, without one, its passages) describes the same thing as the candidate's standard definition and the other works' definitions. Otherwise needs review                                         |
-| `several` | One candidate only when the entry's definition and passages pick it out and rule out every other: a nāga is not a disciple, a place is not a person, a deity of one tantra cycle is not the vidyārāja of another. Otherwise needs review     |
-| `partial` | Needs review                                                                                                                                                                                                                                 |
-| `none`    | First search the draft (`search-entities` with `source: "draft"`, `types: ["glossary"]`) for the Wylie and Sanskrit: the library holds published works only. A hit there makes it needs review, with that authority as a candidate; else new |
+A candidate is **comparable** when there is something to compare on both
+sides: the entry has a definition or passages, and the candidate has a
+standard definition or entry definitions from other works.
+
+| status    | propose                                                                                                                                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `single`  | That authority, when it is comparable and the entry describes the same thing as the candidate's definitions. Otherwise needs review, including when either side has nothing to compare                                                                                                                                   |
+| `several` | One `strong` candidate only when it is comparable, matches, and every other candidate is ruled out by its own definitions: a nāga is not a disciple, a place is not a person, one numbered set is not another. A candidate with no definitions cannot be ruled out, so the entry is needs review. Otherwise needs review |
+| `partial` | Needs review: the names disagree, so the editor decides, however close the meaning                                                                                                                                                                                                                                       |
+| `none`    | First search the draft (`search-entities` with `source: "draft"`, `types: ["glossary"]`) for the Wylie and Sanskrit: the library holds published works only. A hit there makes it needs review, with that authority as a candidate; else new                                                                             |
 
 Compare meaning, not wording: a shorter or longer definition of the same thing
 is compatible; one that names a different kind of being, place, text or
 practice is not. The works a candidate appears in are evidence too: the same
 canon section, or a work the entry's passages quote, points to it. Never
-propose an authority on the English alone, and when an entry has neither a
-definition nor passages, propose an existing authority only for `single`, and
-say so. When in doubt, it is needs review: the editor decides those, while a
-confident proposal is easy to approve without looking.
+propose an authority on the English alone. When in doubt, it is needs review:
+the editor decides those, while a confident proposal is easy to approve
+without looking.
 
 ## 4. Report, grouped
 

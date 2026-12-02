@@ -4,10 +4,11 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 const SCRIPT = resolve(
   __dirname,
@@ -18,6 +19,10 @@ const DISCIPLE = 'a0000000-0000-4000-8000-000000000001';
 const NAGA = 'a0000000-0000-4000-8000-000000000002';
 const MIND = 'a0000000-0000-4000-8000-000000000003';
 const STAFF = 'a0000000-0000-4000-8000-000000000004';
+const FIELD = 'a0000000-0000-4000-8000-000000000005';
+const VAJRA = 'a0000000-0000-4000-8000-000000000006';
+const VAJRIN = 'a0000000-0000-4000-8000-000000000007';
+const PALE = 'a0000000-0000-4000-8000-000000000008';
 
 const TARGET = 'w0000000-target';
 
@@ -75,7 +80,38 @@ const rows: Row[] = [
     toh: '9',
     english: 'staff',
     wylie: '’khar ba',
-    sanskrit: 'daṇ­ḍa',
+    sanskrit: 'daṇ\u00adḍa',
+  },
+  {
+    authority: FIELD,
+    work: 'w4',
+    toh: '5',
+    english: 'buddha field',
+    wylie: 'sangs rgyas kyi zhing',
+    sanskrit: 'buddha\u00adkṣetra (Attested Source)',
+  },
+  {
+    authority: VAJRA,
+    work: 'w1',
+    toh: '1',
+    english: 'vajra',
+    wylie: 'rdo rje',
+    sanskrit: 'vajra',
+  },
+  ...['w1', 'w2', 'w3'].map((work) => ({
+    authority: VAJRIN,
+    work,
+    toh: work.slice(1),
+    english: 'Vajra Holder',
+    wylie: 'rdo rje',
+    sanskrit: 'vajrin',
+  })),
+  {
+    authority: PALE,
+    work: 'w2',
+    toh: '2',
+    english: 'pale body',
+    wylie: 'lus skya',
   },
 ];
 
@@ -84,6 +120,10 @@ const authorities = [
   [NAGA, 'ānanda', 'Sa-Ltn', ''],
   [MIND, 'citta', 'Sa-Ltn', ''],
   [STAFF, 'daṇḍa', 'Sa-Ltn', ''],
+  [FIELD, 'buddhakṣetra', 'Sa-Ltn', ''],
+  [VAJRA, 'vajra', 'Sa-Ltn', ''],
+  [VAJRIN, 'vajrin', 'Sa-Ltn', ''],
+  [PALE, 'lus skya', 'Bo-Ltn', ''],
 ];
 
 type Entry = {
@@ -277,6 +317,70 @@ describe('authority-candidates.mjs', () => {
       headwordLanguage: 'Bo-Ltn',
     });
     expect(x.warnings).toContain('no-sanskrit: matched on Tibetan alone');
+  });
+
+  it('matches Sanskrit stored with an attestation note, soft hyphen and no space', () => {
+    const [x] = run([
+      {
+        id: 'f',
+        names: [en('field'), bo('sangs rgyas kyi zhing'), sa('buddha kṣetra')],
+      },
+    ]).results();
+    expect(x.status).toBe('single');
+    expect(x.candidates[0].authority).toBe(FIELD);
+  });
+
+  it('puts a strong candidate before a partial one that more works use', () => {
+    const [x] = run([
+      { id: 'v', names: [en('vajra'), bo('rdo rje'), sa('vajra')] },
+    ]).results();
+    expect(x.status).toBe('several');
+    expect(x.candidates.map((c) => [c.authority, c.strength, c.works])).toEqual(
+      [
+        [VAJRA, 'strong', 1],
+        [VAJRIN, 'partial', 3],
+      ],
+    );
+  });
+
+  it('is single on Tibetan alone when the entry has no Sanskrit, and warns', () => {
+    const [x] = run([
+      { id: 'p', names: [en('pale'), bo('lus skya')] },
+    ]).results();
+    expect(x.status).toBe('single');
+    expect(x.candidates[0].authority).toBe(PALE);
+    expect(x.warnings).toContain('no-sanskrit: matched on Tibetan alone');
+  });
+
+  it('runs when called through a symlinked directory', () => {
+    const link = join(root, 'linked');
+    symlinkSync(dirname(SCRIPT), link);
+    const input = join(root, 'entries.json');
+    writeFileSync(
+      input,
+      JSON.stringify([{ id: 1, names: [en('mind'), bo('sems'), sa('citta')] }]),
+    );
+    const out = join(root, 'via-link');
+    const proc = spawnSync(
+      'node',
+      [join(link, basename(SCRIPT)), lib, input, out],
+      { encoding: 'utf8' },
+    );
+    expect(proc.status).toBe(0);
+    const [x] = JSON.parse(readFileSync(join(out, 'candidates.json'), 'utf8'));
+    expect(x.status).toBe('single');
+  });
+
+  it('refuses --work without a value', () => {
+    const input = join(root, 'entries.json');
+    writeFileSync(input, JSON.stringify([{ id: 1, names: [en('mind')] }]));
+    const proc = spawnSync(
+      'node',
+      [SCRIPT, lib, input, join(root, 'out'), '--work'],
+      { encoding: 'utf8' },
+    );
+    expect(proc.status).toBe(2);
+    expect(proc.stderr).toContain('usage');
   });
 
   it('refuses entries without unique ids', () => {

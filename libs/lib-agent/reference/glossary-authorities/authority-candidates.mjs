@@ -24,14 +24,13 @@ const MAX_TOHS = 12;
 const MAX_NAMES = 8;
 const MAX_DEFINITIONS = 3;
 const MAX_DEFINITION_CHARS = 400;
-const MAX_ENGLISH_ONLY = 10;
 
-const SHY = /­/g;
+const SHY = /\u00ad/g;
 const APOSTROPHES = /[‘’ʼʾ]/g;
 const PARENTHETICAL = /\s*\([^)]*\)/g;
 
 /** Wylie as a comparison key: straight apostrophes, no shad, one space. */
-export const tibetanKey = (s) =>
+const tibetanKey = (s) =>
   s
     .normalize('NFC')
     .toLowerCase()
@@ -41,25 +40,24 @@ export const tibetanKey = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** Sanskrit as a comparison key: no attestation note, hyphen, asterisk or soft hyphen. */
-export const sanskritKey = (s) =>
+/** Sanskrit as a comparison key: no attestation note, space, hyphen, asterisk or soft hyphen; ṁ as ṃ. */
+const sanskritKey = (s) =>
   s
     .normalize('NFC')
     .toLowerCase()
     .replace(SHY, '')
     .replace(PARENTHETICAL, '')
-    .replace(/[-*]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/ṁ/g, 'ṃ')
+    .replace(/[-*\s]/g, '');
 
-/** English as a comparison key: diacritics folded, no leading "the". */
-export const englishKey = (s) =>
+/** English as a comparison key: diacritics folded, no leading article. */
+const englishKey = (s) =>
   s
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(SHY, '')
-    .replace(/^the\s+/, '')
+    .replace(/^(the|an?)\s+/, '')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -94,6 +92,13 @@ const plain = (html) =>
   unescape(html)
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
+      String.fromCodePoint(parseInt(h, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
@@ -102,7 +107,7 @@ const clip = (s) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;
 
 /** An entry's names by kind, from apply-work-edits `names`. */
-export const entryNames = (entry) => {
+const entryNames = (entry) => {
   const names = { tibetan: [], sanskrit: [], english: [], tibetanScript: [] };
   for (const { language, content } of entry.names ?? []) {
     if (!content) continue;
@@ -115,7 +120,7 @@ export const entryNames = (entry) => {
 };
 
 /** The headword a new authority would get: Sanskrit, else Wylie, else English. */
-export const proposedHeadword = (names) => {
+const proposedHeadword = (names) => {
   if (names.sanskrit.length)
     return {
       headword: names.sanskrit[0]
@@ -134,7 +139,7 @@ export const proposedHeadword = (names) => {
 };
 
 /** The library, indexed by name key, without the target work's entries. */
-export const loadLibrary = (dir, work) => {
+const loadLibrary = (dir, work) => {
   const authorities = new Map(
     readTsv(join(dir, 'authorities.tsv')).map((a) => [
       a.uuid,
@@ -207,7 +212,7 @@ const describe = (library, uuid, match, strong) => {
 };
 
 /** One entry's candidates and mechanical status. */
-export const findCandidates = (library, item) => {
+const findCandidates = (library, item) => {
   const names = entryNames(item);
   const hits = new Map();
   const look = (kind) => {
@@ -247,7 +252,7 @@ export const findCandidates = (library, item) => {
     else status = isStrong(source[0][1]) ? 'single' : 'partial';
   } else if (englishOnly.length) {
     status = 'partial';
-    chosen = englishOnly.sort(byUse).slice(0, MAX_ENGLISH_ONLY);
+    chosen = englishOnly.sort(byUse);
   } else {
     status = 'none';
     chosen = [];
@@ -258,10 +263,6 @@ export const findCandidates = (library, item) => {
     warnings.push('tibetan-script-only: transliterate to Wylie and run again');
   if (!names.sanskrit.length && names.tibetan.length)
     warnings.push('no-sanskrit: matched on Tibetan alone');
-  if (englishOnly.length > MAX_ENGLISH_ONLY && !source.length)
-    warnings.push(
-      `english-only: ${englishOnly.length} authorities, top ${MAX_ENGLISH_ONLY} listed`,
-    );
 
   return {
     id: item.id,
@@ -281,13 +282,13 @@ const main = (argv) => {
   const args = [...argv];
   const flag = (name) => {
     const i = args.indexOf(name);
-    if (i < 0) return undefined;
+    if (i < 0) return { given: false };
     const [, value] = args.splice(i, 2);
-    return value;
+    return { given: true, value };
   };
   const work = flag('--work');
   const [dir, entriesPath, out] = args;
-  if (!dir || !entriesPath || !out) {
+  if (!dir || !entriesPath || !out || (work.given && !work.value)) {
     console.error(
       'usage: authority-candidates.mjs <library-dir> <entries.json> <out-dir> [--work <uuid>]',
     );
@@ -303,7 +304,7 @@ const main = (argv) => {
       );
     ids.add(String(item.id));
   }
-  const library = loadLibrary(dir, work);
+  const library = loadLibrary(dir, work.value);
   const results = items.map((item) => findCandidates(library, item));
   const summary = {
     entries: results.length,
@@ -325,9 +326,4 @@ const main = (argv) => {
   console.log(JSON.stringify(summary));
 };
 
-if (
-  process.argv[1] &&
-  import.meta.url === new URL(`file://${process.argv[1]}`).href
-) {
-  main(process.argv.slice(2));
-}
+main(process.argv.slice(2));
