@@ -68,7 +68,8 @@ It writes `candidates.json`, one item per entry in input order:
   `standardDefinition`, `strength` (`strong` when it shares the Tibetan and,
   where the entry has one, the Sanskrit), `matched` (the names that matched),
   `works` (how many works use it) and `tohs` (bare catalogue numbers such as
-  `335` or `4568-1`), the other `names` those works give it, and up to three of their entry `definitions` with a Toh;
+  `335` or `4568-1`), the other `names` those works give it, and up to three
+  of their entry `definitions` with a Toh;
 - `newAuthority`, the headword a new authority would get: the first Sanskrit
   name, else the Wylie, else the English;
 - `warnings`, such as `no-sanskrit` (matched on Tibetan alone).

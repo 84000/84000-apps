@@ -88,14 +88,16 @@ const readTsv = (path) => {
   return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 };
 
+/** A numeric entity's character, or the entity as written when out of range. */
+const codePoint = (entity, n) =>
+  n <= 0x10ffff ? String.fromCodePoint(n) : entity;
+
 const plain = (html) =>
   unescape(html)
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
-      String.fromCodePoint(parseInt(h, 16)),
-    )
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
