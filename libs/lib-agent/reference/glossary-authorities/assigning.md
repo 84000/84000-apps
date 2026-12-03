@@ -45,19 +45,26 @@ looked.
 ## 2. Find the candidates
 
 Write the entries to `84000/scratch/<toh>/glossary-authorities/entries.json`, a
-JSON array of `{ "id": …, "names": [...], "definition": … }`, and run:
+JSON array of `{ "id": …, "names": [...], "definition": … }`, and run eft's
+`glossary candidates` through the launcher of the skill you are in, as
+`reference/eft/running.md` says:
 
 ```sh
-node "<this reference>/authority-candidates.mjs" <library> <entries.json> <out> --work <work uuid>
+sh "<this skill>/scripts/eft.sh" glossary candidates <library> <entries.json> <out> --work <work uuid>
 ```
 
-`<this reference>` is the directory this file is in; `<library>` is the folder
-holding `entries.tsv` and `authorities.tsv`; `<out>` is a new run folder,
-`84000/scratch/<toh>/glossary-authorities/run1/`. `--work` leaves out the
-work's own published entries, so every candidate is one other works use.
-An authority's headword counts as one of its names. Matching ignores case (so Wylie `kA` matches `ka`), soft hyphens, apostrophe
-style and a closing shad; in Sanskrit, attestation notes, spaces, hyphens and
-`ṁ` for `ṃ`; in English, diacritics and a leading article.
+`<library>` is the folder holding `entries.tsv` and `authorities.tsv`; `<out>`
+is a new run folder, `84000/scratch/<toh>/glossary-authorities/run1/`.
+`--work` leaves out the work's own published entries, so every candidate is
+one other works use. Tibetan script names (`bo`) are converted to Wylie. An
+authority's headword counts as one of its names. Matching ignores case (so
+Wylie `kA` matches `ka`), soft hyphens, apostrophe style, tshegs and shads; in
+Sanskrit, attestation notes, spaces, hyphens and `ṁ` for `ṃ`; in English,
+diacritics and a leading article.
+
+If eft answers `Unknown command: glossary`, the eft this skill pins is older
+than the command: find the candidates with the lookup in step 1 instead, and
+tell the editor the skill needs a newer eft release.
 
 It writes `candidates.json`, one item per entry in input order:
 

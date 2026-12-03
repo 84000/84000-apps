@@ -1,19 +1,25 @@
-import { spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { run as eft } from '../cli';
 
-const SCRIPT = resolve(
-  __dirname,
-  '../../../reference/glossary-authorities/authority-candidates.mjs',
-);
+/** Run eft in-process. */
+const call = (args: string[]) => {
+  let stdout = '';
+  let stderr = '';
+  const status = eft(args, {
+    stdout: (t) => (stdout += t),
+    stderr: (t) => (stderr += t),
+    now: () => 0,
+  });
+  return { status, stdout, stderr };
+};
 
 const DISCIPLE = 'a0000000-0000-4000-8000-000000000001';
 const NAGA = 'a0000000-0000-4000-8000-000000000002';
@@ -230,11 +236,16 @@ const run = (entries: Entry[], ...extra: string[]) => {
   const input = join(root, 'entries.json');
   const out = join(root, 'out');
   writeFileSync(input, JSON.stringify(entries));
-  const proc = spawnSync(
-    'node',
-    [SCRIPT, lib, input, out, '--work', TARGET, ...extra],
-    { encoding: 'utf8' },
-  );
+  const proc = call([
+    'glossary',
+    'candidates',
+    lib,
+    input,
+    out,
+    '--work',
+    TARGET,
+    ...extra,
+  ]);
   return {
     proc,
     results: (): Result[] =>
@@ -243,7 +254,7 @@ const run = (entries: Entry[], ...extra: string[]) => {
   };
 };
 
-describe('authority-candidates.mjs', () => {
+describe('eft glossary candidates', () => {
   it('gives one result per entry, in input order, with the counts', () => {
     const r = run([
       { id: 1, names: [en('mind'), bo('sems'), sa('citta')] },
@@ -251,6 +262,7 @@ describe('authority-candidates.mjs', () => {
       { id: 3, names: [en('lotus'), bo('pad ma'), sa('padma')] },
     ]);
     expect(r.proc.status).toBe(0);
+    expect(JSON.parse(r.proc.stdout)).toEqual(r.summary());
     expect(r.results().map((x) => [x.id, x.status])).toEqual([
       [1, 'single'],
       [2, 'several'],
@@ -329,9 +341,13 @@ describe('authority-candidates.mjs', () => {
     });
 
     const input = join(root, 'entries.json');
-    const proc = spawnSync('node', [SCRIPT, lib, input, join(root, 'all')], {
-      encoding: 'utf8',
-    });
+    const proc = call([
+      'glossary',
+      'candidates',
+      lib,
+      input,
+      join(root, 'all'),
+    ]);
     expect(proc.status).toBe(0);
     const [included] = JSON.parse(
       readFileSync(join(root, 'all', 'candidates.json'), 'utf8'),
@@ -383,25 +399,6 @@ describe('authority-candidates.mjs', () => {
     expect(x.warnings).toContain('no-sanskrit: matched on Tibetan alone');
   });
 
-  it('runs when called through a symlinked directory', () => {
-    const link = join(root, 'linked');
-    symlinkSync(dirname(SCRIPT), link);
-    const input = join(root, 'entries.json');
-    writeFileSync(
-      input,
-      JSON.stringify([{ id: 1, names: [en('mind'), bo('sems'), sa('citta')] }]),
-    );
-    const out = join(root, 'via-link');
-    const proc = spawnSync(
-      'node',
-      [join(link, basename(SCRIPT)), lib, input, out],
-      { encoding: 'utf8' },
-    );
-    expect(proc.status).toBe(0);
-    const [x] = JSON.parse(readFileSync(join(out, 'candidates.json'), 'utf8'));
-    expect(x.status).toBe('single');
-  });
-
   it('keeps a same-named rival with no Tibetan or Sanskrit name', () => {
     const [x] = run([
       {
@@ -432,25 +429,31 @@ describe('authority-candidates.mjs', () => {
     expect(x.candidates[0].authority).toBe(LORD);
   });
 
-  it('warns when Tibetan is given only in script', () => {
+  it('converts Tibetan script to Wylie and matches it', () => {
     const [x] = run([
-      { id: 't', names: [en('x'), { language: 'bo', content: 'སེམས' }] },
+      {
+        id: 't',
+        names: [en('x'), { language: 'bo', content: 'སེམས།' }, sa('citta')],
+      },
     ]).results();
-    expect(x.warnings).toContain(
-      'tibetan-script-only: transliterate to Wylie and run again',
-    );
+    expect(x.tibetan).toEqual(['sems']);
+    expect(x.status).toBe('single');
+    expect(x.candidates[0].authority).toBe(MIND);
   });
 
   it('refuses --work without a value', () => {
     const input = join(root, 'entries.json');
     writeFileSync(input, JSON.stringify([{ id: 1, names: [en('mind')] }]));
-    const proc = spawnSync(
-      'node',
-      [SCRIPT, lib, input, join(root, 'out'), '--work'],
-      { encoding: 'utf8' },
-    );
-    expect(proc.status).toBe(2);
-    expect(proc.stderr).toContain('usage');
+    const proc = call([
+      'glossary',
+      'candidates',
+      lib,
+      input,
+      join(root, 'out'),
+      '--work',
+    ]);
+    expect(proc.status).toBe(1);
+    expect(proc.stderr).toContain('--work needs a value');
   });
 
   it('refuses entries without unique ids', () => {

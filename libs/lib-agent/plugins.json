@@ -41,6 +41,7 @@
         "libs/lib-agent/skills/resolve-glossary-instances",
         "libs/lib-agent/skills/add-glossary-entries"
       ],
+      "eft": ["add-glossary-entries"],
       "agents": [],
       "renames": {},
       "sharedReference": {
@@ -59,6 +60,7 @@
         "folio-reference-audit": ["libs/lib-agent/reference/local-files"],
         "add-glossary-entries": [
           "libs/lib-agent/reference/glossary-authorities",
+          "libs/lib-agent/reference/eft",
           "libs/lib-agent/reference/import-model",
           "libs/lib-agent/reference/local-files"
         ]

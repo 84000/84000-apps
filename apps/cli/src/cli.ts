@@ -8,12 +8,13 @@ import {
 import { version } from '../package.json';
 import { docx } from './commands/docx';
 import { extract } from './commands/extract';
+import { glossary } from './commands/glossary';
 import { search } from './commands/search';
 import { structure } from './commands/structure';
 
 export type { Io } from './command';
 
-const commands: Command[] = [search, extract, structure, docx];
+const commands: Command[] = [search, extract, structure, docx, glossary];
 
 /** `eft`, 84000's command line: a group of commands. */
 export const eft: Command = {

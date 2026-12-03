@@ -1,6 +1,6 @@
 ---
 name: add-glossary-entries
-description: Add new glossary entries to a work, each linked to the right shared authority or to a new one. Use when an editor gives you terms to add to a work's glossary — "add these three terms to the Toh 335 glossary", "gloss Ānanda the nāga in this work", "create glossary entries for these names". Finds the authorities each entry could belong to, tells same-named ones apart, reports what it proposes (needs review, confident, new) and writes only after the editor approves, with a dry run first. Adds only; it never changes an existing entry or authority. Needs a shell with Node.
+description: Add new glossary entries to a work, each linked to the right shared authority or to a new one. Use when an editor gives you terms to add to a work's glossary — "add these three terms to the Toh 335 glossary", "gloss Ānanda the nāga in this work", "create glossary entries for these names". Finds the authorities each entry could belong to, tells same-named ones apart, reports what it proposes (needs review, confident, new) and writes only after the editor approves, with a dry run first. Adds only; it never changes an existing entry or authority. Needs a shell; runs eft through its bundled launcher.
 ---
 
 # Add glossary entries
@@ -9,7 +9,8 @@ This skill adds new entries to one work's glossary. The work of it is choosing
 each entry's **authority**, and that step is shared with every skill that adds
 entries: follow `reference/glossary-authorities/assigning.md`. How entries are
 written is in `reference/import-model/glossary.md`; where files go is in
-`reference/local-files/layout.md`.
+`reference/local-files/layout.md`. The candidates come from eft, run through
+this skill's `scripts/eft.sh` as `reference/eft/running.md` says.
 
 It adds only. To change an entry that already exists, or to move one to another
 authority, use `apply-work-edits` directly as `reference/import-model/glossary.md`

@@ -75,6 +75,9 @@
       "@eightyfourthousand/lib-tibetan": ["./libs/lib-tibetan/src/index.ts"],
       "@eightyfourthousand/lib-search": ["./libs/lib-search/src/index.ts"],
       "@eightyfourthousand/lib-utils": ["./libs/lib-utils/src/index.ts"],
+      "@eightyfourthousand/lib-utils/string": [
+        "./libs/lib-utils/src/string.ts"
+      ],
       "@lib-explore": ["./libs/lib-explore/src/index.ts"],
       "@lib-explore/ssr": ["./libs/lib-explore/src/ssr.ts"],
       "@lib-search": ["./libs/lib-search/src/index.ts"],
