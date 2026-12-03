@@ -3,6 +3,7 @@ import {
   CHUNK_PASSAGES,
   chunkCommit,
   commitSave,
+  conflictOf,
   rolledBack,
   type SaveCommit,
 } from './commit';
@@ -256,7 +257,127 @@ describe('commitSave', () => {
     const commit = commitOf(CHUNK_PASSAGES * 2, 1);
     expect(await commitSave(client as never, commit)).toEqual({
       savedPassages: CHUNK_PASSAGES * 2,
+      versions: [],
     });
     expect(client.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends expected versions only when there are some', async () => {
+    const client = {
+      rpc: jest.fn(() => Promise.resolve({ data: {}, error: null })),
+    };
+    await commitSave(client as never, commitOf(1));
+    await commitSave(
+      client as never,
+      commitOf(1, 0, { expected: { p0: 4, new: null } }),
+    );
+    expect(client.rpc.mock.calls[0]).toEqual([
+      'apply_passage_save',
+      expect.not.objectContaining({ p_expected: expect.anything() }),
+    ]);
+    expect(client.rpc.mock.calls[1]).toEqual([
+      'apply_passage_save',
+      expect.objectContaining({
+        p_expected: [
+          { uuid: 'p0', version: 4 },
+          { uuid: 'new', version: null },
+        ],
+      }),
+    ]);
+  });
+
+  it('checks in each chunk every expected version not yet written', async () => {
+    const client = {
+      rpc: jest.fn((_name: string, args: { p_passages: { uuid: string }[] }) =>
+        Promise.resolve({
+          data: {
+            versions: args.p_passages.slice(0, 1).map((row) => ({
+              uuid: row.uuid,
+              before: 1,
+              after: 2,
+            })),
+          },
+          error: null,
+        }),
+      ),
+    };
+    const last = `p${CHUNK_PASSAGES}`;
+    const result = await commitSave(
+      client as never,
+      commitOf(CHUNK_PASSAGES + 1, 0, {
+        expected: { p0: 1, [last]: 1, elsewhere: 7 },
+      }),
+      { chunked: true },
+    );
+    const sent = client.rpc.mock.calls.map(
+      ([, args]) => (args as { p_expected?: { uuid: string }[] }).p_expected,
+    );
+    expect(sent).toEqual([
+      [
+        { uuid: 'p0', version: 1 },
+        { uuid: last, version: 1 },
+        { uuid: 'elsewhere', version: 7 },
+      ],
+      [
+        { uuid: last, version: 1 },
+        { uuid: 'elsewhere', version: 7 },
+      ],
+    ]);
+    expect(result).toEqual({
+      savedPassages: CHUNK_PASSAGES + 1,
+      versions: [
+        { uuid: 'p0', before: 1, after: 2 },
+        { uuid: last, before: 1, after: 2 },
+      ],
+    });
+  });
+
+  it('reports a refused stale save as a conflict naming the passages', async () => {
+    const result = await commitSave(
+      clientFailing(1, {
+        message:
+          'apply_passage_save: passages changed since they were read: a, b',
+        code: 'PT409',
+        details: '["a","b"]',
+        hint: 'version',
+      } as never),
+      commitOf(1, 0, { expected: { a: 1, b: 2 } }),
+    );
+    expect(result).toEqual({
+      error: 'Nothing was saved: passages changed since they were read: a, b',
+      savedPassages: 0,
+      outcomeUnknown: false,
+      conflict: ['a', 'b'],
+    });
+  });
+
+  it('keeps the chunks written before a conflict', async () => {
+    const result = await commitSave(
+      clientFailing(2, {
+        message: 'changed',
+        code: 'PT409',
+        details: '["x"]',
+        hint: 'version',
+      } as never),
+      commitOf(CHUNK_PASSAGES + 1, 0, { expected: { x: 1 } }),
+      { chunked: true },
+    );
+    expect(result).toMatchObject({
+      savedPassages: CHUNK_PASSAGES,
+      conflict: ['x'],
+      outcomeUnknown: false,
+    });
+  });
+});
+
+describe('conflictOf', () => {
+  it('reads the passages only from a version conflict', () => {
+    expect(
+      conflictOf({ code: 'PT409', hint: 'version', details: '["u"]' }),
+    ).toEqual(['u']);
+    expect(conflictOf({ code: 'PT409', hint: 'rows', details: 'stale' })).toBe(
+      undefined,
+    );
+    expect(conflictOf({ code: '23505' })).toBe(undefined);
   });
 });

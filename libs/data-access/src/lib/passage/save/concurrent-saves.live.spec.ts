@@ -88,13 +88,33 @@ describeLive('a passage save planned from an old view', () => {
     return data?.[0]?.uuid as string;
   };
 
+  /** The passage as the editor loads it, with the version it was read at. */
+  const editorLoads = async (passage: string) => {
+    const { data, error } = await editor
+      .from('passages')
+      .select('version')
+      .eq('uuid', passage)
+      .single();
+    check(error, 'read the passage version');
+    const loaded = await getPassage({ client: editor, uuid: passage });
+    expect(loaded?.content).toBe(TEXT);
+    return { loaded: loaded as Passage, version: data?.version as number };
+  };
+
   /**
    * The editor types before the term and saves from what it loaded,
    * shifting only the annotations it holds.
    */
-  const editorSaves = (loaded: Passage) =>
+  const editorSaves = ({
+    loaded,
+    version,
+  }: {
+    loaded: Passage;
+    version: number;
+  }) =>
     savePassagesWithDeletions({
       client: editor,
+      expectedVersions: { [loaded.uuid]: version },
       passages: [
         {
           ...loaded,
@@ -128,28 +148,24 @@ describeLive('a passage save planned from an old view', () => {
   it('keeps an annotation the editor loaded before it saved (control)', async () => {
     const passage = await passageWith(TEXT);
     const agentAnnotation = await agentTags(passage);
-    const loaded = await getPassage({ client: editor, uuid: passage });
+    const view = await editorLoads(passage);
 
-    const saved = await editorSaves(loaded as Passage);
+    const saved = await editorSaves(view);
 
     expect(saved.error).toBeUndefined();
     expect(await markedBy(passage, agentAnnotation)).toBe(TERM);
   });
 
-  it("does not silently undo an agent's annotation when an editor saves over it", async () => {
+  it("refuses an editor's save over an agent's annotation, keeping both", async () => {
     const passage = await passageWith(TEXT);
     // The editor opens the passage, then an agent tags the term.
-    const loaded = await getPassage({ client: editor, uuid: passage });
-    expect(loaded?.content).toBe(TEXT);
+    const view = await editorLoads(passage);
     const agentAnnotation = await agentTags(passage);
 
-    const saved = await editorSaves(loaded as Passage);
+    const saved = await editorSaves(view);
 
-    // Either the save is refused, or the agent's annotation survives over
-    // the text it marked.
-    expect({
-      refused: !saved.success,
-      marked: await markedBy(passage, agentAnnotation),
-    }).toEqual({ refused: !saved.success, marked: TERM });
+    expect(saved.success).toBe(false);
+    expect(saved.conflict).toEqual({ passageUuids: [passage] });
+    expect(await markedBy(passage, agentAnnotation)).toBe(TERM);
   });
 });

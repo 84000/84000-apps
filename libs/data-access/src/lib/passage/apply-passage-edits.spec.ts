@@ -131,7 +131,16 @@ const fakeClient = (tables: Tables, { loseResponse = false } = {}) => {
       if (name !== 'apply_passage_save') {
         return Promise.resolve({ error: { message: `unknown rpc ${name}` } });
       }
-      upsert('passages', args.p_passages as Row[]);
+      // As the database's trigger: a written passage's version moves.
+      upsert(
+        'passages',
+        (args.p_passages as Row[]).map((row) => ({
+          ...row,
+          version:
+            ((tables['passages'] ?? []).find((r) => r.uuid === row.uuid)
+              ?.version as number) + 1 || 1,
+        })),
+      );
       upsert('passages', args.p_labels as Row[]);
       upsert('passage_annotations', args.p_annotations as Row[]);
       if (args.p_annotations.length) {
@@ -165,6 +174,7 @@ const passageRow: PassageRowDTO = {
   sort: 548,
   type: 'translation',
   xmlId: 'x-1',
+  version: 1,
 } as PassageRowDTO;
 
 const annotation = (
