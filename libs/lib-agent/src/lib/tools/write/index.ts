@@ -3,6 +3,7 @@ import type { McpToolDefinition } from '../../types';
 
 import { createApplyImportTool } from './apply-entity-import';
 import { createApplyPassageEditsTool } from './apply-passage-edits';
+import { createApplySharedEditsTool } from './apply-shared-edits';
 import { createApplyWorkEditsTool } from './apply-work-edits';
 
 /**
@@ -13,6 +14,7 @@ import { createApplyWorkEditsTool } from './apply-work-edits';
 export function createWriteTools(client: DataClient): McpToolDefinition[] {
   return [
     createApplyWorkEditsTool(client),
+    createApplySharedEditsTool(client),
     createApplyImportTool(client),
     createApplyPassageEditsTool(client),
   ];
@@ -20,4 +22,5 @@ export function createWriteTools(client: DataClient): McpToolDefinition[] {
 
 export { createApplyImportTool } from './apply-entity-import';
 export { createApplyPassageEditsTool } from './apply-passage-edits';
+export { createApplySharedEditsTool } from './apply-shared-edits';
 export { createApplyWorkEditsTool } from './apply-work-edits';
