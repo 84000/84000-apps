@@ -5,6 +5,7 @@ import {
 } from '@eightyfourthousand/design-system/core';
 import {
   PolicyEditor,
+  permissionLabel,
   type PolicyPermissions,
   type PolicySource,
 } from '@eightyfourthousand/lib-editing/policy-editor';
@@ -35,13 +36,6 @@ const TELLING_TEXT: Record<Telling, string> = {
   sending: 'Telling Claude…',
   sent: 'Claude was told.',
   failed: 'Could not tell Claude.',
-};
-
-/** The user's permissions, in a word or two. */
-export const permissionLabel = ({ read, edit, admin }: PolicyPermissions) => {
-  if (!read) return 'No access';
-  if (admin) return 'Admin';
-  return edit ? 'Can edit' : 'Read-only';
 };
 
 /**
