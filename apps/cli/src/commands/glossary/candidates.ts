@@ -22,7 +22,7 @@ function run(args: string[], flags: Flags, io: Io): number {
   need(args, 3, 'glossary candidates', USAGE);
   const [dir, entriesPath, out] = args;
   const work = flags.get('work');
-  if (work === true) throw new Error('--work needs a value.');
+  if (work === true || work === '') throw new Error('--work needs a value.');
   const entries = JSON.parse(readFileSync(entriesPath, 'utf8'));
   if (!Array.isArray(entries))
     throw new Error(`${entriesPath} must hold a JSON array.`);

@@ -35,15 +35,18 @@ each authority's headword and standard definition. Reuse an unpacked copy less
 than a day old. The URL is a credential: do not log or share it.
 
 If the layer is not offered or the call is refused, look each entry up instead:
-`search-entities` with `types: ["glossary"]` for each Wylie and Sanskrit name,
+`search-entities` with `types: ["glossary"]` for each Wylie, Sanskrit and
+English name,
 then `get-glossary-term` with `source: "draft"` for each hit to read its
 `authorityRecord`. Search with `limit: 50`: a search that returns 50 hits may
 have missed an authority, so every entry it bears on is needs review. Leave
 out hits from the work the entries are being added to. Group the hits by
 authority, give each entry the status step 2 defines (`single` when exactly one
 authority shares a Tibetan or Sanskrit name, sharing both where the entry has
-both; `several` when two or more share one; `partial` when the names only
-partly agree or only the English matches; `none`), and decide as below. Read
+both; `several` when two or more share one, or when one does and another
+matches the English with no Tibetan or Sanskrit name in a language the entry
+also has; `partial` when the names only partly agree or only the English
+matches; `none`), and decide as below. Read
 each candidate's definition with `get-glossary-term`. This is slow, so say
 which way you looked.
 
@@ -88,7 +91,9 @@ It writes `candidates.json`, one item per entry in input order:
   of their entry `definitions` with a Toh;
 - `newAuthority`, the headword a new authority would get: the first Sanskrit
   name, else the Wylie, else the English;
-- `warnings`, such as `no-sanskrit` (matched on Tibetan alone).
+- `warnings`, such as `no-sanskrit` (matched on Tibetan alone) or
+  `tibetan-script: …` (the Tibetan script could not be read with certainty;
+  the entry is needs review unless its Wylie is also given).
 
 `summary.json` counts the entries per status. The status says only which
 names matched. The proposal is yours.

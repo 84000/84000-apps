@@ -6,7 +6,7 @@
  */
 
 import { join } from 'node:path';
-import { tibetanSyllables, toEwts } from '@eightyfourthousand/lib-tibetan';
+import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import {
   htmlToText,
   removeDiacritics,
@@ -25,12 +25,19 @@ const CURLY_APOSTROPHES = /[‘’ʼʾ]/g;
 type Kind = 'tibetan' | 'sanskrit' | 'english';
 const KINDS: Kind[] = ['tibetan', 'sanskrit', 'english'];
 
-/** Wylie as a comparison key: its EWTS syllables, lowercased, one space apart. */
+/**
+ * Wylie as a comparison key: lowercased, straight apostrophes, one space, no
+ * closing shad. Not lib-tibetan's syllable keys, which drop digits and other
+ * characters and so would merge names that differ only there.
+ */
 export const tibetanKey = (s: string) =>
-  tibetanSyllables(removeSoftHyphens(s).replace(CURLY_APOSTROPHES, "'"), 'ewts')
-    .map((syllable) => syllable.ewts)
-    .join(' ')
-    .toLowerCase();
+  removeSoftHyphens(s)
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(CURLY_APOSTROPHES, "'")
+    .replace(/[/|]+\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Sanskrit as a comparison key: no attestation note, space, hyphen or asterisk; ṁ as ṃ. */
 export const sanskritKey = (s: string) =>
@@ -140,15 +147,27 @@ const plain = (html: string) =>
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;
 
-/** An entry's names by kind. Tibetan script (`bo`) is converted to Wylie. */
-const entryNames = (entry: NewEntry): Names => {
-  const names: Names = { tibetan: [], sanskrit: [], english: [] };
+/**
+ * An entry's names by kind. Tibetan script (`bo`) is converted to Wylie;
+ * `ambiguous` holds what the conversion could not read with certainty.
+ */
+const entryNames = (entry: NewEntry): Names & { ambiguous: string[] } => {
+  const names = {
+    tibetan: [] as string[],
+    sanskrit: [] as string[],
+    english: [] as string[],
+    ambiguous: [] as string[],
+  };
   for (const { language, content } of entry.names ?? []) {
     if (!content) continue;
     if (language === 'Bo-Ltn') names.tibetan.push(content);
-    else if (language === 'bo')
-      names.tibetan.push(toEwts(content, { finalShad: 'drop' }));
-    else if (language?.startsWith('Sa')) names.sanskrit.push(content);
+    else if (language === 'bo') {
+      const { ewts, warnings } = toEwtsWithWarnings(content, {
+        finalShad: 'drop',
+      });
+      names.tibetan.push(ewts);
+      names.ambiguous.push(...warnings);
+    } else if (language?.startsWith('Sa')) names.sanskrit.push(content);
     else if (language === 'en') names.english.push(content);
   }
   return names;
@@ -331,7 +350,7 @@ export function findCandidates(
     chosen = [];
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = names.ambiguous.map((w) => `tibetan-script: ${w}`);
   if (!names.sanskrit.length && names.tibetan.length)
     warnings.push('no-sanskrit: matched on Tibetan alone');
 

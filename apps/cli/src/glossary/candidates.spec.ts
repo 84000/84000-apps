@@ -451,6 +451,39 @@ describe('eft glossary candidates', () => {
     );
   });
 
+  it('keeps Wylie names apart that differ only in a digit', () => {
+    const [x] = run([
+      { id: 'd', names: [en('mind'), bo('sems 2'), sa('citta')] },
+    ]).results();
+    expect(x.candidates[0]).toMatchObject({
+      authority: MIND,
+      strength: 'partial',
+    });
+  });
+
+  it('warns when Tibetan script reads ambiguously', () => {
+    const [x] = run([
+      { id: 'a', names: [en('x'), { language: 'bo', content: 'ཀཨི' }] },
+    ]).results();
+    expect(x.warnings.some((w) => w.startsWith('tibetan-script: '))).toBe(true);
+  });
+
+  it('refuses an empty --work', () => {
+    const input = join(root, 'entries.json');
+    writeFileSync(input, JSON.stringify([{ id: 1, names: [en('mind')] }]));
+    const proc = call([
+      'glossary',
+      'candidates',
+      lib,
+      input,
+      join(root, 'out'),
+      '--work',
+      '',
+    ]);
+    expect(proc.status).toBe(1);
+    expect(proc.stderr).toContain('--work needs a value');
+  });
+
   it('refuses --work without a value', () => {
     const input = join(root, 'entries.json');
     writeFileSync(input, JSON.stringify([{ id: 1, names: [en('mind')] }]));
