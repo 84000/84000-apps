@@ -751,6 +751,15 @@ describe('saveGlossaryEntries', () => {
         },
       ],
       [
+        'a lost connection may have been applied',
+        () => ({ data: null, error: { message: 'gone', code: '08006' } }),
+        {
+          reason: 'failed',
+          error: 'The save may have been applied: gone',
+          outcomeUnknown: true,
+        },
+      ],
+      [
         'an error without a code may have been applied',
         () => ({ data: null, error: { message: 'fetch failed' } }),
         {

@@ -329,6 +329,25 @@ describe('saveBibliographyRows', () => {
     });
   });
 
+  it('reports a lost connection as possibly applied', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { client } = fakeClient({
+      rpcError: { message: 'connection lost', code: '08006' },
+    });
+
+    expect(
+      await saveBibliographyRows({
+        client,
+        workUuid: WORK,
+        rows: rowsOf(dto('e1', 2)),
+      }),
+    ).toEqual({
+      success: false,
+      error: 'The save may have been applied: connection lost',
+      outcomeUnknown: true,
+    });
+  });
+
   it('reports a lost response as possibly applied', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const { client } = fakeClient({ rpcError: { message: 'fetch failed' } });

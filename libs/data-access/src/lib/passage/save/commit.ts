@@ -83,11 +83,23 @@ export const chunkCommit = (commit: SaveCommit): SaveCommit[] => {
 };
 
 /**
+ * Codes that can arrive after the server received `COMMIT`, when the
+ * transaction may have committed: a connection exception (class 08), a server
+ * shutdown or restart (57P01, 57P02, 57P03), and PostgREST losing its
+ * database connection (PGRST001).
+ */
+const COMMIT_MAY_HAVE_LANDED = /^(?:08[0-9A-Z]{3}|57P0[123]|PGRST001)$/;
+
+/**
  * Whether a failed call is known to have written nothing: Postgres rolled it
- * back (a SQLSTATE), or PostgREST refused it before running it.
+ * back (a SQLSTATE), or PostgREST refused it before running it. A code that
+ * can arrive once `COMMIT` was sent (see `COMMIT_MAY_HAVE_LANDED`) is not
+ * known to.
  */
 export const rolledBack = (code: unknown) =>
-  typeof code === 'string' && /^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(code);
+  typeof code === 'string' &&
+  /^(?:[0-9A-Z]{5}|PGRST\d+)$/.test(code) &&
+  !COMMIT_MAY_HAVE_LANDED.test(code);
 
 /**
  * Writes a planned save through `apply_passage_save`, which applies each call
