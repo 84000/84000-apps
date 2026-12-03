@@ -5,7 +5,8 @@ belongs to one work. It points at an **authority** (the term's library-wide
 record, shared by every work that glosses it) and lists its **names**, one per
 language form, the **root** (main) name first. Authorities and names rows can
 be shared across works, so these ops may add them but never edit one another
-entry uses in place.
+entry uses in place. Changing a shared authority or name for every work that
+uses it is `apply-shared-edits`, which needs `editor.admin`.
 
 All four ops need `editor.edit`. They form the `glossary` group, which is
 written after `work-metadata` and `passages`, in **one transaction**: every

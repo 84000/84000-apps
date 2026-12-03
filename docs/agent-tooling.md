@@ -90,15 +90,15 @@ glossary-instance, a mention or an end-note link needed no new tool: each is an
 A write tool is scoped by who owns the rows it changes, and each scope needs a
 different permission.
 
-- **`apply-work-edits`** (planned, DEV-894) covers what one work owns. It needs
-  `editor.edit`. It may create shared rows, such as a new authority, but never
-  changes a row that other works use.
-- **`apply-shared-edits`** (planned, DEV-895) changes shared entities, such as
-  authorities and names several works share. It needs `editor.admin`.
+- **`apply-work-edits`** covers what one work owns. It needs `editor.edit`. It
+  may create shared rows, such as a new authority, but never changes a row that
+  other works use.
+- **`apply-shared-edits`** changes shared entities in place: authorities, and
+  names several entries or creators share. It needs `editor.admin`, and its
+  dry run lists every work the change reaches.
 
-Today `apply-passage-edits` (`editor.edit`) and `apply-entity-import` are the
-shipped write tools. `apply-passage-edits` is the model for the work scope: it
-takes one `workUuid` and edits that work's passages.
+`apply-passage-edits` is work-scoped too: it takes one `workUuid` and edits
+that work's passages.
 
 If a change to a shared row is needed while editing a work, do not widen the
 work-scoped tool. Report it, so that someone with `editor.admin` can make it

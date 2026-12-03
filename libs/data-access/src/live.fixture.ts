@@ -52,6 +52,7 @@ export const anonClient = (): DataClient | null => {
 const SEEDED_USERS = {
   editor: '33333333-3333-3333-3333-333333333333',
   manager: '22222222-2222-2222-2222-222222222222',
+  translator: '44444444-4444-4444-4444-444444444444',
 } as const;
 
 const b64 = (value: unknown) =>
@@ -77,7 +78,8 @@ const signJwt = (secret: string, sub: string, userRole: string): string => {
 
 /**
  * A client signed in as the seeded user with `role`: `editor` has
- * editor.edit, `manager` editor.read but not editor.edit.
+ * editor.edit and editor.admin, `translator` editor.edit only, `manager`
+ * editor.read but not editor.edit.
  */
 export const signedInClient = (role: keyof typeof SEEDED_USERS): DataClient => {
   const key = process.env['SUPABASE_ANON_KEY'];
