@@ -134,11 +134,13 @@ export type PolicyReadFailure = Extract<
  * about whether it exists and the read is safe to retry.
  */
 export type PolicyReadResult =
-  { ok: true; policy: PolicyDocument } | PolicyReadFailure;
+  | { ok: true; policy: PolicyDocument }
+  | PolicyReadFailure;
 
 /** Outcome of `readPolicyRevision`, distinguishing `not-found` from `error` as {@link PolicyReadResult} does. */
 export type PolicyRevisionReadResult =
-  { ok: true; revision: PolicyRevision; content: string } | PolicyReadFailure;
+  | { ok: true; revision: PolicyRevision; content: string }
+  | PolicyReadFailure;
 
 /** Outcome of `writePolicy` and `restorePolicy`. */
 export type PolicyWriteResult =
@@ -184,9 +186,11 @@ const downloadText = async ({
   | { content: string; error?: undefined }
   | { content?: undefined; error: { message?: string; status?: number } | null }
 > => {
+  // Never from an HTTP cache: a browser would otherwise hand a version check
+  // the content it downloaded before, and a stale write would go through.
   const { data, error } = await client.storage
     .from(HARNESS_BUCKET)
-    .download(path);
+    .download(path, {}, { cache: 'no-store' });
   if (error || !data) return { error };
   return { content: await data.text() };
 };

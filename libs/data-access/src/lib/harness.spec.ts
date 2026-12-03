@@ -31,6 +31,8 @@ type RemoveResult = { data: unknown; error: StorageError | null };
 type MockCalls = {
   list: string[];
   download: string[];
+  /** The fetch `cache` mode each download asked for. */
+  downloadCache: (string | undefined)[];
   copy: [string, string][];
   upload: { path: string; upsert?: boolean }[];
   remove: string[][];
@@ -74,6 +76,7 @@ const createMockClient = ({
   const calls: MockCalls = {
     list: [],
     download: [],
+    downloadCache: [],
     copy: [],
     upload: [],
     remove: [],
@@ -97,8 +100,13 @@ const createMockClient = ({
           );
           return { ...result, data };
         },
-        download: async (path: string) => {
+        download: async (
+          path: string,
+          _options?: unknown,
+          parameters?: { cache?: string },
+        ) => {
           calls.download.push(path);
+          calls.downloadCache.push(parameters?.cache);
           if (downloadError) return { data: null, error: downloadError };
           if (downloadErrors[path]) {
             return { data: null, error: downloadErrors[path] };
@@ -503,6 +511,22 @@ describe('writePolicy', () => {
       });
       expect(calls.copy).toEqual([]);
       expect(calls.upload).toEqual([]);
+    });
+
+    it('checks the version against content fetched past any HTTP cache', async () => {
+      const { client, calls } = createMockClient(liveOld);
+
+      await writePolicy({
+        client,
+        name: 'a/b',
+        content: 'new',
+        expectedVersion: await policyVersion('old'),
+      });
+
+      expect(calls.download.length).toBeGreaterThan(0);
+      expect(calls.downloadCache.every((mode) => mode === 'no-store')).toBe(
+        true,
+      );
     });
 
     it('reports not-found when the policy has gone', async () => {
