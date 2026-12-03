@@ -115,25 +115,42 @@ describe('chunkCommit', () => {
 
 describe('rolledBack', () => {
   it.each([
-    ['a connection exception (class 08)', ['08000', '08003', '08006', '08P01']],
-    ['a server shutdown or restart', ['57P01', '57P02', '57P03']],
-    ['PostgREST losing its database connection', ['PGRST001']],
-  ])('is false for %s: the COMMIT may have landed', (_family, codes) => {
-    for (const code of codes) expect(rolledBack(code)).toBe(false);
+    // A connection exception (class 08).
+    '08000',
+    '08003',
+    '08006',
+    '08P01',
+    // A server shutdown or restart.
+    '57P01',
+    '57P02',
+    '57P03',
+    // PostgREST losing its database connection.
+    'PGRST001',
+  ])('is false for %s: the COMMIT may have landed', (code) => {
+    expect(rolledBack(code)).toBe(false);
   });
 
   it.each([
-    ['a SQLSTATE', ['23505', '42501', '40001', 'P0001', '57014']],
-    ['a PostgREST error', ['PGRST116', 'PGRST202', 'PGRST003']],
-  ])('is true for %s that rolled back', (_family, codes) => {
-    for (const code of codes) expect(rolledBack(code)).toBe(true);
+    '23505',
+    '42501',
+    '40001',
+    'P0001',
+    '57014',
+    '57P04',
+    'PGRST116',
+    'PGRST202',
+    'PGRST003',
+    'PGRST0010',
+  ])('is true for %s: the call rolled back', (code) => {
+    expect(rolledBack(code)).toBe(true);
   });
 
-  it('is false for a missing or non-code value', () => {
-    for (const code of [undefined, null, '', 'fetch failed', 8006, {}]) {
+  it.each([undefined, null, '', 'fetch failed', 8006, {}])(
+    'is false for the non-code value %p',
+    (code) => {
       expect(rolledBack(code)).toBe(false);
-    }
-  });
+    },
+  );
 });
 
 describe('commitSave', () => {
