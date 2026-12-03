@@ -326,7 +326,9 @@ export const useSaveLifecycle = ({
         return;
       }
 
-      if (report.outcome === 'conflict') {
+      // Also when another part's outcome is unknown: the passages were
+      // refused either way, and a reload reads what was stored.
+      if (report.outcome === 'conflict' || report.conflict) {
         conflictRef.current = report.conflict?.passages ?? [];
         dirtyStore.setDirty(true);
         showConflict(conflictRef.current);

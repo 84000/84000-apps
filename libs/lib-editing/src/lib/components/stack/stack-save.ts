@@ -239,18 +239,21 @@ const expectedVersions = (
  * Take in the versions a save left its passages at. A passage it touched
  * without writing, such as one it renumbered, keeps the version it was
  * loaded at unless that is the one the save started from: otherwise a change
- * made elsewhere would go unnoticed.
+ * made elsewhere would go unnoticed. One it wrote that was loaded without a
+ * version takes the version of what it wrote, so later saves are checked.
  */
 const adoptVersions = (
   work: WorkDocument,
   versions: PassageVersionChange[],
   created: Set<string>,
+  written: Set<string>,
 ) =>
   versions.forEach(({ uuid, before, after }) => {
     const doc = work.store.peek(uuid);
     if (!doc || after === null) return;
     const held = created.has(uuid) ? null : doc.storedVersion;
-    if (held === before) doc.storedVersion = after;
+    if (held === before || (held === undefined && written.has(uuid)))
+      doc.storedVersion = after;
   });
 
 /**
@@ -346,7 +349,12 @@ export const saveStackWork = async (
 
   result.warnings?.forEach((warning) => console.warn(warning));
 
-  adoptVersions(work, result.versions ?? [], createdUuids);
+  adoptVersions(
+    work,
+    result.versions ?? [],
+    createdUuids,
+    new Set(passages.map((passage) => passage.uuid)),
+  );
   // Only after the server has it: a document marked synced on a failed write
   // would drop the edit from the next save.
   passages.forEach((passage) =>

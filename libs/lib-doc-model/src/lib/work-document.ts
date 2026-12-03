@@ -508,7 +508,9 @@ export class WorkDocument {
         return;
       }
       doc.reseed(content);
-      doc.storedVersion = version;
+      // Without a version the old one stays: the next save of this passage
+      // is refused rather than let through unchecked.
+      if (version !== undefined) doc.storedVersion = version;
       adopted.add(uuid);
     });
     if (adopted.size) this.log.forgetSnapshotsOf(adopted);

@@ -550,4 +550,45 @@ describe('saving', () => {
     expect(toasted()).toEqual(['Your last save could not be confirmed.']);
     expect(editorState.dirtyStore.getSnapshot()).toBe(true);
   });
+
+  // A passage changed elsewhere since it was loaded.
+  it('pauses on a conflict until Reload reads the work again', async () => {
+    await mount();
+    edit();
+    stack.save.mockResolvedValue({
+      outcome: 'conflict',
+      conflict: { passages: ['1.2'] },
+    });
+    serverHolds('p0');
+
+    await act(() => editorState.save());
+    expect(lastToast()[0]).toBe('Changed elsewhere: nothing was saved.');
+    await act(() => editorState.save());
+    expect(stack.save).toHaveBeenCalledTimes(1);
+
+    await act(async () => press(lastToast()[1].action));
+
+    await waitFor(() => expect(mounts).toBe(2));
+    registerStack();
+    stack.save.mockResolvedValue({ outcome: 'saved' });
+    await act(() => editorState.save());
+    expect(stack.save).toHaveBeenCalledTimes(2);
+    expect(lastToast()[0]).toBe('Content saved');
+  });
+
+  it('pauses on a conflict even when another part of the save is unknown', async () => {
+    await mount();
+    edit();
+    stack.save.mockResolvedValue({
+      outcome: 'unknown',
+      conflict: { passages: ['1.2'] },
+    });
+
+    await act(() => editorState.save());
+    await act(() => editorState.save());
+
+    expect(stack.save).toHaveBeenCalledTimes(1);
+    expect(lastToast()[0]).toBe('Changed elsewhere: nothing was saved.');
+    expect(editorState.dirtyStore.getSnapshot()).toBe(true);
+  });
 });
