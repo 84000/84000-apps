@@ -36,10 +36,13 @@ export type SharedAffected = {
   }[];
 };
 
+/** An `affected` list as its uuids alone, which is all a real call compares. */
+export type SharedAffectedUuids = { entries: string[]; creators?: string[] };
+
 /**
  * One op. `expect` holds stored values as last read; `affected` is the op's
- * list from a dry run, sent back as is. A real call needs both: `expect`
- * with every field of `set`.
+ * list from a dry run, sent back as is or as its uuids. A real call needs
+ * both: `expect` with every field of `set`.
  */
 export type SharedEditOp =
   | {
@@ -47,14 +50,14 @@ export type SharedEditOp =
       uuid: string;
       set: Partial<SharedAuthorityFields>;
       expect?: Partial<SharedAuthorityFields>;
-      affected?: SharedAffected;
+      affected?: SharedAffected | SharedAffectedUuids;
     }
   | {
       op: 'update-name';
       uuid: string;
       set: Partial<SharedNameFields>;
       expect?: Partial<SharedNameFields>;
-      affected?: SharedAffected;
+      affected?: SharedAffected | SharedAffectedUuids;
     };
 
 /** What an op changes, and who it reaches. */

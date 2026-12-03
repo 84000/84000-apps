@@ -17,7 +17,6 @@ export type SharedAuthorityRow = {
 /** A `names` row as a shared edit reads it. */
 export type SharedNameRow = {
   uuid: string;
-  authority_uuid: string;
   language: string | null;
   content: string;
   content_transformed: string | null;
@@ -126,7 +125,7 @@ export const readSharedState = async (
     nameUuids.length
       ? client
           .from('names')
-          .select('uuid,authority_uuid,language,content,content_transformed')
+          .select('uuid,language,content,content_transformed')
           .in('uuid', nameUuids)
       : { data: [], error: null },
     client.rpc('read_shared_usage', {

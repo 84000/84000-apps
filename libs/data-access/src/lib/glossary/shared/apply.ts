@@ -79,6 +79,12 @@ const commit = async (
         error: `this needs the editor.admin permission (${error.message})`,
       });
     }
+    if (error.code === '40P01' || error.code === '40001') {
+      return refused({
+        reason: 'stale',
+        error: `another save held the same rows at the same time (${error.message}). Retry the call.`,
+      });
+    }
     if (error.code === 'PT409') {
       return refused({
         reason: 'stale',

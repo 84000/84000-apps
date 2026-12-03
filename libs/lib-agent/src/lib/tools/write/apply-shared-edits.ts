@@ -7,32 +7,42 @@ import {
 import type { McpToolDefinition } from '../../types';
 import { jsonResult, errorResult } from '../read/util';
 
+const affectedListSchema = z.object({
+  entryCount: z.number().optional(),
+  creatorCount: z.number().optional(),
+  works: z.array(
+    z.object({
+      workUuid: z.string().optional(),
+      toh: z.string().nullable().optional(),
+      title: z.string().nullable().optional(),
+      entries: z
+        .array(
+          z.object({
+            uuid: z.string(),
+            name: z.string().nullable().optional(),
+          }),
+        )
+        .optional(),
+      creators: z
+        .array(z.object({ uuid: z.string(), type: z.string().optional() }))
+        .optional(),
+    }),
+  ),
+});
+
+const affectedUuidsSchema = z.object({
+  entries: z.array(z.string()).describe('Every entry uuid in the list.'),
+  creators: z
+    .array(z.string())
+    .optional()
+    .describe('Every creator uuid in the list.'),
+});
+
 const affectedSchema = z
-  .object({
-    entryCount: z.number().optional(),
-    creatorCount: z.number().optional(),
-    works: z.array(
-      z.object({
-        workUuid: z.string().optional(),
-        toh: z.string().nullable().optional(),
-        title: z.string().nullable().optional(),
-        entries: z
-          .array(
-            z.object({
-              uuid: z.string(),
-              name: z.string().nullable().optional(),
-            }),
-          )
-          .optional(),
-        creators: z
-          .array(z.object({ uuid: z.string(), type: z.string().optional() }))
-          .optional(),
-      }),
-    ),
-  })
+  .union([affectedListSchema, affectedUuidsSchema])
   .optional()
   .describe(
-    "This op's affected list from the dry run, sent back as is. Required to apply; the call is refused if who uses the row has changed since.",
+    "This op's affected list from the dry run: as returned, or just its uuids as { entries, creators }, which is all that is compared. Required to apply; the call is refused if who uses the row has changed since.",
   );
 
 const authorityFields = {

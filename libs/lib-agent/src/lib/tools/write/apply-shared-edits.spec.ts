@@ -98,6 +98,19 @@ describe('apply-shared-edits tool', () => {
     );
   });
 
+  it('passes on an affected list sent as its uuids alone', async () => {
+    mockedHasPermission.mockResolvedValue(true);
+    mockedApply.mockResolvedValue({ success: true } as never);
+    const affected = { entries: [UUID], creators: [] };
+
+    await tool.handler(
+      parse({ ops: [{ ...ops[0], affected }] }) as never,
+      extra,
+    );
+
+    expect(mockedApply.mock.calls[0][0].ops[0].affected).toEqual(affected);
+  });
+
   it('refuses a field the op does not have', () => {
     expect(() =>
       parse({

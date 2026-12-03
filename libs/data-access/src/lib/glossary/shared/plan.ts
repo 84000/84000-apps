@@ -80,11 +80,28 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const opLabel = (op: SharedEditOp, at: number) =>
   `ops[${at}] (${op.op} ${op.uuid})`;
 
-/** The entry and creator uuids of an `affected` list, or null when malformed. */
+/** A list of uuid strings, lowercased, or null when it is not one. */
+const uuidList = (list: unknown): string[] | null =>
+  Array.isArray(list) && list.every((u) => typeof u === 'string')
+    ? list.map((u: string) => u.toLowerCase())
+    : null;
+
+/**
+ * The entry and creator uuids of an `affected` list, as a dry run returned it
+ * or as its uuids alone; null when malformed.
+ */
 const affectedUuids = (
   affected: unknown,
 ): { entries: Set<string>; creators: Set<string> } | null => {
-  if (!isObject(affected) || !Array.isArray(affected['works'])) return null;
+  if (!isObject(affected)) return null;
+  if (!Object.hasOwn(affected, 'works')) {
+    const entries = uuidList(affected['entries'] ?? []);
+    const creators = uuidList(affected['creators'] ?? []);
+    return entries && creators
+      ? { entries: new Set(entries), creators: new Set(creators) }
+      : null;
+  }
+  if (!Array.isArray(affected['works'])) return null;
   const entries = new Set<string>();
   const creators = new Set<string>();
   for (const work of affected['works'] as unknown[]) {
@@ -124,7 +141,7 @@ const checkFields = (
   }
   const columns: Record<string, string> = COLUMNS[op.op];
   for (const [field, value] of Object.entries(fields)) {
-    if (!(field in columns)) {
+    if (!Object.hasOwn(columns, field)) {
       return fail(
         'invalid',
         `${opLabel(op, at)}: ${field} is not a field of ${op.op}`,
@@ -162,7 +179,11 @@ export const checkSharedOps = (
   }
   const seen = new Set<string>();
   for (const [at, op] of ops.entries()) {
-    if (typeof op !== 'object' || op === null || !(op.op in COLUMNS)) {
+    if (
+      typeof op !== 'object' ||
+      op === null ||
+      !Object.hasOwn(COLUMNS, op.op)
+    ) {
       return fail('invalid', `ops[${at}]: unknown op`, 'op');
     }
     if (!isUuid(op.uuid)) {
@@ -187,7 +208,9 @@ export const checkSharedOps = (
       );
     }
     if (dryRun) continue;
-    const missing = Object.keys(op.set).find((f) => !(f in (op.expect ?? {})));
+    const missing = Object.keys(op.set).find(
+      (f) => !Object.hasOwn(op.expect ?? {}, f),
+    );
     if (missing) {
       return fail(
         'invalid',
@@ -230,31 +253,30 @@ const nameAfter = (
   label: string,
 ): Fields | SharedPlanFailure => {
   const after = { ...before, ...set };
+  // The stored script belongs to the stored text: changed text needs its own.
+  if (
+    set['contentTransformed'] === undefined &&
+    (after['content'] !== before['content'] ||
+      after['language'] !== before['language'])
+  ) {
+    after['contentTransformed'] = null;
+  }
   if (after['language'] !== 'Bo-Ltn') {
-    if (set['contentTransformed']) {
-      return fail(
+    return set['contentTransformed']
+      ? fail(
+          'invalid',
+          `${label}: only a Bo-Ltn name has Tibetan script`,
+          'contentTransformed',
+        )
+      : after;
+  }
+  return after['contentTransformed']?.trim()
+    ? after
+    : fail(
         'invalid',
-        `${label}: only a Bo-Ltn name has Tibetan script`,
+        `${label}: a Bo-Ltn name whose text changes needs its Tibetan script in set.contentTransformed`,
         'contentTransformed',
       );
-    }
-    if (set['language'] !== undefined) after['contentTransformed'] = null;
-    return after;
-  }
-  const textChanged =
-    after['content'] !== before['content'] ||
-    after['language'] !== before['language'];
-  if (
-    (textChanged && set['contentTransformed'] === undefined) ||
-    !after['contentTransformed']?.trim()
-  ) {
-    return fail(
-      'invalid',
-      `${label}: a Bo-Ltn name whose text changes needs its Tibetan script in set.contentTransformed`,
-      'contentTransformed',
-    );
-  }
-  return after;
 };
 
 /** Describes the users added to or gone from an `affected` list. */
@@ -359,15 +381,14 @@ export const planSharedEdits = (
       (field) => !same(after[field], before[field]),
     );
     if (changed.length) {
-      const pick = (fields: Fields) =>
-        toColumns(
-          op.op,
-          Object.fromEntries(changed.map((f) => [f, fields[f]])),
-        );
       (authority ? plan.p_authorities_update : plan.p_names_update).push({
         uuid: op.uuid,
-        set: pick(after),
-        expected: pick(before),
+        set: toColumns(
+          op.op,
+          Object.fromEntries(changed.map((f) => [f, after[f]])),
+        ),
+        // Every field read, so what the planner checked still holds when written.
+        expected: toColumns(op.op, before),
         affected: {
           entries: affected.works.flatMap((w) => w.entries.map((e) => e.uuid)),
           creators: affected.works.flatMap((w) =>

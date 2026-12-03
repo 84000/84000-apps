@@ -47,7 +47,6 @@ const state = (): SharedState => ({
       NAME,
       {
         uuid: NAME,
-        authority_uuid: AUTHORITY,
         language: 'en',
         content: 'mind',
         content_transformed: null,
@@ -57,7 +56,6 @@ const state = (): SharedState => ({
       TIBETAN,
       {
         uuid: TIBETAN,
-        authority_uuid: AUTHORITY,
         language: 'Bo-Ltn',
         content: 'sems',
         content_transformed: 'སེམས།',
@@ -144,7 +142,7 @@ describe('checkSharedOps', () => {
 });
 
 describe('planSharedEdits', () => {
-  it('plans the changed columns with what was read and who uses the row', () => {
+  it('plans the changed columns, guarded by every field read and who uses the row', () => {
     const planned = planSharedEdits([definitionOp()], state());
     expect(planned).toEqual({
       writes: true,
@@ -153,7 +151,11 @@ describe('planSharedEdits', () => {
           {
             uuid: AUTHORITY,
             set: { definition: '<p>New.</p>' },
-            expected: { definition: '<p>Old &amp; true.</p>' },
+            expected: {
+              headword: 'citta',
+              headword_language: 'Sa-Ltn',
+              definition: '<p>Old &amp; true.</p>',
+            },
             affected: { entries: [ENTRY_A, ENTRY_B], creators: [CREATOR] },
           },
         ],
@@ -313,6 +315,49 @@ describe('planSharedEdits', () => {
           },
         ],
       },
+    });
+  });
+
+  it('accepts the affected list as its uuids alone, and still compares them', () => {
+    const uuids = { entries: [ENTRY_B, ENTRY_A], creators: [CREATOR] };
+    expect(
+      checkSharedOps([definitionOp({ affected: uuids })], false),
+    ).toBeNull();
+    expect(
+      planSharedEdits([definitionOp({ affected: uuids })], state()),
+    ).toMatchObject({ writes: true });
+    expect(
+      planSharedEdits(
+        [definitionOp({ affected: { entries: [ENTRY_A] } })],
+        state(),
+      ),
+    ).toMatchObject({ reason: 'stale', field: 'affected' });
+  });
+
+  it('drops the stored script when the text changes, and keeps it otherwise', () => {
+    const scripted = state();
+    scripted.names.set(NAME, {
+      uuid: NAME,
+      language: 'en',
+      content: 'mind',
+      content_transformed: 'legacy',
+    });
+    const op = (set: Record<string, string>): SharedEditOp => ({
+      op: 'update-name',
+      uuid: NAME,
+      set,
+    });
+    expect(planSharedEdits([op({ content: 'heart' })], scripted)).toMatchObject(
+      {
+        plan: {
+          p_names_update: [
+            { set: { content: 'heart', content_transformed: null } },
+          ],
+        },
+      },
+    );
+    expect(planSharedEdits([op({ language: 'en' })], scripted)).toMatchObject({
+      writes: false,
     });
   });
 
