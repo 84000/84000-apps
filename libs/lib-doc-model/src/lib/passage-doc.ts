@@ -88,6 +88,13 @@ export class PassageDoc {
   readonly content: XmlFragment;
   readonly undoManager: UndoManager;
 
+  /**
+   * The stored version this document's server state was read at, sent with
+   * a save so the save is refused if the passage has changed since. Undefined
+   * when the source did not say, or for a passage not yet saved.
+   */
+  storedVersion?: number;
+
   private schema: Schema;
   private dirty = false;
   private revision = 0;

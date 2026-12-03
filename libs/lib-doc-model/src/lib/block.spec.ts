@@ -60,6 +60,12 @@ const assertNoInvertedRanges = (item: TranslationEditorContentItem) => {
 };
 
 describe('blockFromPassage', () => {
+  it('carries the stored version a passage was read at', () => {
+    const passage = buildPassage(passageDTO({ content: 'text' }));
+    expect(blockFromPassage({ ...passage, version: 8 }).attrs?.version).toBe(8);
+    expect(blockFromPassage(passage).attrs).not.toHaveProperty('version');
+  });
+
   it('renders an empty passage as a passage with an empty paragraph', () => {
     const block = blockFromPassage(buildPassage(passageDTO({ content: '' })));
 

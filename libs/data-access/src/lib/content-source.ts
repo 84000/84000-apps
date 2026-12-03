@@ -173,4 +173,4 @@ export const passageColumnsFor = (
 ): string =>
   source === 'published'
     ? 'uuid, content, label, sort, type, toh, work_uuid'
-    : 'uuid, content, label, sort, type, toh, xmlId, work_uuid';
+    : 'uuid, content, label, sort, type, toh, xmlId, work_uuid, version';

@@ -17,6 +17,8 @@ export type PassageSnapshot = {
   doc?: Uint8Array;
   /** Row content, used to seed a passage that has no document yet. */
   content?: JSONContent[];
+  /** The stored version the passage was read at, when the source knows it. */
+  version?: number;
 };
 
 /**

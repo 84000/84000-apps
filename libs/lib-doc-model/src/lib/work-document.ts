@@ -493,12 +493,14 @@ export class WorkDocument {
 
   /**
    * Take in passages the server rewrote, such as by a replace: each held one
-   * is re-seeded, and the history that would write its old content back is
-   * dropped. One with unsaved edits is left alone.
+   * is re-seeded at the version given, and the history that would write its
+   * old content back is dropped. One with unsaved edits is left alone.
    */
-  adoptServerContent(passages: { uuid: string; content: JSONContent[] }[]) {
+  adoptServerContent(
+    passages: { uuid: string; content: JSONContent[]; version?: number }[],
+  ) {
     const adopted = new Set<string>();
-    passages.forEach(({ uuid, content }) => {
+    passages.forEach(({ uuid, content, version }) => {
       const doc = this.store.peek(uuid);
       if (!doc) return;
       if (doc.isDirty) {
@@ -506,6 +508,7 @@ export class WorkDocument {
         return;
       }
       doc.reseed(content);
+      doc.storedVersion = version;
       adopted.add(uuid);
     });
     if (adopted.size) this.log.forgetSnapshotsOf(adopted);

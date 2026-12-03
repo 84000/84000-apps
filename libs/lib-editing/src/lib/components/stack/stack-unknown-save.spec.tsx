@@ -489,4 +489,41 @@ describe('a stack save whose answer was lost', () => {
     expect(spine()).toContain('@new');
     expect(stack?.work.store.dirty().sort()).toEqual(['p0', created].sort());
   });
+
+  // Another editor or an agent changed the passage since it was loaded.
+  it('pauses saving on a conflict, keeping the edits and naming the passage', async () => {
+    await mount();
+    const held = stack?.work;
+    if (!held) throw new Error('not seeded');
+    server.forEach(({ uuid }, i) =>
+      held.store.create(uuid, [para(uuid)], i + 1),
+    );
+    edit('p1', 'changed');
+    dataAccess.savePassagesWithDeletions.mockResolvedValueOnce({
+      success: false,
+      savedCount: 0,
+      passages: [],
+      renumberedPassages: [],
+      error: 'Nothing was saved: passages changed since they were read: p1',
+      conflict: { passageUuids: ['p1'] },
+    });
+
+    await act(() => editor.save());
+
+    expect(
+      dataAccess.savePassagesWithDeletions.mock.calls[0][0].expectedVersions,
+    ).toEqual({ p1: 2 });
+    const [title, { description, action }] = lastToast();
+    expect(title).toBe('Changed elsewhere: nothing was saved.');
+    expect(description).toContain('Passage 1.2 changed since you opened it.');
+    expect(action.label).toBe('Reload');
+    expect(held.store.dirty()).toEqual(['p1']);
+    expect(held.store.peek('p1')?.text).toBe('changed');
+    expect(editor.dirtyStore.getSnapshot()).toBe(true);
+
+    // Saving again sends nothing until the user reloads.
+    await act(() => editor.save());
+    expect(dataAccess.savePassagesWithDeletions).toHaveBeenCalledTimes(1);
+    expect(lastToast()[0]).toBe('Changed elsewhere: nothing was saved.');
+  });
 });

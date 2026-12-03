@@ -103,7 +103,11 @@ export const graphqlPassageSource = ({
     const passage = passageFromBlock(block);
     if (!passage) return null;
     return {
-      snapshot: { uuid: passage.uuid, content: passage.content },
+      snapshot: {
+        uuid: passage.uuid,
+        content: passage.content,
+        ...(passage.version !== undefined ? { version: passage.version } : {}),
+      },
       extras: passage.extras ?? {},
     };
   };

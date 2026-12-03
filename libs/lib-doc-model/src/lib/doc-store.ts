@@ -94,10 +94,11 @@ export class PassageDocStore {
     return doc;
   }
 
-  /** Create a passage's document from row content. */
-  create(uuid: string, content: JSONContent[]): PassageDoc {
+  /** Create a passage's document from row content, read at `version`. */
+  create(uuid: string, content: JSONContent[], version?: number): PassageDoc {
     const doc = this.ensure(uuid);
     doc.seed(content);
+    if (version !== undefined) doc.storedVersion = version;
     return doc;
   }
 
@@ -177,7 +178,7 @@ export class PassageDocStore {
       return doc;
     }
 
-    return this.create(snapshot.uuid, snapshot.content ?? []);
+    return this.create(snapshot.uuid, snapshot.content ?? [], snapshot.version);
   }
 
   // ----------------------------------------------------------- releasing

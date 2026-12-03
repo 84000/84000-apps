@@ -28,6 +28,8 @@ interface PassageParent {
   xmlId: string | null;
   toh: TohokuCatalogEntry | null;
   workUuid: string;
+  /** The stored version, on draft reads. */
+  version?: number;
 }
 
 /**
@@ -373,6 +375,7 @@ export const passageJsonResolver = async (
     annotations,
     alignments: alignmentsFromDTO(rawAlignments),
     references: references,
+    ...(parent.version !== undefined ? { version: parent.version } : {}),
   };
 
   return blockFromPassage(passage);

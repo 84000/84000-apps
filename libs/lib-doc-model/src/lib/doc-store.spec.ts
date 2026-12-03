@@ -35,6 +35,20 @@ describe('PassageDocStore', () => {
     expect(paraTexts(store.ensure('p1').toJSON())).toEqual(['text p1']);
   });
 
+  it('keeps the stored version a source read a passage at', async () => {
+    const store = build({
+      name: 'versioned',
+      loadPassages: async () => [
+        { uuid: 'p1', content: [para('text p1', 'a-p1')], version: 41 },
+      ],
+    });
+    await store.hydrateMany(['p1']);
+    expect(store.peek('p1')?.storedVersion).toBe(41);
+    expect(store.create('p2', [para('new', 'a-p2')]).storedVersion).toBe(
+      undefined,
+    );
+  });
+
   it('asks the loader only for passages it does not already hold', async () => {
     const source = contentSource(['p1', 'p2']);
     const spy = jest.spyOn(source, 'loadPassages');

@@ -5,6 +5,7 @@ import {
   annotationsFromDTO,
   findLiteralOccurrences,
   findRegexOccurrences,
+  type PassageVersionChange,
   type ReplacePassageRow,
 } from '@eightyfourthousand/data-access';
 
@@ -231,10 +232,16 @@ export const buildReplacePassage = ({
 export const buildReplaceResponsePassages = ({
   orderedRows,
   updatedPassages,
+  versions = [],
 }: {
   orderedRows: ReplacePassageRow[];
   updatedPassages: Passage[];
+  /** The save's versions, so an editor that takes the passages in can save them. */
+  versions?: PassageVersionChange[];
 }) => {
+  const savedVersion = new Map(
+    versions.map(({ uuid, after }) => [uuid, after]),
+  );
   const updatedPassageByUuid = new Map(
     updatedPassages.map((passage) => [passage.uuid, passage]),
   );
@@ -253,6 +260,9 @@ export const buildReplaceResponsePassages = ({
         type: row.type,
         toh: row.toh ?? null,
         xmlId: row.xmlId ?? null,
+        ...(typeof savedVersion.get(row.uuid) === 'number'
+          ? { version: savedVersion.get(row.uuid) as number }
+          : {}),
       };
     });
 };
