@@ -14,7 +14,11 @@ import {
 } from '../types';
 import { readAnnotationsByPassageUuids } from './batch';
 import { derivedAnnotationUuid } from './derived-uuids';
-import { savePassagesWithDeletions, type NewPassageAnchor } from './save';
+import {
+  savePassagesWithDeletions,
+  type ExpectedVersions,
+  type NewPassageAnchor,
+} from './save';
 import { stableStringify } from './save/diff';
 import { inBatches } from './in-batches';
 
@@ -411,6 +415,8 @@ export type PassageEditsPlan = {
   rawAnnotations: Record<string, AnnotationDTO[]>;
   anchors: Record<string, NewPassageAnchor>;
   warnings: PassageEditWarning[];
+  /** The version each passage was read at; null for the ones the edits add. */
+  versions: ExpectedVersions;
 };
 
 /**
@@ -441,18 +447,20 @@ export const planPassageEdits = async ({
     ),
   ];
 
-  const rows: PassageDTO[] = [];
+  const rows: (PassageDTO & { version: number })[] = [];
   for (const batch of inBatches(targetUuids)) {
     const { data, error } = await client
       .from('passages')
-      .select('uuid, content, label, sort, type, work_uuid, xmlId, parent, toh')
+      .select(
+        'uuid, content, label, sort, type, work_uuid, xmlId, parent, toh, version',
+      )
       .eq('work_uuid', workUuid)
       .in('uuid', batch);
 
     if (error) {
       return failed(`Failed to read passages: ${error.message}`);
     }
-    rows.push(...((data ?? []) as PassageDTO[]));
+    rows.push(...((data ?? []) as (PassageDTO & { version: number })[]));
   }
   const missing = targetUuids.filter(
     (uuid) => !rows.some((row) => row.uuid === uuid),
@@ -527,12 +535,17 @@ export const planPassageEdits = async ({
     }
   }
   const { passages, rawAnnotations, warnings, anchors } = applied;
-  return { passages, rawAnnotations, warnings, anchors };
+  const versions: ExpectedVersions = {
+    ...Object.fromEntries(rows.map((row) => [row.uuid, row.version])),
+    ...Object.fromEntries(Object.keys(anchors).map((uuid) => [uuid, null])),
+  };
+  return { passages, rawAnnotations, warnings, anchors, versions };
 };
 
 /**
- * Persist planned edits in one commit. Never retries: after an outcome that
- * is unknown, the caller re-reads first.
+ * Persist planned edits in one commit, refused if a passage changed since it
+ * was planned. Never retries: after an outcome that is unknown, the caller
+ * re-reads first.
  */
 export const commitPassageEdits = async ({
   client,
@@ -546,6 +559,7 @@ export const commitPassageEdits = async ({
     passages: plan.passages.map((passage) => ({ ...passage, annotations: [] })),
     anchors: plan.anchors,
     rawAnnotations: plan.rawAnnotations,
+    expectedVersions: plan.versions,
   });
 
 /**

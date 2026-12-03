@@ -122,7 +122,7 @@ describeLive('a passage save planned from an old view', () => {
       .single();
     check(storedError, 'read the passage');
     const row = rows?.[0] as { start: number; end: number } | undefined;
-    return row && (stored.content as string).slice(row.start, row.end);
+    return row && (stored?.content as string).slice(row.start, row.end);
   };
 
   it('keeps an annotation the editor loaded before it saved (control)', async () => {

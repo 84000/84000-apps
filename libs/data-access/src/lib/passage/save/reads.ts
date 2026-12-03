@@ -2,7 +2,7 @@ import type { AnnotationDTO, DataClient } from '../../types';
 import { readAnnotationsByPassageUuids } from '../batch';
 import { inBatches } from '../in-batches';
 import type { ExistingAnnotationRow, ExistingPassageRow } from './diff';
-import type { StepError } from './types';
+import type { ExpectedVersions, StepError } from './types';
 
 /** A stored passage about to be deleted: what renumbering needs of it. */
 export type DeletedPassageRow = {
@@ -33,6 +33,35 @@ export const readExistingPassages = async (
     rows.push(...((data ?? []) as ExistingPassageRow[]));
   }
   return { data: rows };
+};
+
+/**
+ * The passages among `expected` whose stored version differs from it: changed,
+ * deleted, or, expected not to exist, stored.
+ */
+export const readStaleVersions = async (
+  client: DataClient,
+  expected: ExpectedVersions,
+): Promise<{ data: string[] } | StepError> => {
+  const stored = new Map<string, number>();
+  for (const batch of inBatches(Object.keys(expected))) {
+    const { data, error } = await client
+      .from('passages')
+      .select('uuid, version')
+      .in('uuid', batch);
+    if (error) {
+      console.error('Error reading passage versions:', error);
+      return { error: `Failed to read passage versions: ${error.message}` };
+    }
+    ((data ?? []) as { uuid: string; version: number }[]).forEach((row) =>
+      stored.set(row.uuid, row.version),
+    );
+  }
+  return {
+    data: Object.entries(expected)
+      .filter(([uuid, version]) => (stored.get(uuid) ?? null) !== version)
+      .map(([uuid]) => uuid),
+  };
 };
 
 /** The stored rows of the passages a save deletes; missing ones are skipped. */

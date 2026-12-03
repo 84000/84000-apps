@@ -7,6 +7,7 @@ import {
 import { inBatches } from '../passage/in-batches';
 import {
   savePassagesWithDeletions,
+  type ExpectedVersions,
   type SavePassagesWithDeletionsResult,
 } from '../passage/save';
 import { annotationRangeFits, type DataClient } from '../types';
@@ -36,6 +37,12 @@ const fromSave = (result: SavePassagesWithDeletionsResult): GroupCommit => ({
   ...(result.success
     ? {}
     : { error: result.error ?? 'Failed to save passages.' }),
+  ...(result.conflict
+    ? {
+        error: `${result.error} Another edit landed after this call read them: re-read those passages and plan the edits again.`,
+        conflict: result.conflict,
+      }
+    : {}),
 });
 
 const commitSafely = async (
@@ -52,25 +59,32 @@ const commitSafely = async (
   }
 };
 
-/** The uuids among `uuids` that are stored. */
-const storedPassageUuids = async (
+/**
+ * The version of each of `uuids` as stored now, or null for one that is not
+ * stored: what the save expects to find.
+ */
+const storedVersions = async (
   client: DataClient,
   uuids: string[],
-): Promise<Set<string> | { error: string }> => {
-  const stored = new Set<string>();
+): Promise<{ data: ExpectedVersions } | { error: string }> => {
+  const versions: ExpectedVersions = Object.fromEntries(
+    uuids.map((uuid) => [uuid, null]),
+  );
   for (const batch of inBatches(uuids)) {
     const { data, error } = await client
       .from('passages')
-      .select('uuid')
+      .select('uuid, version')
       .in('uuid', batch);
     if (error) {
       return {
         error: `Nothing was saved: failed to read stored passages: ${error.message}`,
       };
     }
-    for (const row of (data ?? []) as { uuid: string }[]) stored.add(row.uuid);
+    for (const row of (data ?? []) as { uuid: string; version: number }[]) {
+      versions[row.uuid] = row.version;
+    }
   }
-  return stored;
+  return { data: versions };
 };
 
 const planUpserts = async ({
@@ -123,7 +137,7 @@ const planUpserts = async ({
     }
   }
 
-  const stored = await storedPassageUuids(
+  const stored = await storedVersions(
     client,
     planned.passages.map((passage) => passage.uuid),
   );
@@ -134,7 +148,7 @@ const planUpserts = async ({
     uuid: passage.uuid,
     label: passage.label,
     sort: passage.sort,
-    action: stored.has(passage.uuid) ? 'update' : 'insert',
+    action: stored.data[passage.uuid] !== null ? 'update' : 'insert',
     annotations: passage.annotations.length,
     ...(passage.xmlId ? { xmlId: passage.xmlId } : {}),
   }));
@@ -151,6 +165,7 @@ const planUpserts = async ({
           client,
           passages: planned.passages,
           chunked: true,
+          expectedVersions: stored.data,
         }),
       ),
   };

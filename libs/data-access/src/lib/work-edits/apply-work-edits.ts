@@ -150,6 +150,7 @@ export const applyWorkEdits = async ({
     result.warnings.push(...committed.warnings);
     if (committed.applied !== true) {
       result.error = committed.error ?? 'The write failed.';
+      if (committed.conflict) result.conflict = committed.conflict;
       return {
         success: false,
         dryRun,
