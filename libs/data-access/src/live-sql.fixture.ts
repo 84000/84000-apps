@@ -100,7 +100,8 @@ export class HeldTx {
   }
 
   static async releaseAll() {
-    await Promise.all([...open].map((tx) => tx.rollback().catch(() => {})));
+    // A transaction that ends badly is killed below either way.
+    await Promise.allSettled([...open].map((tx) => tx.rollback()));
     open.forEach((tx) => tx.kill());
   }
 }
