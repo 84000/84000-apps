@@ -569,6 +569,10 @@ describe('saving', () => {
     await act(async () => press(lastToast()[1].action));
 
     await waitFor(() => expect(mounts).toBe(2));
+    expect(lastToast()).toEqual([
+      'The editor now shows what is saved.',
+      expect.objectContaining({ description: undefined, duration: 4000 }),
+    ]);
     registerStack();
     stack.save.mockResolvedValue({ outcome: 'saved' });
     await act(() => editorState.save());

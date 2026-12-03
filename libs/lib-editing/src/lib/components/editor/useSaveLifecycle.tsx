@@ -226,7 +226,17 @@ export const useSaveLifecycle = ({
             void canReload(client, work.uuid, [])
               .then((readable) => {
                 if (!aliveRef.current) return;
-                if (readable) return reload();
+                if (readable) {
+                  // Replaces the warning, which would otherwise outlive it.
+                  // Sonner merges into the toast it replaces: clear what
+                  // the warning set.
+                  outcomeToast('The editor now shows what is saved.', {
+                    description: undefined,
+                    icon: <CircleCheckIcon className="size-4 text-success" />,
+                    duration: 4000,
+                  });
+                  return reload();
+                }
                 outcomeToast('The work could not be read.', {
                   description:
                     'Saving is still paused and your changes are kept. ' +
