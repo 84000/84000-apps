@@ -160,6 +160,12 @@ Every app write to `passages` and `passage_annotations` goes through
 - Before that, `shift_passage_sorts` makes room for any new passages.
 - An ordinary save is one transaction. An import save (`chunked`, from
   `import-preview.ts`) commits chunk by chunk.
+- A caller that sends `expectedVersions` (the `passages.version` it read
+  each passage at, null for one it expects not to exist) gets a `conflict`
+  instead of a write when any of them changed since. The check runs under the
+  save's row locks. Every write to a passage (any column but `sort`) or its
+  annotations moves its version, by trigger, from any path including the
+  writers below. A save without versions writes over whatever is stored.
 
 This covers the editors, the GraphQL `savePassages` and `replace` mutations,
 the MCP passage edits and imports. Outside the save directory,

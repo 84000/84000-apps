@@ -182,8 +182,11 @@ array as `ops`, and `dryRun: true`; check the result; then call it again
 without `dryRun`. Do one file at a time.
 
 - An edit whose `text` no longer matches is refused, and the whole call with it:
-  the passage changed after the snapshot. Go back to step 6, at most twice;
-  after that, stop and tell the editor which files are still unapplied.
+  the passage changed after the snapshot. So is a call whose `passages` group
+  comes back with a `conflict`: a passage it names changed between the dry run
+  and the write, and nothing in the group was written. Either way, go back to
+  step 6, at most twice; after that, stop and tell the editor which files are
+  still unapplied.
 - A warning that an identical instance already exists means it was already
   added. That is safe.
 - If the `passages` group comes back `applied: "unknown"`, re-read the passages before sending
