@@ -332,6 +332,22 @@ describe('planSharedEdits', () => {
         state(),
       ),
     ).toMatchObject({ reason: 'stale', field: 'affected' });
+    expect(
+      planSharedEdits(
+        [
+          definitionOp({
+            affected: {
+              entries: [ENTRY_A, ENTRY_B],
+              creators: [CREATOR, ENTRY_A],
+            },
+          }),
+        ],
+        state(),
+      ),
+    ).toMatchObject({
+      reason: 'stale',
+      error: expect.stringContaining(`creator ${ENTRY_A} no longer uses it`),
+    });
   });
 
   it('drops the stored script when the text changes, and keeps it otherwise', () => {

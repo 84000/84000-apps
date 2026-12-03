@@ -285,11 +285,11 @@ const affectedChange = (
   stored: SharedAffected,
 ): string | null => {
   const lines: string[] = [];
-  const now = new Set<string>();
+  const now = { entries: new Set<string>(), creators: new Set<string>() };
   for (const work of stored.works) {
     const where = `${work.toh ?? 'no toh'}${work.title ? ` (${work.title})` : ''}`;
     for (const entry of work.entries) {
-      now.add(entry.uuid);
+      now.entries.add(entry.uuid);
       if (!sent.entries.has(entry.uuid)) {
         lines.push(
           `entry ${entry.uuid}${entry.name ? ` "${entry.name}"` : ''} in ${where} uses it now`,
@@ -297,17 +297,19 @@ const affectedChange = (
       }
     }
     for (const creator of work.creators) {
-      now.add(creator.uuid);
+      now.creators.add(creator.uuid);
       if (!sent.creators.has(creator.uuid)) {
         lines.push(`creator ${creator.uuid} in ${where} uses it now`);
       }
     }
   }
   for (const uuid of sent.entries) {
-    if (!now.has(uuid)) lines.push(`entry ${uuid} no longer uses it`);
+    if (!now.entries.has(uuid)) lines.push(`entry ${uuid} no longer uses it`);
   }
   for (const uuid of sent.creators) {
-    if (!now.has(uuid)) lines.push(`creator ${uuid} no longer uses it`);
+    if (!now.creators.has(uuid)) {
+      lines.push(`creator ${uuid} no longer uses it`);
+    }
   }
   return lines.length ? lines.join('; ') : null;
 };
