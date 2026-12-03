@@ -9,6 +9,7 @@
 export * from './lib/components/policy-editor/policy-source';
 export * from './lib/components/policy-editor/memory-policy-source';
 export * from './lib/components/policy-editor/PolicyEditor';
+export * from './lib/components/policy-editor/permission-label';
 export {
   MarkdownEditor,
   type MarkdownEditorMode,

@@ -6,13 +6,16 @@ import type {
   PolicySource,
 } from '@eightyfourthousand/lib-editing/policy-editor';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { PolicyEditorApp, permissionLabel } from './PolicyEditorApp';
+import { PolicyEditorApp } from './PolicyEditorApp';
 
 let editorProps: PolicyEditorProps;
 
 // The editor itself is covered in lib-editing; this stands in for it so a
-// spec can fire its callbacks.
+// spec can fire its callbacks. The real entry would load the markdown editor.
 jest.mock('@eightyfourthousand/lib-editing/policy-editor', () => ({
+  ...jest.requireActual(
+    '../../../libs/lib-editing/src/lib/components/policy-editor/permission-label',
+  ),
   PolicyEditor: (props: PolicyEditorProps) => {
     editorProps = props;
     return <div data-testid="editor" />;
@@ -158,16 +161,5 @@ describe('PolicyEditorApp', () => {
     const button = screen.getByRole('button', { name: 'Tell Claude' });
     expect((button as HTMLButtonElement).disabled).toBe(false);
     expect(button.getAttribute('title')).toContain('version v3');
-  });
-});
-
-describe('permissionLabel', () => {
-  it.each([
-    [{ read: false, edit: false, admin: false }, 'No access'],
-    [{ read: true, edit: false, admin: false }, 'Read-only'],
-    [{ read: true, edit: true, admin: false }, 'Can edit'],
-    [{ read: true, edit: true, admin: true }, 'Admin'],
-  ])('%j is %s', (permissions, label) => {
-    expect(permissionLabel(permissions)).toBe(label);
   });
 });
