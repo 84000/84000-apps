@@ -124,7 +124,18 @@ const values = (cell: string) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
-const plain = (html: string) => htmlToText(unescape(html));
+/** A numeric entity's character, or the entity as written when out of range. */
+const codePoint = (entity: string, n: number) =>
+  n <= 0x10ffff ? String.fromCodePoint(n) : entity;
+
+/** Display text: tags become spaces, so adjacent paragraphs stay apart. */
+const plain = (html: string) =>
+  htmlToText(
+    unescape(html)
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
+      .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d))),
+  );
 
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;

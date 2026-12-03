@@ -64,7 +64,7 @@ const rows: Row[] = [
     english: 'Ānanda',
     wylie: 'kun dga’ bo',
     sanskrit: 'ānanda',
-    definition: '<p>The Buddha’s attendant.</p>',
+    definition: '<p>The Buddha&#8217;s attendant.</p><p>He served him.</p>',
   },
   {
     authority: NAGA,
@@ -304,7 +304,7 @@ describe('eft glossary candidates', () => {
     expect(disciple.standardDefinition).toBe('Disciple of the Buddha.');
     expect(disciple.definitions.map((d) => d.text)).toEqual([
       'A major śrāvaka disciple.',
-      'The Buddha’s attendant.',
+      'The Buddha’s attendant. He served him.',
     ]);
     expect(naga.standardDefinition).toBeNull();
     expect(naga.definitions).toEqual([{ toh: '4', text: 'A nāga king.' }]);
@@ -439,6 +439,16 @@ describe('eft glossary candidates', () => {
     expect(x.tibetan).toEqual(['sems']);
     expect(x.status).toBe('single');
     expect(x.candidates[0].authority).toBe(MIND);
+  });
+
+  it('folds Wylie case and keeps paragraphs apart in definitions', () => {
+    const [x] = run([
+      { id: 'k', names: [en('Ananda'), bo('KUN DGA’ BO'), sa('ānanda')] },
+    ]).results();
+    expect(x.candidates.map((c) => c.authority)).toEqual([DISCIPLE, NAGA]);
+    expect(x.candidates[0].definitions.map((d) => d.text)).toContain(
+      'The Buddha’s attendant. He served him.',
+    );
   });
 
   it('refuses --work without a value', () => {

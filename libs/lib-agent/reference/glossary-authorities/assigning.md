@@ -38,9 +38,14 @@ If the layer is not offered or the call is refused, look each entry up instead:
 `search-entities` with `types: ["glossary"]` for each Wylie and Sanskrit name,
 then `get-glossary-term` with `source: "draft"` for each hit to read its
 `authorityRecord`. Search with `limit: 50`: a search that returns 50 hits may
-have missed an authority, so every entry it bears on is needs review. Group
-the hits by authority and decide as below. This is slow, so say which way you
-looked.
+have missed an authority, so every entry it bears on is needs review. Leave
+out hits from the work the entries are being added to. Group the hits by
+authority, give each entry the status step 2 defines (`single` when exactly one
+authority shares a Tibetan or Sanskrit name, sharing both where the entry has
+both; `several` when two or more share one; `partial` when the names only
+partly agree or only the English matches; `none`), and decide as below. Read
+each candidate's definition with `get-glossary-term`. This is slow, so say
+which way you looked.
 
 ## 2. Find the candidates
 
