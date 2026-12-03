@@ -3,6 +3,7 @@ import {
   CHUNK_PASSAGES,
   chunkCommit,
   commitSave,
+  rolledBack,
   type SaveCommit,
 } from './commit';
 import type { AnnotationWriteRow, PassageWriteRow } from './types';
@@ -112,6 +113,29 @@ describe('chunkCommit', () => {
   });
 });
 
+describe('rolledBack', () => {
+  it.each([
+    ['a connection exception (class 08)', ['08000', '08003', '08006', '08P01']],
+    ['a server shutdown or restart', ['57P01', '57P02', '57P03']],
+    ['PostgREST losing its database connection', ['PGRST001']],
+  ])('is false for %s: the COMMIT may have landed', (_family, codes) => {
+    for (const code of codes) expect(rolledBack(code)).toBe(false);
+  });
+
+  it.each([
+    ['a SQLSTATE', ['23505', '42501', '40001', 'P0001', '57014']],
+    ['a PostgREST error', ['PGRST116', 'PGRST202', 'PGRST003']],
+  ])('is true for %s that rolled back', (_family, codes) => {
+    for (const code of codes) expect(rolledBack(code)).toBe(true);
+  });
+
+  it('is false for a missing or non-code value', () => {
+    for (const code of [undefined, null, '', 'fetch failed', 8006, {}]) {
+      expect(rolledBack(code)).toBe(false);
+    }
+  });
+});
+
 describe('commitSave', () => {
   beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -166,6 +190,31 @@ describe('commitSave', () => {
     expect(await commitSave(client, commitOf(1))).toEqual({
       error: 'The save may have been applied: socket hang up',
       savedPassages: 0,
+      outcomeUnknown: true,
+    });
+  });
+
+  it('says the save may have been applied when the connection was lost', async () => {
+    const result = await commitSave(
+      clientFailing(1, { message: 'connection lost', code: '08006' }),
+      commitOf(1),
+    );
+    expect(result).toEqual({
+      error: 'The save may have been applied: connection lost',
+      savedPassages: 0,
+      outcomeUnknown: true,
+    });
+  });
+
+  it('says the rest may have been saved when the connection was lost after a chunk', async () => {
+    const result = await commitSave(
+      clientFailing(2, { message: 'connection lost', code: '08006' }),
+      commitOf(CHUNK_PASSAGES + 1),
+      { chunked: true },
+    );
+    expect(result).toEqual({
+      error: `Partly saved: the first ${CHUNK_PASSAGES} of ${CHUNK_PASSAGES + 1} passages were saved, and the rest may have been: connection lost`,
+      savedPassages: CHUNK_PASSAGES,
       outcomeUnknown: true,
     });
   });
