@@ -8,4 +8,5 @@ export * from './pagination';
 export * from './search';
 export * from './remove-instances';
 export * from './section';
+export * from './shared';
 export * from './term-instances';
