@@ -149,7 +149,8 @@ const clip = (s: string) =>
 
 /**
  * An entry's names by kind. Tibetan script (`bo`) is converted to Wylie;
- * `ambiguous` holds what the conversion could not read with certainty.
+ * one it cannot read with certainty is left out of matching and reported in
+ * `ambiguous`.
  */
 const entryNames = (entry: NewEntry): Names & { ambiguous: string[] } => {
   const names = {
@@ -165,8 +166,10 @@ const entryNames = (entry: NewEntry): Names & { ambiguous: string[] } => {
       const { ewts, warnings } = toEwtsWithWarnings(content, {
         finalShad: 'drop',
       });
-      names.tibetan.push(ewts);
-      names.ambiguous.push(...warnings);
+      // An uncertain reading is never matched on: it could name another term.
+      if (warnings.length)
+        names.ambiguous.push(...warnings.map((w) => `${ewts}: ${w}`));
+      else names.tibetan.push(ewts);
     } else if (language?.startsWith('Sa')) names.sanskrit.push(content);
     else if (language === 'en') names.english.push(content);
   }

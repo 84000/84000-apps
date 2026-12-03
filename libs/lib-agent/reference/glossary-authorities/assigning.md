@@ -92,8 +92,9 @@ It writes `candidates.json`, one item per entry in input order:
 - `newAuthority`, the headword a new authority would get: the first Sanskrit
   name, else the Wylie, else the English;
 - `warnings`, such as `no-sanskrit` (matched on Tibetan alone) or
-  `tibetan-script: …` (the Tibetan script could not be read with certainty;
-  the entry is needs review unless its Wylie is also given).
+  `tibetan-script: …` (a Tibetan-script name could not be read with
+  certainty, so it was not matched on: ask the editor for its Wylie and run
+  again, or make the entry needs review).
 
 `summary.json` counts the entries per status. The status says only which
 names matched. The proposal is yours.

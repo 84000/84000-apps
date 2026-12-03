@@ -466,6 +466,7 @@ describe('eft glossary candidates', () => {
       { id: 'a', names: [en('x'), { language: 'bo', content: 'ཀཨི' }] },
     ]).results();
     expect(x.warnings.some((w) => w.startsWith('tibetan-script: '))).toBe(true);
+    expect(x.tibetan).toEqual([]);
   });
 
   it('refuses an empty --work', () => {
