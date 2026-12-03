@@ -15,6 +15,7 @@ import {
 import { readAnnotationsByPassageUuids } from './batch';
 import { derivedAnnotationUuid } from './derived-uuids';
 import {
+  REPLAN_AFTER_CONFLICT,
   savePassagesWithDeletions,
   type ExpectedVersions,
   type NewPassageAnchor,
@@ -89,6 +90,8 @@ export type ApplyPassageEditsResult = {
   passages: Passage[];
   warnings: PassageEditWarning[];
   error?: string;
+  /** Passages changed since this call read them; the save was refused. */
+  conflict?: { passageUuids: string[] };
 };
 
 type Deletion = { start: number; end: number };
@@ -604,6 +607,11 @@ export const applyPassageEdits = async ({
     applied: result.success ? true : result.outcomeUnknown ? 'unknown' : false,
     passages,
     warnings,
-    error: result.error ?? undefined,
+    ...(result.conflict
+      ? {
+          error: `${result.error} ${REPLAN_AFTER_CONFLICT}`,
+          conflict: result.conflict,
+        }
+      : { error: result.error ?? undefined }),
   };
 };

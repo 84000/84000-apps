@@ -4,10 +4,10 @@ import {
   planPassageEdits,
   type PassageEdit,
 } from '../passage/edits';
-import { inBatches } from '../passage/in-batches';
 import {
+  REPLAN_AFTER_CONFLICT,
+  readPassageVersions,
   savePassagesWithDeletions,
-  type ExpectedVersions,
   type SavePassagesWithDeletionsResult,
 } from '../passage/save';
 import { annotationRangeFits, type DataClient } from '../types';
@@ -39,7 +39,7 @@ const fromSave = (result: SavePassagesWithDeletionsResult): GroupCommit => ({
     : { error: result.error ?? 'Failed to save passages.' }),
   ...(result.conflict
     ? {
-        error: `${result.error} Another edit landed after this call read them: re-read those passages and plan the edits again.`,
+        error: `${result.error} ${REPLAN_AFTER_CONFLICT}`,
         conflict: result.conflict,
       }
     : {}),
@@ -57,34 +57,6 @@ const commitSafely = async (
       error: `The save may have been applied: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
     };
   }
-};
-
-/**
- * The version of each of `uuids` as stored now, or null for one that is not
- * stored: what the save expects to find.
- */
-const storedVersions = async (
-  client: DataClient,
-  uuids: string[],
-): Promise<{ data: ExpectedVersions } | { error: string }> => {
-  const versions: ExpectedVersions = Object.fromEntries(
-    uuids.map((uuid) => [uuid, null]),
-  );
-  for (const batch of inBatches(uuids)) {
-    const { data, error } = await client
-      .from('passages')
-      .select('uuid, version')
-      .in('uuid', batch);
-    if (error) {
-      return {
-        error: `Nothing was saved: failed to read stored passages: ${error.message}`,
-      };
-    }
-    for (const row of (data ?? []) as { uuid: string; version: number }[]) {
-      versions[row.uuid] = row.version;
-    }
-  }
-  return { data: versions };
 };
 
 const planUpserts = async ({
@@ -137,12 +109,17 @@ const planUpserts = async ({
     }
   }
 
-  const stored = await storedVersions(
+  const stored = await readPassageVersions(
     client,
     planned.passages.map((passage) => passage.uuid),
   );
   if ('error' in stored) {
-    return { ok: false, changes, warnings, error: stored.error };
+    return {
+      ok: false,
+      changes,
+      warnings,
+      error: `Nothing was saved: ${stored.error}`,
+    };
   }
   changes.passages = planned.passages.map((passage) => ({
     uuid: passage.uuid,

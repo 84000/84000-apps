@@ -36,15 +36,17 @@ export const readExistingPassages = async (
 };
 
 /**
- * The passages among `expected` whose stored version differs from it: changed,
- * deleted, or, expected not to exist, stored.
+ * The version of each of `uuids` as stored now, or null for one that is not
+ * stored (or that the caller may not read).
  */
-export const readStaleVersions = async (
+export const readPassageVersions = async (
   client: DataClient,
-  expected: ExpectedVersions,
-): Promise<{ data: string[] } | StepError> => {
-  const stored = new Map<string, number>();
-  for (const batch of inBatches(Object.keys(expected))) {
+  uuids: readonly string[],
+): Promise<{ data: ExpectedVersions } | StepError> => {
+  const versions: ExpectedVersions = Object.fromEntries(
+    uuids.map((uuid) => [uuid, null]),
+  );
+  for (const batch of inBatches(uuids)) {
     const { data, error } = await client
       .from('passages')
       .select('uuid, version')
@@ -53,13 +55,26 @@ export const readStaleVersions = async (
       console.error('Error reading passage versions:', error);
       return { error: `Failed to read passage versions: ${error.message}` };
     }
-    ((data ?? []) as { uuid: string; version: number }[]).forEach((row) =>
-      stored.set(row.uuid, row.version),
-    );
+    for (const row of (data ?? []) as { uuid: string; version: number }[]) {
+      versions[row.uuid] = row.version;
+    }
   }
+  return { data: versions };
+};
+
+/**
+ * The passages among `expected` whose stored version differs from it: changed,
+ * deleted, or, expected not to exist, stored.
+ */
+export const readStaleVersions = async (
+  client: DataClient,
+  expected: ExpectedVersions,
+): Promise<{ data: string[] } | StepError> => {
+  const stored = await readPassageVersions(client, Object.keys(expected));
+  if ('error' in stored) return stored;
   return {
     data: Object.entries(expected)
-      .filter(([uuid, version]) => (stored.get(uuid) ?? null) !== version)
+      .filter(([uuid, version]) => stored.data[uuid] !== version)
       .map(([uuid]) => uuid),
   };
 };

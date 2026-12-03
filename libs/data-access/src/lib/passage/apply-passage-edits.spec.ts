@@ -114,7 +114,13 @@ class FakeQuery {
   }
 }
 
-const fakeClient = (tables: Tables, { loseResponse = false } = {}) => {
+const fakeClient = (
+  tables: Tables,
+  {
+    loseResponse = false,
+    changedMeanwhile = [] as string[],
+  }: { loseResponse?: boolean; changedMeanwhile?: string[] } = {},
+) => {
   const log = { upserts: [] as Row[][], deletes: [] as string[][] };
   const upsert = (table: string, rows: Row[]) => {
     const stored = (tables[table] ??= []);
@@ -126,10 +132,22 @@ const fakeClient = (tables: Tables, { loseResponse = false } = {}) => {
   };
   const client = {
     from: (table: string) => new FakeQuery(tables, table, log),
-    // The save's commit; this fake never fails it.
+    // The save's commit: refused as the database does when a passage in
+    // `changedMeanwhile` was written after the plan read it.
     rpc: (name: string, args: Record<string, Row[] | string[]>) => {
       if (name !== 'apply_passage_save') {
         return Promise.resolve({ error: { message: `unknown rpc ${name}` } });
+      }
+      if (changedMeanwhile.length) {
+        return Promise.resolve({
+          data: null,
+          error: {
+            code: 'PT409',
+            hint: 'version',
+            details: JSON.stringify(changedMeanwhile),
+            message: 'passages changed since they were read',
+          },
+        });
       }
       // As the database's trigger: a written passage's version moves.
       upsert(
@@ -673,5 +691,24 @@ describe('applyPassageEdits', () => {
     });
 
     expect(result).toMatchObject({ success: false, applied: 'unknown' });
+  });
+
+  it('refuses a write when a passage changed after the plan read it, telling the caller to re-read', async () => {
+    const tables = tablesFor(published());
+    const { client, log } = fakeClient(tables, { changedMeanwhile: ['p1'] });
+
+    const result = await applyPassageEdits({
+      client,
+      workUuid: WORK,
+      edits: [cut(14, 22)],
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      applied: false,
+      conflict: { passageUuids: ['p1'] },
+    });
+    expect(result.error).toContain('re-read those passages');
+    expect(log.upserts).toEqual([]);
   });
 });

@@ -33,6 +33,10 @@ export type CommitFailure = {
   conflict?: string[];
 };
 
+/** What a caller that planned from a read should do after a conflict. */
+export const REPLAN_AFTER_CONFLICT =
+  'Another edit landed after this call read them: re-read those passages and plan the edits again.';
+
 /** The passages a refused call named as changed, or undefined for another error. */
 export const conflictOf = (error: {
   code?: string;
