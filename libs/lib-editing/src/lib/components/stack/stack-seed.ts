@@ -38,6 +38,8 @@ export type StackSeedPassage = {
   uuid: string;
   content: JSONContent[];
   extras?: PassageExtras;
+  /** The stored version the passage was read at, on draft reads. */
+  version?: number;
 };
 
 /** One section's first page, read ahead of the stack. */
@@ -77,9 +79,11 @@ export const passageFromBlock = (block: {
   const alignments = block.attrs?.alignments as
     | PassageExtras['alignments']
     | undefined;
+  const version = block.attrs?.version;
   return {
     uuid,
     content: (block.content ?? []) as JSONContent[],
+    ...(typeof version === 'number' ? { version } : {}),
     extras: {
       ...(references?.length ? { references } : {}),
       ...(alignments && Object.keys(alignments).length ? { alignments } : {}),

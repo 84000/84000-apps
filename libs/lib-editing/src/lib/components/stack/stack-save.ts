@@ -2,8 +2,10 @@ import {
   createBrowserClient,
   getPassageSorts,
   savePassagesWithDeletions,
+  type ExpectedVersions,
   type NewPassageAnchor,
   type Passage,
+  type PassageVersionChange,
 } from '@eightyfourthousand/data-access';
 import type { JSONContent } from '@tiptap/core';
 import type { WorkDocument } from '@eightyfourthousand/lib-doc-model';
@@ -211,11 +213,57 @@ const changesSince = (
 };
 
 /**
+ * The version each passage was loaded at, for the save to be refused if one
+ * has changed since; a new passage is expected not to exist. A passage whose
+ * source gave no version is not checked.
+ */
+const expectedVersions = (
+  work: WorkDocument,
+  created: Passage[],
+  passages: Passage[],
+  deletedUuids: string[],
+): ExpectedVersions => {
+  const isNew = new Set(created.map((passage) => passage.uuid));
+  return Object.fromEntries(
+    [...passages.map((passage) => passage.uuid), ...deletedUuids].flatMap(
+      (uuid): [string, number | null][] => {
+        if (isNew.has(uuid)) return [[uuid, null]];
+        const version = work.store.peek(uuid)?.storedVersion;
+        return version === undefined ? [] : [[uuid, version]];
+      },
+    ),
+  );
+};
+
+/**
+ * Take in the versions a save left its passages at. A passage it touched
+ * without writing, such as one it renumbered, keeps the version it was
+ * loaded at unless that is the one the save started from: otherwise a change
+ * made elsewhere would go unnoticed. One it wrote that was loaded without a
+ * version takes the version of what it wrote, so later saves are checked.
+ */
+const adoptVersions = (
+  work: WorkDocument,
+  versions: PassageVersionChange[],
+  created: Set<string>,
+  written: Set<string>,
+) =>
+  versions.forEach(({ uuid, before, after }) => {
+    const doc = work.store.peek(uuid);
+    if (!doc || after === null) return;
+    const held = created.has(uuid) ? null : doc.storedVersion;
+    if (held === before || (held === undefined && written.has(uuid)))
+      doc.storedVersion = after;
+  });
+
+/**
  * Write a work's edited passages and delete the ones it removed, and mark
  * them synced once the server agrees.
  *
  * When the outcome is unknown nothing is settled, and the report says what
- * to read back to learn whether the save was applied.
+ * to read back to learn whether the save was applied. A passage changed
+ * elsewhere since it was loaded refuses the save, which writes nothing and
+ * settles nothing.
  */
 export const saveStackWork = async (
   work: WorkDocument,
@@ -251,6 +299,7 @@ export const saveStackWork = async (
     passages,
     deletedUuids,
     anchors,
+    expectedVersions: expectedVersions(work, created, passages, deletedUuids),
   }).catch((error: unknown) => {
     // A commit whose answer was lost comes back as `outcomeUnknown`, so a
     // throw is a failure before it.
@@ -280,6 +329,18 @@ export const saveStackWork = async (
       },
     };
   }
+  if (result?.conflict) {
+    console.error('Save refused:', result.error);
+    await resetSorts();
+    return {
+      outcome: 'conflict',
+      conflict: {
+        passages: result.conflict.passageUuids.map(
+          (uuid) => work.spine.meta(uuid)?.label || uuid,
+        ),
+      },
+    };
+  }
   if (!result?.success) {
     console.error('Failed to save passages:', result?.error ?? 'unknown error');
     await resetSorts();
@@ -288,6 +349,12 @@ export const saveStackWork = async (
 
   result.warnings?.forEach((warning) => console.warn(warning));
 
+  adoptVersions(
+    work,
+    result.versions ?? [],
+    createdUuids,
+    new Set(passages.map((passage) => passage.uuid)),
+  );
   // Only after the server has it: a document marked synced on a failed write
   // would drop the edit from the next save.
   passages.forEach((passage) =>
@@ -326,10 +393,24 @@ export const saveStackWork = async (
  */
 export const applyServerPassages = (
   work: WorkDocument,
-  passages: { uuid: string; json?: { content?: unknown[] } | null }[],
+  passages: {
+    uuid: string;
+    json?: {
+      attrs?: Record<string, unknown>;
+      content?: unknown[];
+    } | null;
+  }[],
 ) =>
   work.adoptServerContent(
-    passages.flatMap(({ uuid, json }) =>
-      json ? [{ uuid, content: (json.content ?? []) as JSONContent[] }] : [],
-    ),
+    passages.flatMap(({ uuid, json }) => {
+      if (!json) return [];
+      const version = json.attrs?.version;
+      return [
+        {
+          uuid,
+          content: (json.content ?? []) as JSONContent[],
+          ...(typeof version === 'number' ? { version } : {}),
+        },
+      ];
+    }),
   );

@@ -277,7 +277,11 @@ export const replaceMutation = async (
       deletedAnnotationCount,
       nextOccurrenceStart,
       nextPassageUuid,
-      passages: buildReplaceResponsePassages({ orderedRows, updatedPassages }),
+      passages: buildReplaceResponsePassages({
+        orderedRows,
+        updatedPassages,
+        versions: saved.versions,
+      }),
     });
   } catch (error) {
     console.error('Unexpected error replacing passages:', error);

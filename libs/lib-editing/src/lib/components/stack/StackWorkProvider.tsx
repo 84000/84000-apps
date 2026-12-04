@@ -120,8 +120,8 @@ export const StackWorkProvider = ({
           ? 'none'
           : await saveGlossaryWork(glossary, createBrowserClient());
         const outcome = combineSaveOutcomes([passages.outcome, rows, entries]);
-        const { unconfirmed } = passages;
-        if (!unconfirmed) return { outcome };
+        const { unconfirmed, conflict } = passages;
+        if (!unconfirmed) return { outcome, ...(conflict ? { conflict } : {}) };
         // A reload would discard the rows and entries too.
         return {
           outcome,

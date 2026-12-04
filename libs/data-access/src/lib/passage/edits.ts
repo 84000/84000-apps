@@ -600,12 +600,19 @@ export const applyPassageEdits = async ({
 
   const result = await commitPassageEdits({ client, plan });
   (result.warnings ?? []).forEach((message) => warnings.push({ message }));
+  // As saved, so an open editor that takes them in can save them again.
+  const saved = new Map(
+    (result.versions ?? []).map(({ uuid, after }) => [uuid, after]),
+  );
 
   return {
     success: result.success,
     dryRun,
     applied: result.success ? true : result.outcomeUnknown ? 'unknown' : false,
-    passages,
+    passages: passages.map((passage) => {
+      const version = saved.get(passage.uuid);
+      return typeof version === 'number' ? { ...passage, version } : passage;
+    }),
     warnings,
     ...(result.conflict
       ? {

@@ -17,6 +17,8 @@ export type PassageConnectionNode = {
   type: string;
   toh: string | null;
   xmlId: string | null;
+  /** The stored version, on draft reads. */
+  version?: number;
 };
 
 export type PassageConnectionPage = {
@@ -150,6 +152,7 @@ function rowToPassageConnectionNode(
     type: row.type,
     toh: row.toh ?? null,
     xmlId: row.xmlId ?? null,
+    ...(row.version !== undefined ? { version: row.version } : {}),
   };
 }
 

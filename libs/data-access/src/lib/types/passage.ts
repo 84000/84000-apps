@@ -90,6 +90,11 @@ export type Passage = {
    * editor deletion.
    */
   annotationsIncomplete?: boolean;
+  /**
+   * The stored version this passage was read at: draft reads only. A save
+   * sends it back to be refused if the passage has changed since.
+   */
+  version?: number;
 };
 
 export type Passages = Passage[];
@@ -104,6 +109,8 @@ export type PassageRowDTO = {
   xmlId?: string;
   parent?: string;
   toh?: TohokuCatalogEntry;
+  /** Draft rows only. */
+  version?: number;
 };
 
 export type PassageDTO = PassageRowDTO & {
@@ -152,6 +159,7 @@ export const passageFromDTO = (
     toh: dto.toh,
     alignments,
     annotations,
+    ...(dto.version !== undefined ? { version: dto.version } : {}),
   };
 };
 

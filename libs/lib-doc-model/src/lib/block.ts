@@ -27,6 +27,7 @@ const passageTemplate = (passage: Passage): TranslationEditorContentItem => {
       toh: passage.toh,
       alignments,
       ...(passage.references?.length ? { references: passage.references } : {}),
+      ...(passage.version !== undefined ? { version: passage.version } : {}),
     },
     content: [],
   };

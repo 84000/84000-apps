@@ -96,9 +96,9 @@ const loadedFrom = (
  * reads it back from here rather than asking for it again.
  */
 const seededPassageSource = (seed: StackReaderSeed): PassageSource => {
-  const contents = new Map(
+  const passages = new Map(
     seed.sections.flatMap(({ passages }) =>
-      passages.map(({ uuid, content }) => [uuid, content] as const),
+      passages.map((passage) => [passage.uuid, passage] as const),
     ),
   );
   return {
@@ -106,8 +106,18 @@ const seededPassageSource = (seed: StackReaderSeed): PassageSource => {
     loadPassages: async (workUuid, uuids) =>
       workUuid === seed.workUuid
         ? uuids.flatMap((uuid) => {
-            const content = contents.get(uuid);
-            return content ? [{ uuid, content }] : [];
+            const passage = passages.get(uuid);
+            return passage
+              ? [
+                  {
+                    uuid,
+                    content: passage.content,
+                    ...(passage.version !== undefined
+                      ? { version: passage.version }
+                      : {}),
+                  },
+                ]
+              : [];
           })
         : [],
   };
@@ -139,9 +149,9 @@ const viewsFromSeed = ({
     feed.seedFrom(
       seeded?.page ?? { metas: [], hasMoreAfter: false, hasMoreBefore: false },
     );
-    seeded?.passages.forEach(({ uuid, content, extras: row }) => {
+    seeded?.passages.forEach(({ uuid, content, extras: row, version }) => {
       if (work.spine.indexOf(uuid) < 0 || work.store.has(uuid)) return;
-      work.store.create(uuid, content);
+      work.store.create(uuid, content, version);
       extras.set(uuid, row ?? {});
     });
     controllers.set(

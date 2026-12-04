@@ -48,7 +48,8 @@ const changes = (n: number) => `${n} unsaved ${n === 1 ? 'change' : 'changes'}`;
  * the stored passages are read back. Not applied, its changes are kept for the
  * next save. Otherwise `reload` replaces the editors with what the server
  * holds, unless that would discard newer changes, in which case saving pauses
- * until the user reloads.
+ * until the user reloads. A save refused because passages changed elsewhere
+ * pauses saving the same way, keeping the edits on screen.
  */
 export const useSaveLifecycle = ({
   client,
@@ -68,6 +69,8 @@ export const useSaveLifecycle = ({
 }) => {
   /** A save with an unknown outcome, held until it is read back. */
   const pendingRef = useRef<UnconfirmedSave | null>(null);
+  /** Passages a refused save found changed elsewhere, until a reload. */
+  const conflictRef = useRef<string[] | null>(null);
   /** False once the session is torn down, as a reload does. */
   const aliveRef = useRef(true);
 
@@ -78,6 +81,7 @@ export const useSaveLifecycle = ({
     return () => {
       aliveRef.current = false;
       pendingRef.current = null;
+      conflictRef.current = null;
     };
   }, []);
 
@@ -110,7 +114,10 @@ export const useSaveLifecycle = ({
    */
   const editSnapshot = useCallback(
     (pending: UnconfirmedSave) =>
-      [saveHandlerRef.current?.revision?.() ?? 0, pending.newerChanges()].join(),
+      [
+        saveHandlerRef.current?.revision?.() ?? 0,
+        pending.newerChanges(),
+      ].join(),
     [saveHandlerRef],
   );
 
@@ -192,6 +199,63 @@ export const useSaveLifecycle = ({
   );
 
   /**
+   * Say which passages changed elsewhere, that nothing was saved, and that
+   * saving is paused until the user reloads. The edits stay on screen.
+   */
+  const showConflict = useCallback(
+    (passages: string[]) => {
+      const named = passages.length
+        ? `${passages.length === 1 ? 'Passage' : 'Passages'} ${passages.join(', ')}`
+        : 'Some passages';
+      const unsaved = saveHandlerRef.current?.unsavedChanges() ?? 0;
+      outcomeToast('Changed elsewhere: nothing was saved.', {
+        description:
+          `${named} changed since you opened ${passages.length === 1 ? 'it' : 'them'}. ` +
+          'Saving is paused and your changes are kept on screen. Reloading ' +
+          `shows the current text${unsaved > 0 ? ` and discards ${changes(unsaved)}` : ''}: ` +
+          'copy anything you want to keep first.',
+        icon: <CircleAlertIcon className="size-4 text-error" />,
+        duration: Infinity,
+        action: {
+          label: 'Reload',
+          onClick: (event) => {
+            // Keep the warning up until the reload replaces it.
+            event.preventDefault();
+            if (isSavingRef.current) return;
+            isSavingRef.current = true;
+            void canReload(client, work.uuid, [])
+              .then((readable) => {
+                if (!aliveRef.current) return;
+                if (readable) {
+                  // Replaces the warning, which would otherwise outlive it.
+                  // Sonner merges into the toast it replaces: clear what
+                  // the warning set.
+                  outcomeToast('The editor now shows what is saved.', {
+                    description: undefined,
+                    icon: <CircleCheckIcon className="size-4 text-success" />,
+                    duration: 4000,
+                  });
+                  return reload();
+                }
+                outcomeToast('The work could not be read.', {
+                  description:
+                    'Saving is still paused and your changes are kept. ' +
+                    'Save to see this message again and retry.',
+                  icon: <CircleAlertIcon className="size-4 text-error" />,
+                  duration: Infinity,
+                });
+              })
+              .finally(() => {
+                isSavingRef.current = false;
+              });
+          },
+        },
+      });
+    },
+    [client, work.uuid, reload, isSavingRef, saveHandlerRef],
+  );
+
+  /**
    * Read back the passages of a save with an unknown outcome to learn whether
    * it was applied. A save that was not is handed back to the next save.
    * Otherwise the editors show what the server holds, unless that would
@@ -237,6 +301,11 @@ export const useSaveLifecycle = ({
     }
     isSavingRef.current = true;
     try {
+      // Paused by a conflict: nothing more is sent until the user reloads.
+      if (conflictRef.current) {
+        showConflict(conflictRef.current);
+        return;
+      }
       if (pendingRef.current) {
         await confirmUnknownSave(pendingRef.current);
         return;
@@ -267,6 +336,15 @@ export const useSaveLifecycle = ({
         return;
       }
 
+      // Also when another part's outcome is unknown: the passages were
+      // refused either way, and a reload reads what was stored.
+      if (report.outcome === 'conflict' || report.conflict) {
+        conflictRef.current = report.conflict?.passages ?? [];
+        dirtyStore.setDirty(true);
+        showConflict(conflictRef.current);
+        return;
+      }
+
       if (report.outcome === 'failed') {
         toast('Error saving content.', {
           icon: <CircleAlertIcon className="size-4 text-error" />,
@@ -283,7 +361,13 @@ export const useSaveLifecycle = ({
     } finally {
       isSavingRef.current = false;
     }
-  }, [confirmUnknownSave, dirtyStore, isSavingRef, saveHandlerRef]);
+  }, [
+    confirmUnknownSave,
+    dirtyStore,
+    isSavingRef,
+    saveHandlerRef,
+    showConflict,
+  ]);
 
   return { save };
 };

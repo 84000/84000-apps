@@ -11,7 +11,7 @@ import { type DirtyStore } from './hooks/useDirtyStore';
  * What a save did: nothing to save, saved, or failed. `unknown` is a failure
  * that may have been applied anyway, because the answer to the write was lost.
  */
-export type SaveOutcome = 'none' | 'saved' | 'failed' | 'unknown';
+export type SaveOutcome = 'none' | 'saved' | 'failed' | 'unknown' | 'conflict';
 
 /**
  * A save whose answer was lost. It is all or nothing, and nothing it sent is
@@ -40,6 +40,11 @@ export type SaveReport = {
   outcome: SaveOutcome;
   /** Set when the outcome is unknown. */
   unconfirmed?: UnconfirmedSave;
+  /**
+   * Set when the save was refused because passages changed elsewhere since
+   * they were loaded: their labels.
+   */
+  conflict?: { passages: string[] };
 };
 
 /** The editing surface a save writes: the passage stack registers one. */
