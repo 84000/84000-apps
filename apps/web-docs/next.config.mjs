@@ -7,6 +7,9 @@ import nextra from 'nextra';
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
 const nextConfig = {
+  // Keep `next dev` from writing its agent blocks into this repo's AGENTS.md files.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   assetPrefix: process.env.NODE_ENV === 'production' ? '/docs' : undefined,
 };
 

@@ -37,7 +37,7 @@ async function fetchAndWriteStudioRoutes() {
     const config = {
       rewrites: [],
       publicRoutes: payload.publicRoutes || [],
-      restrictedRoutes: {}
+      restrictedRoutes: {},
     };
 
     for (const menuItem of payload.items) {
@@ -82,6 +82,9 @@ const studioRoutesPromise = fetchAndWriteStudioRoutes();
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
 const nextConfig = {
+  // Keep `next dev` from writing its agent blocks into this repo's AGENTS.md files.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   nx: {},
   // This app edits translations, so every read it makes resolves against the
   // draft tables. That is also the default today, so this is a pin rather than a
