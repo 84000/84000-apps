@@ -8,13 +8,17 @@ import { composePlugins, withNx } from '@nx/next';
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
 const nextConfig = {
+  // Keep `next dev` from writing its agent blocks into this repo's AGENTS.md files.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   nx: {},
   env: {
     // Draft by default, as web-main's reader read: the local seed has no
     // published snapshots, so `published` renders every work empty. Set
     // NEXT_PUBLIC_CONTENT_SOURCE=published in .env.local to read the snapshot
     // the public reader serves.
-    NEXT_PUBLIC_CONTENT_SOURCE: process.env.NEXT_PUBLIC_CONTENT_SOURCE || 'draft',
+    NEXT_PUBLIC_CONTENT_SOURCE:
+      process.env.NEXT_PUBLIC_CONTENT_SOURCE || 'draft',
     // Pinned so a copy of web-main's .env.local (`studio`) does not give this
     // app the studio's feature flags.
     NEXT_PUBLIC_APPLICATION_NAME: 'web-reader',
