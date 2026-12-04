@@ -304,10 +304,16 @@ const takeFailure = (world: FakeWorld, target: string) => {
 
 const upsertRows = (tables: Tables, table: string, rows: Row[]) => {
   const stored = (tables[table] ??= []);
+  // As the database's trigger: every write to a passage moves its version.
+  const versioned = (row: Row, from?: Row) =>
+    table === 'passages'
+      ? { ...row, version: ((from?.version as number) ?? 0) + 1 }
+      : row;
   for (const row of rows) {
     const at = stored.findIndex((r) => r.uuid === row.uuid);
-    if (at >= 0) stored[at] = { ...stored[at], ...clone(row) };
-    else stored.push(clone(row));
+    if (at >= 0)
+      stored[at] = versioned({ ...stored[at], ...clone(row) }, stored[at]);
+    else stored.push(versioned(clone(row)));
   }
 };
 
@@ -487,6 +493,7 @@ export const editWorld = (): Tables => ({
       sort: 548,
       type: 'translation',
       xmlId: 'x-1',
+      version: 1,
     },
     {
       uuid: 'p2',
@@ -496,6 +503,7 @@ export const editWorld = (): Tables => ({
       sort: 549,
       type: 'translation',
       xmlId: 'x-2',
+      version: 1,
     },
   ],
   passage_annotations: [

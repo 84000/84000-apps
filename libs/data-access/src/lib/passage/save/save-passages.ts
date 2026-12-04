@@ -16,10 +16,12 @@ import {
   readDeletedPassages,
   readExistingAnnotations,
   readExistingPassages,
+  readStaleVersions,
   type DeletedPassageRow,
 } from './reads';
 import {
   failure,
+  type ExpectedVersions,
   type NewPassageAnchor,
   type SavePassagesWithDeletionsResult,
   type SavedPassageRow,
@@ -47,6 +49,10 @@ import { validateSave } from './validate';
  * A save places new passages but never moves an existing one: a changed
  * `sort` on an existing passage is ignored, and moving one needs an explicit
  * move operation.
+ *
+ * With `expectedVersions`, a save planned from an old view is refused: if
+ * any of those passages has changed since, nothing is written and the result
+ * names them in `conflict`. Without, the save writes over whatever is stored.
  */
 export const savePassagesWithDeletions = async ({
   client,
@@ -56,6 +62,7 @@ export const savePassagesWithDeletions = async ({
   rawAnnotations,
   keepAnnotationUuids: inputKeepAnnotationUuids,
   chunked = false,
+  expectedVersions = {},
 }: {
   client: DataClient;
   passages: Passage[];
@@ -84,6 +91,11 @@ export const savePassagesWithDeletions = async ({
    * all-or-nothing.
    */
   chunked?: boolean;
+  /**
+   * The version each passage was read at, or null for one expected not to
+   * exist yet. Checked again under lock when the save commits.
+   */
+  expectedVersions?: ExpectedVersions;
 }): Promise<SavePassagesWithDeletionsResult> => {
   const valid = validateSave({
     passages: inputPassages,
@@ -104,6 +116,24 @@ export const savePassagesWithDeletions = async ({
   const inputUuids = passages.map((p) => p.uuid);
 
   const notSaved = (error: string) => failure(`${error}; nothing was saved`);
+  const conflicted = (passageUuids: string[], error: string, saved = 0) => ({
+    ...failure(error, saved),
+    conflict: { passageUuids },
+  });
+
+  // Checked before anything is shifted, then again by the commit.
+  if (Object.keys(expectedVersions).length > 0) {
+    const stale = await readStaleVersions(client, expectedVersions);
+    if ('error' in stale) {
+      return notSaved(stale.error);
+    }
+    if (stale.data.length > 0) {
+      return conflicted(
+        stale.data,
+        `Nothing was saved: passages changed since they were read: ${stale.data.join(', ')}`,
+      );
+    }
+  }
   const existingRead = await readExistingPassages(client, inputUuids);
   if ('error' in existingRead) {
     return notSaved(existingRead.error);
@@ -231,10 +261,18 @@ export const savePassagesWithDeletions = async ({
       annotations: annotationsToUpsert,
       deleteAnnotations: annotationsToDelete,
       deletePassages: deletedPassageUuids,
+      expected: expectedVersions,
     },
     { chunked },
   );
   if ('error' in committed) {
+    if (committed.conflict) {
+      return conflicted(
+        committed.conflict,
+        committed.error,
+        committed.savedPassages,
+      );
+    }
     return {
       ...failure(committed.error, committed.savedPassages),
       ...(committed.outcomeUnknown ? { outcomeUnknown: true } : {}),
@@ -284,6 +322,7 @@ export const savePassagesWithDeletions = async ({
     deletedCount,
     passages: savedPassages,
     renumberedPassages,
+    versions: committed.versions,
     ...(warnings.length ? { warnings } : {}),
   };
 };

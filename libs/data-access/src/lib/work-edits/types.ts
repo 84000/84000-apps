@@ -267,6 +267,11 @@ export type WorkEditGroupResult = {
   changes: WorkMetadataChanges | PassageChanges | GlossaryChanges;
   warnings: WorkEditWarning[];
   error?: string;
+  /**
+   * Passages that changed after the group was planned, so it was refused:
+   * re-read them and plan again.
+   */
+  conflict?: { passageUuids: string[] };
 };
 
 export type ApplyWorkEditsResult = {
@@ -286,6 +291,7 @@ export type GroupCommit = {
   applied: boolean | 'unknown';
   warnings: WorkEditWarning[];
   error?: string;
+  conflict?: { passageUuids: string[] };
 };
 
 /**

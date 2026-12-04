@@ -28,6 +28,22 @@ export type SavedPassageRow = {
   toh: TohokuCatalogEntry | null;
 };
 
+/**
+ * The version each passage was read at, by uuid, for a save to check before it
+ * writes: null for a passage expected not to exist yet.
+ */
+export type ExpectedVersions = Record<string, number | null>;
+
+/**
+ * A passage's version before and after a save: `before` is null for one it
+ * inserted, `after` null for one it deleted.
+ */
+export type PassageVersionChange = {
+  uuid: string;
+  before: number | null;
+  after: number | null;
+};
+
 export type SavePassagesWithDeletionsResult = {
   success: boolean;
   savedCount: number;
@@ -39,6 +55,13 @@ export type SavePassagesWithDeletionsResult = {
   warnings?: string[];
   /** The save failed, but may have been applied: its response was lost. */
   outcomeUnknown?: boolean;
+  /**
+   * The save was refused because these passages changed since the versions
+   * it expected.
+   */
+  conflict?: { passageUuids: string[] };
+  /** The versions of the passages the save touched. */
+  versions?: PassageVersionChange[];
 };
 
 /** A passage row with every column, so a batch upsert nulls nothing. */

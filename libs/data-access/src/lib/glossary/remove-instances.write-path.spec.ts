@@ -119,6 +119,7 @@ const passage = (n: number): Row => ({
   sort: n,
   type: 'translation',
   xmlId: `x-${n}`,
+  version: 1,
 });
 
 const instance = (
