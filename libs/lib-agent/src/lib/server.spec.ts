@@ -262,3 +262,25 @@ describe('createMcpHandler instructions', () => {
     expect(instructionsOf(await rpc(handler, init))).toBe('static');
   });
 });
+
+describe('createMcpHandler request size', () => {
+  const call = (query: string) => ({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'ask_test', arguments: { query } },
+  });
+
+  it('accepts a body over 4 MiB that the platform still delivers', async () => {
+    const handler = createMcpHandler({ tools: [askTool] });
+    const called = await rpc(handler, call('x'.repeat(4_400_000)));
+    expect(called.error).toBeUndefined();
+    expect(called.result).toEqual({ content: [{ type: 'text', text: 'hi' }] });
+  });
+
+  it('refuses a body over the platform limit', async () => {
+    const handler = createMcpHandler({ tools: [askTool] });
+    const called = await rpc(handler, call('x'.repeat(4_600_000)));
+    expect(called.error).toMatchObject({ code: -32000 });
+  });
+});

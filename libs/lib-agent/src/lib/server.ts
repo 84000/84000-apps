@@ -2,6 +2,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { McpHandlerOptions } from './types';
 
+/**
+ * The largest request body read: the hosting platform's own limit, so the
+ * transport refuses nothing the platform would deliver.
+ */
+const MAX_REQUEST_BODY_BYTES = 4_500_000;
+
 export function createMcpHandler(options: McpHandlerOptions) {
   const {
     name = '84000-mcp',
@@ -89,6 +95,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
+        maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
       });
 
       const server = buildServer();
