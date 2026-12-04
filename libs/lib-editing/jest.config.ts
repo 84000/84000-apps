@@ -1,7 +1,7 @@
 // `marked` (beneath @tiptap/markdown) ships only as ESM, so it is transformed
 // like the shared preset's ESM dependencies. Kept to this project: it is the
 // only one that loads the markdown codec.
-const esmDeps = ['uuid', 'sanitize-html', 'marked'];
+const esmDeps = ['uuid', 'sanitize-html', 'htmlparser2', 'marked'];
 
 export default {
   displayName: 'lib-editing',
