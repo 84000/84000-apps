@@ -3,12 +3,13 @@ const nxPreset = require('@nx/jest/preset').default;
 // Dependencies that reach Jest as ESM, which it cannot require as-is. Naming a
 // package here also covers the copies npm installs under its own
 // `node_modules`, which are ESM just as often -- `sanitize-html` is itself CJS
-// and is here only for the parser beneath it.
+// and is here only for the parser beneath it, which npm may also hoist to the
+// top level as `htmlparser2`.
 //
 // Shared rather than per project because `data-access` is in almost every
 // project's graph, so four of them load the sanitizer transitively and the
 // fifth would meet a parse error with nothing pointing at the fix.
-const esmDeps = ['uuid', 'sanitize-html'];
+const esmDeps = ['uuid', 'sanitize-html', 'htmlparser2'];
 
 module.exports = {
   ...nxPreset,
