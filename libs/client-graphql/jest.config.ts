@@ -15,6 +15,7 @@ export default {
     ],
   },
   moduleFileExtensions: ['ts', 'js'],
+  roots: ['<rootDir>/src'],
   testEnvironment: 'node',
   coverageDirectory: '../../coverage/libs/client-graphql',
 };
