@@ -77,6 +77,14 @@ export type EncoderTarget = {
   codeTypes?: Set<string>;
 };
 
+/**
+ * True for a single-case marker upstream reads as an ordered-list start: one
+ * or two letters, or a well-formed roman numeral.
+ */
+const isLetterMarker = (marker: string) =>
+  marker.length <= 2 ||
+  /^m*(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(marker);
+
 /** Backslash-escapes whatever in `text` could read as markdown syntax. */
 const escapeMarkup = (text: string, first: boolean) =>
   text
@@ -87,6 +95,15 @@ const escapeMarkup = (text: string, first: boolean) =>
     .replace(/(^|[ \t])#(?=#*[ \t]*(\n|$))/g, '$1\\#')
     .replace(/(^|\n)([ \t]*)([#+=-])/g, '$1$2\\$3')
     .replace(/(^|\n)([ \t]*\d+)([.)])/g, '$1$2\\$3')
+    // Upstream also starts an ordered list at a letter or roman marker
+    // followed by a space (`a) x`, `iv. x`, `B. x`).
+    .replace(
+      /(^|\n)([ \t]*)([a-z]+|[A-Z]+)([.)])(?=[ \t]|$)/g,
+      (match, start: string, indent: string, marker: string, delimiter) =>
+        isLetterMarker(marker)
+          ? `${start}${indent}${marker}\\${delimiter}`
+          : match,
+    )
     // Upstream's ordered-list tokenizer also cuts a paragraph after its first
     // character: its `start`, `/^(\s*)(\d+)\.\s+/`, is tried on the text
     // after it (`A1. Scope`, `x 10.` before a newline). The rule above covers
