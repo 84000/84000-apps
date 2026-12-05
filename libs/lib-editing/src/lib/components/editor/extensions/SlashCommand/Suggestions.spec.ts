@@ -40,7 +40,7 @@ const listItems = (
   if (!items) {
     throw new Error('getSuggestion did not provide an items function');
   }
-  const result = items({ query, editor });
+  const result = items({ query, editor, signal: new AbortController().signal });
   if (result instanceof Promise) {
     throw new Error('items is expected to resolve synchronously');
   }
