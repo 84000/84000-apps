@@ -1,9 +1,9 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { Work } from '@eightyfourthousand/data-access';
 import { workFromGraphQL } from '../mappers';
 
-const GET_WORK_BY_UUID = gql`
+const GET_WORK_BY_UUID = graphql(`
   query GetWorkByUuid($uuid: ID!) {
     work(uuid: $uuid) {
       uuid
@@ -18,9 +18,9 @@ const GET_WORK_BY_UUID = gql`
       section
     }
   }
-`;
+`);
 
-const GET_WORK_BY_TOH = gql`
+const GET_WORK_BY_TOH = graphql(`
   query GetWorkByToh($toh: String!) {
     work(toh: $toh) {
       uuid
@@ -35,20 +35,7 @@ const GET_WORK_BY_TOH = gql`
       section
     }
   }
-`;
-
-type GetWorkResponse = {
-  work: {
-    uuid: string;
-    title: string;
-    toh: string[];
-    publicationDate: string;
-    publicationVersion: string;
-    pages: number;
-    restriction: boolean;
-    section: string;
-  } | null;
-};
+`);
 
 /**
  * Get work metadata by UUID.
@@ -61,7 +48,7 @@ export async function getTranslationMetadataByUuid({
   uuid: string;
 }): Promise<Work | null> {
   try {
-    const response = await client.request<GetWorkResponse>(GET_WORK_BY_UUID, {
+    const response = await client.request(GET_WORK_BY_UUID, {
       uuid,
     });
 
@@ -87,7 +74,7 @@ export async function getTranslationMetadataByToh({
   toh: string;
 }): Promise<Work | null> {
   try {
-    const response = await client.request<GetWorkResponse>(GET_WORK_BY_TOH, {
+    const response = await client.request(GET_WORK_BY_TOH, {
       toh,
     });
 

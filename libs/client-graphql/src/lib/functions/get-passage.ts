@@ -1,9 +1,9 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { Passage } from '@eightyfourthousand/data-access';
-import { passageFromGraphQL, type GraphQLPassage } from '../mappers';
+import { passageFromGraphQL } from '../mappers';
 
-const GET_PASSAGE = gql`
+graphql(`
   fragment AnnotationFields on Annotation {
     uuid
     type
@@ -11,7 +11,9 @@ const GET_PASSAGE = gql`
     end
     metadata
   }
+`);
 
+graphql(`
   fragment AlignmentFields on Alignment {
     folioUuid
     toh
@@ -19,7 +21,9 @@ const GET_PASSAGE = gql`
     folioNumber
     volumeNumber
   }
+`);
 
+graphql(`
   fragment PassageFields on Passage {
     uuid
     workUuid
@@ -29,7 +33,9 @@ const GET_PASSAGE = gql`
     type
     xmlId
   }
+`);
 
+graphql(`
   fragment PassageWithAnnotations on Passage {
     ...PassageFields
     annotations {
@@ -39,17 +45,15 @@ const GET_PASSAGE = gql`
       ...AlignmentFields
     }
   }
+`);
 
+const GET_PASSAGE = graphql(`
   query GetPassage($uuid: ID, $xmlId: String) {
     passage(uuid: $uuid, xmlId: $xmlId) {
       ...PassageWithAnnotations
     }
   }
-`;
-
-type GetPassageResponse = {
-  passage: GraphQLPassage | null;
-};
+`);
 
 /**
  * Get a single passage by UUID or XML ID.
@@ -64,7 +68,7 @@ export async function getPassage({
   xmlId?: string;
 }): Promise<Passage | undefined> {
   try {
-    const response = await client.request<GetPassageResponse>(GET_PASSAGE, {
+    const response = await client.request(GET_PASSAGE, {
       uuid,
       xmlId,
     });

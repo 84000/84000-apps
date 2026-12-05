@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const GET_TAGGED_COMMENT_WORKS = gql`
+const GET_TAGGED_COMMENT_WORKS = graphql(`
   query GetTaggedCommentWorks($tag: String!) {
     taggedCommentWorks(tag: $tag) {
       workUuid
@@ -9,7 +9,7 @@ const GET_TAGGED_COMMENT_WORKS = gql`
       latestAt
     }
   }
-`;
+`);
 
 /** One work's comments carrying a tag. */
 export type TaggedCommentWorkEntry = {
@@ -17,10 +17,6 @@ export type TaggedCommentWorkEntry = {
   count: number;
   /** When the newest of them was written. */
   latestAt: string;
-};
-
-type GetTaggedCommentWorksResponse = {
-  taggedCommentWorks: TaggedCommentWorkEntry[];
 };
 
 /**
@@ -35,10 +31,7 @@ export async function getTaggedCommentWorks({
   tag: string;
 }): Promise<TaggedCommentWorkEntry[]> {
   try {
-    const response = await client.request<GetTaggedCommentWorksResponse>(
-      GET_TAGGED_COMMENT_WORKS,
-      { tag },
-    );
+    const response = await client.request(GET_TAGGED_COMMENT_WORKS, { tag });
 
     return response.taggedCommentWorks;
   } catch (error) {

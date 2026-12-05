@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const SEARCH_ENTITIES = gql`
+const SEARCH_ENTITIES = graphql(`
   query SearchEntities(
     $query: String!
     $workUuid: ID
@@ -27,7 +27,7 @@ const SEARCH_ENTITIES = gql`
       passageToh
     }
   }
-`;
+`);
 
 export type EntitySearchResultType =
   | 'work'
@@ -52,10 +52,6 @@ export type EntitySearchResult = {
   passageToh?: string | null;
 };
 
-type SearchEntitiesResponse = {
-  search: EntitySearchResult[];
-};
-
 export async function searchEntities({
   client,
   query,
@@ -72,12 +68,16 @@ export async function searchEntities({
   limit?: number;
 }): Promise<EntitySearchResult[]> {
   try {
-    const response = await client.request<SearchEntitiesResponse>(
-      SEARCH_ENTITIES,
-      { query, workUuid, toh, types, limit },
-    );
+    const response = await client.request(SEARCH_ENTITIES, {
+      query,
+      workUuid,
+      toh,
+      types,
+      limit,
+    });
 
-    return response.search ?? [];
+    // The schema types `type` as a string; the server sends one of these.
+    return (response.search ?? []) as EntitySearchResult[];
   } catch (error) {
     console.error(`Failed to search entities: ${error}`);
     return [];

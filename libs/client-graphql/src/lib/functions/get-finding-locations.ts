@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
 /**
  * Where a validation finding's subject sits.
@@ -18,7 +18,7 @@ export interface FindingLocation {
   annotationType: string | null;
 }
 
-const GET_FINDING_LOCATIONS = gql`
+const GET_FINDING_LOCATIONS = graphql(`
   query FindingLocations($work: String!, $uuids: [ID!]!) {
     findingLocations(work: $work, uuids: $uuids) {
       uuid
@@ -29,11 +29,7 @@ const GET_FINDING_LOCATIONS = gql`
       annotationType
     }
   }
-`;
-
-interface GetFindingLocationsResponse {
-  findingLocations: FindingLocation[];
-}
+`);
 
 /**
  * Resolve finding subject uuids to the passages they sit in.
@@ -55,11 +51,12 @@ export async function getFindingLocations({
   }
 
   try {
-    const response = await client.request<GetFindingLocationsResponse>(
-      GET_FINDING_LOCATIONS,
-      { work, uuids },
-    );
-    return response.findingLocations ?? [];
+    const response = await client.request(GET_FINDING_LOCATIONS, {
+      work,
+      uuids,
+    });
+    // The schema types `kind` as a string; the server sends one of these.
+    return (response.findingLocations ?? []) as FindingLocation[];
   } catch (error) {
     console.error('Error fetching finding locations:', error);
     return [];

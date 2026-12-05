@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type {
   BodyItemType,
   PaginationDirection,
@@ -7,7 +7,8 @@ import type {
   TranslationEditorContentItem,
 } from '@eightyfourthousand/data-access';
 
-const GET_PASSAGES_WITH_JSON = gql`
+// Also spread by get-translation-blocks-around.
+graphql(`
   fragment PassageWithJson on Passage {
     uuid
     workUuid
@@ -17,7 +18,9 @@ const GET_PASSAGES_WITH_JSON = gql`
     xmlId
     json
   }
+`);
 
+const GET_PASSAGES_WITH_JSON = graphql(`
   query GetPassagesWithJson(
     $uuid: ID!
     $cursor: String
@@ -45,32 +48,7 @@ const GET_PASSAGES_WITH_JSON = gql`
       }
     }
   }
-`;
-
-type PassageWithJson = {
-  uuid: string;
-  workUuid: string;
-  label: string;
-  sort: number;
-  type: string;
-  xmlId?: string | null;
-  json?: unknown | null;
-};
-
-type GetPassagesWithJsonResponse = {
-  work: {
-    uuid: string;
-    passages: {
-      nodes: PassageWithJson[];
-      pageInfo: {
-        nextCursor?: string | null;
-        prevCursor?: string | null;
-        hasMoreAfter: boolean;
-        hasMoreBefore: boolean;
-      };
-    };
-  } | null;
-};
+`);
 
 /**
  * Result of fetching translation blocks with pagination info
@@ -119,22 +97,19 @@ export async function getTranslationBlocks({
   direction?: PaginationDirection;
 }): Promise<TranslationBlocksPage> {
   try {
-    const response = await client.request<GetPassagesWithJsonResponse>(
-      GET_PASSAGES_WITH_JSON,
-      {
-        uuid,
-        cursor,
-        limit: maxPassages,
-        direction: mapDirection(direction),
-        filter:
-          type || uuids?.length
-            ? {
-                ...(type ? { type } : {}),
-                ...(uuids?.length ? { uuids } : {}),
-              }
-            : undefined,
-      },
-    );
+    const response = await client.request(GET_PASSAGES_WITH_JSON, {
+      uuid,
+      cursor,
+      limit: maxPassages,
+      direction: mapDirection(direction),
+      filter:
+        type || uuids?.length
+          ? {
+              ...(type ? { type } : {}),
+              ...(uuids?.length ? { uuids } : {}),
+            }
+          : undefined,
+    });
 
     if (!response.work) {
       return {

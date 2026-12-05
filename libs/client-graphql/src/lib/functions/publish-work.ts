@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { PublishFinding } from './get-publish-readiness';
 
 export type PublishJobStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
@@ -45,46 +45,52 @@ export interface PublishJob {
   finishedAt: string | null;
 }
 
-const JOB_FIELDS = `
-  uuid
-  workUuid
-  versionUuid
-  version
-  status
-  phase
-  done
-  counts
-  error
-  createdAt
-  updatedAt
-  finishedAt
-  warnings { rule severity message subjects count }
-  errors { rule severity message subjects count }
-`;
+graphql(`
+  fragment PublishJobFields on PublishJob {
+    uuid
+    workUuid
+    versionUuid
+    version
+    status
+    phase
+    done
+    counts
+    error
+    createdAt
+    updatedAt
+    finishedAt
+    warnings {
+      ...PublishFindingFields
+    }
+    errors {
+      ...PublishFindingFields
+    }
+  }
+`);
 
-const PUBLISH_WORK = gql`
+const PUBLISH_WORK = graphql(`
   mutation PublishWork($work: String!, $version: String, $notes: String) {
     publishWork(work: $work, version: $version, notes: $notes) {
-      ${JOB_FIELDS}
+      ...PublishJobFields
     }
   }
-`;
+`);
 
-const GET_PUBLISH_JOB = gql`
+const GET_PUBLISH_JOB = graphql(`
   query PublishJob($uuid: ID!) {
     publishJob(uuid: $uuid) {
-      ${JOB_FIELDS}
+      ...PublishJobFields
     }
   }
-`;
+`);
 
-const ADVANCE_PUBLISH_JOB = gql`
+const ADVANCE_PUBLISH_JOB = graphql(`
   mutation AdvancePublishJob($uuid: ID!) {
     advancePublishJob(uuid: $uuid) {
-      ${JOB_FIELDS}
+      ...PublishJobFields
     }
   }
-`;
+`);
 
 /**
  * The reason a publish request was refused, as a sentence worth showing an editor.
@@ -134,10 +140,11 @@ export async function publishWork({
   notes?: string;
 }): Promise<PublishWorkResult> {
   try {
-    const response = await client.request<{ publishWork: PublishJob }>(
-      PUBLISH_WORK,
-      { work, version: version || null, notes: notes || null },
-    );
+    const response = await client.request(PUBLISH_WORK, {
+      work,
+      version: version || null,
+      notes: notes || null,
+    });
     return { job: response.publishWork, error: null };
   } catch (error) {
     console.error('Error publishing work:', error);
@@ -160,10 +167,7 @@ export async function getPublishJob({
   uuid: string;
 }): Promise<PublishJob | null> {
   try {
-    const response = await client.request<{ publishJob: PublishJob | null }>(
-      GET_PUBLISH_JOB,
-      { uuid },
-    );
+    const response = await client.request(GET_PUBLISH_JOB, { uuid });
     return response.publishJob;
   } catch (error) {
     console.error('Error fetching publish job:', error);
@@ -187,10 +191,7 @@ export async function advancePublishJob({
   uuid: string;
 }): Promise<PublishWorkResult> {
   try {
-    const response = await client.request<{ advancePublishJob: PublishJob }>(
-      ADVANCE_PUBLISH_JOB,
-      { uuid },
-    );
+    const response = await client.request(ADVANCE_PUBLISH_JOB, { uuid });
     return { job: response.advancePublishJob, error: null };
   } catch (error) {
     console.error('Error advancing publish job:', error);

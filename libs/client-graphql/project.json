@@ -16,6 +16,25 @@
         "generateExportsField": false,
         "additionalEntryPoints": ["libs/client-graphql/src/ssr.ts"]
       }
+    },
+    "codegen-check": {
+      "command": "graphql-codegen --config libs/client-graphql/codegen.ts --check || (echo 'client-graphql generated output is stale: run npm run codegen:client-graphql and commit the result.' && exit 1)",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/codegen.ts",
+        "{projectRoot}/src/**/*.ts",
+        "{workspaceRoot}/apps/api-graphql/src/graphql/schema/**/*.graphql",
+        {
+          "externalDependencies": [
+            "@graphql-codegen/cli",
+            "@graphql-codegen/client-preset",
+            "@graphql-codegen/typescript"
+          ]
+        }
+      ]
+    },
+    "lint": {
+      "dependsOn": ["codegen-check"]
     }
   }
 }

@@ -1,19 +1,12 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import type { BodyItemType, TranslationEditorContentItem } from '@eightyfourthousand/data-access';
+import { graphql } from '../generated';
+import type {
+  BodyItemType,
+  TranslationEditorContentItem,
+} from '@eightyfourthousand/data-access';
 import type { TranslationBlocksPage } from './get-translation-blocks';
 
-const GET_PASSAGES_AROUND_WITH_JSON = gql`
-  fragment PassageWithJson on Passage {
-    uuid
-    workUuid
-    label
-    sort
-    type
-    xmlId
-    json
-  }
-
+const GET_PASSAGES_AROUND_WITH_JSON = graphql(`
   query GetPassagesAroundWithJson(
     $uuid: ID!
     $cursor: String!
@@ -40,32 +33,7 @@ const GET_PASSAGES_AROUND_WITH_JSON = gql`
       }
     }
   }
-`;
-
-type PassageWithJson = {
-  uuid: string;
-  workUuid: string;
-  label: string;
-  sort: number;
-  type: string;
-  xmlId?: string | null;
-  json?: unknown | null;
-};
-
-type GetPassagesAroundWithJsonResponse = {
-  work: {
-    uuid: string;
-    passages: {
-      nodes: PassageWithJson[];
-      pageInfo: {
-        nextCursor?: string | null;
-        prevCursor?: string | null;
-        hasMoreAfter: boolean;
-        hasMoreBefore: boolean;
-      };
-    };
-  } | null;
-};
+`);
 
 /**
  * Get translation blocks (TipTap JSON) around a specific passage UUID.
@@ -86,15 +54,12 @@ export async function getTranslationBlocksAround({
   maxPassages?: number;
 }): Promise<TranslationBlocksPage> {
   try {
-    const response = await client.request<GetPassagesAroundWithJsonResponse>(
-      GET_PASSAGES_AROUND_WITH_JSON,
-      {
-        uuid,
-        cursor: passageUuid,
-        limit: maxPassages,
-        filter: type ? { type } : undefined,
-      },
-    );
+    const response = await client.request(GET_PASSAGES_AROUND_WITH_JSON, {
+      uuid,
+      cursor: passageUuid,
+      limit: maxPassages,
+      filter: type ? { type } : undefined,
+    });
 
     if (!response.work) {
       return {

@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
 /**
  * One validation finding, as the SQL rule set reports it.
@@ -21,27 +21,29 @@ export interface PublishReadiness {
   warnings: PublishFinding[];
 }
 
-const FINDING_FIELDS = `
-  rule
-  severity
-  message
-  subjects
-  count
-`;
+graphql(`
+  fragment PublishFindingFields on ValidationFinding {
+    rule
+    severity
+    message
+    subjects
+    count
+  }
+`);
 
-const GET_PUBLISH_READINESS = gql`
+const GET_PUBLISH_READINESS = graphql(`
   query PublishReadiness($work: String!) {
     publishReadiness(work: $work) {
       ok
-      errors { ${FINDING_FIELDS} }
-      warnings { ${FINDING_FIELDS} }
+      errors {
+        ...PublishFindingFields
+      }
+      warnings {
+        ...PublishFindingFields
+      }
     }
   }
-`;
-
-interface GetPublishReadinessResponse {
-  publishReadiness: PublishReadiness | null;
-}
+`);
 
 /**
  * Validate a work against the publish rules without publishing it.
@@ -60,10 +62,7 @@ export async function getPublishReadiness({
   work: string;
 }): Promise<PublishReadiness | null> {
   try {
-    const response = await client.request<GetPublishReadinessResponse>(
-      GET_PUBLISH_READINESS,
-      { work },
-    );
+    const response = await client.request(GET_PUBLISH_READINESS, { work });
     return response.publishReadiness;
   } catch (error) {
     console.error('Error fetching publish readiness:', error);

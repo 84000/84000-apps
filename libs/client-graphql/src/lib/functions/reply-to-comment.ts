@@ -1,15 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import {
-  COMMENT_THREAD_FRAGMENT,
   commentResultFromGraphQL,
   type CommentMutationResult,
-  type GraphQLCommentResult,
 } from './comment-fields';
 
-const REPLY_TO_COMMENT_MUTATION = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const REPLY_TO_COMMENT_MUTATION = graphql(`
   mutation ReplyToComment($parentUuid: ID!, $content: String!) {
     replyToComment(parentUuid: $parentUuid, content: $content) {
       success
@@ -19,11 +15,7 @@ const REPLY_TO_COMMENT_MUTATION = gql`
       }
     }
   }
-`;
-
-interface ReplyToCommentResponse {
-  replyToComment: GraphQLCommentResult;
-}
+`);
 
 /**
  * Reply to a comment. The reply inherits its parent's scope.
@@ -38,10 +30,10 @@ export const replyToComment = async ({
   parentUuid: string;
   content: string;
 }): Promise<CommentMutationResult> => {
-  const response = await client.request<ReplyToCommentResponse>(
-    REPLY_TO_COMMENT_MUTATION,
-    { parentUuid, content },
-  );
+  const response = await client.request(REPLY_TO_COMMENT_MUTATION, {
+    parentUuid,
+    content,
+  });
 
   return commentResultFromGraphQL(response.replyToComment);
 };

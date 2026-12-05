@@ -1,9 +1,10 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
+import type { GetAllWorksQuery } from '../generated/graphql';
 import type { Work } from '@eightyfourthousand/data-access';
 import { worksFromGraphQL, type GraphQLWork } from '../mappers';
 
-const GET_ALL_WORKS = gql`
+const GET_ALL_WORKS = graphql(`
   query GetAllWorks($cursor: String, $limit: Int) {
     works(cursor: $cursor, limit: $limit) {
       items {
@@ -31,17 +32,7 @@ const GET_ALL_WORKS = gql`
       }
     }
   }
-`;
-
-type GetAllWorksResponse = {
-  works: {
-    items: GraphQLWork[];
-    pageInfo: {
-      nextCursor: string | null;
-      hasMoreAfter: boolean;
-    };
-  };
-};
+`);
 
 /**
  * Get metadata for all published translation works (fetches all pages).
@@ -59,11 +50,10 @@ export async function getTranslationsMetadata({
 
     // Fetch all pages
     do {
-      const response: GetAllWorksResponse =
-        await client.request<GetAllWorksResponse>(GET_ALL_WORKS, {
-          cursor,
-          limit,
-        });
+      const response: GetAllWorksQuery = await client.request(GET_ALL_WORKS, {
+        cursor,
+        limit,
+      });
 
       allWorks.push(...response.works.items);
       cursor = response.works.pageInfo.hasMoreAfter

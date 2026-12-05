@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { PublishFinding } from './get-publish-readiness';
 
 /**
@@ -26,7 +26,7 @@ export interface WorkPublishStatus {
   stale: boolean;
 }
 
-const GET_PUBLISH_STATUSES = gql`
+const GET_PUBLISH_STATUSES = graphql(`
   query PublishStatuses {
     publishStatuses {
       workUuid
@@ -40,11 +40,7 @@ const GET_PUBLISH_STATUSES = gql`
       stale
     }
   }
-`;
-
-interface GetPublishStatusesResponse {
-  publishStatuses: WorkPublishStatus[];
-}
+`);
 
 /**
  * Cached readiness for every work that has been written to.
@@ -62,13 +58,12 @@ export async function getPublishStatuses({
   client: GraphQLClient;
 }): Promise<WorkPublishStatus[]> {
   try {
-    const response = await client.request<GetPublishStatusesResponse>(
-      GET_PUBLISH_STATUSES,
-    );
+    const response = await client.request(GET_PUBLISH_STATUSES);
     return (response.publishStatuses ?? []).map((status) => ({
       ...status,
-      errors: status.errors ?? [],
-      warnings: status.warnings ?? [],
+      // The list does not select findings; the per-work read does.
+      errors: [],
+      warnings: [],
     }));
   } catch (error) {
     console.error('Error fetching publish statuses:', error);
@@ -101,7 +96,7 @@ export const publishStatusKind = (
   return status.ok ? 'publishable' : 'blocked';
 };
 
-const GET_PUBLISH_STATUS = gql`
+const GET_PUBLISH_STATUS = graphql(`
   query PublishStatus($work: String!) {
     publishStatus(work: $work) {
       workUuid
@@ -113,15 +108,23 @@ const GET_PUBLISH_STATUS = gql`
       checkedAt
       draftTouchedAt
       stale
-      errors { rule severity message subjects count }
-      warnings { rule severity message subjects count }
+      errors {
+        rule
+        severity
+        message
+        subjects
+        count
+      }
+      warnings {
+        rule
+        severity
+        message
+        subjects
+        count
+      }
     }
   }
-`;
-
-interface GetPublishStatusResponse {
-  publishStatus: WorkPublishStatus | null;
-}
+`);
 
 /**
  * One work's cached verdict, findings included, without validating.
@@ -141,10 +144,7 @@ export async function getPublishStatus({
   work: string;
 }): Promise<WorkPublishStatus | null> {
   try {
-    const response = await client.request<GetPublishStatusResponse>(
-      GET_PUBLISH_STATUS,
-      { work },
-    );
+    const response = await client.request(GET_PUBLISH_STATUS, { work });
     const status = response.publishStatus;
     return status
       ? {

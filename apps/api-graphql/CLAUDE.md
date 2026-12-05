@@ -24,4 +24,4 @@ Context (`src/graphql/context.ts`) supports Bearer token (priority) and cookie-b
 1. Add to the `.graphql` type definition
 2. If it needs custom resolution, add a field resolver
 3. Add the Supabase query in `.query.ts`
-4. Update client queries in `libs/client-graphql/` and run `npm run codegen:client-graphql`
+4. Update client operations in `libs/client-graphql/src/lib/functions/` and run `npm run codegen:client-graphql`

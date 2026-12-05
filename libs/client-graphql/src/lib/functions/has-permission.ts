@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
 // Permission enum matching the GraphQL schema
 export type Permission =
@@ -10,15 +10,11 @@ export type Permission =
   | 'EDITOR_EDIT'
   | 'EDITOR_ADMIN';
 
-const HAS_PERMISSION_QUERY = gql`
+const HAS_PERMISSION_QUERY = graphql(`
   query HasPermission($permission: Permission!) {
     hasPermission(permission: $permission)
   }
-`;
-
-interface HasPermissionResponse {
-  hasPermission: boolean;
-}
+`);
 
 /**
  * Check if the current user has a specific permission
@@ -30,9 +26,6 @@ export const hasPermission = async ({
   client: GraphQLClient;
   permission: Permission;
 }): Promise<boolean> => {
-  const response = await client.request<HasPermissionResponse>(
-    HAS_PERMISSION_QUERY,
-    { permission },
-  );
+  const response = await client.request(HAS_PERMISSION_QUERY, { permission });
   return response.hasPermission;
 };
