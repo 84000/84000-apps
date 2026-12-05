@@ -1,6 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
 import { graphql } from '../generated';
-import type { WorkFilter } from '../generated/graphql';
 
 const DEFAULT_PAGE_SIZE = 200;
 
@@ -30,7 +29,7 @@ export async function getTranslationUuids({
   limit,
 }: {
   client: GraphQLClient;
-  filter?: WorkFilter;
+  filter?: { maxPages?: number };
   limit?: number;
 }): Promise<string[]> {
   try {

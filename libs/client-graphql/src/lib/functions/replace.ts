@@ -66,7 +66,17 @@ export const replace = async ({
   targetUuids: string[];
   type?: ReplaceType;
   useRegex?: boolean;
-}) => {
+}): Promise<{
+  deletedAnnotationCount: number;
+  error?: string | null;
+  nextOccurrenceStart?: number | null;
+  nextPassageUuid?: string | null;
+  passages: ReplacedPassage[];
+  replacedOccurrenceCount: number;
+  success: boolean;
+  updatedAnnotationCount: number;
+  updatedCount: number;
+}> => {
   const response = await client.request(REPLACE_MUTATION, {
     searchText,
     replaceText,
