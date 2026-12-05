@@ -182,6 +182,41 @@ describe('markdown codec', () => {
     });
   });
 
+  it('escapes a letter or roman marker only where upstream would start a list', () => {
+    const write = (text: string) => serializeMarkdown(doc(p(t(text)))).markdown;
+    expect(write('a) text')).toBe('a\\) text');
+    expect(write('iv. text')).toBe('iv\\. text');
+    expect(write('A. Scope')).toBe('A\\. Scope');
+    // Not a marker upstream: more than two letters, mixed case, or no space.
+    for (const text of [
+      'abc. text',
+      'iiii. text',
+      'Iv. text',
+      'e.g. this',
+      'Mr. Smith',
+      'a)b',
+    ]) {
+      expect(write(text)).toBe(text);
+    }
+  });
+
+  it('keeps the bytes of a block escaped for something else', () => {
+    // Not list starts upstream, so a letter marker there stays unescaped.
+    for (const source of [
+      '## II. Contact grant\\@x.org\n',
+      'Write to grant\\@x.org and cite\nit. Then go.',
+      '\\*n\\* *sutra*s. Then',
+      '> \\*n\\*\n> b. y',
+      '\\*n\\*  \na) y',
+      '- it. \\*n\\*',
+    ]) {
+      expect(checkMarkdownRoundTrip(source)).toMatchObject({
+        ok: true,
+        serialized: source,
+      });
+    }
+  });
+
   it('gates saves on a byte-level change', () => {
     const source = '# Title\n\nBody.\n';
     const result = checkMarkdownRoundTrip(source);
@@ -346,6 +381,36 @@ describe('markdown codec', () => {
       ['a number after a letter and a space', doc(p(t('x 1. y'))), true],
       ['a number right after a letter', doc(p(t('x10. y'))), true],
       ['a number after a parenthesis', doc(p(t('(1. a'))), true],
+      // Upstream also starts an ordered list at a letter or roman marker.
+      ['a letter marker', doc(p(t('a) text'))), true],
+      ['an upper-case letter marker', doc(p(t('A. Scope'))), true],
+      ['a two-letter marker', doc(p(t('MR. Smith'))), true],
+      ['a letter marker before a tab', doc(p(t('a)\ttext'))), true],
+      ['a roman marker', doc(p(t('iv. text'))), true],
+      ['an upper-case roman marker', doc(p(t('XII) text'))), true],
+      ['a long roman marker', doc(p(t('mcmxc. text'))), true],
+      ['a letter marker alone', doc(p(t('b.'))), true],
+      ['a marker in a second paragraph', doc(p(t('x')), p(t('i) y'))), true],
+      [
+        'a marker in a blockquote',
+        doc(node('blockquote', [p(t('B. text'))])),
+        true,
+      ],
+      [
+        'a marker on a wrapped line of a list item',
+        doc(node('orderedList', [node('listItem', [p(t('x\nIV. y'))])])),
+        true,
+      ],
+      ['a marker on a wrapped line', doc(p(t('x\na) y'))), true],
+      ['a mixed-case marker', doc(p(t('Iv. text'))), true],
+      ['a word ending in a period', doc(p(t('abc. text'))), true],
+      ['a marker before a non-breaking space', doc(p(t('a.\u00a0text'))), true],
+      [
+        'a marker before an ideographic space',
+        doc(p(t('IV)\u3000text'))),
+        true,
+      ],
+      ['a marker after a non-breaking space', doc(p(t('\u00a0a. text'))), true],
     ])('%s', (_, shape, expected) => {
       const [plain, withNewline] =
         typeof expected === 'boolean' ? [expected, expected] : expected;

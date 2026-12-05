@@ -19,6 +19,8 @@ type Codec = {
   schema: Schema;
   manager: MarkdownManager;
   escaping: Escaping;
+  /** Also escape letter and roman list markers in the text escaped. */
+  letters: boolean;
 };
 
 let codec: Codec | undefined;
@@ -31,6 +33,7 @@ const getCodec = (): Codec => {
       schema: getSchema(extensions),
       manager: new MarkdownManager({ extensions }),
       escaping: null,
+      letters: false,
     };
     overrideEncoder(state);
     codec = state;
@@ -59,10 +62,10 @@ const overrideEncoder = (state: Codec) => {
     if (inCode) {
       return text;
     }
-    const { escaping } = state;
+    const { escaping, letters } = state;
     const all = escaping === 'all' || (escaping?.has(node) ?? false);
     return encodeText(
-      all ? escapeMarkup(text, parent?.content?.[0] === node) : text,
+      all ? escapeMarkup(text, parent?.content?.[0] === node, letters) : text,
     );
   };
 };
@@ -77,8 +80,16 @@ export type EncoderTarget = {
   codeTypes?: Set<string>;
 };
 
+/**
+ * True for a single-case marker upstream reads as an ordered-list start: one
+ * or two letters, or a well-formed roman numeral.
+ */
+const isLetterMarker = (marker: string) =>
+  marker.length <= 2 ||
+  /^m*(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(marker);
+
 /** Backslash-escapes whatever in `text` could read as markdown syntax. */
-const escapeMarkup = (text: string, first: boolean) =>
+const escapeMarkup = (text: string, first: boolean, letters: boolean) =>
   text
     // A backslash before punctuation, a line break or the next node.
     .replace(/\\(?=[!-/:-@[-`{-~]|\n|$)/g, '\\\\')
@@ -87,11 +98,18 @@ const escapeMarkup = (text: string, first: boolean) =>
     .replace(/(^|[ \t])#(?=#*[ \t]*(\n|$))/g, '$1\\#')
     .replace(/(^|\n)([ \t]*)([#+=-])/g, '$1$2\\$3')
     .replace(/(^|\n)([ \t]*\d+)([.)])/g, '$1$2\\$3')
-    // Upstream's ordered-list tokenizer also cuts a paragraph after its first
-    // character: its `start`, `/^(\s*)(\d+)\.\s+/`, is tried on the text
-    // after it (`A1. Scope`, `x 10.` before a newline). The rule above covers
-    // the starts of lines. Only the first text node of a block: a later one
-    // follows another inline node, not the start of a paragraph.
+    // Upstream also starts an ordered list at a letter or roman marker
+    // followed by whitespace (`a) x`, `iv. x`, `B. x`).
+    .replace(
+      letters ? /(^|\n)([^\S\n]*)([a-z]+|[A-Z]+)([.)])(?=[^\S\n]|$)/g : /(?!)/,
+      (match, start: string, indent: string, marker: string, delimiter) =>
+        isLetterMarker(marker)
+          ? `${start}${indent}${marker}\\${delimiter}`
+          : match,
+    )
+    // A number after a paragraph's first character (`A1. Scope`), which older
+    // upstream versions read as a list. Kept so their sources keep their
+    // bytes. Only the first text node of a block.
     .replace(first ? /^([^\n])(\s*\d+)\.(?=\s|$)/ : /(?!)/, '$1$2\\.')
     // `!` before a link would make it an image.
     .replace(/!$/, '\\!')
@@ -132,13 +150,15 @@ export type MarkdownFormat = {
   lineEnding?: '\n' | '\r\n';
 };
 
-const render = (doc: JSONContent, escaping: Escaping) => {
+const render = (doc: JSONContent, escaping: Escaping, letters = false) => {
   const state = getCodec();
   state.escaping = escaping;
+  state.letters = letters;
   try {
     return state.manager.serialize(doc).replace(/\n+$/, '');
   } finally {
     state.escaping = null;
+    state.letters = false;
   }
 };
 
@@ -219,8 +239,9 @@ export type SerializedMarkdown = {
  * Serialize a markdown-subset document to markdown. Text is escaped only as
  * far as it must be for the markdown to parse back to the same document:
  * first not at all, then in the top-level blocks that need it, then
- * everywhere. Some documents have no exact markdown, e.g. an empty
- * blockquote or a backtick inside inline code; for those `exact` is false.
+ * everywhere, and only then also escaping letter and roman list markers. Some
+ * documents have no exact markdown, e.g. an empty blockquote or a link whose
+ * address has a space; for those `exact` is false.
  */
 export const serializeMarkdown = (
   doc: JSONContent,
@@ -235,21 +256,31 @@ export const serializeMarkdown = (
   const written = withoutTrailingEmpty(doc);
   // Exactness is a property of the bytes written, so it is checked on them:
   // an end-of-file newline can change how the last block parses.
-  const write = (escaping: Escaping): SerializedMarkdown => {
-    const markdown = finish(render(written, escaping), format);
+  const write = (escaping: Escaping, letters = false): SerializedMarkdown => {
+    const markdown = finish(render(written, escaping, letters), format);
     return { markdown, exact: parsesBackTo(markdown, written) };
   };
   let result = write(null);
-  if (!result.exact) {
-    const blocks = textNeedingEscapes(written, format);
-    if (blocks.size) {
-      result = write(blocks);
-    }
+  if (result.exact) {
+    return result;
   }
-  if (!result.exact) {
-    const all = write('all');
-    if (all.exact) {
-      result = all;
+  const blocks = textNeedingEscapes(written, format);
+  if (blocks.size) {
+    result = write(blocks);
+  }
+  // Letter markers last, so what was exact before keeps its bytes.
+  const stages: [Escaping, boolean][] = [
+    ['all', false],
+    ...(blocks.size ? [[blocks, true] as [Escaping, boolean]] : []),
+    ['all', true],
+  ];
+  for (const [escaping, letters] of stages) {
+    if (result.exact) {
+      break;
+    }
+    const next = write(escaping, letters);
+    if (next.exact) {
+      result = next;
     }
   }
   return result;
