@@ -288,6 +288,12 @@ describe('markdown codec', () => {
         true,
       ],
       ['| in a table cell', doc(table(cell(t('a | *b*')))), true],
+      ['a backtick in inline code', doc(p(t('a`b', ['code']))), true],
+      [
+        '| in a table-cell code span',
+        doc(table(cell(t('a|b', ['code'])))),
+        true,
+      ],
       [
         'marks',
         doc(
@@ -305,12 +311,6 @@ describe('markdown codec', () => {
       ['4 leading spaces', doc(p(t('    code'))), false],
       ['a leading tab', doc(p(t('\tcode'))), false],
       ['an empty blockquote', doc(p(t('a')), node('blockquote', [p()])), false],
-      ['a backtick in inline code', doc(p(t('a`b', ['code']))), false],
-      [
-        '| in a table-cell code span',
-        doc(table(cell(t('a|b', ['code'])))),
-        false,
-      ],
       ['a fence in a code block', doc(code('```\nx')), false],
       ['an href with a space', doc(p(link('x', 'a b'))), false],
       ['an href with )', doc(p(link('x', 'a)b'))), false],
