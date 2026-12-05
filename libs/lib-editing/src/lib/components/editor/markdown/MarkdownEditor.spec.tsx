@@ -187,11 +187,11 @@ describe('MarkdownEditor', () => {
       const { onChange, editor } = setup(ROUND_TRIPS);
       await waitFor(() => expect(editor()).not.toBeNull());
       act(() => {
-        // A backtick inside inline code cannot be written as markdown.
+        // A link whose address has a space cannot be written as markdown.
         editor()?.commands.insertContent({
           type: 'text',
-          text: 'a`b',
-          marks: [{ type: 'code' }],
+          text: 'x',
+          marks: [{ type: 'link', attrs: { href: 'a b' } }],
         });
       });
       expect(onChange).toHaveBeenLastCalledWith(
