@@ -173,7 +173,7 @@ describe('PassageStackController focused editor', () => {
         const editor = mountEditor(controller, uuid);
         editor.view.posAtCoords = ({ top }) => {
           const pos = Math.floor((top + view.scrollTop) / 100) + 1;
-          return { pos, inside: -1 };
+          return { pos, inside: -1, affinity: 0 };
         };
         return editor;
       };
