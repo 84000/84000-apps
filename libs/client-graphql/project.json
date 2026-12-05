@@ -18,7 +18,7 @@
       }
     },
     "codegen-check": {
-      "command": "graphql-codegen --config libs/client-graphql/codegen.ts --check || (echo 'client-graphql generated output is stale: run npm run codegen:client-graphql and commit the result.' && exit 1)",
+      "command": "graphql-codegen --config libs/client-graphql/codegen.ts --check",
       "cache": true,
       "inputs": [
         "{projectRoot}/codegen.ts",
