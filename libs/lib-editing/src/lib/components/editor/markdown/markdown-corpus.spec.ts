@@ -33,14 +33,13 @@ const EXPECTED: Record<string, Outcome> = {
   'seed/translator-guidelines/IV.G-mantras-and-dharanis.md': 'round-trips',
   'synthetic/rich.md': 'round-trips',
   'synthetic/soft-wraps.md': 'round-trips',
+  'synthetic/nested-ordered.md': 'round-trips',
   // Re-padded to the widest cell.
   'synthetic/table-unpadded.md': 'not-identical',
   // Re-written as * and **.
   'synthetic/underscore-emphasis.md': 'not-identical',
   // A GFM autolink is written back as [url](url).
   'synthetic/bare-url.md': 'not-identical',
-  // A nested list under "1." is re-indented by two spaces, not three.
-  'synthetic/nested-ordered.md': 'not-identical',
   // An escaped character comes back unescaped where no escape is needed.
   'synthetic/escaped-character.md': 'not-identical',
   // Raw HTML is dropped by the parser.
