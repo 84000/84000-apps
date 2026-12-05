@@ -96,6 +96,8 @@ export {
   GLOSSARY_COMMENTS_TYPE,
   getGlossaryComments,
   findWorkPassages,
+  searchEndnotes,
+  type EndnoteSearchResult,
 } from './lib/functions';
 
 // Re-export types from @eightyfourthousand/data-access for convenience

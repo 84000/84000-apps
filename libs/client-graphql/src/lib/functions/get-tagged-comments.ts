@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const GET_TAGGED_COMMENTS = gql`
+const GET_TAGGED_COMMENTS = graphql(`
   query GetTaggedComments($tag: String!, $workUuid: ID!) {
     taggedComments(tag: $tag, workUuid: $workUuid) {
       workUuid
@@ -9,7 +9,7 @@ const GET_TAGGED_COMMENTS = gql`
       passageUuids
     }
   }
-`;
+`);
 
 /**
  * Where a tagged comment sits in its work. Its body is not read: a caller
@@ -27,14 +27,6 @@ export type TaggedCommentEntry = {
   passageUuids: string[];
 };
 
-type GetTaggedCommentsResponse = {
-  taggedComments: {
-    workUuid: string;
-    threadUuid?: string | null;
-    passageUuids: string[];
-  }[];
-};
-
 /** Comments carrying `tag` in one work, oldest first. */
 export async function getTaggedComments({
   client,
@@ -46,10 +38,10 @@ export async function getTaggedComments({
   workUuid: string;
 }): Promise<TaggedCommentEntry[]> {
   try {
-    const response = await client.request<GetTaggedCommentsResponse>(
-      GET_TAGGED_COMMENTS,
-      { tag, workUuid },
-    );
+    const response = await client.request(GET_TAGGED_COMMENTS, {
+      tag,
+      workUuid,
+    });
 
     return response.taggedComments.map(
       ({ workUuid, threadUuid, passageUuids }) => ({

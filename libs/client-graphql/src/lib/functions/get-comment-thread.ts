@@ -1,22 +1,15 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { CommentThread } from '@eightyfourthousand/data-access';
-import { commentFromGraphQL, type GraphQLComment } from '../mappers';
-import { COMMENT_THREAD_FRAGMENT } from './comment-fields';
+import { commentFromGraphQL } from '../mappers';
 
-const GET_COMMENT_THREAD = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const GET_COMMENT_THREAD = graphql(`
   query GetCommentThread($uuid: ID!, $depth: Int) {
     comment(uuid: $uuid, depth: $depth) {
       ...CommentThreadFields
     }
   }
-`;
-
-type GetCommentThreadResponse = {
-  comment: GraphQLComment | null;
-};
+`);
 
 /**
  * One thread read from any comment in it, replies nested from there down.
@@ -35,10 +28,7 @@ export async function getCommentThread({
   depth?: number;
 }): Promise<CommentThread | undefined> {
   try {
-    const response = await client.request<GetCommentThreadResponse>(
-      GET_COMMENT_THREAD,
-      { uuid, depth },
-    );
+    const response = await client.request(GET_COMMENT_THREAD, { uuid, depth });
 
     return response.comment ? commentFromGraphQL(response.comment) : undefined;
   } catch (error) {

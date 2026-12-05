@@ -1,4 +1,8 @@
-import type { Passage, PassagesPage, BodyItemType } from '@eightyfourthousand/data-access';
+import type {
+  Passage,
+  PassagesPage,
+  BodyItemType,
+} from '@eightyfourthousand/data-access';
 import { annotationsFromGraphQL, type GraphQLAnnotation } from './annotation';
 import { alignmentsFromGraphQL, type GraphQLAlignment } from './alignment';
 import { commentsFromGraphQL, type GraphQLComment } from './comment';
@@ -10,7 +14,7 @@ export type GraphQLPassage = {
   uuid: string;
   workUuid: string;
   content: string;
-  label: string;
+  label: string | null;
   sort: number;
   type: string;
   xmlId?: string | null;
@@ -55,7 +59,8 @@ export function passageFromGraphQL(
   return {
     uuid: gqlPassage.uuid,
     content: gqlPassage.content,
-    label: gqlPassage.label,
+    // The schema allows a null label; it passes through as the server sent it.
+    label: gqlPassage.label as string,
     sort: gqlPassage.sort,
     type: gqlPassage.type as BodyItemType,
     xmlId: gqlPassage.xmlId ?? undefined,

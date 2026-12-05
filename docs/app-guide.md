@@ -42,18 +42,18 @@ CLI scripts for one-time data migrations (endnote processing, glossary instance 
 
 ## Libraries
 
-| Library | Alias | Purpose |
-|---------|-------|---------|
-| **data-access** | `@eightyfourthousand/data-access` | Supabase clients, auth, domain queries, types, DTOs. The core data layer. |
-| **client-graphql** | `@eightyfourthousand/client-graphql` | Typed GraphQL client functions. Wraps `graphql-request`. Codegen generates types from `.graphql` files. |
-| **design-system** | `@eightyfourthousand/design-system` | 49 UI components built on Radix UI + Tailwind + CVA. Has Storybook. |
-| **lib-editing** | `@eightyfourthousand/lib-editing` | TipTap editor integration. Passage ↔ editor node transformations, 42 custom extensions, exporters. |
-| **lib-explore** | `@lib-explore` | Chat-based exploration interface. Lamatic API integration for AI workflows. |
-| **lib-search** | `@lib-search` | Search functionality. Server actions calling Supabase RPC. UI components for results. |
-| **lib-user** | `@lib-user` | User profile management, login components, session context, library pages. |
-| **lib-agent** | `@eightyfourthousand/lib-agent` | Model Context Protocol server factory. Creates MCP tool handlers for Next.js API routes. |
-| **lib-instr** | `@eightyfourthousand/lib-instr` | PostHog analytics integration. Browser client, feature flags, provider, hooks. |
-| **lib-utils** | `@eightyfourthousand/lib-utils` | Shared utilities: `cn()` class merging, comparison helpers, text highlighting, React hooks, string manipulation. |
+| Library            | Alias                                | Purpose                                                                                                             |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **data-access**    | `@eightyfourthousand/data-access`    | Supabase clients, auth, domain queries, types, DTOs. The core data layer.                                           |
+| **client-graphql** | `@eightyfourthousand/client-graphql` | Typed GraphQL client functions. Wraps `graphql-request`. Codegen types each operation written in its function file. |
+| **design-system**  | `@eightyfourthousand/design-system`  | 49 UI components built on Radix UI + Tailwind + CVA. Has Storybook.                                                 |
+| **lib-editing**    | `@eightyfourthousand/lib-editing`    | TipTap editor integration. Passage ↔ editor node transformations, 42 custom extensions, exporters.                  |
+| **lib-explore**    | `@lib-explore`                       | Chat-based exploration interface. Lamatic API integration for AI workflows.                                         |
+| **lib-search**     | `@lib-search`                        | Search functionality. Server actions calling Supabase RPC. UI components for results.                               |
+| **lib-user**       | `@lib-user`                          | User profile management, login components, session context, library pages.                                          |
+| **lib-agent**      | `@eightyfourthousand/lib-agent`      | Model Context Protocol server factory. Creates MCP tool handlers for Next.js API routes.                            |
+| **lib-instr**      | `@eightyfourthousand/lib-instr`      | PostHog analytics integration. Browser client, feature flags, provider, hooks.                                      |
+| **lib-utils**      | `@eightyfourthousand/lib-utils`      | Shared utilities: `cn()` class merging, comparison helpers, text highlighting, React hooks, string manipulation.    |
 
 ## Dependency Flow
 

@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { Folio } from '@eightyfourthousand/data-access';
 
-const GET_WORK_FOLIOS = gql`
+const GET_WORK_FOLIOS = graphql(`
   query GetWorkFolios(
     $uuid: ID!
     $toh: String!
@@ -20,13 +20,7 @@ const GET_WORK_FOLIOS = gql`
       }
     }
   }
-`;
-
-type GetWorkFoliosResponse = {
-  work: {
-    folios: Folio[];
-  } | null;
-};
+`);
 
 /**
  * Get folios for a specific work, filtered by toh and paginated.
@@ -47,10 +41,13 @@ export async function getWorkFolios({
   offset?: number;
 }): Promise<Folio[]> {
   try {
-    const response = await client.request<GetWorkFoliosResponse>(
-      GET_WORK_FOLIOS,
-      { uuid, toh, page, size, offset },
-    );
+    const response = await client.request(GET_WORK_FOLIOS, {
+      uuid,
+      toh,
+      page,
+      size,
+      offset,
+    });
 
     return response.work?.folios ?? [];
   } catch (error) {

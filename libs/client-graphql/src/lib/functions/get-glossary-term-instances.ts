@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const GET_GLOSSARY_TERM_INSTANCES = gql`
+const GET_GLOSSARY_TERM_INSTANCES = graphql(`
   query GetGlossaryTermInstances(
     $uuid: ID!
     $toh: String
@@ -33,7 +33,7 @@ const GET_GLOSSARY_TERM_INSTANCES = gql`
       offset
     }
   }
-`;
+`);
 
 /** One glossary-instance annotation citing a term, with the text it covers. */
 export type GlossaryTermInstanceRow = {
@@ -60,10 +60,6 @@ export type GlossaryTermInstancesPage = {
   offset: number;
 };
 
-type GetGlossaryTermInstancesResponse = {
-  glossaryTermInstances: GlossaryTermInstancesPage | null;
-};
-
 /**
  * A page of the instances citing a glossary term, in passage order. Null when
  * the read fails.
@@ -82,10 +78,12 @@ export async function getGlossaryTermInstances({
   offset?: number;
 }): Promise<GlossaryTermInstancesPage | null> {
   try {
-    const response = await client.request<GetGlossaryTermInstancesResponse>(
-      GET_GLOSSARY_TERM_INSTANCES,
-      { uuid, toh, first, offset },
-    );
+    const response = await client.request(GET_GLOSSARY_TERM_INSTANCES, {
+      uuid,
+      toh,
+      first,
+      offset,
+    });
     return response.glossaryTermInstances;
   } catch (error) {
     console.error('Error fetching glossary term instances:', error);

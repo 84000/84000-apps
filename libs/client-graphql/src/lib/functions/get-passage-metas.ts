@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type {
   BodyItemType,
   TohokuCatalogEntry,
@@ -32,7 +32,7 @@ import { normalizeToh } from '@eightyfourthousand/data-access';
 
 const PAGE_LIMIT = 100;
 
-const GET_PASSAGE_METAS = gql`
+const GET_PASSAGE_METAS = graphql(`
   query GetPassageMetaPage(
     $uuid: ID!
     $cursor: String
@@ -65,31 +65,7 @@ const GET_PASSAGE_METAS = gql`
       }
     }
   }
-`;
-
-type MetaNode = {
-  uuid: string;
-  label: string | null;
-  sort: number;
-  type: string;
-  toh: string | null;
-  contentLength: number;
-};
-
-type MetaResponse = {
-  work: {
-    uuid: string;
-    passages: {
-      nodes: MetaNode[];
-      pageInfo: {
-        nextCursor: string | null;
-        prevCursor: string | null;
-        hasMoreAfter: boolean;
-        hasMoreBefore: boolean;
-      };
-    };
-  } | null;
-};
+`);
 
 /**
  * Which way to read from the cursor.
@@ -157,7 +133,7 @@ export async function getPassageMetaPage({
     hasMoreBefore: false,
   };
   try {
-    const response = await client.request<MetaResponse>(GET_PASSAGE_METAS, {
+    const response = await client.request(GET_PASSAGE_METAS, {
       uuid,
       cursor,
       limit: Math.min(limit, PAGE_LIMIT),

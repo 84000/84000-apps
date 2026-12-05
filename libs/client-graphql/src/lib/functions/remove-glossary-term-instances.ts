@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { ReplacedPassage } from './replace';
 
-const REMOVE_GLOSSARY_TERM_INSTANCES = gql`
+const REMOVE_GLOSSARY_TERM_INSTANCES = graphql(`
   mutation RemoveGlossaryTermInstances(
     $workUuid: ID!
     $termUuid: ID!
@@ -27,7 +27,7 @@ const REMOVE_GLOSSARY_TERM_INSTANCES = gql`
       error
     }
   }
-`;
+`);
 
 /** A passage whose glossary instances could not be removed. */
 export type GlossaryInstanceRemovalFailure = {
@@ -49,10 +49,6 @@ export type RemoveGlossaryTermInstancesResult = {
   error?: string | null;
 };
 
-type RemoveGlossaryTermInstancesResponse = {
-  removeGlossaryTermInstances: RemoveGlossaryTermInstancesResult;
-};
-
 /**
  * Removes glossary instances of one term, a passage at a time. A request that
  * fails outright comes back as a result with `error`, nothing removed.
@@ -69,10 +65,11 @@ export async function removeGlossaryTermInstances({
   annotationUuids: string[];
 }): Promise<RemoveGlossaryTermInstancesResult> {
   try {
-    const response = await client.request<RemoveGlossaryTermInstancesResponse>(
-      REMOVE_GLOSSARY_TERM_INSTANCES,
-      { workUuid, termUuid, annotationUuids },
-    );
+    const response = await client.request(REMOVE_GLOSSARY_TERM_INSTANCES, {
+      workUuid,
+      termUuid,
+      annotationUuids,
+    });
     return response.removeGlossaryTermInstances;
   } catch (error) {
     console.error('Error removing glossary term instances:', error);

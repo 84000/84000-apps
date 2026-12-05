@@ -1,15 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import {
-  COMMENT_THREAD_FRAGMENT,
   commentResultFromGraphQL,
   type CommentMutationResult,
-  type GraphQLCommentResult,
 } from './comment-fields';
 
-const UPDATE_COMMENT_MUTATION = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const UPDATE_COMMENT_MUTATION = graphql(`
   mutation UpdateComment($uuid: ID!, $content: String!) {
     updateComment(uuid: $uuid, content: $content) {
       success
@@ -19,11 +15,7 @@ const UPDATE_COMMENT_MUTATION = gql`
       }
     }
   }
-`;
-
-interface UpdateCommentResponse {
-  updateComment: GraphQLCommentResult;
-}
+`);
 
 /**
  * Edit a comment's body. The author only.
@@ -38,10 +30,10 @@ export const updateComment = async ({
   uuid: string;
   content: string;
 }): Promise<CommentMutationResult> => {
-  const response = await client.request<UpdateCommentResponse>(
-    UPDATE_COMMENT_MUTATION,
-    { uuid, content },
-  );
+  const response = await client.request(UPDATE_COMMENT_MUTATION, {
+    uuid,
+    content,
+  });
 
   return commentResultFromGraphQL(response.updateComment);
 };

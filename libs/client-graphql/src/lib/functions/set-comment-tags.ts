@@ -1,15 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import {
-  COMMENT_THREAD_FRAGMENT,
   commentResultFromGraphQL,
   type CommentMutationResult,
-  type GraphQLCommentResult,
 } from './comment-fields';
 
-const SET_COMMENT_TAGS_MUTATION = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const SET_COMMENT_TAGS_MUTATION = graphql(`
   mutation SetCommentTags($uuid: ID!, $tags: [String!]!) {
     setCommentTags(uuid: $uuid, tags: $tags) {
       success
@@ -19,11 +15,7 @@ const SET_COMMENT_TAGS_MUTATION = gql`
       }
     }
   }
-`;
-
-interface SetCommentTagsResponse {
-  setCommentTags: GraphQLCommentResult;
-}
+`);
 
 /**
  * Replace a comment's tags, root or reply.
@@ -38,10 +30,10 @@ export const setCommentTags = async ({
   uuid: string;
   tags: string[];
 }): Promise<CommentMutationResult> => {
-  const response = await client.request<SetCommentTagsResponse>(
-    SET_COMMENT_TAGS_MUTATION,
-    { uuid, tags },
-  );
+  const response = await client.request(SET_COMMENT_TAGS_MUTATION, {
+    uuid,
+    tags,
+  });
 
   return commentResultFromGraphQL(response.setCommentTags);
 };

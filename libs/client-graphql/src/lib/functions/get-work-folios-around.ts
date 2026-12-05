@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { FoliosAround } from '@eightyfourthousand/data-access';
 
-const GET_WORK_FOLIOS_AROUND = gql`
+const GET_WORK_FOLIOS_AROUND = graphql(`
   query GetWorkFoliosAround(
     $uuid: ID!
     $toh: String!
@@ -30,13 +30,7 @@ const GET_WORK_FOLIOS_AROUND = gql`
       }
     }
   }
-`;
-
-type GetWorkFoliosAroundResponse = {
-  work: {
-    foliosAround: FoliosAround | null;
-  } | null;
-};
+`);
 
 /**
  * Get a window of folios centered on a target folio, for deep-linking into
@@ -58,10 +52,13 @@ export async function getWorkFoliosAround({
   after?: number;
 }): Promise<FoliosAround | null> {
   try {
-    const response = await client.request<GetWorkFoliosAroundResponse>(
-      GET_WORK_FOLIOS_AROUND,
-      { uuid, toh, folioUuid, before, after },
-    );
+    const response = await client.request(GET_WORK_FOLIOS_AROUND, {
+      uuid,
+      toh,
+      folioUuid,
+      before,
+      after,
+    });
 
     return response.work?.foliosAround ?? null;
   } catch (error) {

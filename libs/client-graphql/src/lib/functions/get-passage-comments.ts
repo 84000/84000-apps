@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type {
   CommentAnnotation,
   CommentThread,
@@ -9,9 +9,7 @@ import {
   annotationsFromGraphQL,
   commentsFromGraphQL,
   type GraphQLAnnotation,
-  type GraphQLComment,
 } from '../mappers';
-import { COMMENT_THREAD_FRAGMENT } from './comment-fields';
 
 /** Where one `comment` annotation places a thread. */
 export interface CommentAnchor {
@@ -51,9 +49,7 @@ export interface PassageComments {
  */
 const MAX_PASSAGES = 100;
 
-const GET_PASSAGE_COMMENTS = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const GET_PASSAGE_COMMENTS = graphql(`
   query GetPassageComments($uuid: ID!, $uuids: [ID!]!, $limit: Int) {
     work(uuid: $uuid) {
       uuid
@@ -80,23 +76,7 @@ const GET_PASSAGE_COMMENTS = gql`
       }
     }
   }
-`;
-
-type GetPassageCommentsResponse = {
-  work: {
-    passages: {
-      nodes: {
-        uuid: string;
-        label: string | null;
-        sort: number;
-        type: string;
-        annotations?: GraphQLAnnotation[] | null;
-        comments?: GraphQLComment[] | null;
-        unanchoredComments?: GraphQLComment[] | null;
-      }[];
-    } | null;
-  } | null;
-};
+`);
 
 /**
  * The anchors in one passage, keyed by the thread each points at.
@@ -167,10 +147,11 @@ export async function getPassageComments({
   const uuids = passageUuids.slice(0, MAX_PASSAGES);
 
   try {
-    const response = await client.request<GetPassageCommentsResponse>(
-      GET_PASSAGE_COMMENTS,
-      { uuid: workUuid, uuids, limit: uuids.length },
-    );
+    const response = await client.request(GET_PASSAGE_COMMENTS, {
+      uuid: workUuid,
+      uuids,
+      limit: uuids.length,
+    });
 
     const nodes = response.work?.passages?.nodes ?? [];
 

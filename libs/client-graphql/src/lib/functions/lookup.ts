@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
 export type LookupEntityType = 'work' | 'passage' | 'glossary' | 'bibliography';
 
@@ -8,7 +8,7 @@ export type LookupResult = {
   type: LookupEntityType;
 };
 
-const LOOKUP = gql`
+const LOOKUP = graphql(`
   query Lookup(
     $toh: String
     $uuid: ID
@@ -20,11 +20,7 @@ const LOOKUP = gql`
       type
     }
   }
-`;
-
-type LookupResponse = {
-  lookup: LookupResult | null;
-};
+`);
 
 export async function lookup({
   client,
@@ -40,7 +36,7 @@ export async function lookup({
   type?: LookupEntityType;
 }): Promise<LookupResult | null> {
   try {
-    const response = await client.request<LookupResponse>(LOOKUP, {
+    const response = await client.request(LOOKUP, {
       toh,
       uuid,
       xmlId,

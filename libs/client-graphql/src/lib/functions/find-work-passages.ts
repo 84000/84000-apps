@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const FIND_WORK_PASSAGES = gql`
+const FIND_WORK_PASSAGES = graphql(`
   query FindWorkPassages($uuid: ID!, $limit: Int, $filter: PassageFilter) {
     work(uuid: $uuid) {
       uuid
@@ -12,11 +12,7 @@ const FIND_WORK_PASSAGES = gql`
       }
     }
   }
-`;
-
-type FindWorkPassagesResponse = {
-  work: { uuid: string; passages: { nodes: { uuid: string }[] } } | null;
-};
+`);
 
 /**
  * Which of `uuids` a work's passages, read through the API, include. With no
@@ -36,14 +32,11 @@ export async function findWorkPassages({
   uuids: string[];
 }): Promise<Set<string> | null> {
   try {
-    const response = await client.request<FindWorkPassagesResponse>(
-      FIND_WORK_PASSAGES,
-      {
-        uuid,
-        limit: Math.max(uuids.length, 1),
-        filter: uuids.length ? { uuids } : undefined,
-      },
-    );
+    const response = await client.request(FIND_WORK_PASSAGES, {
+      uuid,
+      limit: Math.max(uuids.length, 1),
+      filter: uuids.length ? { uuids } : undefined,
+    });
     // No work is a work that could not be read.
     if (!response.work) return null;
     return new Set(response.work.passages.nodes.map((node) => node.uuid));

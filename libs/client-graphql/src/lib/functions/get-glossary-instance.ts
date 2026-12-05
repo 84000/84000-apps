@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { GlossaryTermInstance } from '@eightyfourthousand/data-access';
 
-const GET_GLOSSARY_INSTANCE = gql`
+const GET_GLOSSARY_INSTANCE = graphql(`
   query GetGlossaryInstance($uuid: ID!) {
     glossaryInstance(uuid: $uuid) {
       uuid
@@ -20,11 +20,7 @@ const GET_GLOSSARY_INSTANCE = gql`
       }
     }
   }
-`;
-
-type GetGlossaryInstanceResponse = {
-  glossaryInstance: GlossaryTermInstance | null;
-};
+`);
 
 /**
  * Get a single glossary instance by UUID.
@@ -37,12 +33,11 @@ export async function getGlossaryInstance({
   uuid: string;
 }): Promise<GlossaryTermInstance | null> {
   try {
-    const response = await client.request<GetGlossaryInstanceResponse>(
-      GET_GLOSSARY_INSTANCE,
-      { uuid },
-    );
+    const response = await client.request(GET_GLOSSARY_INSTANCE, { uuid });
 
-    return response.glossaryInstance;
+    // The schema allows null where the domain type says optional; values pass
+    // through unchanged.
+    return response.glossaryInstance as GlossaryTermInstance | null;
   } catch (error) {
     console.error('Error fetching glossary instance:', error);
     return null;

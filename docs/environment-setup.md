@@ -61,7 +61,7 @@ npx nx storybook design-system
 
 ## GraphQL Codegen
 
-After modifying `.graphql` files in `libs/client-graphql/`:
+After changing an operation in `libs/client-graphql/src/lib/functions/` or the API schema:
 
 ```bash
 npm run codegen:client-graphql

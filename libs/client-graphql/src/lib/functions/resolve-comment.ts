@@ -1,15 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import {
-  COMMENT_THREAD_FRAGMENT,
   commentResultFromGraphQL,
   type CommentMutationResult,
-  type GraphQLCommentResult,
 } from './comment-fields';
 
-const RESOLVE_COMMENT_MUTATION = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const RESOLVE_COMMENT_MUTATION = graphql(`
   mutation ResolveComment($uuid: ID!, $resolved: Boolean!) {
     resolveComment(uuid: $uuid, resolved: $resolved) {
       success
@@ -19,11 +15,7 @@ const RESOLVE_COMMENT_MUTATION = gql`
       }
     }
   }
-`;
-
-interface ResolveCommentResponse {
-  resolveComment: GraphQLCommentResult;
-}
+`);
 
 /**
  * Resolve or un-resolve a thread, addressed by its root.
@@ -38,10 +30,10 @@ export const resolveComment = async ({
   uuid: string;
   resolved: boolean;
 }): Promise<CommentMutationResult> => {
-  const response = await client.request<ResolveCommentResponse>(
-    RESOLVE_COMMENT_MUTATION,
-    { uuid, resolved },
-  );
+  const response = await client.request(RESOLVE_COMMENT_MUTATION, {
+    uuid,
+    resolved,
+  });
 
   return commentResultFromGraphQL(response.resolveComment);
 };

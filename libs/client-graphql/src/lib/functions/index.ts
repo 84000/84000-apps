@@ -1,5 +1,6 @@
 export { getPassage } from './get-passage';
 export { findWorkPassages } from './find-work-passages';
+export { searchEndnotes, type EndnoteSearchResult } from './search-endnotes';
 export { lookup, type LookupEntityType, type LookupResult } from './lookup';
 export {
   getTranslationBlocks,

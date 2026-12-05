@@ -1,11 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type {
   GlossaryTermInstance,
   PaginationDirection,
 } from '@eightyfourthousand/data-access';
 
-const GET_WORK_GLOSSARY_TERMS = gql`
+const GET_WORK_GLOSSARY_TERMS = graphql(`
   query GetWorkGlossaryTerms(
     $uuid: ID!
     $cursor: String
@@ -45,22 +45,7 @@ const GET_WORK_GLOSSARY_TERMS = gql`
       }
     }
   }
-`;
-
-type GetWorkGlossaryTermsResponse = {
-  work: {
-    glossaryTerms: {
-      nodes: GlossaryTermInstance[];
-      pageInfo: {
-        nextCursor?: string | null;
-        prevCursor?: string | null;
-        hasMoreAfter: boolean;
-        hasMoreBefore: boolean;
-      };
-      totalCount: number;
-    };
-  } | null;
-};
+`);
 
 /**
  * Result of fetching glossary terms with pagination info
@@ -103,16 +88,13 @@ export async function getWorkGlossaryTerms({
   withAttestations?: boolean;
 }): Promise<GlossaryTermsPage> {
   try {
-    const response = await client.request<GetWorkGlossaryTermsResponse>(
-      GET_WORK_GLOSSARY_TERMS,
-      {
-        uuid,
-        cursor,
-        limit,
-        direction: mapDirection(direction),
-        withAttestations,
-      },
-    );
+    const response = await client.request(GET_WORK_GLOSSARY_TERMS, {
+      uuid,
+      cursor,
+      limit,
+      direction: mapDirection(direction),
+      withAttestations,
+    });
 
     if (!response.work) {
       return {
@@ -126,7 +108,9 @@ export async function getWorkGlossaryTerms({
     const { glossaryTerms } = response.work;
 
     return {
-      terms: glossaryTerms.nodes,
+      // The schema allows null where the domain type says optional; values
+      // pass through unchanged.
+      terms: glossaryTerms.nodes as GlossaryTermInstance[],
       nextCursor: glossaryTerms.pageInfo.nextCursor ?? undefined,
       prevCursor: glossaryTerms.pageInfo.prevCursor ?? undefined,
       hasMoreAfter: glossaryTerms.pageInfo.hasMoreAfter,

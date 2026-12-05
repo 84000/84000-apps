@@ -1,10 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
+import type { PassageInput } from '../generated/graphql';
 import type { Passage } from '@eightyfourthousand/data-access';
 import { RequestNotSentError } from '../client';
 import type { ReplacedPassage } from './replace';
 
-const SAVE_PASSAGES_MUTATION = gql`
+const SAVE_PASSAGES_MUTATION = graphql(`
   mutation SavePassages($passages: [PassageInput!]!, $deletedUuids: [ID!]) {
     savePassages(passages: $passages, deletedUuids: $deletedUuids) {
       success
@@ -23,7 +24,7 @@ const SAVE_PASSAGES_MUTATION = gql`
       outcomeUnknown
     }
   }
-`;
+`);
 
 /**
  * A passage the server relabelled while renumbering a series. Not part of the
@@ -33,31 +34,6 @@ const SAVE_PASSAGES_MUTATION = gql`
 export interface RenumberedPassage {
   uuid: string;
   label: string;
-}
-
-interface SavePassagesResponse {
-  savePassages: {
-    success: boolean;
-    savedCount: number;
-    deletedCount?: number;
-    passages: ReplacedPassage[];
-    renumberedPassages: RenumberedPassage[];
-    error?: string;
-    warnings?: string[] | null;
-    outcomeUnknown?: boolean | null;
-  };
-}
-
-interface PassageInput {
-  uuid: string;
-  workUuid: string;
-  content: string;
-  label: string;
-  sort: number;
-  type: string;
-  xmlId?: string;
-  annotations: unknown[];
-  annotationsIncomplete?: boolean;
 }
 
 /**
@@ -90,10 +66,10 @@ export const savePassages = async ({
 }): Promise<{
   success: boolean;
   savedCount: number;
-  deletedCount?: number;
+  deletedCount?: number | null;
   passages: ReplacedPassage[];
   renumberedPassages: RenumberedPassage[];
-  error?: string;
+  error?: string | null;
   /** Problems that did not stop the save. */
   warnings?: string[] | null;
   /**
@@ -116,10 +92,7 @@ export const savePassages = async ({
     throw new RequestNotSentError(cause);
   }
 
-  const response = await client.request<SavePassagesResponse>(
-    SAVE_PASSAGES_MUTATION,
-    variables,
-  );
+  const response = await client.request(SAVE_PASSAGES_MUTATION, variables);
 
   return response.savePassages;
 };
