@@ -88,8 +88,10 @@ export const CommentThreadCard = ({
       onMouseEnter={() => onHover(thread.uuid)}
       onMouseLeave={() => onHover(undefined)}
       onClick={(e) => {
-        // The click that ends a drag over the text: the reader is selecting
-        // it, to copy, and moving to the passage would take the selection.
+        // The click that ends a drag over the text, or a double or triple
+        // click: the reader is selecting it, to copy, and moving to the
+        // passage would take the selection.
+        if (e.detail > 1) return;
         const selection = window.getSelection();
         if (
           selection &&

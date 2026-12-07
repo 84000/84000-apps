@@ -57,26 +57,29 @@ export const commentTextFromHtml = (html: string): string =>
     .trim();
 
 /**
- * An http(s) URL in escaped text. `&amp;` is the only escape a URL may carry,
- * so `&lt;`, `&gt;` and `&quot;` end it, as do whitespace and markup.
+ * An http(s) URL in escaped text. Whitespace, markup and any escape but
+ * `&amp;` end it.
  */
 const URL_IN_ESCAPED_TEXT = /\bhttps?:\/\/(?:[^\s<>"&]|&amp;)+/gi;
 
-/** Sentence punctuation that reads as the end of the sentence, not the URL. */
-const TRAILING_PUNCTUATION = /[.,;:!?'*]$/;
+/** Punctuation that reads as the end of the sentence, not the URL. */
+const TRAILING_PUNCTUATION = /[.,;:!?'*’”»]$/;
 
-/** Drops trailing punctuation, and a `)` that closes nothing in the URL. */
+const OPENING: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+const count = (text: string, char: string) => text.split(char).length - 1;
+
+/** Drops trailing punctuation, and a closing bracket the URL never opened. */
 const trimUrl = (url: string): string => {
   let trimmed = url;
   for (;;) {
+    const last = trimmed.slice(-1);
     // Before the `;` below, which would cut the escape in half.
     if (trimmed.endsWith('&amp;')) {
       trimmed = trimmed.slice(0, -'&amp;'.length);
-    } else if (TRAILING_PUNCTUATION.test(trimmed)) {
-      trimmed = trimmed.slice(0, -1);
     } else if (
-      trimmed.endsWith(')') &&
-      trimmed.split(')').length > trimmed.split('(').length
+      TRAILING_PUNCTUATION.test(trimmed) ||
+      (OPENING[last] && count(trimmed, last) > count(trimmed, OPENING[last]))
     ) {
       trimmed = trimmed.slice(0, -1);
     } else {

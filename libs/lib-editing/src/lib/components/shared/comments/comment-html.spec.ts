@@ -107,6 +107,18 @@ describe('linkifyCommentHtml', () => {
     );
   });
 
+  it('leaves closing quotes and unopened brackets outside', () => {
+    expect(linkifyCommentHtml('<p>“see https://a.test/q”</p>')).toBe(
+      `<p>“see ${link('https://a.test/q')}”</p>`,
+    );
+    expect(linkifyCommentHtml('<p>[https://a.test]</p>')).toBe(
+      `<p>[${link('https://a.test')}]</p>`,
+    );
+    expect(linkifyCommentHtml('<p>https://a.test/[x]</p>')).toBe(
+      `<p>${link('https://a.test/[x]')}</p>`,
+    );
+  });
+
   it('ends a URL at a break or an escaped bracket or quote', () => {
     expect(linkifyCommentHtml('<p>https://a.test<br />next</p>')).toBe(
       `<p>${link('https://a.test')}<br />next</p>`,

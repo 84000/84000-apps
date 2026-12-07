@@ -89,16 +89,19 @@ export const CommentItem = ({
         </div>
 
         {editing ? (
-          <CommentComposer
-            initialValue={comment.content}
-            submitLabel="Save"
-            autoFocus
-            onCancel={() => setEditing(false)}
-            onSubmit={async (content) => {
-              await onEdit(content);
-              setEditing(false);
-            }}
-          />
+          // Typing and selecting in the box is not a click on the thread.
+          <div onClick={(e) => e.stopPropagation()}>
+            <CommentComposer
+              initialValue={comment.content}
+              submitLabel="Save"
+              autoFocus
+              onCancel={() => setEditing(false)}
+              onSubmit={async (content) => {
+                await onEdit(content);
+                setEditing(false);
+              }}
+            />
+          </div>
         ) : (
           // Rendered as markup: the body is a fragment sanitized on write.
           // `whitespace-pre-line` is for the bodies that are not — sanitizing
