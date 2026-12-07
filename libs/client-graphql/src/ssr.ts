@@ -4,6 +4,7 @@ export {
   createBuildGraphQLClient,
   createBearerGraphQLClient,
 } from './lib/client-ssr';
+export type { GraphQLClient } from './lib/client';
 
 // Functions (same as browser)
 export {

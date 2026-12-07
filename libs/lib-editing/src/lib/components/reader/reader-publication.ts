@@ -1,6 +1,8 @@
-import { getTranslationMetadataByUuid } from '@eightyfourthousand/client-graphql/ssr';
+import {
+  getTranslationMetadataByUuid,
+  type GraphQLClient,
+} from '@eightyfourthousand/client-graphql/ssr';
 import { isPublishedStatus } from '@eightyfourthousand/data-access';
-import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 
 /**
  * Whether the stack reader may serve a work: it is published. False when its
