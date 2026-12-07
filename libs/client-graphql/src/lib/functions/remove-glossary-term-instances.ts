@@ -1,4 +1,4 @@
-import { graphQLErrorMessage, type GraphQLClient } from '../graphql-client';
+import { requestErrorMessage, type GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { ReplacedPassage } from './replace';
 
@@ -77,9 +77,7 @@ export async function removeGlossaryTermInstances({
       removed: [],
       failed: [],
       passages: [],
-      error:
-        graphQLErrorMessage(error) ??
-        (error instanceof Error ? error.message : 'Unknown error'),
+      error: requestErrorMessage(error),
     };
   }
 }

@@ -3,7 +3,11 @@ import {
   HasPermissionDocument as QUERY,
   PublishStatusesDocument as NO_VARIABLES,
 } from './generated/graphql';
-import { GraphQLClient, graphQLErrorMessage } from './graphql-client';
+import {
+  GraphQLClient,
+  graphQLErrorMessage,
+  requestErrorMessage,
+} from './graphql-client';
 
 const URL = 'http://api.test/graphql';
 const json = (body: unknown, status = 200) =>
@@ -122,5 +126,41 @@ describe('graphQLErrorMessage', () => {
   it('is undefined for errors that are not GraphQL errors', () => {
     expect(graphQLErrorMessage(new Error('x'))).toBeUndefined();
     expect(graphQLErrorMessage(undefined)).toBeUndefined();
+  });
+});
+
+describe('requestErrorMessage', () => {
+  const failure = async (response: Response | Error) => {
+    if (response instanceof Error) fetchMock.mockRejectedValue(response);
+    else fetchMock.mockResolvedValue(response);
+    return client()
+      .request(QUERY, { permission: 'EDITOR_READ' })
+      .catch((e: unknown) => requestErrorMessage(e));
+  };
+
+  it('is the first GraphQL error, unprefixed', async () => {
+    expect(
+      await failure(
+        json({ errors: [{ message: 'first' }, { message: 'second' }] }),
+      ),
+    ).toBe('first');
+  });
+
+  it('names the HTTP status when there is no GraphQL error', async () => {
+    const text = new Response('oops', {
+      status: 500,
+      statusText: 'Internal Server Error',
+      headers: { 'Content-Type': 'text/plain' },
+    });
+    expect(await failure(text)).toBe(
+      'The API answered with HTTP 500 (Internal Server Error).',
+    );
+    expect(await failure(json({ data: { hasPermission: true } }, 502))).toBe(
+      'The API answered with HTTP 502.',
+    );
+  });
+
+  it("is a failed fetch's own message", async () => {
+    expect(await failure(new TypeError('fetch failed'))).toBe('fetch failed');
   });
 });
