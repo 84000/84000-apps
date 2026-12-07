@@ -169,6 +169,14 @@ describe('GraphQLClient with a successful status', () => {
     ).resolves.toEqual({ hasPermission: true });
   });
 
+  it('reads the first error past entries that are not errors', async () => {
+    const error = await send(json({ errors: [{ message: 'no' }, null] })).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(CombinedError);
+    expect(graphQLErrorMessage(error)).toBe('no');
+  });
+
   it('rejects when errors is an object rather than a list', async () => {
     const error = await send(json({ errors: { message: 'no' } })).catch(
       (e: unknown) => e,

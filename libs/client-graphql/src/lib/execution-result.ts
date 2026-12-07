@@ -72,7 +72,14 @@ const failure = (response: Response, errors: unknown): CombinedError => {
   const first = (errors as { 0?: { message?: unknown } } | undefined)?.[0];
   if (typeof first?.message === 'string') {
     return new CombinedError({
-      graphQLErrors: Array.isArray(errors) ? errors : [first],
+      // urql cannot take an entry that is neither an object nor a string.
+      graphQLErrors: Array.isArray(errors)
+        ? errors.filter(
+            (entry) =>
+              typeof entry === 'string' ||
+              (typeof entry === 'object' && entry !== null),
+          )
+        : [first],
       response,
     });
   }
