@@ -1,3 +1,4 @@
+import { removeDiacritics } from '@eightyfourthousand/lib-utils/string';
 import type { Table } from '../table/read';
 import { ATTESTATIONS, type Attestation } from './attestation';
 
@@ -50,12 +51,16 @@ const TIBETAN_SCRIPT = /[ༀ-࿿]/;
 const RULES: [RegExp, Field | ((samples: string[]) => Field), string?][] = [
   [/\balt|variant|synonym|other english/, 'alternatives'],
   [/wylie|ewts|translit/, 'wylie'],
-  [/attest|skt source|sanskrit source/, 'attestation'],
+  // "Sanskrit (attested)" holds Sanskrit names; "Attestation" holds marks.
+  [/^attest|attestation|skt source|sanskrit source/, 'attestation'],
   [/sanskrit|^skt|^skr/, 'sanskrit'],
   [
     /tibetan|^tib\b|^bod\b/,
+    // A Tibetan column of Latin letters holds Wylie; an empty one is script.
     (samples) =>
-      samples.some((s) => TIBETAN_SCRIPT.test(s)) ? 'tibetan' : 'wylie',
+      samples.length && !samples.some((s) => TIBETAN_SCRIPT.test(s))
+        ? 'wylie'
+        : 'tibetan',
   ],
   [/definition|description|explanation|^gloss$/, 'definition'],
   [/chinese/, 'other', 'zh'],
@@ -83,7 +88,7 @@ export function proposeMapping(table: Table): Mapping {
   const taken = new Set<Field>();
   const columns = table.headers.map((header, i): ColumnMapping => {
     const samples = samplesOf(table, i);
-    const key = header
+    const key = removeDiacritics(header)
       .toLowerCase()
       .replace(/[^a-z ]+/g, ' ')
       .trim();

@@ -36,6 +36,10 @@ function text(el: XmlElement): string {
 /** Cells of a table row, each spanned cell followed by empty ones. */
 function rowCells(tr: XmlElement): string[] {
   const cells: string[] = [];
+  // Grid columns the row skips before its first cell stay empty.
+  const rowProps = elements(tr, 'w:trPr')[0];
+  const before = rowProps ? elements(rowProps, 'w:gridBefore')[0] : undefined;
+  for (let i = 0; i < Number(before?.attrs['w:val'] ?? 0); i++) cells.push('');
   const visit = (el: XmlElement) => {
     for (const child of elements(el)) {
       if (child.name === 'w:tc') {

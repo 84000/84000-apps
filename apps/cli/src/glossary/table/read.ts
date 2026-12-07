@@ -59,6 +59,17 @@ const clean = (cell: string) =>
 
 const isEmpty = (row: string[]) => row.every((c) => !c);
 
+/** A text file's contents; one that is not UTF-8 is an error, not mojibake. */
+function utf8(data: Buffer, path: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+  } catch {
+    throw new Error(
+      `${path} is not UTF-8 text. Save it again as "CSV UTF-8" (Excel) or with UTF-8 encoding, then read it again.`,
+    );
+  }
+}
+
 function load(path: string, format: TableFormat) {
   const data = readFileSync(path);
   if (format === 'docx')
@@ -71,7 +82,7 @@ function load(path: string, format: TableFormat) {
     {
       name: 'Table 1',
       rows: parseDelimited(
-        data.toString('utf8'),
+        utf8(data, path),
         extname(path).toLowerCase() === '.tsv' ? '\t' : undefined,
       ),
     },

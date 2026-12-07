@@ -85,6 +85,12 @@ describe('csv', () => {
     expect(t.rows).toEqual([{ row: 3, cells: ['mind', 'sems'] }]);
   });
 
+  it('refuses a csv that is not UTF-8', () => {
+    // "café" saved as Windows-1252: é is the single byte 0xE9.
+    const latin1 = Buffer.from('English,Wylie\ncaf\xe9,sems\n', 'latin1');
+    expect(() => readTable(file('g.csv', latin1))).toThrow(/is not UTF-8/);
+  });
+
   it('refuses a format it does not read', () => {
     expect(() => readTable(file('g.pdf', 'x'))).toThrow(
       /\.docx, \.xlsx or \.csv/,
@@ -143,6 +149,19 @@ describe('docx', () => {
       ['wide', '', 'c'],
       ['', 'b', 'c'],
     ]);
+  });
+
+  it('leaves the grid columns a row skips before its first cell empty', () => {
+    const skipped = `<w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr>${cell(run('b'))}${cell(run('c'))}</w:tr>`;
+    const t = readTable(
+      file(
+        'g.docx',
+        docx(
+          table(row(cell(run('A')), cell(run('B')), cell(run('C'))), skipped),
+        ),
+      ),
+    );
+    expect(t.rows.map((r) => r.cells)).toEqual([['', 'b', 'c']]);
   });
 
   it('reads the table --table names', () => {

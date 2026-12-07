@@ -92,6 +92,31 @@ describe('proposeMapping', () => {
     ]);
   });
 
+  it('maps an empty Tibetan column to script, beside a Wylie column', () => {
+    const t = tableOf(['Tibetan', 'Wylie', 'English'], ['', 'sems', 'mind']);
+    expect(proposeMapping(t).columns.map((c) => c.field)).toEqual([
+      'tibetan',
+      'wylie',
+      'english',
+    ]);
+  });
+
+  it('reads headers without their diacritics, and Sanskrit (attested) as Sanskrit', () => {
+    const t = tableOf(
+      ['English', 'Wylie', 'Sanskrit (attested)', 'Attestation', 'Pāli'],
+      ['mind', 'sems', 'citta', 'AS', 'citta'],
+    );
+    expect(proposeMapping(t).columns.map((c) => [c.field, c.language])).toEqual(
+      [
+        ['english', undefined],
+        ['wylie', undefined],
+        ['sanskrit', undefined],
+        ['attestation', undefined],
+        ['other', 'Pi-Ltn'],
+      ],
+    );
+  });
+
   it('gives each column up to three short samples', () => {
     const long = 'x'.repeat(200);
     const t = tableOf(['English'], ['a'], [''], ['b'], [long], ['c']);
