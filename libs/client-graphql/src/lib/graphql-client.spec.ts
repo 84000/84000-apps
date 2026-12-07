@@ -2,6 +2,7 @@ import { CombinedError } from '@urql/core';
 import {
   HasPermissionDocument as QUERY,
   PublishStatusesDocument as NO_VARIABLES,
+  type HasPermissionQueryVariables,
 } from './generated/graphql';
 import {
   GraphQLClient,
@@ -69,6 +70,19 @@ describe('GraphQLClient', () => {
         operationName: 'HasPermission',
       }),
     );
+  });
+
+  it('sends the variables as they were when called', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const variables: HasPermissionQueryVariables = {
+      permission: 'EDITOR_READ',
+    };
+
+    const call = client().request(QUERY, variables);
+    variables.permission = 'EDITOR_EDIT';
+    await call;
+
+    expect(sent().body.variables).toEqual({ permission: 'EDITOR_READ' });
   });
 
   it('rejects with the error JSON.stringify throws, sending nothing', async () => {
@@ -270,6 +284,11 @@ describe('requestErrorMessage', () => {
     expect(await failure(json({ errors: [{ message: '  ' }] }, 500))).toBe(
       'The API answered with HTTP 500.',
     );
+  });
+
+  it('falls back when an error message is not a string', () => {
+    const odd = Object.assign(new Error(), { message: 42 });
+    expect(requestErrorMessage(odd)).toBe('Unknown error');
   });
 
   it("is a failed fetch's own message", async () => {

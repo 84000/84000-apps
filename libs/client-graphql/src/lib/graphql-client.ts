@@ -3,6 +3,8 @@ import {
   CombinedError,
   createRequest,
   fetchExchange,
+  getOperationName,
+  stringifyDocument,
   type AnyVariables,
 } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
@@ -68,15 +70,20 @@ export class GraphQLClient {
     document: TypedDocumentNode<TData, TVariables>,
     ...[variables, options]: VariablesArgs<TVariables>
   ): Promise<TData> {
+    // urql never sees the variables: its serializer calls any truthy
+    // `toJSON`, and runs a tick later. The key is the call's own.
+    const request = {
+      ...createRequest(document, {} as TVariables),
+      key: --this.#key,
+    };
+    const body = JSON.stringify({
+      query: stringifyDocument(request.query),
+      variables,
+      operationName: getOperationName(request.query),
+    });
+
     let outcome: Outcome | undefined;
     const send = async (input: RequestInfo | URL, init?: RequestInit) => {
-      // urql's serializer calls any truthy `toJSON`, so the variables never
-      // reach it: the body is written here, as JSON.stringify writes it.
-      const { query, operationName } = JSON.parse(String(init?.body)) as {
-        query: string;
-        operationName?: string;
-      };
-      const body = JSON.stringify({ query, variables, operationName });
       const headers = await this.#headers();
       const response = await fetch(input, {
         ...init,
@@ -89,11 +96,6 @@ export class GraphQLClient {
       return new Response(SETTLED, { headers: JSON_HEADERS });
     };
 
-    // urql never sees the variables (see `send`); the key is the call's own.
-    const request = {
-      ...createRequest(document, {} as TVariables),
-      key: --this.#key,
-    };
     const context = { fetch: send };
     const kind = operationType(document);
     const source =
@@ -118,24 +120,25 @@ export const graphQLErrorMessage = (error: unknown): string | undefined =>
 
 const UNEXPLAINED = 'The API reported an error without a message.';
 
+/** The text, when it is a string with something in it. */
+const said = (text: unknown): string | undefined =>
+  typeof text === 'string' && text.trim() ? text : undefined;
+
 /**
  * What went wrong with a request, worded for a person and never blank: the
  * first GraphQL error's message, the HTTP status when the API answered with an
  * error status and no message, or the error's own message.
  */
 export const requestErrorMessage = (error: unknown): string => {
-  const message = graphQLErrorMessage(error);
-  if (message?.trim()) return message;
+  const message = said(graphQLErrorMessage(error));
+  if (message) return message;
   if (error instanceof CombinedError) {
     const response = error.response as Response | undefined;
     if (response && !response.ok) {
       const text = response.statusText ? ` (${response.statusText})` : '';
       return `The API answered with HTTP ${response.status}${text}.`;
     }
-    if (error.networkError?.message.trim()) return error.networkError.message;
-    return UNEXPLAINED;
+    return said(error.networkError?.message) ?? UNEXPLAINED;
   }
-  return error instanceof Error && error.message.trim()
-    ? error.message
-    : 'Unknown error';
+  return (error instanceof Error && said(error.message)) || 'Unknown error';
 };
