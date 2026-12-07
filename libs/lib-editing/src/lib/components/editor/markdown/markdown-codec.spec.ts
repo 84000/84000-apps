@@ -249,6 +249,27 @@ describe('markdown codec', () => {
     });
   });
 
+  it('keeps literal private-use text in an ordered item', () => {
+    const line = '\uE0000\uE000';
+    const item = (...paragraphs: string[]) =>
+      doc(
+        node('orderedList', [
+          node(
+            'listItem',
+            paragraphs.map((x) => p(t(x))),
+          ),
+        ]),
+      );
+    expect(serializeMarkdown(item(`Step\n${line}`))).toEqual({
+      markdown: `1. Step\n${line}`,
+      exact: true,
+    });
+    expect(serializeMarkdown(item(`Step\n${line}`, 'Next'))).toEqual({
+      markdown: `1. Step\n${line}\n\n  Next`,
+      exact: true,
+    });
+  });
+
   it('gates saves on a byte-level change', () => {
     const source = '# Title\n\nBody.\n';
     const result = checkMarkdownRoundTrip(source);

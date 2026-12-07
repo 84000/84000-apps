@@ -1,7 +1,7 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { type Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { parseMarkdown } from './markdown-codec';
+import { checkMarkdownRoundTrip, parseMarkdown } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
 
 const PASTE = '1. one\n2. two';
@@ -17,11 +17,15 @@ const pastePlainText = (editor: Editor, text: string) => {
   editor.view.dom.dispatchEvent(event);
 };
 
-/** Pastes `PASTE` at `offset` into the first node that `at` accepts. */
+/**
+ * Pastes `PASTE` over `length` characters from `offset` into the first node
+ * that `at` accepts.
+ */
 const pasteInto = (
   source: string,
   at: (node: PMNode) => boolean,
   offset: number,
+  length = 0,
 ) => {
   const editor = new Editor({
     extensions: createMarkdownExtensions(),
@@ -35,7 +39,7 @@ const pasteInto = (
   });
   editor.view.dispatch(
     editor.state.tr.setSelection(
-      TextSelection.create(editor.state.doc, position),
+      TextSelection.create(editor.state.doc, position, position + length),
     ),
   );
   pastePlainText(editor, PASTE);
@@ -80,5 +84,66 @@ describe('policy editor plain-text paste', () => {
     expect(types(doc)).not.toContain('orderedList');
     expect(JSON.stringify(doc)).toContain('before 1. one');
     expect(JSON.stringify(doc)).toContain('2. two');
+  });
+
+  it('turns numbered lines into a list over prose selected after inline code', () => {
+    const doc = pasteInto(
+      'Intro `code` after text.\n',
+      (node) => node.isText && node.text === ' after text.',
+      0,
+      ' after'.length,
+    );
+    expect(types(doc)).toContain('orderedList');
+  });
+});
+
+describe('policy editor ordered list type', () => {
+  const lists = (content: string | JSONContent) => {
+    const editor = new Editor({
+      extensions: createMarkdownExtensions(),
+      content,
+    });
+    const found = [...editor.view.dom.querySelectorAll('ol')].map((ol) => ({
+      type: ol.getAttribute('type'),
+      listType: ol.getAttribute('data-list-type'),
+    }));
+    const doc = editor.getJSON();
+    editor.destroy();
+    return { found, doc };
+  };
+
+  it('repeats a list type as data-list-type, case kept', () => {
+    const { found } = lists(
+      parseMarkdown(
+        '1. one\n\nText.\n\na. x\n\nText.\n\nA. x\n\nText.\n\ni. x\n\nText.\n\nIV. x\n',
+      ),
+    );
+    expect(found).toEqual([
+      { type: null, listType: null },
+      { type: 'a', listType: 'a' },
+      { type: 'A', listType: 'A' },
+      { type: 'i', listType: 'i' },
+      { type: 'I', listType: 'I' },
+    ]);
+  });
+
+  it('ignores data-list-type when parsing HTML', () => {
+    expect(lists('<ol data-list-type="A"><li><p>x</p></li></ol>').doc).toEqual(
+      lists('<ol><li><p>x</p></li></ol>').doc,
+    );
+  });
+
+  it('keeps the bytes of a typed list', () => {
+    for (const source of [
+      'a. x\nb. y\n',
+      'A. x\nB. y\n',
+      'i. x\nii. y\n',
+      'IV. four\nV. five\n',
+    ]) {
+      expect(checkMarkdownRoundTrip(source)).toMatchObject({
+        ok: true,
+        serialized: source,
+      });
+    }
   });
 });
