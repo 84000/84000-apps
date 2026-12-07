@@ -1,0 +1,70 @@
+import type { Comparison, EntryRef, RowResult } from './compare';
+
+/** What a table can't say about a new entry, and what it gets instead. */
+export const NEW_DEFAULTS =
+  "A table gives no matching mode or definition rend, so new entries get the defaults: matching mode `match`, and rend `incompatibleWithStandard` (the entry's own definition) when the row has a definition, `overrideWithStandard` (the authority's) when it has none.";
+
+/** What an update leaves as it is. */
+export const UPDATE_KEEPS =
+  'Updates change only names and definitions; each entry keeps its matching mode and definition rend.';
+
+const names = (r: { english: string | null; wylie: string[] }) =>
+  [r.english ?? '(no English)', ...r.wylie.map((w) => `*${w}*`)].join(' · ');
+
+const entry = (e: EntryRef) =>
+  `${e.anchor ?? e.uuid}${e.english ? ` ${e.english}` : ''}`;
+
+const line = (r: RowResult, detail: string) =>
+  `- Row ${r.row}: ${names(r)}${detail ? ` — ${detail}` : ''}`;
+
+/**
+ * The import report, before anything is written: flagged rows first with
+ * their reasons, then the counts of new, updated and unchanged rows, then
+ * each new and updated row, and the entries the table leaves out.
+ */
+export function renderReport(comparison: Comparison, title: string): string {
+  const { rows, missing, summary } = comparison;
+  const of = (s: RowResult['status']) => rows.filter((r) => r.status === s);
+  const out: string[] = [`# Glossary import: ${title}`, ''];
+  out.push(
+    `${summary.rows} rows: ${summary.flagged} flagged, ${summary.new} new, ${summary.update} to update, ${summary.unchanged} unchanged. ${summary.missing} glossary entries are not in the table.`,
+    '',
+  );
+  out.push(`## Flagged rows (${summary.flagged}): not written`, '');
+  for (const r of of('flagged')) out.push(line(r, r.reasons.join('; ')));
+  if (!summary.flagged) out.push('None.');
+  out.push('', '## Counts', '');
+  out.push(`- New: ${summary.new}`);
+  out.push(`- Updated: ${summary.update}`);
+  out.push(`- Unchanged: ${summary.unchanged}`);
+  out.push('', `## New (${summary.new})`, '');
+  if (summary.new) out.push(NEW_DEFAULTS, '');
+  for (const r of of('new')) out.push(line(r, ''));
+  if (!summary.new) out.push('None.');
+  out.push('', `## Updates (${summary.update})`, '');
+  if (summary.update) out.push(UPDATE_KEEPS, '');
+  for (const r of of('update'))
+    out.push(
+      line(
+        r,
+        `${r.entry ? entry(r.entry) : ''}: ${(r.changes ?? []).join('; ')}`,
+      ),
+    );
+  if (!summary.update) out.push('None.');
+  out.push(
+    '',
+    `## In the glossary, not in the table (${summary.missing}): kept, not deleted`,
+    '',
+  );
+  for (const e of missing)
+    out.push(
+      `- ${entry(e)}${e.wylie.length ? ` · *${e.wylie.join(', ')}*` : ''}`,
+    );
+  if (!summary.missing) out.push('None.');
+  const warned = rows.filter((r) => r.warnings.length);
+  if (warned.length) {
+    out.push('', `## Warnings (${warned.length} rows)`, '');
+    for (const r of warned) out.push(line(r, r.warnings.join('; ')));
+  }
+  return `${out.join('\n')}\n`;
+}

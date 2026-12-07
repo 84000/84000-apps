@@ -1,0 +1,252 @@
+import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
+import {
+  escapeHtml,
+  htmlToText,
+  removeSoftHyphens,
+} from '@eightyfourthousand/lib-utils/string';
+import { englishKey, sanskritKey, tibetanKey } from '../candidates';
+import type { ParsedRow, RowName } from './row';
+
+/** A stored name, as `raw/glossary.jsonl` holds it. */
+export interface StoredName {
+  glossaryUuid: string;
+  language: string | null;
+  content: string;
+  contentTransformed: string | null;
+  termType: string | null;
+  attestation: string | null;
+}
+
+/** A stored entry, as `raw/glossary.jsonl` holds it. */
+export interface StoredEntry {
+  uuid: string;
+  anchor?: string;
+  authorityUuid: string;
+  definition: string | null;
+  glossMode?: string | null;
+  names: StoredName[];
+}
+
+/** A name as an op's `names` or `expect.names` takes it. */
+export type OpName = {
+  glossaryUuid?: string;
+  language: string;
+  content: string;
+  contentTransformed?: string | null;
+  termType?: string | null;
+  attestation?: string | null;
+};
+
+/** What a matched row would change in its entry; empty `set` when nothing differs. */
+export interface EntryDiff {
+  set: { names?: OpName[]; definition?: string };
+  expect: { names?: OpName[]; definition?: string | null };
+  /** One line per change, for the report. */
+  changes: string[];
+  /** Why the change can't be written. */
+  problems: string[];
+}
+
+const LANGUAGE: Record<string, string> = {
+  en: 'English',
+  'Bo-Ltn': 'Wylie',
+  'Sa-Ltn': 'Sanskrit',
+};
+const label = (language: string) => LANGUAGE[language] ?? language;
+
+/** Key that pairs two names of one language as the same name. */
+export function nameKey(language: string | null, content: string): string {
+  if (language === 'en') return englishKey(content);
+  if (language === 'Bo-Ltn') return tibetanKey(content);
+  if (language?.startsWith('Sa')) return sanskritKey(content);
+  return removeSoftHyphens(content).normalize('NFC').toLowerCase().trim();
+}
+
+/** Text as compared for a change: apostrophe style, soft hyphens and spacing don't count. */
+export const sameText = (a: string | null, b: string | null) => {
+  const norm = (s: string | null) =>
+    removeSoftHyphens(s ?? '')
+      .normalize('NFC')
+      .replace(/[‘’ʼ]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  return norm(a) === norm(b);
+};
+
+/** The Wylie keys an entry's Tibetan names give, its script read as Wylie too. */
+export function tibetanKeys(names: readonly StoredName[]): string[] {
+  const keys = new Set<string>();
+  for (const n of names) {
+    if (n.language !== 'Bo-Ltn') continue;
+    keys.add(tibetanKey(n.content));
+    if (n.contentTransformed) {
+      const { ewts, warnings } = toEwtsWithWarnings(n.contentTransformed, {
+        finalShad: 'drop',
+      });
+      if (!warnings.length) keys.add(tibetanKey(ewts));
+    }
+  }
+  keys.delete('');
+  return [...keys];
+}
+
+const decodeNumeric = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
+      String.fromCodePoint(parseInt(h, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)));
+
+const BLOCK_TAG = /<\/?(?:p|br|div|li|ul|ol|h\d)\b[^>]*>/gi;
+
+/**
+ * A definition as plain text, for comparing a stored one with a table's:
+ * paragraphs and line breaks become spaces, inline markup goes, and soft
+ * hyphens and apostrophe style don't count.
+ */
+export const definitionText = (html: string | null) =>
+  removeSoftHyphens(
+    htmlToText(decodeNumeric((html ?? '').replace(BLOCK_TAG, ' '))),
+  ).replace(/[‘’ʼ]/g, "'");
+
+/** A table's plain-text definition as entry HTML: one paragraph per line. */
+export const definitionHtml = (text: string) =>
+  text
+    .split(/\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p)}</p>`)
+    .join('');
+
+const asOpName = (n: StoredName): OpName => ({
+  glossaryUuid: n.glossaryUuid,
+  language: n.language ?? '',
+  content: n.content,
+  contentTransformed: n.contentTransformed,
+  termType: n.termType,
+  attestation: n.attestation,
+});
+
+const asExpectName = (n: OpName): OpName => {
+  const { glossaryUuid, ...rest } = n;
+  return glossaryUuid === undefined ? n : rest;
+};
+
+/** The new entry a row describes, as `upsert-glossary-entry` takes it without `authority`. */
+export function newEntry(row: ParsedRow) {
+  const problems: string[] = [];
+  for (const n of row.names)
+    if (n.language === 'Bo-Ltn' && !n.contentTransformed)
+      problems.push(
+        `the Wylie "${n.content}" has no Tibetan script, which a new name needs`,
+      );
+  const names: OpName[] = row.names.map((n) => ({ ...n }));
+  // As the per-work import did: an entry's own definition stands alone,
+  // and one without a definition shows its authority's.
+  const entry = row.definition
+    ? {
+        names,
+        definition: definitionHtml(row.definition),
+        definitionRend: 'incompatibleWithStandard',
+      }
+    : { names, definitionRend: 'overrideWithStandard' };
+  return { entry, problems };
+}
+
+function pairName(
+  n: RowName,
+  names: OpName[],
+  paired: Set<OpName>,
+): OpName | undefined {
+  const key = nameKey(n.language, n.content);
+  if (n.termType === 'translationMain') {
+    return (
+      names.find(
+        (s) => s.language === 'en' && s.termType !== 'translationAlternative',
+      ) ?? names.find((s) => s.language === 'en')
+    );
+  }
+  return names.find(
+    (s) =>
+      !paired.has(s) &&
+      s.language === n.language &&
+      nameKey(s.language, s.content) === key,
+  );
+}
+
+/**
+ * What a row would change in the entry it matched. Names are added or
+ * corrected, never removed: a stored name the row does not give is kept.
+ * A definition is changed only when the row gives one that reads differently.
+ */
+export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
+  const names = stored.names.map(asOpName);
+  const paired = new Set<OpName>();
+  const changes: string[] = [];
+  const problems: string[] = [];
+  for (const n of row.names) {
+    const s = pairName(n, names, paired);
+    if (!s) {
+      if (n.language === 'en' && n.termType !== 'translationMain') {
+        const key = nameKey('en', n.content);
+        if (
+          names.some(
+            (x) => x.language === 'en' && nameKey('en', x.content) === key,
+          )
+        )
+          continue;
+      }
+      if (n.language === 'Bo-Ltn' && !n.contentTransformed)
+        problems.push(
+          `the Wylie "${n.content}" is new to the entry and has no Tibetan script`,
+        );
+      const added: OpName = { ...n };
+      names.push(added);
+      paired.add(added);
+      changes.push(`add ${label(n.language)} "${n.content}"`);
+      continue;
+    }
+    paired.add(s);
+    if (!sameText(s.content, n.content)) {
+      changes.push(`${label(n.language)} "${s.content}" → "${n.content}"`);
+      s.content = n.content;
+      if (n.language === 'Bo-Ltn') {
+        if (n.contentTransformed) s.contentTransformed = n.contentTransformed;
+        else
+          problems.push(
+            `the Wylie "${n.content}" changes and has no Tibetan script`,
+          );
+      }
+    } else if (
+      n.language === 'Bo-Ltn' &&
+      n.contentTransformed &&
+      !sameText(s.contentTransformed ?? null, n.contentTransformed)
+    ) {
+      changes.push(
+        `Tibetan "${s.contentTransformed ?? ''}" → "${n.contentTransformed}"`,
+      );
+      s.contentTransformed = n.contentTransformed;
+    }
+    if (n.attestation && n.attestation !== s.attestation) {
+      changes.push(
+        `${label(n.language)} "${n.content}" attestation ${s.attestation ?? 'none'} → ${n.attestation}`,
+      );
+      s.attestation = n.attestation;
+    }
+  }
+  const diff: EntryDiff = { set: {}, expect: {}, changes, problems };
+  if (changes.length) {
+    diff.set.names = names;
+    diff.expect.names = stored.names.map(asOpName).map(asExpectName);
+  }
+  if (
+    row.definition &&
+    definitionText(stored.definition) !==
+      definitionText(definitionHtml(row.definition))
+  ) {
+    diff.set.definition = definitionHtml(row.definition);
+    diff.expect.definition = stored.definition;
+    changes.push(stored.definition ? 'definition changed' : 'definition added');
+  }
+  return diff;
+}
