@@ -112,7 +112,12 @@ describe('buildOps', () => {
         updated(5),
         created(6),
       ]),
-      { '3': 'maybe', '4': 'new', '5': 'skip', '6': 'skip' },
+      {
+        '3': 'maybe',
+        '4': { new: { headword: '', headwordLanguage: 'en' } },
+        '5': 'skip',
+        '6': 'skip',
+      },
       [],
       options,
     );
@@ -123,6 +128,74 @@ describe('buildOps', () => {
       { row: 3, reason: 'decision "maybe" is not a uuid, new or skip' },
       { row: 4, reason: 'no headword for the new authority' },
     ]);
+  });
+
+  it('gives "new" without candidates the headword candidates would: Sanskrit, else Wylie, else English', () => {
+    const row = (
+      n: number,
+      names: { language: string; content: string }[],
+    ) => ({
+      ...created(n),
+      create: { names, definitionRend: 'overrideWithStandard' },
+    });
+    const { batches } = buildOps(
+      comparisonOf([
+        row(2, [
+          { language: 'en', content: 'mind' },
+          { language: 'Bo-Ltn', content: 'sems' },
+          { language: 'Sa-Ltn', content: 'Citta' },
+        ]),
+        row(3, [
+          { language: 'en', content: 'thought' },
+          { language: 'Bo-Ltn', content: 'bsam pa' },
+        ]),
+        row(4, [{ language: 'en', content: 'field' }]),
+      ]),
+      { '2': 'new', '3': 'new', '4': 'new' },
+      [],
+      options,
+    );
+    expect(
+      (batches[0].ops as { entry: { authority: { new: unknown } } }[]).map(
+        (o) => o.entry.authority.new,
+      ),
+    ).toEqual([
+      { headword: 'citta', headwordLanguage: 'Sa-Ltn', definition: null },
+      { headword: 'bsam pa', headwordLanguage: 'Bo-Ltn', definition: null },
+      { headword: 'field', headwordLanguage: 'en', definition: null },
+    ]);
+  });
+
+  it('leaves out a new row whose authority and English would write the same entry as an earlier row', () => {
+    const result = buildOps(
+      comparisonOf([
+        created(2, 'mind'),
+        created(3, 'Mind'),
+        created(4, 'mind'),
+      ]),
+      { '2': AUTH, '3': AUTH, '4': 'new' },
+      [],
+      options,
+    );
+    expect(result.batches.flatMap((b) => b.rows)).toEqual([2, 4]);
+    expect(result.undecided).toEqual([
+      {
+        row: 3,
+        reason:
+          'row 2 gives the same English for the same authority, and both would write one entry',
+      },
+    ]);
+  });
+
+  it('lists a batch whose one op is estimated past the size limit', () => {
+    const result = buildOps(
+      comparisonOf([created(2), created(3, 'x'.repeat(2000))]),
+      { '2': AUTH, '3': AUTH },
+      [],
+      { ...options, maxChars: 6000 },
+    );
+    expect(result.batches.map((b) => b.rows)).toEqual([[2], [3]]);
+    expect(result.oversized).toEqual([2]);
   });
 
   it('shares one new authority between rows with the same label, created by the first', () => {
@@ -138,7 +211,7 @@ describe('buildOps', () => {
       [{ id: 3, newAuthority: { headword: 'other', headwordLanguage: 'en' } }],
       options,
     );
-    const uuid = sharedAuthorityUuid(WORK, 'a');
+    const uuid = sharedAuthorityUuid(WORK, 'a', 'ānanda', 'Sa-Ltn');
     expect(uuid).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
@@ -154,13 +227,15 @@ describe('buildOps', () => {
       },
     });
     expect(second.entry.authority).toBe(uuid);
-    expect(sharedAuthorityUuid(WORK, 'a')).toBe(uuid);
-    expect(sharedAuthorityUuid(WORK, 'b')).not.toBe(uuid);
+    expect(sharedAuthorityUuid(WORK, 'a', 'ānanda', 'Sa-Ltn')).toBe(uuid);
+    expect(sharedAuthorityUuid(WORK, 'b', 'ānanda', 'Sa-Ltn')).not.toBe(uuid);
+    // a label reused later for another term is another authority
+    expect(sharedAuthorityUuid(WORK, 'a', 'kleśa', 'Sa-Ltn')).not.toBe(uuid);
   });
 
   it('splits 1,000 rows into batches whose estimated dry run stays under the limit', () => {
     const rows = Array.from({ length: 1000 }, (_, i) =>
-      created(i + 2, `term ${'x'.repeat(i % 300)}`),
+      created(i + 2, `term ${i} ${'x'.repeat(i % 300)}`),
     );
     const decisions = Object.fromEntries(
       rows.map((r) => [String(r.row), AUTH]),

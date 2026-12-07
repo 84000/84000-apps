@@ -139,10 +139,18 @@ export function parseRow(row: TableRow, mapping: Mapping): ParsedRow {
   const warnings: string[] = [];
   const marks = mapping.marks ?? {};
   const first = (field: string) => cellsOf(row, mapping, field)[0]?.cell ?? '';
-  const english = first('english').replace(/\s+/g, ' ').trim() || null;
+  // A cell of several lines gives the main translation first, then alternatives.
+  const [english = null, ...extra] = first('english')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
   if (!english) problems.push('no English');
+  if (extra.length)
+    warnings.push(
+      `the English cell has ${extra.length + 1} lines: "${english}" is read as the main translation and the rest as alternatives`,
+    );
 
-  const alternatives = split(first('alternatives'), LINES)
+  const alternatives = [...extra, ...split(first('alternatives'), LINES)]
     .filter((a) => a !== english)
     .map(
       (content): RowName => ({

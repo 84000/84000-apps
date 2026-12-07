@@ -27,10 +27,12 @@ same label share one new authority), "skip", or { "new": { "headword",
 "headwordLanguage" }, "share"?: "<label>" }. "skip" leaves out an update as
 well. New rows need a decision; one without is not written. --candidates is
 \`eft glossary candidates\`' candidates.json, whose newAuthority headwords
-"new" uses.
+"new" uses; without it, "new" proposes the headword the same way, from the
+row's Sanskrit, else its Wylie, else its English.
 
 A batch closes at --max-ops ops (50) or when its dry run would come to more
-than --max-chars characters (40000) by estimate. Writes
+than --max-chars characters (40000) by estimate; a batch whose one op is
+estimated past it is listed as oversized. Writes
 <out-dir>/ops-001.json and so on, each { workUuid, rows, ops }, and
 <out-dir>/plan.json (the batches, rows left undecided or skipped, and the
 entries whose matching mode is marked), and prints the plan's counts.`;
@@ -78,6 +80,7 @@ function run(args: string[], flags: Flags, io: Io): number {
     undecided: result.undecided,
     skipped: result.skipped,
     marked: result.marked,
+    oversized: result.oversized.map((i) => files[i - 1].file),
   };
   writeFileSync(join(out, 'plan.json'), `${JSON.stringify(plan, null, 2)}\n`);
   io.stdout(
@@ -87,6 +90,7 @@ function run(args: string[], flags: Flags, io: Io): number {
       undecided: result.undecided.length,
       skipped: result.skipped.length,
       marked: result.marked.length,
+      oversized: result.oversized.length,
     })}\n`,
   );
   return 0;

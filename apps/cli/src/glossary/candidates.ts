@@ -194,6 +194,10 @@ const proposedHeadword = (names: Names) => {
   return { headword: names.english[0] ?? null, headwordLanguage: 'en' };
 };
 
+/** The headword `findCandidates` would propose for a new entry's authority. */
+export const newAuthorityFor = (entry: NewEntry) =>
+  proposedHeadword(entryNames(entry));
+
 const HEADWORD_KIND: Record<string, Kind> = {
   'Sa-Ltn': 'sanskrit',
   'Bo-Ltn': 'tibetan',

@@ -164,6 +164,7 @@ export function compareRows(
       if (result.reasons.length) continue;
       const diff = diffEntry(row, stored);
       result.reasons.push(...diff.problems);
+      result.warnings.push(...diff.warnings);
       if (result.reasons.length) continue;
       if (diff.changes.length) {
         result.status = 'update';

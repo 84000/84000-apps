@@ -306,7 +306,7 @@ describe('compareRows', () => {
       '<p>A stick.</p>',
       'marked',
     );
-    const stored = { ...marked, definitionRend: 'overrideWithStandard' };
+    const stored = { ...marked, definitionRend: 'appendWithStandard' };
     const [r] = compareRows(
       [
         row(
@@ -333,6 +333,73 @@ describe('compareRows', () => {
     expect(Object.keys(r.patch?.expect ?? {}).sort()).toEqual([
       'definition',
       'names',
+    ]);
+  });
+
+  it('does not write a definition to an entry that shows its authority’s', () => {
+    const stored = {
+      ...entry('staff', [
+        name('en', 'staff'),
+        name('Bo-Ltn', 'dbyug pa', { contentTransformed: 'དབྱུག་པ།' }),
+      ]),
+      definitionRend: 'overrideWithStandard',
+    };
+    const [r] = compareRows(
+      [row(2, 'staff', [bo('dbyug pa', 'དབྱུག་པ།')], 'A stick.')],
+      [stored],
+    ).rows;
+    expect(r.status).toBe('unchanged');
+    expect(r.warnings).toEqual([
+      "the entry shows its authority's definition (rend overrideWithStandard), so the row's definition is not written",
+    ]);
+  });
+
+  it('warns when an update replaces a formatted definition with plain text', () => {
+    const stored = entry(
+      'staff',
+      [
+        name('en', 'staff'),
+        name('Bo-Ltn', 'dbyug pa', { contentTransformed: 'དབྱུག་པ།' }),
+      ],
+      '<p>A <em>danda</em>.</p>',
+    );
+    const [r] = compareRows(
+      [row(2, 'staff', [bo('dbyug pa', 'དབྱུག་པ།')], 'A long stick.')],
+      [stored],
+    ).rows;
+    expect(r.status).toBe('update');
+    expect(r.patch?.set.definition).toBe('<p>A long stick.</p>');
+    expect(r.warnings).toEqual([
+      'the stored definition has formatting the table\'s plain text replaces: "A danda." → "A long stick."',
+    ]);
+  });
+
+  it('swaps the main English with a stored alternative instead of adding it again', () => {
+    const stored = entry('mind', [
+      name('en', 'thought'),
+      name('en', 'mind', { termType: 'translationAlternative' }),
+      name('Bo-Ltn', 'sems', { contentTransformed: 'སེམས།' }),
+    ]);
+    const [r] = compareRows(
+      [
+        row(2, 'mind', [
+          {
+            language: 'en',
+            content: 'thought',
+            termType: 'translationAlternative',
+          },
+          bo('sems', 'སེམས།'),
+        ]),
+      ],
+      [stored],
+    ).rows;
+    expect(r.status).toBe('update');
+    expect(
+      r.patch?.set.names?.map((n) => [n.language, n.content, n.termType]),
+    ).toEqual([
+      ['en', 'mind', 'translationMain'],
+      ['en', 'thought', 'translationAlternative'],
+      ['Bo-Ltn', 'sems', null],
     ]);
   });
 

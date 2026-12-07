@@ -120,6 +120,22 @@ describe('parseRow', () => {
     ]);
   });
 
+  it('reads an English cell of several lines as the main translation and alternatives', () => {
+    const r = parse(['', 'sems', '', 'mind\nheart', 'thought', '', '']);
+    expect(
+      r.names
+        .filter((n) => n.language === 'en')
+        .map((n) => [n.content, n.termType]),
+    ).toEqual([
+      ['mind', 'translationMain'],
+      ['heart', 'translationAlternative'],
+      ['thought', 'translationAlternative'],
+    ]);
+    expect(r.warnings).toEqual([
+      'the English cell has 2 lines: "mind" is read as the main translation and the rest as alternatives',
+    ]);
+  });
+
   it('takes attestations from their own column, one for all or one each', () => {
     const t = tableOf(['English', 'Wylie', 'Sanskrit', 'Attestation']);
     const m = checkMapping(

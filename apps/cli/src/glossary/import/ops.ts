@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { englishKey, newAuthorityFor } from '../candidates';
 import type { Comparison, EntryRef, RowResult } from './compare';
 
 /**
@@ -42,6 +43,8 @@ export interface OpsResult {
   skipped: number[];
   /** Entries the import writes or matches whose matching mode is `marked`. */
   marked: EntryRef[];
+  /** Batches whose one op alone is estimated past `maxChars`. */
+  oversized: number[];
 }
 
 /**
@@ -56,10 +59,23 @@ export const RESULT_PER_OP_CHAR = 3;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A stable uuid for a new authority several entries share. */
-export function sharedAuthorityUuid(workUuid: string, label: string): string {
+/**
+ * A stable uuid for a new authority several entries share. The headword is
+ * part of it, so a label reused in a later import for another term makes
+ * another authority rather than joining the first.
+ */
+export function sharedAuthorityUuid(
+  workUuid: string,
+  label: string,
+  headword: string,
+  headwordLanguage: string,
+): string {
   const h = createHash('sha1')
-    .update(`glossary-import\u0001${workUuid}\u0001${label}`)
+    .update(
+      ['glossary-import', workUuid, label, headwordLanguage, headword].join(
+        '\u0001',
+      ),
+    )
     .digest('hex');
   const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
@@ -78,9 +94,12 @@ function authorityFor(
     typeof decision === 'string' ? /^new(?::(.+))?$/.exec(decision) : null;
   if (typeof decision === 'string' && !match)
     return { reason: `decision "${decision}" is not a uuid, new or skip` };
+  // Without a candidates file, the headword is the one candidates would
+  // propose: Sanskrit, else Wylie, else English.
   const proposed =
     typeof decision === 'string'
-      ? candidates.get(String(row.row))?.newAuthority
+      ? (candidates.get(String(row.row))?.newAuthority ??
+        newAuthorityFor({ id: row.row, names: row.create?.names }))
       : decision.new;
   if (!proposed?.headword || !proposed.headwordLanguage)
     return { reason: 'no headword for the new authority' };
@@ -95,8 +114,14 @@ function authorityFor(
         },
       },
     };
-  const uuid = sharedAuthorityUuid(workUuid, label);
-  if (shared.has(label)) return { authority: uuid };
+  const known = shared.get(label);
+  if (known) return { authority: known };
+  const uuid = sharedAuthorityUuid(
+    workUuid,
+    label,
+    proposed.headword,
+    proposed.headwordLanguage,
+  );
   shared.set(label, uuid);
   return {
     authority: {
@@ -125,6 +150,7 @@ export function buildOps(
 ): OpsResult {
   const candidates = new Map(candidateItems.map((c) => [String(c.id), c]));
   const shared = new Map<string, string>();
+  const entryKeys = new Map<string, number>();
   const undecided: OpsResult['undecided'] = [];
   const skipped: number[] = [];
   const planned: { row: number; op: unknown }[] = [];
@@ -158,6 +184,25 @@ export function buildOps(
         undecided.push({ row: row.row, reason: chosen.reason });
         continue;
       }
+      // apply-work-edits derives a new entry's uuid from its authority and
+      // main English, so two such rows would write one entry.
+      const authorityKey =
+        typeof chosen.authority === 'string'
+          ? chosen.authority
+          : (chosen.authority as { new: { uuid?: string } }).new.uuid;
+      const root = row.create.names[0];
+      if (authorityKey && root?.language === 'en') {
+        const key = `${authorityKey}\u0001${englishKey(root.content)}`;
+        const first = entryKeys.get(key);
+        if (first !== undefined) {
+          undecided.push({
+            row: row.row,
+            reason: `row ${first} gives the same English for the same authority, and both would write one entry`,
+          });
+          continue;
+        }
+        entryKeys.set(key, row.row);
+      }
       planned.push({
         row: row.row,
         op: {
@@ -186,6 +231,9 @@ export function buildOps(
     current.estimate += size;
   }
   if (current.ops.length) batches.push(current);
+  const oversized = batches.flatMap((b, i) =>
+    b.estimate > options.maxChars ? [i + 1] : [],
+  );
   const written = new Set(batches.flatMap((b) => b.rows));
   const marked = comparison.rows
     .filter(
@@ -194,5 +242,5 @@ export function buildOps(
         (written.has(r.row) || r.status === 'unchanged'),
     )
     .map((r) => r.entry as EntryRef);
-  return { batches, undecided, skipped, marked };
+  return { batches, undecided, skipped, marked, oversized };
 }

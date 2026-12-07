@@ -17,6 +17,15 @@ const entry = (e: EntryRef) =>
 const line = (r: RowResult, detail: string) =>
   `- Row ${r.row}: ${names(r)}${detail ? ` — ${detail}` : ''}`;
 
+/** A row to be written, with its warnings beside it so they are read before approval. */
+const written = (r: RowResult, detail: string) =>
+  line(
+    r,
+    [detail, ...r.warnings.map((w) => `**warning**: ${w}`)]
+      .filter(Boolean)
+      .join('; '),
+  );
+
 /**
  * The import report, before anything is written: flagged rows first with
  * their reasons, then the counts of new, updated and unchanged rows, then
@@ -26,10 +35,6 @@ export function renderReport(comparison: Comparison, title: string): string {
   const { rows, missing, summary } = comparison;
   const of = (s: RowResult['status']) => rows.filter((r) => r.status === s);
   const out: string[] = [`# Glossary import: ${title}`, ''];
-  out.push(
-    `${summary.rows} rows: ${summary.flagged} flagged, ${summary.new} new, ${summary.update} to update, ${summary.unchanged} unchanged. ${summary.missing} glossary entries are not in the table.`,
-    '',
-  );
   out.push(`## Flagged rows (${summary.flagged}): not written`, '');
   for (const r of of('flagged')) out.push(line(r, r.reasons.join('; ')));
   if (!summary.flagged) out.push('None.');
@@ -37,15 +42,16 @@ export function renderReport(comparison: Comparison, title: string): string {
   out.push(`- New: ${summary.new}`);
   out.push(`- Updated: ${summary.update}`);
   out.push(`- Unchanged: ${summary.unchanged}`);
+  out.push(`- In the glossary, not in the table: ${summary.missing}`);
   out.push('', `## New (${summary.new})`, '');
   if (summary.new) out.push(NEW_DEFAULTS, '');
-  for (const r of of('new')) out.push(line(r, ''));
+  for (const r of of('new')) out.push(written(r, ''));
   if (!summary.new) out.push('None.');
   out.push('', `## Updates (${summary.update})`, '');
   if (summary.update) out.push(UPDATE_KEEPS, '');
   for (const r of of('update'))
     out.push(
-      line(
+      written(
         r,
         `${r.entry ? entry(r.entry) : ''}: ${(r.changes ?? []).join('; ')}`,
       ),
@@ -61,9 +67,11 @@ export function renderReport(comparison: Comparison, title: string): string {
       `- ${entry(e)}${e.wylie.length ? ` · *${e.wylie.join(', ')}*` : ''}`,
     );
   if (!summary.missing) out.push('None.');
-  const warned = rows.filter((r) => r.warnings.length);
+  const warned = rows.filter(
+    (r) => r.warnings.length && r.status !== 'new' && r.status !== 'update',
+  );
   if (warned.length) {
-    out.push('', `## Warnings (${warned.length} rows)`, '');
+    out.push('', `## Other warnings (${warned.length} rows)`, '');
     for (const r of warned) out.push(line(r, r.warnings.join('; ')));
   }
   return `${out.join('\n')}\n`;

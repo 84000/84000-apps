@@ -160,6 +160,7 @@ describe('eft glossary table, compare and import-ops', () => {
       undecided: 0,
       skipped: 0,
       marked: 1,
+      oversized: 0,
     });
     expect(readdirSync(at('o')).sort()).toEqual(['ops-001.json', 'plan.json']);
     const batch = json('o', 'ops-001.json');

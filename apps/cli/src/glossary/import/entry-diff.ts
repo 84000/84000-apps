@@ -23,6 +23,7 @@ export interface StoredEntry {
   anchor?: string;
   authorityUuid: string;
   definition: string | null;
+  definitionRend?: string | null;
   glossMode?: string | null;
   names: StoredName[];
 }
@@ -45,6 +46,8 @@ export interface EntryDiff {
   changes: string[];
   /** Why the change can't be written. */
   problems: string[];
+  /** What the editor should know before it is written. */
+  warnings: string[];
 }
 
 const LANGUAGE: Record<string, string> = {
@@ -107,7 +110,12 @@ const BLOCK_TAG = /<\/?(?:p|br|div|li|ul|ol|h\d)\b[^>]*>/gi;
 export const definitionText = (html: string | null) =>
   removeSoftHyphens(
     htmlToText(decodeNumeric((html ?? '').replace(BLOCK_TAG, ' '))),
-  ).replace(/[‘’ʼ]/g, "'");
+  )
+    .normalize('NFC')
+    .replace(/[‘’ʼ]/g, "'");
+
+/** Markup a table's plain-text definition can't carry: anything but paragraphs. */
+const FORMATTING = /<(?!\/?p\b)[a-z]/i;
 
 /** A table's plain-text definition as entry HTML: one paragraph per line. */
 export const definitionHtml = (text: string) =>
@@ -160,10 +168,15 @@ function pairName(
 ): OpName | undefined {
   const key = nameKey(n.language, n.content);
   if (n.termType === 'translationMain') {
+    // The same English stored as an alternative is promoted, not added again.
     return (
       names.find(
+        (s) => s.language === 'en' && nameKey('en', s.content) === key,
+      ) ??
+      names.find(
         (s) => s.language === 'en' && s.termType !== 'translationAlternative',
-      ) ?? names.find((s) => s.language === 'en')
+      ) ??
+      names.find((s) => s.language === 'en')
     );
   }
   return names.find(
@@ -180,12 +193,30 @@ function pairName(
  * A definition is changed only when the row gives one that reads differently.
  */
 export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
-  const names = stored.names.map(asOpName);
+  let names = stored.names.map(asOpName);
   const paired = new Set<OpName>();
   const changes: string[] = [];
   const problems: string[] = [];
+  const warnings: string[] = [];
   for (const n of row.names) {
     const s = pairName(n, names, paired);
+    if (
+      s &&
+      n.termType === 'translationMain' &&
+      s.termType === 'translationAlternative' &&
+      nameKey('en', s.content) === nameKey('en', n.content)
+    ) {
+      // The row's main English is stored as an alternative: swap them, and
+      // keep the old main as an alternative. The main name stays first.
+      for (const x of names)
+        if (x.language === 'en' && x.termType === 'translationMain') {
+          x.termType = 'translationAlternative';
+          changes.push(`English "${x.content}" becomes an alternative`);
+        }
+      s.termType = 'translationMain';
+      changes.push(`English "${s.content}" becomes the main translation`);
+      names = [s, ...names.filter((x) => x !== s)];
+    }
     if (!s) {
       if (n.language === 'en' && n.termType !== 'translationMain') {
         const key = nameKey('en', n.content);
@@ -234,7 +265,7 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
       s.attestation = n.attestation;
     }
   }
-  const diff: EntryDiff = { set: {}, expect: {}, changes, problems };
+  const diff: EntryDiff = { set: {}, expect: {}, changes, problems, warnings };
   if (changes.length) {
     diff.set.names = names;
     diff.expect.names = stored.names.map(asOpName).map(asExpectName);
@@ -244,6 +275,18 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
     definitionText(stored.definition) !==
       definitionText(definitionHtml(row.definition))
   ) {
+    // An entry that shows its authority's definition would hide one written
+    // to it; a table exported from the reader carries the authority's text.
+    if (stored.definitionRend === 'overrideWithStandard') {
+      warnings.push(
+        "the entry shows its authority's definition (rend overrideWithStandard), so the row's definition is not written",
+      );
+      return diff;
+    }
+    if (stored.definition && FORMATTING.test(stored.definition))
+      warnings.push(
+        `the stored definition has formatting the table's plain text replaces: "${definitionText(stored.definition).trim()}" → "${row.definition.replace(/\s+/g, ' ').trim()}"`,
+      );
     diff.set.definition = definitionHtml(row.definition);
     diff.expect.definition = stored.definition;
     changes.push(stored.definition ? 'definition changed' : 'definition added');

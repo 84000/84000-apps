@@ -1,6 +1,6 @@
 ---
 name: import-glossary-table
-description: Import a translator's glossary table (.docx, .xlsx or .csv) into a work's glossary. Use when an editor gives you a translator's glossary file for a work — "import this glossary into Toh 335", "load the translator's terms spreadsheet", "update the glossary from this table". Maps the table's columns with the editor first, sorts every row into new, update, unchanged or flagged against the work's draft glossary, finds authorities for the new entries, reports before writing, and writes approved changes in batches, each dry-run first. Never deletes an entry. Needs a shell; runs eft through its bundled launcher.
+description: Import a translator's glossary table (.docx, .xlsx or .csv) into a work's glossary. Use when an editor gives you a translator's glossary file for a work — "import this glossary into Toh 335", "load the translator's terms spreadsheet", "update the glossary from this table". Maps the table's columns with the editor first, sorts every row into flagged, new, update or unchanged against the work's draft glossary, finds authorities for the new entries, reports before writing, and writes approved changes in batches, each dry-run first. Never deletes an entry. Needs a shell; runs eft through its bundled launcher.
 ---
 
 # Import a glossary table
@@ -60,8 +60,8 @@ column's header, the field it maps to, and a sample value. The fields are
 `english` (the main translation), `alternatives`, `tibetan` (Tibetan script),
 `wylie`, `sanskrit`, `attestation` (a column of attestation marks for the
 Sanskrit), `other` (another language, with its `language`, such as `zh` or
-`Pi-Ltn`) and `definition`. List every column mapped to `null` by its header,
-and say its contents will not be imported.
+`Pi-Ltn`) and `definition`. List every unmapped column (field `null`) by its
+header, and say its contents will not be imported.
 
 Continue only when the editor confirms the mapping or corrects it. Write a
 correction into `mapping.json`: set a column's `field` (or `null`), and its
@@ -103,8 +103,8 @@ picks one. Each row is then:
   matching several entries, an English that matches an entry whose Tibetan
   differs, or another row matching the same entry or giving the same term.
 
-Entries of the glossary no row matches are listed as **not in the table**.
-They are never deleted.
+Entries of the glossary no row matches are listed as missing from the table,
+under **not in the table**. They are never deleted.
 
 It writes `comparison.json` (every row), `report.md`, `summary.json` and
 `new-entries.json` (the new rows, each with its row number as its `id`).
@@ -139,7 +139,10 @@ Write `84000/deliverables/<toh>/<toh>_glossary-import.md` from
    review, confident, new authority.
 4. **Updates**, each with the entry and what changes.
 5. **Not in the table**: kept, not deleted.
-6. Any warnings, such as a Wylie that does not spell its Tibetan.
+6. Warnings: a new or updated row's warnings stand beside it, such as a Wylie
+   that does not spell its Tibetan, or a stored definition whose formatting
+   the update would replace with plain text. Point each one out to the editor;
+   they are written unless the editor skips the row.
 
 Summarize it in the conversation, flagged rows and counts first. Write nothing
 yet.
@@ -161,15 +164,19 @@ Write nothing before the editor approves. Record the decisions in
 Download the snapshot again. If its `generated` time has changed, unpack it
 into its new folder and run step 3 again into `<run>/compare2/`; if the counts
 or any update differ from what the editor approved, report that and ask again.
+Below, `<compare>` is `<run>/compare2` when you ran it, so the ops guard the
+fresh snapshot, and `<run>/compare` otherwise.
 
 ```sh
-sh "<this skill>/scripts/eft.sh" glossary import-ops <run>/compare <run>/ops --decisions <run>/decisions.json --candidates <run>/authorities/candidates.json
+sh "<this skill>/scripts/eft.sh" glossary import-ops <compare> <run>/ops --decisions <run>/decisions.json --candidates <run>/authorities/candidates.json
 ```
 
 It writes `ops-001.json`, `ops-002.json` and so on, each `{ workUuid, rows,
 ops }`, sized so that each dry run's result fits in one tool result, and
 `plan.json`, which lists the rows left out and the `marked` entries. Say how
-many batches there are.
+many batches there are. A batch in `plan.json`'s `oversized` holds one op whose
+dry run may not fit in a tool result: tell the editor which row it is, and
+write it only after they have checked it in the report.
 
 For each file, in order:
 
@@ -192,8 +199,8 @@ authorities and to new ones, and entries updated. Add it to the report.
 Then offer to run the resolve-glossary-instances skill on the work, to link
 the imported entries where the text uses them; do not run it unasked. List
 `plan.json`'s `marked` entries, by anchor and English: their matching mode is
-`marked`, so resolve-glossary-instances skips them, and they need linking by
-hand in the instances view.
+`marked`, so resolve-glossary-instances skips them, and they need to be
+linked by hand in the instances view.
 
 Importing the same table again proposes no changes: after a fresh snapshot,
 step 3 shows every written row as unchanged.
