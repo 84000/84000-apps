@@ -1,3 +1,4 @@
+import { OrderedList } from '@tiptap/extension-list';
 import {
   StarterKitOptions,
   StarterKit as TiptapStarterKit,
@@ -35,6 +36,22 @@ export const STARTER_KIT_CONFIG: Partial<StarterKitOptions> = {
   },
 };
 
-export const StarterKit = TiptapStarterKit.configure(STARTER_KIT_CONFIG);
+// Without upstream's plain-text list paste: the list exporter keeps neither
+// `type` nor `start`, so a pasted `iv. x` would reload as 1.
+const TranslationOrderedList = OrderedList.extend({
+  addProseMirrorPlugins: () => [],
+});
+
+const TranslationStarterKit = TiptapStarterKit.extend<StarterKitOptions>({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === TranslationOrderedList.name
+        ? TranslationOrderedList.configure(this.options.orderedList || {})
+        : extension,
+    );
+  },
+});
+
+export const StarterKit = TranslationStarterKit.configure(STARTER_KIT_CONFIG);
 
 export default StarterKit;
