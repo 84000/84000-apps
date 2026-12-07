@@ -55,3 +55,58 @@ export const commentTextFromHtml = (html: string): string =>
     .replace(/<\/?p[^>]*>/gi, '')
     .replace(/&(amp|lt|gt|quot);/g, (entity) => UNESCAPES[entity])
     .trim();
+
+/**
+ * An http(s) URL in escaped text. Whitespace, markup and any escape but
+ * `&amp;` end it.
+ */
+const URL_IN_ESCAPED_TEXT = /\bhttps?:\/\/(?:[^\s<>"&]|&amp;)+/gi;
+
+/** Punctuation that reads as the end of the sentence, not the URL. */
+const TRAILING_PUNCTUATION = /[.,;:!?'*’”»]$/;
+
+const OPENING: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+const count = (text: string, char: string) => text.split(char).length - 1;
+
+/** Drops trailing punctuation, and a closing bracket the URL never opened. */
+const trimUrl = (url: string): string => {
+  let trimmed = url;
+  for (;;) {
+    const last = trimmed.slice(-1);
+    // Before the `;` below, which would cut the escape in half.
+    if (trimmed.endsWith('&amp;')) {
+      trimmed = trimmed.slice(0, -'&amp;'.length);
+    } else if (
+      TRAILING_PUNCTUATION.test(trimmed) ||
+      (OPENING[last] && count(trimmed, last) > count(trimmed, OPENING[last]))
+    ) {
+      trimmed = trimmed.slice(0, -1);
+    } else {
+      return trimmed;
+    }
+  }
+};
+
+/**
+ * The stored fragment with its http(s) URLs as links that open in a new tab.
+ *
+ * For display only: what is stored stays text, so the composer and every
+ * other reader see the URL as it was typed. Works on the escaped text between
+ * tags, so a URL is already safe to put in a quoted attribute and markup typed
+ * as text stays text.
+ */
+export const linkifyCommentHtml = (html: string): string =>
+  html
+    .split(/(<[^>]*>)/)
+    .map((part) =>
+      part.startsWith('<')
+        ? part
+        : part.replace(URL_IN_ESCAPED_TEXT, (match) => {
+            const url = trimUrl(match);
+            if (/:\/\/$/.test(url)) return match;
+            const rest = match.slice(url.length);
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${rest}`;
+          }),
+    )
+    .join('');

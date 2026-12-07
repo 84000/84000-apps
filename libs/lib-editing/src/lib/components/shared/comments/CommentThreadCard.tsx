@@ -87,7 +87,22 @@ export const CommentThreadCard = ({
       )}
       onMouseEnter={() => onHover(thread.uuid)}
       onMouseLeave={() => onHover(undefined)}
-      onClick={() => onSelect(thread.uuid)}
+      onClick={(e) => {
+        // The click that ends a drag over the text, or a double or triple
+        // click: the reader is selecting it, to copy, and moving to the
+        // passage would take the selection.
+        if (e.detail > 1) return;
+        const selection = window.getSelection();
+        if (
+          selection &&
+          !selection.isCollapsed &&
+          selection.anchorNode &&
+          e.currentTarget.contains(selection.anchorNode)
+        ) {
+          return;
+        }
+        onSelect(thread.uuid);
+      }}
     >
       <CommentItem
         comment={opening}

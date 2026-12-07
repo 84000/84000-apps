@@ -1,4 +1,8 @@
-import { commentHtmlFromText, commentTextFromHtml } from './comment-html';
+import {
+  commentHtmlFromText,
+  commentTextFromHtml,
+  linkifyCommentHtml,
+} from './comment-html';
 
 describe('commentHtmlFromText', () => {
   it('makes a paragraph of a block of text', () => {
@@ -74,5 +78,65 @@ describe('commentTextFromHtml', () => {
 
   it('is empty for an empty fragment', () => {
     expect(commentTextFromHtml('')).toBe('');
+  });
+});
+
+describe('linkifyCommentHtml', () => {
+  const link = (url: string) =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+
+  it('links an http or https URL, keeping its escaped query string', () => {
+    const url = 'https://studio.test/e/1?toh=toh60&amp;left=open%3Atoc';
+    expect(linkifyCommentHtml(`<p>See ${url} here</p>`)).toBe(
+      `<p>See ${link(url)} here</p>`,
+    );
+    expect(linkifyCommentHtml('<p>http://a.test</p>')).toBe(
+      `<p>${link('http://a.test')}</p>`,
+    );
+  });
+
+  it('leaves sentence punctuation and unbalanced parentheses outside', () => {
+    expect(linkifyCommentHtml('<p>(see https://a.test/x).</p>')).toBe(
+      `<p>(see ${link('https://a.test/x')}).</p>`,
+    );
+    expect(linkifyCommentHtml('<p>https://w.test/Foo_(bar), ok</p>')).toBe(
+      `<p>${link('https://w.test/Foo_(bar)')}, ok</p>`,
+    );
+    expect(linkifyCommentHtml('<p>https://a.test/?x=1&amp;.</p>')).toBe(
+      `<p>${link('https://a.test/?x=1')}&amp;.</p>`,
+    );
+  });
+
+  it('leaves closing quotes and unopened brackets outside', () => {
+    expect(linkifyCommentHtml('<p>“see https://a.test/q”</p>')).toBe(
+      `<p>“see ${link('https://a.test/q')}”</p>`,
+    );
+    expect(linkifyCommentHtml('<p>[https://a.test]</p>')).toBe(
+      `<p>[${link('https://a.test')}]</p>`,
+    );
+    expect(linkifyCommentHtml('<p>https://a.test/[x]</p>')).toBe(
+      `<p>${link('https://a.test/[x]')}</p>`,
+    );
+  });
+
+  it('ends a URL at a break or an escaped bracket or quote', () => {
+    expect(linkifyCommentHtml('<p>https://a.test<br />next</p>')).toBe(
+      `<p>${link('https://a.test')}<br />next</p>`,
+    );
+    expect(
+      linkifyCommentHtml('<p>&lt;a href=&quot;https://x.test&quot;&gt;</p>'),
+    ).toBe(`<p>&lt;a href=&quot;${link('https://x.test')}&quot;&gt;</p>`);
+  });
+
+  it('links nothing that is not an http(s) URL', () => {
+    for (const text of [
+      'javascript:alert(1)',
+      'mailto:a@b.test',
+      'example.com',
+      'xhttps://a.test',
+      'https://',
+    ]) {
+      expect(linkifyCommentHtml(`<p>${text}</p>`)).toBe(`<p>${text}</p>`);
+    }
   });
 });
