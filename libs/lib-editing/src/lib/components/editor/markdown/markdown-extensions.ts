@@ -1,7 +1,8 @@
-import { Extension, type Extensions } from '@tiptap/core';
+import { Extension, type Extensions, type JSONContent } from '@tiptap/core';
+import { ListItem, OrderedList } from '@tiptap/extension-list';
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
-import StarterKit from '@tiptap/starter-kit';
+import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
+import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
 import {
   renderTableToMarkdown,
   Table,
@@ -76,6 +77,83 @@ const MarkdownSoftBreaks = Extension.create({
   },
 });
 
+/** True when the selection is in a code block or inline code. */
+const inCode = ({ selection, storedMarks }: EditorState) =>
+  [selection.$from, selection.$to].some(
+    ($pos) =>
+      $pos.parent.type.spec.code ||
+      $pos.marks().some((mark) => mark.type.spec.code),
+  ) || (storedMarks ?? []).some((mark) => mark.type.spec.code);
+
+/** Upstream's plain-text list paste, except into code. */
+const PolicyOrderedList = OrderedList.extend({
+  addProseMirrorPlugins() {
+    return (this.parent?.() ?? []).map((plugin) => {
+      const handlePaste = plugin.spec.props?.handlePaste;
+      if (!handlePaste) {
+        return plugin;
+      }
+      return new Plugin({
+        ...plugin.spec,
+        props: {
+          ...plugin.spec.props,
+          handlePaste: (view, event, slice) =>
+            inCode(view.state)
+              ? false
+              : handlePaste.call(plugin, view, event, slice),
+        },
+      });
+    });
+  },
+});
+
+const PLACEHOLDER = '';
+
+/**
+ * Upstream lines up an ordered item's later blocks with its marker. A
+ * paragraph indented that far does not parse back the same, so paragraphs
+ * keep the two-space indent sources were written with.
+ */
+const PolicyListItem = ListItem.extend({
+  renderMarkdown(node, h, ctx) {
+    const render = this.parent;
+    if (!render || ctx?.parentType !== 'orderedList') {
+      return render?.(node, h, ctx) ?? '';
+    }
+    const paragraphs: string[] = [];
+    const renderChild = (child: JSONContent, index: number) => {
+      const rendered =
+        h.renderChild?.(child, index) ?? h.renderChildren([child]);
+      return child.type === 'paragraph'
+        ? `${PLACEHOLDER}${paragraphs.push(rendered) - 1}${PLACEHOLDER}`
+        : rendered;
+    };
+    return render(node, { ...h, renderChild }, ctx).replace(
+      new RegExp(`^[ \\t]*${PLACEHOLDER}(\\d+)${PLACEHOLDER}$`, 'gm'),
+      (_, index: string) =>
+        paragraphs[Number(index)]
+          .split('\n')
+          .map((line) => h.indent(line))
+          .join('\n'),
+    );
+  },
+});
+
+/** StarterKit with the policy editor's ordered list and list item. */
+const PolicyStarterKit = StarterKit.extend<StarterKitOptions>({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name === PolicyOrderedList.name) {
+        return PolicyOrderedList.configure(this.options.orderedList || {});
+      }
+      if (extension.name === PolicyListItem.name) {
+        return PolicyListItem.configure(this.options.listItem || {});
+      }
+      return extension;
+    });
+  },
+});
+
 /**
  * The markdown-safe extension subset for editing policies: stock `@tiptap/*`
  * extensions only. Nothing from the translation editor -- its extensions add
@@ -92,7 +170,7 @@ const MarkdownSoftBreaks = Extension.create({
  * their expectations deliberately.
  */
 export const createMarkdownExtensions = (): Extensions => [
-  StarterKit.configure({
+  PolicyStarterKit.configure({
     underline: false,
     trailingNode: false,
     link: { openOnClick: false, autolink: false },
