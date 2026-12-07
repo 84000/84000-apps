@@ -16,6 +16,40 @@
         "generateExportsField": false,
         "additionalEntryPoints": ["libs/client-graphql/src/ssr.ts"]
       }
+    },
+    "codegen-check": {
+      "command": "graphql-codegen --config libs/client-graphql/codegen.ts --check",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/codegen.ts",
+        "{projectRoot}/src/**/*.ts",
+        "{workspaceRoot}/apps/api-graphql/src/graphql/schema/**/*.graphql",
+        {
+          "externalDependencies": [
+            "@graphql-codegen/cli",
+            "@graphql-codegen/client-preset",
+            "@graphql-codegen/typescript"
+          ]
+        }
+      ]
+    },
+    "lint": {
+      "dependsOn": ["codegen-check"]
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/apps/api-graphql/src/graphql/schema/**/*.graphql",
+        {
+          "externalDependencies": ["jest", "@nx/jest", "ts-jest", "babel-jest"]
+        },
+        {
+          "dependentTasksOutputFiles": "**/*.d.ts",
+          "transitive": true
+        }
+      ]
     }
   }
 }

@@ -1,9 +1,9 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { GlossaryTermInstance } from '@eightyfourthousand/data-access';
 import type { GlossaryTermsPage } from './get-work-glossary-terms';
 
-const GET_WORK_GLOSSARY_TERMS_AROUND = gql`
+const GET_WORK_GLOSSARY_TERMS_AROUND = graphql(`
   query GetWorkGlossaryTermsAround(
     $uuid: ID!
     $cursor: String!
@@ -42,22 +42,7 @@ const GET_WORK_GLOSSARY_TERMS_AROUND = gql`
       }
     }
   }
-`;
-
-type GetWorkGlossaryTermsAroundResponse = {
-  work: {
-    glossaryTerms: {
-      nodes: GlossaryTermInstance[];
-      pageInfo: {
-        nextCursor?: string | null;
-        prevCursor?: string | null;
-        hasMoreAfter: boolean;
-        hasMoreBefore: boolean;
-      };
-      totalCount: number;
-    };
-  } | null;
-};
+`);
 
 /**
  * Get glossary terms around a specific term UUID.
@@ -77,15 +62,12 @@ export async function getWorkGlossaryTermsAround({
   withAttestations?: boolean;
 }): Promise<GlossaryTermsPage> {
   try {
-    const response = await client.request<GetWorkGlossaryTermsAroundResponse>(
-      GET_WORK_GLOSSARY_TERMS_AROUND,
-      {
-        uuid,
-        cursor: termUuid,
-        limit,
-        withAttestations,
-      },
-    );
+    const response = await client.request(GET_WORK_GLOSSARY_TERMS_AROUND, {
+      uuid,
+      cursor: termUuid,
+      limit,
+      withAttestations,
+    });
 
     if (!response.work) {
       return {
@@ -99,7 +81,9 @@ export async function getWorkGlossaryTermsAround({
     const { glossaryTerms } = response.work;
 
     return {
-      terms: glossaryTerms.nodes,
+      // The schema allows null where the domain type says optional; values
+      // pass through unchanged.
+      terms: glossaryTerms.nodes as GlossaryTermInstance[],
       nextCursor: glossaryTerms.pageInfo.nextCursor ?? undefined,
       prevCursor: glossaryTerms.pageInfo.prevCursor ?? undefined,
       hasMoreAfter: glossaryTerms.pageInfo.hasMoreAfter,

@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const GET_GLOSSARY_TERM_EXCERPTS = gql`
+const GET_GLOSSARY_TERM_EXCERPTS = graphql(`
   query GetGlossaryTermExcerpts(
     $uuid: ID!
     $toh: String
@@ -29,7 +29,7 @@ const GET_GLOSSARY_TERM_EXCERPTS = gql`
       hasMore
     }
   }
-`;
+`);
 
 /** A passage citing a glossary term, with an excerpt around its first instance. */
 export type GlossaryPassageExcerpt = {
@@ -53,10 +53,6 @@ export type GlossaryExcerptsPage = {
   hasMore: boolean;
 };
 
-type GetGlossaryTermExcerptsResponse = {
-  glossaryTermExcerpts: GlossaryExcerptsPage | null;
-};
-
 /**
  * A page of the passages citing a glossary term, one per passage. Null when
  * the read fails.
@@ -75,10 +71,12 @@ export async function getGlossaryTermExcerpts({
   after?: string | null;
 }): Promise<GlossaryExcerptsPage | null> {
   try {
-    const response = await client.request<GetGlossaryTermExcerptsResponse>(
-      GET_GLOSSARY_TERM_EXCERPTS,
-      { uuid, toh, first, after },
-    );
+    const response = await client.request(GET_GLOSSARY_TERM_EXCERPTS, {
+      uuid,
+      toh,
+      first,
+      after,
+    });
     return response.glossaryTermExcerpts;
   } catch (error) {
     console.error('Error fetching glossary term excerpts:', error);

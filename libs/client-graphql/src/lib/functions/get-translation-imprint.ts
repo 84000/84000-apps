@@ -1,22 +1,26 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { Imprint } from '@eightyfourthousand/data-access';
 import { imprintFromGraphQL } from '../mappers';
 
-const GET_WORK_WITH_IMPRINT = gql`
+graphql(`
   fragment LicenseFields on License {
     name
     link
     description
   }
+`);
 
+graphql(`
   fragment TitlesByLanguageFields on TitlesByLanguage {
     tibetan
     english
     wylie
     sanskrit
   }
+`);
 
+graphql(`
   fragment ImprintFields on Imprint {
     toh
     section
@@ -41,7 +45,9 @@ const GET_WORK_WITH_IMPRINT = gql`
       ...TitlesByLanguageFields
     }
   }
+`);
 
+const GET_WORK_WITH_IMPRINT = graphql(`
   query GetWorkWithImprint($uuid: ID!, $toh: String) {
     work(uuid: $uuid, toh: $toh) {
       uuid
@@ -50,48 +56,7 @@ const GET_WORK_WITH_IMPRINT = gql`
       }
     }
   }
-`;
-
-type GetWorkWithImprintResponse = {
-  work: {
-    uuid: string;
-    imprint: {
-      toh: string;
-      section?: string | null;
-      version?: string | null;
-      restriction?: boolean | null;
-      publishYear?: string | null;
-      tibetanAuthors?: string[] | null;
-      isAuthorContested: boolean;
-      sourceDescription?: string | null;
-      publisherStatement?: string | null;
-      tibetanTranslators?: string | null;
-      license: {
-        name?: string | null;
-        link?: string | null;
-        description?: string | null;
-      } | null;
-      mainTitles?: {
-        tibetan?: string | null;
-        english?: string | null;
-        wylie?: string | null;
-        sanskrit?: string | null;
-      } | null;
-      longTitles?: {
-        tibetan?: string | null;
-        english?: string | null;
-        wylie?: string | null;
-        sanskrit?: string | null;
-      } | null;
-      subtitles?: {
-        tibetan?: string | null;
-        english?: string | null;
-        wylie?: string | null;
-        sanskrit?: string | null;
-      } | null;
-    } | null;
-  } | null;
-};
+`);
 
 /**
  * Get the imprint for a translation work.
@@ -106,10 +71,7 @@ export async function getTranslationImprint({
   toh: string;
 }): Promise<Imprint | undefined> {
   try {
-    const response = await client.request<GetWorkWithImprintResponse>(
-      GET_WORK_WITH_IMPRINT,
-      { uuid, toh },
-    );
+    const response = await client.request(GET_WORK_WITH_IMPRINT, { uuid, toh });
 
     if (!response.work?.imprint) {
       return undefined;

@@ -1,15 +1,15 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import type { SnapshotBundle, SnapshotFormatInput } from '../generated/graphql';
+import { graphql } from '../generated';
+import type { SnapshotBundle, SnapshotFormatInput } from '../generated/schema';
 
 export type {
   SnapshotBundle,
   SnapshotBundleLayer,
   SnapshotBundlePart,
   SnapshotFormatInput,
-} from '../generated/graphql';
+} from '../generated/schema';
 
-const SNAPSHOT_BUNDLE = gql`
+const SNAPSHOT_BUNDLE = graphql(`
   mutation SnapshotBundle($input: SnapshotBundleInput!) {
     snapshotBundle(input: $input) {
       status
@@ -42,7 +42,7 @@ const SNAPSHOT_BUNDLE = gql`
       retryAfterSeconds
     }
   }
-`;
+`);
 
 export type RequestSnapshotBundleResult =
   | { bundle: SnapshotBundle; error: null }
@@ -79,7 +79,7 @@ export async function requestSnapshotBundle({
   signal?: AbortSignal;
 }): Promise<RequestSnapshotBundleResult> {
   try {
-    const response = await client.request<{ snapshotBundle: SnapshotBundle }>({
+    const response = await client.request({
       document: SNAPSHOT_BUNDLE,
       variables: { input: { layers, format } },
       signal,

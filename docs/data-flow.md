@@ -104,9 +104,8 @@ Helper functions:
 `libs/client-graphql/` provides typed functions that wrap `graphql-request`:
 
 - Client setup: `createGraphQLClient()` with Bearer token middleware
-- Queries are `.graphql` files in `libs/client-graphql/src/lib/graphql/`
-- Functions in `libs/client-graphql/src/lib/functions/` call the queries and transform DTOs
-- Codegen: `npm run codegen:client-graphql` generates TypeScript types from `.graphql` files
+- Each function in `libs/client-graphql/src/lib/functions/` writes its operation with `graphql()` from `../generated`, sends it, and maps the result. Fragments shared between files are spread by name; codegen adds their definitions to each document
+- Codegen: `npm run codegen:client-graphql` validates every operation against the API schema and writes typed documents (`TypedDocumentNode`) to `src/lib/generated/`, so `client.request()` infers result and variable types. The generated files are committed as written; `nx lint` fails when they are stale
 
 ## The SSR/Client Boundary
 

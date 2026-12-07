@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const SEARCH_WORK_GLOSSARY_TERMS = gql`
+const SEARCH_WORK_GLOSSARY_TERMS = graphql(`
   query SearchWorkGlossaryTerms(
     $uuid: ID!
     $query: String!
@@ -24,7 +24,7 @@ const SEARCH_WORK_GLOSSARY_TERMS = gql`
       }
     }
   }
-`;
+`);
 
 export type GlossaryTermSearchResult = {
   uuid: string;
@@ -33,12 +33,6 @@ export type GlossaryTermSearchResult = {
   names: {
     english: string | null;
   };
-};
-
-type SearchWorkGlossaryTermsResponse = {
-  work: {
-    searchGlossaryTerms: GlossaryTermSearchResult[];
-  } | null;
 };
 
 export async function searchWorkGlossaryTerms({
@@ -55,10 +49,12 @@ export async function searchWorkGlossaryTerms({
   withAttestations?: boolean;
 }): Promise<GlossaryTermSearchResult[]> {
   try {
-    const response = await client.request<SearchWorkGlossaryTermsResponse>(
-      SEARCH_WORK_GLOSSARY_TERMS,
-      { uuid, query, limit, withAttestations },
-    );
+    const response = await client.request(SEARCH_WORK_GLOSSARY_TERMS, {
+      uuid,
+      query,
+      limit,
+      withAttestations,
+    });
 
     return response.work?.searchGlossaryTerms ?? [];
   } catch (error) {

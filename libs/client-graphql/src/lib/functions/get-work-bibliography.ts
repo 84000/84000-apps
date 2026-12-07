@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { BibliographyEntries } from '@eightyfourthousand/data-access';
 
-const GET_WORK_BIBLIOGRAPHY = gql`
+const GET_WORK_BIBLIOGRAPHY = graphql(`
   query GetWorkBibliography($uuid: ID!) {
     work(uuid: $uuid) {
       bibliography {
@@ -17,13 +17,7 @@ const GET_WORK_BIBLIOGRAPHY = gql`
       }
     }
   }
-`;
-
-type GetWorkBibliographyResponse = {
-  work: {
-    bibliography: BibliographyEntries;
-  } | null;
-};
+`);
 
 /**
  * Get bibliography entries for a specific work.
@@ -36,12 +30,11 @@ export async function getWorkBibliography({
   uuid: string;
 }): Promise<BibliographyEntries> {
   try {
-    const response = await client.request<GetWorkBibliographyResponse>(
-      GET_WORK_BIBLIOGRAPHY,
-      { uuid },
-    );
+    const response = await client.request(GET_WORK_BIBLIOGRAPHY, { uuid });
 
-    return response.work?.bibliography ?? [];
+    // The schema allows null where the domain type says optional; values pass
+    // through unchanged.
+    return (response.work?.bibliography ?? []) as BibliographyEntries;
   } catch (error) {
     console.error('Error fetching work bibliography:', error);
     return [];

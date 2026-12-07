@@ -1,8 +1,8 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { BibliographyEntryItem } from '@eightyfourthousand/data-access';
 
-const GET_BIBLIOGRAPHY_ENTRY = gql`
+const GET_BIBLIOGRAPHY_ENTRY = graphql(`
   query GetBibliographyEntry($uuid: ID!) {
     bibliographyEntry(uuid: $uuid) {
       uuid
@@ -10,11 +10,7 @@ const GET_BIBLIOGRAPHY_ENTRY = gql`
       workUuid
     }
   }
-`;
-
-type GetBibliographyEntryResponse = {
-  bibliographyEntry: BibliographyEntryItem | null;
-};
+`);
 
 /**
  * Get a single bibliography entry by UUID.
@@ -27,12 +23,11 @@ export async function getBibliographyEntry({
   uuid: string;
 }): Promise<BibliographyEntryItem | null> {
   try {
-    const response = await client.request<GetBibliographyEntryResponse>(
-      GET_BIBLIOGRAPHY_ENTRY,
-      { uuid },
-    );
+    const response = await client.request(GET_BIBLIOGRAPHY_ENTRY, { uuid });
 
-    return response.bibliographyEntry;
+    // The schema allows null where the domain type says optional; values pass
+    // through unchanged.
+    return response.bibliographyEntry as BibliographyEntryItem | null;
   } catch (error) {
     console.error('Error fetching bibliography entry:', error);
     return null;

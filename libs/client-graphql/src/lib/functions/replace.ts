@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { TranslationEditorContentItem } from '@eightyfourthousand/data-access';
 
 export type ReplaceType = 'PASSAGE';
@@ -9,21 +9,7 @@ export interface ReplacedPassage {
   uuid: string;
 }
 
-interface ReplaceResponse {
-  replace: {
-    deletedAnnotationCount: number;
-    error?: string;
-    nextOccurrenceStart?: number | null;
-    nextPassageUuid?: string | null;
-    passages: ReplacedPassage[];
-    replacedOccurrenceCount: number;
-    success: boolean;
-    updatedAnnotationCount: number;
-    updatedCount: number;
-  };
-}
-
-const REPLACE_MUTATION = gql`
+const REPLACE_MUTATION = graphql(`
   mutation Replace(
     $searchText: String!
     $replaceText: String!
@@ -58,7 +44,7 @@ const REPLACE_MUTATION = gql`
       }
     }
   }
-`;
+`);
 
 export const replace = async ({
   client,
@@ -80,8 +66,18 @@ export const replace = async ({
   targetUuids: string[];
   type?: ReplaceType;
   useRegex?: boolean;
-}) => {
-  const response = await client.request<ReplaceResponse>(REPLACE_MUTATION, {
+}): Promise<{
+  deletedAnnotationCount: number;
+  error?: string | null;
+  nextOccurrenceStart?: number | null;
+  nextPassageUuid?: string | null;
+  passages: ReplacedPassage[];
+  replacedOccurrenceCount: number;
+  success: boolean;
+  updatedAnnotationCount: number;
+  updatedCount: number;
+}> => {
+  const response = await client.request(REPLACE_MUTATION, {
     searchText,
     replaceText,
     targetUuids,

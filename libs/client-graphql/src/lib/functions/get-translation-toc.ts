@@ -1,9 +1,9 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { Toc } from '@eightyfourthousand/data-access';
 import { tocFromGraphQL } from '../mappers';
 
-const GET_WORK_WITH_TOC = gql`
+graphql(`
   fragment TocEntryFields on TocEntry {
     uuid
     content
@@ -12,7 +12,9 @@ const GET_WORK_WITH_TOC = gql`
     level
     section
   }
+`);
 
+graphql(`
   fragment TocEntryNested on TocEntry {
     ...TocEntryFields
     children {
@@ -43,7 +45,9 @@ const GET_WORK_WITH_TOC = gql`
       }
     }
   }
+`);
 
+graphql(`
   fragment TocFields on Toc {
     frontMatter {
       ...TocEntryNested
@@ -55,7 +59,9 @@ const GET_WORK_WITH_TOC = gql`
       ...TocEntryNested
     }
   }
+`);
 
+const GET_WORK_WITH_TOC = graphql(`
   query GetWorkWithToc($uuid: ID!) {
     work(uuid: $uuid) {
       uuid
@@ -64,28 +70,7 @@ const GET_WORK_WITH_TOC = gql`
       }
     }
   }
-`;
-
-type GetWorkWithTocResponse = {
-  work: {
-    uuid: string;
-    toc: {
-      frontMatter: TocEntryNode[];
-      body: TocEntryNode[];
-      backMatter: TocEntryNode[];
-    } | null;
-  } | null;
-};
-
-type TocEntryNode = {
-  uuid: string;
-  content: string;
-  label?: string | null;
-  sort: number;
-  level: number;
-  section: string;
-  children?: TocEntryNode[] | null;
-};
+`);
 
 /**
  * Get the table of contents for a translation work.
@@ -98,10 +83,7 @@ export async function getTranslationToc({
   uuid: string;
 }): Promise<Toc | undefined> {
   try {
-    const response = await client.request<GetWorkWithTocResponse>(
-      GET_WORK_WITH_TOC,
-      { uuid },
-    );
+    const response = await client.request(GET_WORK_WITH_TOC, { uuid });
 
     if (!response.work?.toc) {
       return undefined;

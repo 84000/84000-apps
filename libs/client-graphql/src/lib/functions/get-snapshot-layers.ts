@@ -1,15 +1,15 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import type { SnapshotLayerCatalog } from '../generated/graphql';
+import { graphql } from '../generated';
+import type { SnapshotLayerCatalog } from '../generated/schema';
 
 export type {
   SnapshotFormatOption,
   SnapshotLayerCatalog,
   SnapshotLayerInfo,
   SnapshotPreset,
-} from '../generated/graphql';
+} from '../generated/schema';
 
-const SNAPSHOT_LAYERS = gql`
+const SNAPSHOT_LAYERS = graphql(`
   query SnapshotLayers {
     snapshotLayers {
       layers {
@@ -39,7 +39,7 @@ const SNAPSHOT_LAYERS = gql`
       maxBundleBytes
     }
   }
-`;
+`);
 
 export type GetSnapshotLayersResult =
   | { catalog: SnapshotLayerCatalog; error: null }
@@ -69,9 +69,10 @@ export async function getSnapshotLayers({
   signal?: AbortSignal;
 }): Promise<GetSnapshotLayersResult> {
   try {
-    const response = await client.request<{
-      snapshotLayers: SnapshotLayerCatalog;
-    }>({ document: SNAPSHOT_LAYERS, signal });
+    const response = await client.request({
+      document: SNAPSHOT_LAYERS,
+      signal,
+    });
     return { catalog: response.snapshotLayers, error: null };
   } catch (error) {
     console.error('Error getting snapshot layers:', error);

@@ -19,39 +19,19 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createGraphQLClient } from '@eightyfourthousand/client-graphql';
-import { gql } from 'graphql-request';
+import {
+  createGraphQLClient,
+  searchEndnotes,
+  type EndnoteSearchResult,
+} from '@eightyfourthousand/client-graphql';
 import { useNavigation } from '../../../shared';
 import { useStackWork } from '../../../stack/StackWorkProvider';
 import { createStackEndnote } from '../../../stack/stack-endnotes';
 
-const SEARCH_ENDNOTES = gql`
-  query SearchEndnotes($uuid: ID!, $limit: Int, $filter: PassageFilter) {
-    work(uuid: $uuid) {
-      uuid
-      passages(limit: $limit, filter: $filter) {
-        nodes {
-          uuid
-          content
-          label
-          sort
-        }
-      }
-    }
-  }
-`;
-
-interface EndnoteResult {
-  uuid: string;
-  label: string | null;
-  content: string;
-  sort: number;
-}
-
 export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [results, setResults] = useState<EndnoteResult[]>([]);
+  const [results, setResults] = useState<EndnoteSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +46,7 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
     }),
   });
 
-  const searchEndnotes = useCallback(
+  const runSearch = useCallback(
     async (query: string) => {
       if (!query.trim() || !workUuid) {
         setResults([]);
@@ -87,31 +67,13 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
           labelPattern = `${labelPattern}%`;
         }
 
-        const response = await client.request<{
-          work: {
-            passages: {
-              nodes: Array<{
-                uuid: string;
-                content: string;
-                label: string | null;
-                sort: number;
-              }>;
-            };
-          } | null;
-        }>(SEARCH_ENDNOTES, {
-          uuid: workUuid,
-          limit: 20,
-          filter: { types: ['endnotes'], label: labelPattern },
-        });
-
-        const nodes = response.work?.passages.nodes ?? [];
         setResults(
-          nodes.map((n) => ({
-            uuid: n.uuid,
-            label: n.label ?? null,
-            content: n.content,
-            sort: n.sort,
-          })),
+          await searchEndnotes({
+            client,
+            uuid: workUuid,
+            label: labelPattern,
+            limit: 20,
+          }),
         );
       } catch (err) {
         console.error('Error searching endnotes:', err);
@@ -143,7 +105,7 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
     }
 
     debounceRef.current = setTimeout(() => {
-      searchEndnotes(searchQuery);
+      runSearch(searchQuery);
     }, 300);
 
     return () => {
@@ -151,7 +113,7 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
         clearTimeout(debounceRef.current);
       }
     };
-  }, [searchQuery, searchEndnotes]);
+  }, [searchQuery, runSearch]);
 
   /** Close the popover and clear its search state. */
   const dismiss = useCallback(() => {
@@ -212,7 +174,6 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
     });
     dismiss();
   }, [editor, stack, createStackNote, dismiss]);
-
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

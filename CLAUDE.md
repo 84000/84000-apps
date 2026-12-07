@@ -11,7 +11,7 @@
 - **Client vs. server exports**: Libraries export from `src/index.ts` (client-safe) and often `src/ssr.ts` (server-only). Use the `/ssr` sub-path for server components, server actions, and route handlers
 - **Domain types and DTOs**: `libs/data-access/src/lib/types/` — every entity has a domain type, a DTO (database shape), and `fromDTO`/`toDTO` mappers
 - **GraphQL schema**: `apps/api-graphql/src/graphql/schema/` (`.graphql` type definitions, one folder per domain entity)
-- **GraphQL client queries**: `libs/client-graphql/src/lib/graphql/` (queries, fragments, mutations)
+- **GraphQL client operations**: written with `graphql()` in `libs/client-graphql/src/lib/functions/`, one per function; `npm run codegen:client-graphql` types them into `src/lib/generated/`
 - **Design system components**: `libs/design-system/src/lib/<ComponentName>/` — check these before building custom UI. Preview with `npx nx storybook design-system`
 - **Deeper documentation**: `docs/` folder at the repo root — domain model, data flow, app guide, common tasks
 - **Skills, agents, commands and hooks**: `libs/lib-agent/{skills,agents,commands,hooks}/` — prose and shell, not app code, shipped to the org as Claude Code plugins

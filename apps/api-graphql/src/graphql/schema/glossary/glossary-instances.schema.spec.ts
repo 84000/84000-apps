@@ -1,7 +1,7 @@
 import { loadFilesSync } from '@graphql-tools/load-files';
 import { mergeTypeDefs } from '@graphql-tools/merge';
 import { makeExecutableSchema } from '@graphql-tools/schema';
-import { graphql, type GraphQLSchema } from 'graphql';
+import { graphql, print, type DocumentNode, type GraphQLSchema } from 'graphql';
 import { join } from 'node:path';
 
 import {
@@ -112,10 +112,13 @@ const ask = (source: 'draft' | 'published', variables = {}) =>
 
 /** Sends a client function's own document and variables to the schema. */
 const clientFor = (contextValue: GraphQLContext) => ({
-  request: (document: string, variables: Record<string, unknown>) =>
+  request: (
+    document: string | DocumentNode,
+    variables: Record<string, unknown>,
+  ) =>
     graphql({
       schema,
-      source: document,
+      source: typeof document === 'string' ? document : print(document),
       variableValues: variables,
       contextValue,
     }).then((result) => {

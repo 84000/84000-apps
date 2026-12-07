@@ -24,9 +24,9 @@
 1. **Schema**: Add the field to the appropriate `.graphql` file in `apps/api-graphql/src/graphql/schema/<entity>/`
 2. **Resolver**: If the field needs custom resolution, add it to the entity's `.resolver.ts` or `.field-resolver.ts`
 3. **Query implementation**: Add the Supabase query in the entity's `.query.ts`
-4. **Client query**: Update the `.graphql` query/fragment in `libs/client-graphql/src/lib/graphql/`
-5. **Codegen**: Run `npm run codegen:client-graphql` to regenerate TypeScript types
-6. **Client function**: If needed, add or update a function in `libs/client-graphql/src/lib/functions/`
+4. **Client operation**: Select the field in the operation or fragment, written with `graphql()` in its function file in `libs/client-graphql/src/lib/functions/`
+5. **Codegen**: Run `npm run codegen:client-graphql` to regenerate the typed documents, and commit them
+6. **Client function**: If needed, map the new field in the function or its mapper
 
 ## Add a New GraphQL Entity
 
@@ -73,7 +73,7 @@ Follow the pattern of an existing entity (e.g., `passage/`):
 npm run codegen:client-graphql
 ```
 
-This reads `.graphql` files from `libs/client-graphql/` and generates TypeScript types. Run after modifying any `.graphql` query, fragment, or mutation file.
+This reads every `graphql()` operation and fragment in `libs/client-graphql/src/lib/functions/`, validates it against the API schema in `apps/api-graphql/src/graphql/schema/`, and writes typed documents to `libs/client-graphql/src/lib/generated/`. Run it after changing an operation, a fragment or the schema, and commit the output exactly as written (it is excluded from Prettier). `nx lint` on client-graphql or api-graphql fails when the committed output is stale.
 
 ## Run Tests
 

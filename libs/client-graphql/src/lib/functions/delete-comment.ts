@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 
-const DELETE_COMMENT_MUTATION = gql`
+const DELETE_COMMENT_MUTATION = graphql(`
   mutation DeleteComment($uuid: ID!) {
     deleteComment(uuid: $uuid) {
       success
@@ -9,7 +9,7 @@ const DELETE_COMMENT_MUTATION = gql`
       error
     }
   }
-`;
+`);
 
 /**
  * The outcome of a delete. `deletedUuids` names the comment together with every
@@ -19,14 +19,6 @@ export interface DeleteCommentResult {
   success: boolean;
   deletedUuids: string[];
   error?: string;
-}
-
-interface DeleteCommentResponse {
-  deleteComment: {
-    success: boolean;
-    deletedUuids: string[];
-    error?: string | null;
-  };
 }
 
 /**
@@ -43,10 +35,7 @@ export const deleteComment = async ({
   client: GraphQLClient;
   uuid: string;
 }): Promise<DeleteCommentResult> => {
-  const response = await client.request<DeleteCommentResponse>(
-    DELETE_COMMENT_MUTATION,
-    { uuid },
-  );
+  const response = await client.request(DELETE_COMMENT_MUTATION, { uuid });
 
   const { success, deletedUuids, error } = response.deleteComment;
 

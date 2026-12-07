@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import type { PublishFinding } from './get-publish-readiness';
 
 /**
@@ -48,7 +48,7 @@ export interface PublishHistory {
   draftChangedSincePublish: boolean | null;
 }
 
-const GET_PUBLISH_HISTORY = gql`
+const GET_PUBLISH_HISTORY = graphql(`
   query PublishHistory($work: String!) {
     publishHistory(work: $work) {
       workUuid
@@ -74,11 +74,7 @@ const GET_PUBLISH_HISTORY = gql`
       }
     }
   }
-`;
-
-interface GetPublishHistoryResponse {
-  publishHistory: PublishHistory | null;
-}
+`);
 
 /**
  * A work's published versions and the label a new publish would take.
@@ -96,10 +92,7 @@ export async function getPublishHistory({
   work: string;
 }): Promise<PublishHistory | null> {
   try {
-    const response = await client.request<GetPublishHistoryResponse>(
-      GET_PUBLISH_HISTORY,
-      { work },
-    );
+    const response = await client.request(GET_PUBLISH_HISTORY, { work });
     return response.publishHistory;
   } catch (error) {
     console.error('Error fetching publish history:', error);

@@ -1,10 +1,10 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import type { EtextsDataset, EtextsSnapshot } from '../generated/graphql';
+import { graphql } from '../generated';
+import type { EtextsDataset, EtextsSnapshot } from '../generated/schema';
 
-export type { EtextsDataset, EtextsSnapshot } from '../generated/graphql';
+export type { EtextsDataset, EtextsSnapshot } from '../generated/schema';
 
-const ETEXTS_SNAPSHOT = gql`
+const ETEXTS_SNAPSHOT = graphql(`
   query EtextsSnapshot($dataset: EtextsDataset!, $collection: String) {
     etextsSnapshot(dataset: $dataset, collection: $collection) {
       status
@@ -23,7 +23,7 @@ const ETEXTS_SNAPSHOT = gql`
       }
     }
   }
-`;
+`);
 
 export type GetEtextsSnapshotResult =
   | { snapshot: EtextsSnapshot; error: null }
@@ -58,7 +58,7 @@ export async function getEtextsSnapshot({
   signal?: AbortSignal;
 }): Promise<GetEtextsSnapshotResult> {
   try {
-    const response = await client.request<{ etextsSnapshot: EtextsSnapshot }>({
+    const response = await client.request({
       document: ETEXTS_SNAPSHOT,
       variables: { dataset, collection },
       signal,

@@ -1,15 +1,18 @@
-import { gql } from 'graphql-request';
 import type { CommentThread } from '@eightyfourthousand/data-access';
-import { commentFromGraphQL, type GraphQLComment } from '../mappers';
+import { graphql } from '../generated';
+import type { CreateCommentMutation } from '../generated/graphql';
+import { commentFromGraphQL } from '../mappers';
 
 /** One comment's own fields and its author, without replies. */
-export const COMMENT_FIELDS_FRAGMENT = gql`
+graphql(`
   fragment UserInfoFields on UserInfo {
     id
     displayName
     avatarUrl
   }
+`);
 
+graphql(`
   fragment CommentFields on Comment {
     uuid
     content
@@ -25,7 +28,7 @@ export const COMMENT_FIELDS_FRAGMENT = gql`
       ...UserInfoFields
     }
   }
-`;
+`);
 
 /**
  * The comment selection every comment mutation returns.
@@ -35,9 +38,7 @@ export const COMMENT_FIELDS_FRAGMENT = gql`
  * replies than this carries them in `replyCount` and is opened with
  * `comment(uuid:)`.
  */
-export const COMMENT_THREAD_FRAGMENT = gql`
-  ${COMMENT_FIELDS_FRAGMENT}
-
+graphql(`
   fragment CommentThreadFields on Comment {
     ...CommentFields
     replies {
@@ -47,7 +48,7 @@ export const COMMENT_THREAD_FRAGMENT = gql`
       }
     }
   }
-`;
+`);
 
 /** What every comment mutation but `deleteComment` answers with. */
 export interface CommentMutationResult {
@@ -56,14 +57,9 @@ export interface CommentMutationResult {
   error?: string;
 }
 
-export interface GraphQLCommentResult {
-  success: boolean;
-  comment?: GraphQLComment | null;
-  error?: string | null;
-}
-
+/** Every comment mutation selects its `CommentResult` alike. */
 export const commentResultFromGraphQL = (
-  result: GraphQLCommentResult,
+  result: CreateCommentMutation['createComment'],
 ): CommentMutationResult => ({
   success: result.success,
   ...(result.comment ? { comment: commentFromGraphQL(result.comment) } : {}),

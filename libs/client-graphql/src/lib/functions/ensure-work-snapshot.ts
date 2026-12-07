@@ -1,10 +1,10 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import type { WorkSnapshot } from '../generated/graphql';
+import { graphql } from '../generated';
+import type { WorkSnapshot } from '../generated/schema';
 
-export type { SnapshotDownload, WorkSnapshot } from '../generated/graphql';
+export type { SnapshotDownload, WorkSnapshot } from '../generated/schema';
 
-const ENSURE_WORK_SNAPSHOT = gql`
+const ENSURE_WORK_SNAPSHOT = graphql(`
   mutation EnsureWorkSnapshot($work: String!, $withDownload: Boolean!) {
     ensureWorkSnapshot(work: $work) {
       status
@@ -27,7 +27,7 @@ const ENSURE_WORK_SNAPSHOT = gql`
       }
     }
   }
-`;
+`);
 
 /**
  * The outcome of `ensureWorkSnapshot`: the snapshot, or why the request did not
@@ -76,13 +76,11 @@ export async function ensureWorkSnapshot({
   signal?: AbortSignal;
 }): Promise<EnsureWorkSnapshotResult> {
   try {
-    const response = await client.request<{ ensureWorkSnapshot: WorkSnapshot }>(
-      {
-        document: ENSURE_WORK_SNAPSHOT,
-        variables: { work, withDownload },
-        signal,
-      },
-    );
+    const response = await client.request({
+      document: ENSURE_WORK_SNAPSHOT,
+      variables: { work, withDownload },
+      signal,
+    });
     return {
       snapshot: response.ensureWorkSnapshot,
       error: null,

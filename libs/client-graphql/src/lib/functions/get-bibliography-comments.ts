@@ -1,15 +1,12 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
-import { commentsFromGraphQL, type GraphQLComment } from '../mappers';
-import { COMMENT_THREAD_FRAGMENT } from './comment-fields';
+import { graphql } from '../generated';
+import { commentsFromGraphQL } from '../mappers';
 import type { CommentAnchor, PassageComments } from './get-passage-comments';
 
 /** The `type` a bibliography entry's comments carry. */
 export const BIBLIOGRAPHY_COMMENTS_TYPE = 'bibliography';
 
-const GET_BIBLIOGRAPHY_COMMENTS = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const GET_BIBLIOGRAPHY_COMMENTS = graphql(`
   query GetBibliographyComments($uuid: ID!) {
     work(uuid: $uuid) {
       uuid
@@ -31,19 +28,7 @@ const GET_BIBLIOGRAPHY_COMMENTS = gql`
       }
     }
   }
-`;
-
-type GetBibliographyCommentsResponse = {
-  work: {
-    bibliographyComments: {
-      uuid: string;
-      label: string | null;
-      anchors: { uuid: string; comment: string; start: number; end: number }[];
-      comments?: GraphQLComment[] | null;
-      unanchoredComments?: GraphQLComment[] | null;
-    }[];
-  } | null;
-};
+`);
 
 /**
  * Comment threads on a work's bibliography, by entry in bibliography order.
@@ -60,10 +45,9 @@ export async function getBibliographyComments({
   workUuid: string;
 }): Promise<PassageComments[]> {
   try {
-    const response = await client.request<GetBibliographyCommentsResponse>(
-      GET_BIBLIOGRAPHY_COMMENTS,
-      { uuid: workUuid },
-    );
+    const response = await client.request(GET_BIBLIOGRAPHY_COMMENTS, {
+      uuid: workUuid,
+    });
 
     const entries = response.work?.bibliographyComments ?? [];
 

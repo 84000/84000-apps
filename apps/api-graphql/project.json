@@ -3,5 +3,23 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/api-graphql",
   "projectType": "application",
-  "tags": ["type:app", "scope:api"]
+  "tags": ["type:app", "scope:api"],
+  "targets": {
+    "lint": {
+      "dependsOn": [
+        {
+          "projects": ["client-graphql"],
+          "target": "codegen-check"
+        }
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        {
+          "projects": ["client-graphql"],
+          "target": "test"
+        }
+      ]
+    }
+  }
 }

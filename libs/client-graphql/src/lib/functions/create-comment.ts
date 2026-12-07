@@ -1,15 +1,11 @@
 import type { GraphQLClient } from 'graphql-request';
-import { gql } from 'graphql-request';
+import { graphql } from '../generated';
 import {
-  COMMENT_THREAD_FRAGMENT,
   commentResultFromGraphQL,
   type CommentMutationResult,
-  type GraphQLCommentResult,
 } from './comment-fields';
 
-const CREATE_COMMENT_MUTATION = gql`
-  ${COMMENT_THREAD_FRAGMENT}
-
+const CREATE_COMMENT_MUTATION = graphql(`
   mutation CreateComment($input: CreateCommentInput!) {
     createComment(input: $input) {
       success
@@ -19,11 +15,7 @@ const CREATE_COMMENT_MUTATION = gql`
       }
     }
   }
-`;
-
-interface CreateCommentResponse {
-  createComment: GraphQLCommentResult;
-}
+`);
 
 /**
  * Start a comment thread on an entity.
@@ -40,10 +32,9 @@ export const createComment = async ({
   entityType: string;
   content: string;
 }): Promise<CommentMutationResult> => {
-  const response = await client.request<CreateCommentResponse>(
-    CREATE_COMMENT_MUTATION,
-    { input: { entityUuid, entityType, content } },
-  );
+  const response = await client.request(CREATE_COMMENT_MUTATION, {
+    input: { entityUuid, entityType, content },
+  });
 
   return commentResultFromGraphQL(response.createComment);
 };
