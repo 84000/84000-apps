@@ -511,7 +511,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       // The first anchor by document position wins. A thread may be anchored in
       // several places, and the earliest is where the discussion started.
       const entry = anchored.find(({ thread }) => thread.uuid === uuid);
-      // A glossary entry has no text to anchor a thread, so the entry is it.
+      // A thread started on a glossary entry as a whole has no anchor, so the
+      // entry is where it sits.
       const hash =
         entry?.anchors[0]?.passageUuid ??
         (entry?.passageType === GLOSSARY_COMMENTS_TYPE

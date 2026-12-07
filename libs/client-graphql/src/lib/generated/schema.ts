@@ -57,18 +57,6 @@ export type Annotation = {
   uuid: Scalars['ID']['output'];
 };
 
-/** Where one comment mark sits in a bibliography entry. */
-export type BibliographyCommentAnchor = {
-  __typename?: 'BibliographyCommentAnchor';
-  /** The thread root the mark points at */
-  comment: Scalars['ID']['output'];
-  end: Scalars['Int']['output'];
-  /** Text offsets into the entry, markup excluded */
-  start: Scalars['Int']['output'];
-  /** The mark's own identity */
-  uuid: Scalars['ID']['output'];
-};
-
 /** A bibliography section with heading and entries */
 export type BibliographyEntry = {
   __typename?: 'BibliographyEntry';
@@ -90,7 +78,7 @@ export type BibliographyEntry = {
 export type BibliographyEntryComments = {
   __typename?: 'BibliographyEntryComments';
   /** The entry's comment marks, in document order */
-  anchors: Array<BibliographyCommentAnchor>;
+  anchors: Array<EntryCommentAnchor>;
   /** Threads the entry's marks point at. Roots only, replies nested. */
   comments: Array<Comment>;
   /** The entry's reference label, such as `1.2` */
@@ -267,6 +255,21 @@ export type EntitySearchResult = {
   workUuid?: Maybe<Scalars['ID']['output']>;
 };
 
+/**
+ * Where one comment mark sits in a bibliography entry or a glossary entry's
+ * definition.
+ */
+export type EntryCommentAnchor = {
+  __typename?: 'EntryCommentAnchor';
+  /** The thread root the mark points at */
+  comment: Scalars['ID']['output'];
+  end: Scalars['Int']['output'];
+  /** Text offsets into the entry, markup excluded */
+  start: Scalars['Int']['output'];
+  /** The mark's own identity */
+  uuid: Scalars['ID']['output'];
+};
+
 export type EtextsDataset =
   | 'CATALOG'
   | 'TEXT';
@@ -364,12 +367,19 @@ export type FoliosAround = {
 /**
  * One glossary entry's comment threads.
  *
- * An entry has no text for a thread to point at, so every thread written on it
- * belongs to the entry itself.
+ * A definition stores its anchors inline, as marks in its HTML, as a
+ * bibliography entry does. Every thread written on the entry belongs to it,
+ * whether a mark in the definition points at it or it was started on the entry
+ * as a whole, so there is no unanchored list.
  */
 export type GlossaryEntryComments = {
   __typename?: 'GlossaryEntryComments';
-  /** The entry's threads. Roots only, replies nested. */
+  /** The comment marks in the entry's definition, in document order */
+  anchors: Array<EntryCommentAnchor>;
+  /**
+   * The entry's threads, marked in its definition or not. Roots only, replies
+   * nested.
+   */
   comments: Array<Comment>;
   /** The entry's English name */
   label?: Maybe<Scalars['String']['output']>;

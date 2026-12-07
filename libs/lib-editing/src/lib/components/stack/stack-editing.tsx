@@ -56,8 +56,13 @@ const StackEditingMenus = ({
           editor={focusedKind === 'entry' ? editor : null}
         />
       ) : controller.getRows() === 'glossary' ? (
-        // A definition has the bibliography's inline marks.
-        <BibliographyBubbleMenu key={`bubble-${focused}`} editor={editor} />
+        // A definition has the bibliography's inline marks; its comments are
+        // written on the glossary entry.
+        <BibliographyBubbleMenu
+          key={`bubble-${focused}`}
+          editor={editor}
+          commentEntityType="glossary"
+        />
       ) : (
         <TranslationBubbleMenu key={`bubble-${focused}`} editor={editor} />
       )}

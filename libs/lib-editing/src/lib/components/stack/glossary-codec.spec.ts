@@ -1,4 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
+import { Transform } from '@tiptap/pm/transform';
+import { stripCommentMarks } from '@eightyfourthousand/data-access';
 
 import {
   glossaryContentToDefinition,
@@ -282,6 +284,52 @@ describe('a definition the editor wrote', () => {
     expect(
       glossaryDefinitionToContent(glossaryContentToDefinition([block])),
     ).toEqual(written);
+  });
+});
+
+describe('a comment on an unedited definition', () => {
+  /** The definition with a comment mark over the first word of three or more letters. */
+  const commented = (definition: string) => {
+    const schema = glossarySchema();
+    const doc = schema.nodeFromJSON({
+      type: 'doc',
+      content: glossaryDefinitionToContent(definition),
+    });
+    let range: { from: number; to: number } | undefined;
+    doc.descendants((node, pos) => {
+      const word = !range && node.isText && /\p{L}{3,}/u.exec(node.text ?? '');
+      if (word) {
+        range = {
+          from: pos + word.index,
+          to: pos + word.index + word[0].length,
+        };
+      }
+      return !range;
+    });
+    if (!range) throw new Error(`No word in ${definition}`);
+    const mark = schema.marks.comment.create({ comment: 't1', uuid: 'a1' });
+    const { doc: marked } = new Transform(doc).addMark(
+      range.from,
+      range.to,
+      mark,
+    );
+    return glossaryContentToDefinition(marked.content);
+  };
+
+  it.each([...STORED, ...EMPTY])(
+    'is stored as the definition plus the comment markup: %s',
+    (definition) => {
+      const written = commented(definition);
+
+      expect(written).toContain('type="comment" comment="t1" uuid="a1"');
+      expect(stripCommentMarks(written)).toBe(roundTrip(definition));
+    },
+  );
+
+  it('keeps its anchor through a read and a write', () => {
+    const written = commented(STORED[0]);
+
+    expect(roundTrip(written)).toBe(written);
   });
 });
 

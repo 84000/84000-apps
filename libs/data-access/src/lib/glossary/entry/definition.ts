@@ -3,6 +3,7 @@ import {
   htmlHasText,
   sanitizeHtml,
 } from '../../html';
+import { stripCommentMarks } from '../../html/comment-marks';
 
 /**
  * A definition as it is written: reduced to the glossary allowlist, and `null`
@@ -67,12 +68,18 @@ const STANDARD_RENDS = new Set([
   'bothWithStandard',
 ]);
 
-/** The definition the view shows, combining the work's and the authority's. */
+/**
+ * The definition the view shows, combining the work's and the authority's.
+ * Comment marks are unwrapped, as the database's derivation does: comments are
+ * draft-only, and readers never see them.
+ */
 export const termDefinition = (
-  glossaryDefinition: string | null,
+  storedDefinition: string | null,
   standardDefinition: string | null,
   rend: string | null,
 ): string => {
+  const glossaryDefinition =
+    storedDefinition && stripCommentMarks(storedDefinition);
   if (rend === 'overrideWithStandard') return standardDefinition ?? '';
   if (rend && STANDARD_RENDS.has(rend)) {
     const standard = (standardDefinition ?? '').trim();

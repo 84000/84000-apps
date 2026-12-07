@@ -24,8 +24,8 @@ export interface CommentAnchor {
 export interface AnchoredCommentThread {
   thread: CommentThread;
   /**
-   * In document order within the passage. Empty for a thread on a glossary
-   * entry, which has no text to anchor it.
+   * In document order within the passage. Empty for a thread started on a
+   * glossary entry as a whole rather than on its definition's text.
    */
   anchors: CommentAnchor[];
 }
