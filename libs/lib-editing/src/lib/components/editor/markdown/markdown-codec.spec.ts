@@ -217,6 +217,38 @@ describe('markdown codec', () => {
     }
   });
 
+  it('escapes a letter marker only in the block that needs it', () => {
+    const heading = node('heading', [t('II. Contact grant@x.org')], {
+      level: 2,
+    });
+    expect(serializeMarkdown(doc(heading, p(t('A. Scope')))).markdown).toBe(
+      '## II. Contact grant\\@x.org\n\nA\\. Scope',
+    );
+  });
+
+  it("keeps the two-space indent of an ordered item's later paragraphs", () => {
+    for (const source of [
+      '1. Step\n\n  Continued\n',
+      '1. Step\n\n  Continued on\n  the next line\n',
+      '1. Step\n2. Next\n\n  Continued on\n  the next line',
+      '- Step\n\n  Continued on\n  the next line\n',
+    ]) {
+      expect(checkMarkdownRoundTrip(source)).toMatchObject({
+        ok: true,
+        serialized: source,
+      });
+    }
+    const built = doc(
+      node('orderedList', [
+        node('listItem', [p(t('Step')), p(t('Continued on\nthe next line'))]),
+      ]),
+    );
+    expect(serializeMarkdown(built)).toMatchObject({
+      markdown: '1. Step\n\n  Continued on\n  the next line',
+      exact: true,
+    });
+  });
+
   it('gates saves on a byte-level change', () => {
     const source = '# Title\n\nBody.\n';
     const result = checkMarkdownRoundTrip(source);
