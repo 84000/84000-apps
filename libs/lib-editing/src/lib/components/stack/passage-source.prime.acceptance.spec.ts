@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import { Spine } from '@eightyfourthousand/lib-doc-model';
 
 import { graphqlPassageSource } from './passage-source';

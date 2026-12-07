@@ -5,7 +5,7 @@ import {
 } from '@eightyfourthousand/client-graphql/ssr';
 import { isStaticFeatureEnabled } from '@eightyfourthousand/lib-instr/static';
 import { isUuid } from '@eightyfourthousand/lib-utils';
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import { notFound } from 'next/navigation';
 import { isReaderPublished } from './reader-publication';
 import { StackReaderBackMatterPanel } from './StackReaderBackMatterPanel';

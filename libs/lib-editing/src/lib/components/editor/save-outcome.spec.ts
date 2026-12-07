@@ -1,4 +1,5 @@
-import { ClientError, type GraphQLClient } from 'graphql-request';
+import { ClientError } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import { canReload, judgeSave, readStored } from './save-outcome';
 import type { UnconfirmedSave } from './editor-context';
 

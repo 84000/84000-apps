@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useRef } from 'react';
-import type { GraphQLClient } from 'graphql-request';
 import {
+  type GraphQLClient,
   getBibliographyEntry,
   getGlossaryInstance,
   getPassage,

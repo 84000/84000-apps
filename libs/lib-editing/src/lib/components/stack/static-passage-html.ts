@@ -1,6 +1,8 @@
 import type { JSONContent } from '@tiptap/core';
-import type { GraphQLClient } from 'graphql-request';
-import { getTranslationBlocks } from '@eightyfourthousand/client-graphql';
+import {
+  type GraphQLClient,
+  getTranslationBlocks,
+} from '@eightyfourthousand/client-graphql';
 import { escapeHtml } from '@eightyfourthousand/lib-utils';
 
 import { renderTranslationHTML } from '../reader/translation-html';

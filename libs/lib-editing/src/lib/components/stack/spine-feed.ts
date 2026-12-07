@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
-import type { GraphQLClient } from 'graphql-request';
 import {
+  type GraphQLClient,
   getPassageMetaPage,
   getTranslationBlocks,
 } from '@eightyfourthousand/client-graphql';

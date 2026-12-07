@@ -1,5 +1,7 @@
-import { getTranslationBlocks } from '@eightyfourthousand/client-graphql';
-import type { GraphQLClient } from 'graphql-request';
+import {
+  type GraphQLClient,
+  getTranslationBlocks,
+} from '@eightyfourthousand/client-graphql';
 
 import {
   loadStaticPassages,

@@ -3,7 +3,7 @@ import {
   getTranslationBlocks,
   getWorkBibliography,
 } from '@eightyfourthousand/client-graphql/ssr';
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 
 import {
   FIRST_PAGE,

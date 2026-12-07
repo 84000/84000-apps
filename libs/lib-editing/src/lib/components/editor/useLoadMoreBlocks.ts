@@ -2,8 +2,10 @@
 
 import { Dispatch, RefObject, SetStateAction, useEffect } from 'react';
 import { Editor } from '@tiptap/react';
-import type { GraphQLClient } from 'graphql-request';
-import { getTranslationBlocks } from '@eightyfourthousand/client-graphql';
+import {
+  type GraphQLClient,
+  getTranslationBlocks,
+} from '@eightyfourthousand/client-graphql';
 import type { PanelFilter } from '@eightyfourthousand/data-access';
 import { TranslationEditorContent } from './TranslationEditor';
 import { useBlockEditor } from './hooks';

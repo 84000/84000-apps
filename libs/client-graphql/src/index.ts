@@ -5,6 +5,7 @@ export {
   resetGraphQLClient,
   setAccessTokenProvider,
 } from './lib/client';
+export type { GraphQLClient } from './lib/client';
 
 // Functions
 export {
