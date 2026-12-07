@@ -9,15 +9,13 @@ import { createMarkdownExtensions } from './markdown-extensions';
  * unchanged document.
  */
 
-/**
- * Which text the encoder escapes fully: none, the text nodes of the blocks
- * that need it, or all.
- */
+/** Which text nodes an escape applies to: none, a set of them, or all. */
 type Escaping = ReadonlySet<JSONContent> | 'all' | null;
 
 type Codec = {
   schema: Schema;
   manager: MarkdownManager;
+  /** Which text is escaped fully. */
   escaping: Escaping;
   /** Which escaped text also escapes letter and roman list markers. */
   letters: Escaping;
@@ -83,7 +81,9 @@ export type EncoderTarget = {
 
 /**
  * True for a single-case marker upstream reads as an ordered-list start: one
- * or two letters, or a well-formed roman numeral.
+ * or two letters, or a well-formed roman numeral. Upstream's own check,
+ * `detectMarkerType`, is in `@tiptap/extension-list`, which the policy
+ * editor's bundle does not include.
  */
 const isLetterMarker = (marker: string) =>
   marker.length <= 2 ||
