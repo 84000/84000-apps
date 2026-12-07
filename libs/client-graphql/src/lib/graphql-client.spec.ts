@@ -263,6 +263,15 @@ describe('requestErrorMessage', () => {
     );
   });
 
+  it('is never blank when the first GraphQL error has no text', async () => {
+    expect(await failure(json({ errors: [{ message: '' }] }))).toBe(
+      'The API reported an error without a message.',
+    );
+    expect(await failure(json({ errors: [{ message: '  ' }] }, 500))).toBe(
+      'The API answered with HTTP 500.',
+    );
+  });
+
   it("is a failed fetch's own message", async () => {
     expect(await failure(new TypeError('fetch failed'))).toBe('fetch failed');
   });

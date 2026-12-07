@@ -116,21 +116,26 @@ export class GraphQLClient {
 export const graphQLErrorMessage = (error: unknown): string | undefined =>
   error instanceof CombinedError ? error.graphQLErrors[0]?.message : undefined;
 
+const UNEXPLAINED = 'The API reported an error without a message.';
+
 /**
- * What went wrong with a request, worded for a person: the first GraphQL
- * error's message, the HTTP status when the API answered with an error status
- * and no GraphQL error, or the error's own message.
+ * What went wrong with a request, worded for a person and never blank: the
+ * first GraphQL error's message, the HTTP status when the API answered with an
+ * error status and no message, or the error's own message.
  */
 export const requestErrorMessage = (error: unknown): string => {
   const message = graphQLErrorMessage(error);
-  if (message !== undefined) return message;
+  if (message?.trim()) return message;
   if (error instanceof CombinedError) {
     const response = error.response as Response | undefined;
     if (response && !response.ok) {
       const text = response.statusText ? ` (${response.statusText})` : '';
       return `The API answered with HTTP ${response.status}${text}.`;
     }
-    if (error.networkError) return error.networkError.message;
+    if (error.networkError?.message.trim()) return error.networkError.message;
+    return UNEXPLAINED;
   }
-  return error instanceof Error ? error.message : 'Unknown error';
+  return error instanceof Error && error.message.trim()
+    ? error.message
+    : 'Unknown error';
 };
