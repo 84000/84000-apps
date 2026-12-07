@@ -19,6 +19,9 @@ const CLICK_SLOP_PX = 5;
 /** Controls drawn in a row's chrome, which a press must not focus past. */
 const ROW_CONTROL_SELECTOR = 'button, input, select, textarea, [role="button"]';
 
+/** A comment anchor, whose click opens its thread. */
+const COMMENT_ANCHOR_SELECTOR = '[type="comment"]';
+
 /**
  * Delegated pointer handling over a stack's rows: back-references, the label
  * menu, content links on static rows, and click-to-focus.
@@ -156,10 +159,17 @@ export const useStackRowPointer = ({
         Math.abs(event.clientY - start.y) > CLICK_SLOP_PX;
       if (moved || !document.getSelection()?.isCollapsed) return;
       if (uuidAt(event.target) !== start.uuid) return;
-      controller.focusPassage(start.uuid, {
-        x: event.clientX,
-        y: event.clientY,
-      });
+      const where = { x: event.clientX, y: event.clientY };
+      const focus = () => controller.focusPassage(start.uuid, where);
+      // Swapping the row for an editor now would take the anchor out of the
+      // page before its click, which opens the thread, is dispatched.
+      if (
+        (event.target as Element | null)?.closest?.(COMMENT_ANCHOR_SELECTOR)
+      ) {
+        setTimeout(focus);
+        return;
+      }
+      focus();
     };
 
     // Navigation happens on mousedown, but an anchor's own default fires on

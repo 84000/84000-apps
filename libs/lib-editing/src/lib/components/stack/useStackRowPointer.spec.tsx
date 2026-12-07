@@ -61,7 +61,7 @@ describe('useStackRowPointer click-to-focus', () => {
   const rowWithButton = () => {
     const container = document.createElement('div');
     container.innerHTML =
-      '<div data-stack-passage="r-1"><p>Text</p><div contenteditable="false"><button>Passages ›</button></div></div>';
+      '<div data-stack-passage="r-1"><p>Text <span type="comment" comment="t-1">marked</span></p><div contenteditable="false"><button>Passages ›</button></div></div>';
     document.body.appendChild(container);
     const focusPassage = jest.fn();
     renderHook(() =>
@@ -88,6 +88,25 @@ describe('useStackRowPointer click-to-focus', () => {
     const { container, focusPassage } = rowWithButton();
     press(container.querySelector('p') as Element);
     expect(focusPassage).toHaveBeenCalledWith('r-1', expect.anything());
+  });
+
+  it('focuses a row pressed on a comment anchor only after the click', () => {
+    jest.useFakeTimers();
+    try {
+      const { container, focusPassage } = rowWithButton();
+      const anchor = container.querySelector('[type="comment"]') as Element;
+      const clicked = jest.fn(() => focusPassage.mock.calls.length);
+      container.addEventListener('click', clicked);
+
+      press(anchor);
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(clicked).toHaveReturnedWith(0);
+
+      jest.runAllTimers();
+      expect(focusPassage).toHaveBeenCalledWith('r-1', expect.anything());
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('leaves a press on a control in the row to the control', () => {
