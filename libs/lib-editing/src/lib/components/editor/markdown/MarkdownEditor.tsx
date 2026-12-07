@@ -108,12 +108,12 @@ const PROSE_CLASS = [
   '[&_.tiptap_blockquote]:pl-4',
   '[&_.tiptap_blockquote]:text-foreground/80',
   '[&_.tiptap_ul]:list-disc',
-  // A list's `type` is the marker its source uses (`a.`, `IV.`).
-  '[&_.tiptap_ol:not([type])]:list-decimal',
-  "[&_.tiptap_ol[type='a'_s]]:list-[lower-alpha]",
-  "[&_.tiptap_ol[type='A'_s]]:list-[upper-alpha]",
-  "[&_.tiptap_ol[type='i'_s]]:list-[lower-roman]",
-  "[&_.tiptap_ol[type='I'_s]]:list-[upper-roman]",
+  // A list's type is the marker its source uses (`a.`, `IV.`).
+  '[&_.tiptap_ol:not([data-list-type])]:list-decimal',
+  "[&_.tiptap_ol[data-list-type='a']]:list-[lower-alpha]",
+  "[&_.tiptap_ol[data-list-type='A']]:list-[upper-alpha]",
+  "[&_.tiptap_ol[data-list-type='i']]:list-[lower-roman]",
+  "[&_.tiptap_ol[data-list-type='I']]:list-[upper-roman]",
   '[&_.tiptap_:is(ul,ol)]:pl-6',
   '[&_.tiptap_li]:my-1',
   '[&_.tiptap_code]:font-mono',
