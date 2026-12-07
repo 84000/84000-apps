@@ -1,8 +1,10 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import { commentsFromGraphQL } from '../mappers';
-import { entryAnchorsByThread } from './get-bibliography-comments';
-import type { PassageComments } from './get-passage-comments';
+import {
+  entryAnchorsByThread,
+  type PassageComments,
+} from './get-passage-comments';
 
 /** The `type` a glossary entry's comments carry. */
 export const GLOSSARY_COMMENTS_TYPE = 'glossary';

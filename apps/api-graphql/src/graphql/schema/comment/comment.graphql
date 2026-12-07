@@ -222,7 +222,8 @@ type EntryCommentAnchor {
   comment: ID!
 
   """
-  Text offsets into the entry, markup excluded
+  Text offsets into the entry's text, or a glossary entry's definition, markup
+  excluded
   """
   start: Int!
   end: Int!

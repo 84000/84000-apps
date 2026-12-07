@@ -1,7 +1,10 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import { commentsFromGraphQL } from '../mappers';
-import type { CommentAnchor, PassageComments } from './get-passage-comments';
+import {
+  entryAnchorsByThread,
+  type PassageComments,
+} from './get-passage-comments';
 
 /** The `type` a bibliography entry's comments carry. */
 export const BIBLIOGRAPHY_COMMENTS_TYPE = 'bibliography';
@@ -29,20 +32,6 @@ const GET_BIBLIOGRAPHY_COMMENTS = graphql(`
     }
   }
 `);
-
-/** An entry's comment marks, by the thread each points at. */
-export const entryAnchorsByThread = (
-  entryUuid: string,
-  anchors: { uuid: string; comment: string; start: number; end: number }[],
-): Map<string, CommentAnchor[]> => {
-  const byThread = new Map<string, CommentAnchor[]>();
-  for (const { comment, ...anchor } of anchors) {
-    const placed = byThread.get(comment) ?? [];
-    placed.push({ ...anchor, passageUuid: entryUuid });
-    byThread.set(comment, placed);
-  }
-  return byThread;
-};
 
 /**
  * Comment threads on a work's bibliography, by entry in bibliography order.

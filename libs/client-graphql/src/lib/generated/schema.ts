@@ -264,7 +264,10 @@ export type EntryCommentAnchor = {
   /** The thread root the mark points at */
   comment: Scalars['ID']['output'];
   end: Scalars['Int']['output'];
-  /** Text offsets into the entry, markup excluded */
+  /**
+   * Text offsets into the entry's text, or a glossary entry's definition, markup
+   * excluded
+   */
   start: Scalars['Int']['output'];
   /** The mark's own identity */
   uuid: Scalars['ID']['output'];

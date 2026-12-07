@@ -89,6 +89,7 @@ export const useStackRowPointer = ({
     // A press on a content link, resolved while the element is still live but
     // not acted on until release — see below.
     let pending: { link: StackLinkTarget; x: number; y: number } | null = null;
+    let deferredFocus: ReturnType<typeof setTimeout> | undefined;
     const onMouseDown = (event: MouseEvent) => {
       const target = event.target as Element | null;
       down = null;
@@ -159,14 +160,15 @@ export const useStackRowPointer = ({
         Math.abs(event.clientY - start.y) > CLICK_SLOP_PX;
       if (moved || !document.getSelection()?.isCollapsed) return;
       if (uuidAt(event.target) !== start.uuid) return;
+      const { uuid } = start;
       const where = { x: event.clientX, y: event.clientY };
-      const focus = () => controller.focusPassage(start.uuid, where);
+      const focus = () => controller.focusPassage(uuid, where);
       // Swapping the row for an editor now would take the anchor out of the
       // page before its click, which opens the thread, is dispatched.
       if (
         (event.target as Element | null)?.closest?.(COMMENT_ANCHOR_SELECTOR)
       ) {
-        setTimeout(focus);
+        deferredFocus = setTimeout(focus);
         return;
       }
       focus();
@@ -187,6 +189,7 @@ export const useStackRowPointer = ({
       container.removeEventListener('mousedown', onMouseDown);
       container.removeEventListener('mouseup', onMouseUp);
       container.removeEventListener('click', onClick);
+      clearTimeout(deferredFocus);
     };
   }, [controller, followLink, parentRef, setMenuTarget]);
 };
