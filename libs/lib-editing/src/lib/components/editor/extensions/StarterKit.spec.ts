@@ -2,7 +2,7 @@ import { Editor, type Extensions } from '@tiptap/core';
 
 import { buildStackSchemaExtensions } from '../../stack/stack-extensions';
 import { useTranslationExtensions } from '../hooks/useTranslationExtensions';
-import { createMarkdownExtensions } from '../markdown/markdown-extensions';
+import { pastePlainText } from '../paste.fixture';
 
 // See PassageStackController.spec.ts — building the stack schema reaches
 // `data-access/ssr` through two client barrels that leak it.
@@ -11,19 +11,6 @@ jest.mock('next/server', () => ({
   NextResponse: class {},
 }));
 jest.mock('resend', () => ({ Resend: class {} }));
-
-/** Pastes `text` as a clipboard with plain text and no HTML. */
-const pastePlainText = (editor: Editor, text: string) => {
-  // jsdom has no ClipboardEvent.
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', {
-    value: {
-      getData: (type: string) => (type === 'text/plain' ? text : ''),
-      types: ['text/plain'],
-    },
-  });
-  editor.view.dom.dispatchEvent(event);
-};
 
 const listsIn = (editor: Editor) => {
   let lists = 0;
@@ -56,7 +43,6 @@ const PASTES = [
 describe.each([
   ['the stack editor', () => buildStackSchemaExtensions()],
   ['the tab editor', () => useTranslationExtensions().extensions as Extensions],
-  ['the policy editor', () => createMarkdownExtensions()],
 ])('plain-text numbered paste in %s', (_name, extensions) => {
   it.each(PASTES)('keeps %j as text, not a list', (text) => {
     const result = pasted(extensions(), text);

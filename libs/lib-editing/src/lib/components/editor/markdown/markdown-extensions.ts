@@ -2,12 +2,11 @@ import {
   Extension,
   type Extensions,
   type JSONContent,
-  type Node as TiptapNode,
   type NodeConfig,
 } from '@tiptap/core';
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
+import StarterKit from '@tiptap/starter-kit';
 import {
   renderTableToMarkdown,
   Table,
@@ -15,6 +14,10 @@ import {
   TableHeader,
   TableRow,
 } from '@tiptap/extension-table';
+import {
+  extendStarterKitNodes,
+  withoutListPaste,
+} from '../extensions/starter-kit-nodes';
 
 /**
  * Tiptap's table serializer wraps its output in a newline on each side, which
@@ -88,7 +91,7 @@ const MarkdownSoftBreaks = Extension.create({
  * matches a `type` value regardless of case, so it cannot tell `a` from `A`.
  */
 const policyOrderedList: Partial<NodeConfig> = {
-  addProseMirrorPlugins: () => [],
+  ...withoutListPaste,
   renderHTML(props) {
     const spec = this.parent?.(props) ?? ['ol', 0];
     const type = props.node.attrs['type'];
@@ -140,25 +143,17 @@ const policyListItem: Partial<NodeConfig> = {
   },
 };
 
-const POLICY_NODES: Record<string, Partial<NodeConfig>> = {
+/** StarterKit with the policy editor's ordered list and list item. */
+const PolicyStarterKit = extendStarterKitNodes(StarterKit, {
   orderedList: policyOrderedList,
   listItem: policyListItem,
-};
-
-/** StarterKit with the policy editor's ordered list and list item. */
-const PolicyStarterKit = StarterKit.extend<StarterKitOptions>({
-  addExtensions() {
-    return (this.parent?.() ?? []).map((extension) => {
-      const policy = POLICY_NODES[extension.name];
-      return policy ? (extension as TiptapNode).extend(policy) : extension;
-    });
-  },
 });
 
 /**
- * The markdown-safe extension subset for editing policies: stock `@tiptap/*`
- * extensions only. Nothing from the translation editor -- its extensions add
- * uuids and translation attributes that markdown has no syntax for.
+ * The markdown-safe extension subset for editing policies: `@tiptap/*`
+ * extensions only, with the list overrides above. Nothing from the
+ * translation editor -- its extensions add uuids and translation attributes
+ * that markdown has no syntax for.
  *
  * Off on purpose:
  * - `underline`: markdown has no underline syntax.
@@ -167,7 +162,7 @@ const PolicyStarterKit = StarterKit.extend<StarterKitOptions>({
  *   untouched policy read as changed.
  *
  * A change here changes which documents round-trip byte for byte: rerun the
- * markdown specs (`markdown-codec.spec.ts` and any corpus spec) and update
+ * markdown specs (`markdown-codec*.spec.ts` and any corpus spec) and update
  * their expectations deliberately.
  */
 export const createMarkdownExtensions = (): Extensions => [
