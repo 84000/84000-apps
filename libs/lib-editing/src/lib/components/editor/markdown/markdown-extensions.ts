@@ -5,18 +5,8 @@ import {
   type Node as TiptapNode,
   type NodeConfig,
 } from '@tiptap/core';
-import {
-  DOMParser,
-  type Mark,
-  type ParseOptions,
-  type ResolvedPos,
-} from '@tiptap/pm/model';
-import {
-  type EditorState,
-  Plugin,
-  PluginKey,
-  type Transaction,
-} from '@tiptap/pm/state';
+import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
 import {
   renderTableToMarkdown,
@@ -92,83 +82,13 @@ const MarkdownSoftBreaks = Extension.create({
   },
 });
 
-const isCode = (mark: Mark) => mark.type.spec.code === true;
-
 /**
- * True when a paste would land in a code block or inline code: judged by the
- * marks the pasted text would take, not by code the paste replaces.
- */
-const inCode = ({ selection, storedMarks }: EditorState) => {
-  const { $from, $to, empty } = selection;
-  if ($from.parent.type.spec.code || $to.parent.type.spec.code) {
-    return true;
-  }
-  const marks = empty
-    ? (storedMarks ?? $from.marks())
-    : ($from.marksAcross($to) ?? []);
-  return marks.some(isCode);
-};
-
-/**
- * The whitespace that starts the text node at `$pos`, outside code. A pasted
- * list leaves it at the start of the paragraph after the list, where markdown
- * cannot keep it, so that paragraph could not be saved.
- */
-const leadingSpace = ($pos: ResolvedPos) => {
-  if ($pos.parent.type.spec.code) {
-    return '';
-  }
-  const { node, offset } = $pos.parent.childAfter($pos.parentOffset);
-  const text = node?.isText ? (node.text ?? '') : '';
-  return /^\s+/.exec(text.slice($pos.parentOffset - offset))?.[0] ?? '';
-};
-
-/**
- * Upstream's plain-text list paste, except into code, and without leaving the
- * paragraph after the list starting with whitespace. The list's `type` is
- * repeated as `data-list-type` for its marker style: CSS matches a `type`
- * value regardless of case, so it cannot tell `a` from `A`.
+ * Without upstream's plain-text list paste, as in the translation editors. The
+ * list's `type` is repeated as `data-list-type` for its marker style: CSS
+ * matches a `type` value regardless of case, so it cannot tell `a` from `A`.
  */
 const policyOrderedList: Partial<NodeConfig> = {
-  addProseMirrorPlugins() {
-    return (this.parent?.() ?? []).map((plugin) => {
-      const handlePaste = plugin.spec.props?.handlePaste;
-      if (!handlePaste) {
-        return plugin;
-      }
-      return new Plugin({
-        ...plugin.spec,
-        props: {
-          ...plugin.spec.props,
-          handlePaste: (view, event, slice) => {
-            if (inCode(view.state)) {
-              return false;
-            }
-            const { $to } = view.state.selection;
-            const space = leadingSpace($to);
-            // Drops that whitespace only where the text after the selection
-            // starts a paragraph of its own once the list is in.
-            const trim = (tr: Transaction) => {
-              const at = tr.mapping.map($to.pos, 1);
-              const $at = tr.doc.resolve(at);
-              return $at.parentOffset === 0 && leadingSpace($at) === space
-                ? tr.delete(at, at + space.length)
-                : tr;
-            };
-            const trimming: typeof view = Object.create(view, {
-              dispatch: { value: (tr: Transaction) => view.dispatch(trim(tr)) },
-            });
-            return handlePaste.call(
-              plugin,
-              space ? trimming : view,
-              event,
-              slice,
-            );
-          },
-        },
-      });
-    });
-  },
+  addProseMirrorPlugins: () => [],
   renderHTML(props) {
     const spec = this.parent?.(props) ?? ['ol', 0];
     const type = props.node.attrs['type'];
