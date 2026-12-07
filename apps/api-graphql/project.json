@@ -12,6 +12,14 @@
           "target": "codegen-check"
         }
       ]
+    },
+    "test": {
+      "dependsOn": [
+        {
+          "projects": ["client-graphql"],
+          "target": "test"
+        }
+      ]
     }
   }
 }
