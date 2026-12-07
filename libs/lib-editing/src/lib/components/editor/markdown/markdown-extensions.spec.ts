@@ -1,6 +1,6 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { type Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
+import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import { checkMarkdownRoundTrip, parseMarkdown } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
 
@@ -93,6 +93,31 @@ describe('policy editor plain-text paste', () => {
       0,
       ' after'.length,
     );
+    expect(types(doc)).toContain('orderedList');
+  });
+
+  it('keeps numbered lines as text over a selected inline code span', () => {
+    const doc = pasteInto(
+      'Intro `code` after text.\n',
+      (node) => node.isText && node.text === 'code',
+      0,
+      'code'.length,
+    );
+    expect(types(doc)).not.toContain('orderedList');
+    expect(JSON.stringify(doc)).toContain('1. one');
+  });
+
+  it('turns numbered lines into a list over a whole document with inline code', () => {
+    const editor = new Editor({
+      extensions: createMarkdownExtensions(),
+      content: parseMarkdown('Intro `code` after text.\n'),
+    });
+    editor.view.dispatch(
+      editor.state.tr.setSelection(new AllSelection(editor.state.doc)),
+    );
+    pastePlainText(editor, PASTE);
+    const doc = editor.getJSON();
+    editor.destroy();
     expect(types(doc)).toContain('orderedList');
   });
 });

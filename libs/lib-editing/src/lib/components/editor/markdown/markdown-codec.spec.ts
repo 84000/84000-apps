@@ -270,6 +270,19 @@ describe('markdown codec', () => {
     });
   });
 
+  it('keeps a long private-use run in an ordered item', () => {
+    const run = '\uE000'.repeat(100_000);
+    const item = doc(
+      node('orderedList', [
+        node('listItem', [p(t(`Step\n${run}`)), p(t('Next'))]),
+      ]),
+    );
+    expect(serializeMarkdown(item)).toEqual({
+      markdown: `1. Step\n${run}\n\n  Next`,
+      exact: true,
+    });
+  });
+
   it('gates saves on a byte-level change', () => {
     const source = '# Title\n\nBody.\n';
     const result = checkMarkdownRoundTrip(source);
