@@ -122,6 +122,69 @@ describe('GraphQLClient', () => {
   });
 });
 
+describe('GraphQLClient with a successful status', () => {
+  const send = (response: Response) => {
+    fetchMock.mockResolvedValue(response);
+    return client().request(QUERY, { permission: 'EDITOR_READ' });
+  };
+  const text = (body: string, contentType?: string) =>
+    new Response(
+      body,
+      contentType ? { headers: { 'Content-Type': contentType } } : undefined,
+    );
+
+  it('rejects with a SyntaxError when JSON does not parse', async () => {
+    await expect(send(text('{', 'application/json'))).rejects.toBeInstanceOf(
+      SyntaxError,
+    );
+  });
+
+  it.each([
+    ['an HTML page', text('<html></html>', 'text/html')],
+    ['JSON sent as text', text('{"data":{}}', 'text/plain')],
+    ['no content type', text('{"data":{}}')],
+  ])('rejects %s as not a GraphQL result', async (_, response) => {
+    const error = await send(response).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(CombinedError);
+    expect((error as Error).message).toMatch(
+      /^Invalid execution result: result is not object or array\. \nGot:\n/,
+    );
+  });
+
+  it.each([
+    ['data that is not an object', { data: [] }, 'data is not plain object'],
+    ['errors that are not a list', { errors: 'no' }, 'errors is not plain'],
+    ['extensions that are not an object', { extensions: 1 }, 'extensions'],
+  ])('rejects %s', async (_, body, message) => {
+    await expect(send(json(body))).rejects.toThrow(message);
+  });
+
+  it('resolves undefined when there is neither data nor errors', async () => {
+    await expect(send(json({}))).resolves.toBeUndefined();
+  });
+
+  it('resolves with data when the error list is empty', async () => {
+    await expect(
+      send(json({ data: { hasPermission: true }, errors: [] })),
+    ).resolves.toEqual({ hasPermission: true });
+  });
+
+  it('rejects when errors is an object rather than a list', async () => {
+    const error = await send(json({ errors: { message: 'no' } })).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(CombinedError);
+    expect(graphQLErrorMessage(error)).toBeUndefined();
+  });
+
+  it('rejects with the AbortError when the body is aborted', async () => {
+    const abort = new DOMException('aborted', 'AbortError');
+    const response = json({ data: { hasPermission: true } });
+    jest.spyOn(response, 'text').mockRejectedValue(abort);
+    await expect(send(response)).rejects.toBe(abort);
+  });
+});
+
 describe('graphQLErrorMessage', () => {
   it('is undefined for errors that are not GraphQL errors', () => {
     expect(graphQLErrorMessage(new Error('x'))).toBeUndefined();
@@ -157,6 +220,12 @@ describe('requestErrorMessage', () => {
     );
     expect(await failure(json({ data: { hasPermission: true } }, 502))).toBe(
       'The API answered with HTTP 502.',
+    );
+  });
+
+  it('names the code when a successful status carries unreadable errors', async () => {
+    expect(await failure(json({ errors: { message: 'no' } }))).toBe(
+      'GraphQL Error (Code: 200)',
     );
   });
 

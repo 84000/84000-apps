@@ -7,6 +7,10 @@ import {
   type GraphQLRequest,
 } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { outcomeOf, type Outcome } from './execution-result';
+
+const SETTLED = '{"data":null}';
+const JSON_HEADERS = { 'content-type': 'application/json' };
 
 /** The headers of one request, read as it is sent. */
 export type RequestHeaders = () =>
@@ -36,17 +40,18 @@ const operationType = (document: Pick<TypedDocumentNode, 'definitions'>) => {
  * Sends GraphQL operations over HTTP, one POST per call, and resolves with the
  * operation's `data`.
  *
- * Rejects with the fetch's own error when no response arrived (and with
- * whatever the header source throws, in which case nothing is sent), and with
- * a `CombinedError` when the response carries GraphQL errors or an HTTP error
- * status, even alongside `data`.
+ * Rejects with the fetch's own error when no response arrived or its body
+ * could not be read, with what the header source throws (nothing is sent), and
+ * with a parse error when a successful response is not a GraphQL result. A
+ * response with GraphQL errors or an HTTP error status rejects with a
+ * `CombinedError`, even alongside `data`.
  */
 export class GraphQLClient {
   readonly #client: Client;
   readonly #headers: RequestHeaders;
   // urql shares one in-flight request between identical queries by key; a
-  // key of its own per call keeps every call a request of its own.
-  // Document keys are never negative.
+  // key of its own per call, from this counter, keeps every call a request
+  // of its own.
   #key = 0;
 
   constructor(url: string, headers: RequestHeaders) {
@@ -64,15 +69,17 @@ export class GraphQLClient {
     document: TypedDocumentNode<TData, TVariables>,
     ...[variables, options]: VariablesArgs<TVariables>
   ): Promise<TData> {
-    let response: Response | undefined;
+    let outcome: Outcome | undefined;
     const send = async (input: RequestInfo | URL, init?: RequestInit) => {
       const headers = await this.#headers();
-      response = await fetch(input, {
+      const response = await fetch(input, {
         ...init,
         headers,
         signal: options?.signal ?? init?.signal,
       });
-      return response;
+      outcome = outcomeOf(response, await response.text());
+      // The outcome is settled; urql gets a stand-in it reads without fault.
+      return new Response(SETTLED, { headers: JSON_HEADERS });
     };
 
     const request: GraphQLRequest<TData, TVariables> = {
@@ -91,18 +98,11 @@ export class GraphQLClient {
           : undefined;
     if (!source) throw new Error(`Unsupported operation type: ${kind}`);
 
-    const { data, error } = await source.toPromise();
-    if (error?.networkError && !error.response) throw error.networkError;
-    if (error) throw error;
-    if (response && !response.ok) {
-      throw new CombinedError({
-        networkError: new Error(
-          response.statusText || `HTTP status ${response.status}`,
-        ),
-        response,
-      });
-    }
-    return data as TData;
+    const { error } = await source.toPromise();
+    if (!outcome)
+      throw error?.networkError ?? error ?? new Error('No response');
+    if ('error' in outcome) throw outcome.error;
+    return outcome.data as TData;
   }
 }
 
