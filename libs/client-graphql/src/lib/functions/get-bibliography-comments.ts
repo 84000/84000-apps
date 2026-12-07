@@ -30,6 +30,20 @@ const GET_BIBLIOGRAPHY_COMMENTS = graphql(`
   }
 `);
 
+/** An entry's comment marks, by the thread each points at. */
+export const entryAnchorsByThread = (
+  entryUuid: string,
+  anchors: { uuid: string; comment: string; start: number; end: number }[],
+): Map<string, CommentAnchor[]> => {
+  const byThread = new Map<string, CommentAnchor[]>();
+  for (const { comment, ...anchor } of anchors) {
+    const placed = byThread.get(comment) ?? [];
+    placed.push({ ...anchor, passageUuid: entryUuid });
+    byThread.set(comment, placed);
+  }
+  return byThread;
+};
+
 /**
  * Comment threads on a work's bibliography, by entry in bibliography order.
  *
@@ -52,13 +66,7 @@ export async function getBibliographyComments({
     const entries = response.work?.bibliographyComments ?? [];
 
     return entries.map((entry, sort) => {
-      const byThread = new Map<string, CommentAnchor[]>();
-      for (const { comment, ...anchor } of entry.anchors) {
-        const anchors = byThread.get(comment) ?? [];
-        anchors.push({ ...anchor, passageUuid: entry.uuid });
-        byThread.set(comment, anchors);
-      }
-
+      const byThread = entryAnchorsByThread(entry.uuid, entry.anchors);
       return {
         passageUuid: entry.uuid,
         label: entry.label ?? '',

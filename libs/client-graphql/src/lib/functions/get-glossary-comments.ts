@@ -1,7 +1,8 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import { commentsFromGraphQL } from '../mappers';
-import type { CommentAnchor, PassageComments } from './get-passage-comments';
+import { entryAnchorsByThread } from './get-bibliography-comments';
+import type { PassageComments } from './get-passage-comments';
 
 /** The `type` a glossary entry's comments carry. */
 export const GLOSSARY_COMMENTS_TYPE = 'glossary';
@@ -52,13 +53,7 @@ export async function getGlossaryComments({
     );
 
     return entries.map((entry, sort) => {
-      const byThread = new Map<string, CommentAnchor[]>();
-      for (const { comment, ...anchor } of entry.anchors) {
-        const anchors = byThread.get(comment) ?? [];
-        anchors.push({ ...anchor, passageUuid: entry.uuid });
-        byThread.set(comment, anchors);
-      }
-
+      const byThread = entryAnchorsByThread(entry.uuid, entry.anchors);
       return {
         passageUuid: entry.uuid,
         label: entry.label ?? '',
