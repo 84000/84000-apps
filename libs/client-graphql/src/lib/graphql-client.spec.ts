@@ -54,6 +54,32 @@ describe('GraphQLClient', () => {
     expect(sent().body).not.toHaveProperty('variables');
   });
 
+  it('writes the body as JSON.stringify does, whatever the variables hold', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const variables = { permission: 'EDITOR_READ', options: { toJSON: true } };
+
+    await client().request(QUERY, variables as never);
+
+    const { init, body } = sent();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(init.body).toBe(
+      JSON.stringify({
+        query: body.query,
+        variables,
+        operationName: 'HasPermission',
+      }),
+    );
+  });
+
+  it('rejects with the error JSON.stringify throws, sending nothing', async () => {
+    const error = await client()
+      .request(QUERY, { permission: 1n } as never)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toMatch(/BigInt/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('sends every call, even identical ones at the same time', async () => {
     fetchMock.mockImplementation(async () =>
       json({ data: { hasPermission: true } }),

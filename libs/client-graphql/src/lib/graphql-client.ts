@@ -4,7 +4,6 @@ import {
   createRequest,
   fetchExchange,
   type AnyVariables,
-  type GraphQLRequest,
 } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { outcomeOf, type Outcome } from './execution-result';
@@ -71,9 +70,17 @@ export class GraphQLClient {
   ): Promise<TData> {
     let outcome: Outcome | undefined;
     const send = async (input: RequestInfo | URL, init?: RequestInit) => {
+      // urql's serializer calls any truthy `toJSON`, so the variables never
+      // reach it: the body is written here, as JSON.stringify writes it.
+      const { query, operationName } = JSON.parse(String(init?.body)) as {
+        query: string;
+        operationName?: string;
+      };
+      const body = JSON.stringify({ query, variables, operationName });
       const headers = await this.#headers();
       const response = await fetch(input, {
         ...init,
+        body,
         headers,
         signal: options?.signal ?? init?.signal,
       });
@@ -82,11 +89,10 @@ export class GraphQLClient {
       return new Response(SETTLED, { headers: JSON_HEADERS });
     };
 
-    const request: GraphQLRequest<TData, TVariables> = {
-      ...createRequest(document, variables as TVariables),
+    // urql never sees the variables (see `send`); the key is the call's own.
+    const request = {
+      ...createRequest(document, {} as TVariables),
       key: --this.#key,
-      // Absent variables stay absent from the body.
-      variables: variables as TVariables,
     };
     const context = { fetch: send };
     const kind = operationType(document);
