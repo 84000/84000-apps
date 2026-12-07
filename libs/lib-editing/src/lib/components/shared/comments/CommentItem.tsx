@@ -11,6 +11,7 @@ import type { CommentThread } from '@eightyfourthousand/data-access';
 import { XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { CommentComposer } from './CommentComposer';
+import { linkifyCommentHtml } from './comment-html';
 import { relativeTime } from './relative-time';
 import { CommentTagInput } from './CommentTagInput';
 
@@ -104,8 +105,14 @@ export const CommentItem = ({
           // only ever removes, so a caller that sent bare text stored bare
           // text, and its newlines are all the paragraphs it has.
           <div
-            className="text-xs break-words whitespace-pre-line mt-0.5 [&>p]:mb-1.5 [&>p:last-child]:mb-0"
-            dangerouslySetInnerHTML={{ __html: comment.content }}
+            className="text-xs break-words whitespace-pre-line mt-0.5 cursor-text [&>p]:mb-1.5 [&>p:last-child]:mb-0 [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_a]:cursor-pointer"
+            dangerouslySetInnerHTML={{
+              __html: linkifyCommentHtml(comment.content),
+            }}
+            // A link opens itself; it is not a click on the thread.
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('a')) e.stopPropagation();
+            }}
           />
         )}
 
