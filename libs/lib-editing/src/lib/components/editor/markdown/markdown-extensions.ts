@@ -84,20 +84,19 @@ const MarkdownSoftBreaks = Extension.create({
 
 const isCode = (mark: Mark) => mark.type.spec.code === true;
 
-/** True when a paste would land in a code block or inline code. */
-const inCode = ({ doc, selection, storedMarks }: EditorState) => {
-  const { $from, $to, from, to, empty } = selection;
+/**
+ * True when a paste would land in a code block or inline code: judged by the
+ * marks the pasted text would take, not by code the paste replaces.
+ */
+const inCode = ({ selection, storedMarks }: EditorState) => {
+  const { $from, $to, empty } = selection;
   if ($from.parent.type.spec.code || $to.parent.type.spec.code) {
     return true;
   }
-  if (empty) {
-    return (storedMarks ?? $from.marks()).some(isCode);
-  }
-  let code = false;
-  doc.nodesBetween(from, to, (node) => {
-    code ||= node.marks.some(isCode);
-  });
-  return code;
+  const marks = empty
+    ? (storedMarks ?? $from.marks())
+    : ($from.marksAcross($to) ?? []);
+  return marks.some(isCode);
 };
 
 /**
@@ -135,13 +134,13 @@ const policyOrderedList: Partial<NodeConfig> = {
   },
 };
 
-/** A placeholder that does not occur in `text`. */
+/** A short placeholder that does not occur in `text`. */
 const placeholderFor = (text: string) => {
-  let placeholder = '\uE000';
-  while (text.includes(placeholder)) {
-    placeholder += '\uE000';
+  let n = 0;
+  while (text.includes(`\uE000${n}\uE001`)) {
+    n += 1;
   }
-  return placeholder;
+  return `\uE000${n}\uE001`;
 };
 
 /**
