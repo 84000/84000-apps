@@ -5,7 +5,12 @@ import {
   type Node as TiptapNode,
   type NodeConfig,
 } from '@tiptap/core';
-import { DOMParser, type Mark, type ParseOptions } from '@tiptap/pm/model';
+import {
+  DOMParser,
+  type Mark,
+  type ParseOptions,
+  type ResolvedPos,
+} from '@tiptap/pm/model';
 import {
   type EditorState,
   Plugin,
@@ -105,18 +110,17 @@ const inCode = ({ selection, storedMarks }: EditorState) => {
 };
 
 /**
- * Drops the whitespace a pasted list leaves at the start of the paragraph
- * after it: markdown cannot keep it, so that paragraph could not be saved.
+ * The whitespace that starts the text node at `$pos`, outside code. A pasted
+ * list leaves it at the start of the paragraph after the list, where markdown
+ * cannot keep it, so that paragraph could not be saved.
  */
-const trimAfter = (tr: Transaction, end: number) => {
-  const at = tr.mapping.map(end, 1);
-  const $at = tr.doc.resolve(at);
-  const after = $at.parent.textBetween(
-    $at.parentOffset,
-    $at.parent.content.size,
-  );
-  const space = /^\s+/.exec(after)?.[0].length ?? 0;
-  return space ? tr.delete(at, at + space) : tr;
+const leadingSpace = ($pos: ResolvedPos) => {
+  if ($pos.parent.type.spec.code) {
+    return '';
+  }
+  const { node, offset } = $pos.parent.childAfter($pos.parentOffset);
+  const text = node?.isText ? (node.text ?? '') : '';
+  return /^\s+/.exec(text.slice($pos.parentOffset - offset))?.[0] ?? '';
 };
 
 /**
@@ -140,13 +144,26 @@ const policyOrderedList: Partial<NodeConfig> = {
             if (inCode(view.state)) {
               return false;
             }
-            const end = view.state.selection.to;
+            const { $to } = view.state.selection;
+            const space = leadingSpace($to);
+            // Drops that whitespace only where the text after the selection
+            // starts a paragraph of its own once the list is in.
+            const trim = (tr: Transaction) => {
+              const at = tr.mapping.map($to.pos, 1);
+              const $at = tr.doc.resolve(at);
+              return $at.parentOffset === 0 && leadingSpace($at) === space
+                ? tr.delete(at, at + space.length)
+                : tr;
+            };
             const trimming: typeof view = Object.create(view, {
-              dispatch: {
-                value: (tr: Transaction) => view.dispatch(trimAfter(tr, end)),
-              },
+              dispatch: { value: (tr: Transaction) => view.dispatch(trim(tr)) },
             });
-            return handlePaste.call(plugin, trimming, event, slice);
+            return handlePaste.call(
+              plugin,
+              space ? trimming : view,
+              event,
+              slice,
+            );
           },
         },
       });

@@ -26,14 +26,14 @@ const pastePlainText = (editor: Editor, text: string) => {
  * that `at` accepts.
  */
 const pasteInto = (
-  source: string,
+  source: string | JSONContent,
   at: (node: PMNode) => boolean,
   offset: number,
   length = 0,
 ) => {
   const editor = new Editor({
     extensions: createMarkdownExtensions(),
-    content: parseMarkdown(source),
+    content: typeof source === 'string' ? parseMarkdown(source) : source,
   });
   let position = -1;
   editor.state.doc.descendants((node, pos) => {
@@ -126,6 +126,42 @@ describe('policy editor plain-text paste', () => {
       expect(JSON.stringify(doc.content?.at(-1))).toContain(`"text":"${rest}"`);
       expect(serializeMarkdown(doc).exact).toBe(true);
     }
+  });
+
+  it('leaves an untouched code block after a pasted list as it was', () => {
+    const doc = pasteInto(
+      'Intro.\n\n```\n    x = 1\n```\n',
+      (node) => node.type.name === 'paragraph',
+      1,
+      'Intro.'.length,
+    );
+    expect(types(doc)).toContain('orderedList');
+    expect(doc.content?.at(-1)).toMatchObject({
+      type: 'codeBlock',
+      content: [{ type: 'text', text: '    x = 1' }],
+    });
+  });
+
+  it('keeps a hard break after a pasted list', () => {
+    const doc = pasteInto(
+      {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'Intro' },
+              { type: 'hardBreak' },
+              { type: 'text', text: ' rest' },
+            ],
+          },
+        ],
+      },
+      (node) => node.type.name === 'paragraph',
+      1 + 'Intro'.length,
+    );
+    expect(types(doc)).toContain('hardBreak');
+    expect(JSON.stringify(doc)).toContain('" rest"');
   });
 
   it('turns numbered lines into a list over a whole document with inline code', () => {
