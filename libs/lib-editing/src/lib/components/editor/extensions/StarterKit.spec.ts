@@ -56,6 +56,7 @@ const PASTES = [
 describe.each([
   ['the stack editor', () => buildStackSchemaExtensions()],
   ['the tab editor', () => useTranslationExtensions().extensions as Extensions],
+  ['the policy editor', () => createMarkdownExtensions()],
 ])('plain-text numbered paste in %s', (_name, extensions) => {
   it.each(PASTES)('keeps %j as text, not a list', (text) => {
     const result = pasted(extensions(), text);
@@ -75,11 +76,5 @@ describe.each([
     );
     expect(listsIn(editor)).toBe(1);
     editor.destroy();
-  });
-});
-
-describe('plain-text numbered paste in the policy editor', () => {
-  it('still becomes a list', () => {
-    expect(pasted(createMarkdownExtensions(), PASTES[2]).lists).toBe(1);
   });
 });
