@@ -19,8 +19,8 @@ type Codec = {
   schema: Schema;
   manager: MarkdownManager;
   escaping: Escaping;
-  /** Also escape letter and roman list markers in the text escaped. */
-  letters: boolean;
+  /** Which escaped text also escapes letter and roman list markers. */
+  letters: Escaping;
 };
 
 let codec: Codec | undefined;
@@ -33,7 +33,7 @@ const getCodec = (): Codec => {
       schema: getSchema(extensions),
       manager: new MarkdownManager({ extensions }),
       escaping: null,
-      letters: false,
+      letters: null,
     };
     overrideEncoder(state);
     codec = state;
@@ -64,8 +64,9 @@ const overrideEncoder = (state: Codec) => {
     }
     const { escaping, letters } = state;
     const all = escaping === 'all' || (escaping?.has(node) ?? false);
+    const markers = letters === 'all' || (letters?.has(node) ?? false);
     return encodeText(
-      all ? escapeMarkup(text, parent?.content?.[0] === node, letters) : text,
+      all ? escapeMarkup(text, parent?.content?.[0] === node, markers) : text,
     );
   };
 };
@@ -150,7 +151,11 @@ export type MarkdownFormat = {
   lineEnding?: '\n' | '\r\n';
 };
 
-const render = (doc: JSONContent, escaping: Escaping, letters = false) => {
+const render = (
+  doc: JSONContent,
+  escaping: Escaping,
+  letters: Escaping = null,
+) => {
   const state = getCodec();
   state.escaping = escaping;
   state.letters = letters;
@@ -158,7 +163,7 @@ const render = (doc: JSONContent, escaping: Escaping, letters = false) => {
     return state.manager.serialize(doc).replace(/\n+$/, '');
   } finally {
     state.escaping = null;
-    state.letters = false;
+    state.letters = null;
   }
 };
 
@@ -207,22 +212,33 @@ const addTextNodes = (node: JSONContent, into: Set<JSONContent>) => {
 };
 
 /**
- * The text nodes of the top-level blocks that do not round-trip alone. Each
- * is checked followed by a newline, as every block but the last is.
+ * The text nodes of the top-level blocks that do not round-trip alone, and of
+ * those, the ones whose block still does not with its text escaped, so needs
+ * its letter and roman markers escaped too. Each block is checked followed by
+ * a newline, as every block but the last is.
  */
 const textNeedingEscapes = (
   doc: JSONContent,
   format: Required<MarkdownFormat>,
 ) => {
   const nodes = new Set<JSONContent>();
+  const letters = new Set<JSONContent>();
   const followed = { ...format, endOfFile: '\n' };
+  const exactAlone = (alone: JSONContent, escaping: Escaping) =>
+    parsesBackTo(finish(render(alone, escaping), followed), alone);
   for (const block of doc.content ?? []) {
     const alone = { ...doc, content: [block] };
-    if (!parsesBackTo(finish(render(alone, null), followed), alone)) {
-      addTextNodes(block, nodes);
+    if (exactAlone(alone, null)) {
+      continue;
+    }
+    const text = new Set<JSONContent>();
+    addTextNodes(block, text);
+    text.forEach((node) => nodes.add(node));
+    if (!exactAlone(alone, text)) {
+      text.forEach((node) => letters.add(node));
     }
   }
-  return nodes;
+  return { nodes, letters };
 };
 
 /** A serialized document, and whether it parses back to the same one. */
@@ -256,7 +272,10 @@ export const serializeMarkdown = (
   const written = withoutTrailingEmpty(doc);
   // Exactness is a property of the bytes written, so it is checked on them:
   // an end-of-file newline can change how the last block parses.
-  const write = (escaping: Escaping, letters = false): SerializedMarkdown => {
+  const write = (
+    escaping: Escaping,
+    letters: Escaping = null,
+  ): SerializedMarkdown => {
     const markdown = finish(render(written, escaping, letters), format);
     return { markdown, exact: parsesBackTo(markdown, written) };
   };
@@ -265,14 +284,20 @@ export const serializeMarkdown = (
     return result;
   }
   const blocks = textNeedingEscapes(written, format);
-  if (blocks.size) {
-    result = write(blocks);
+  if (blocks.nodes.size) {
+    result = write(blocks.nodes);
   }
-  // Letter markers last, so what was exact before keeps its bytes.
-  const stages: [Escaping, boolean][] = [
-    ['all', false],
-    ...(blocks.size ? [[blocks, true] as [Escaping, boolean]] : []),
-    ['all', true],
+  // Letter markers last, so what was exact before keeps its bytes, and first
+  // only in the blocks that need them.
+  const stages: [Escaping, Escaping][] = [
+    ['all', null],
+    ...(blocks.letters.size
+      ? ([
+          [blocks.nodes, blocks.letters],
+          ['all', blocks.letters],
+        ] as [Escaping, Escaping][])
+      : []),
+    ['all', 'all'],
   ];
   for (const [escaping, letters] of stages) {
     if (result.exact) {
