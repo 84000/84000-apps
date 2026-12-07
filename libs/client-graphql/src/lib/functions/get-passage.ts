@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { Passage } from '@eightyfourthousand/data-access';
 import { passageFromGraphQL } from '../mappers';

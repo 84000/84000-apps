@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '../graphql-client';
 import { print, type DocumentNode } from 'graphql';
 import { searchEndnotes } from './search-endnotes';
 
