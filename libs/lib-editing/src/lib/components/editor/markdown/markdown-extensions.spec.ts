@@ -1,7 +1,11 @@
 import { Editor, type JSONContent } from '@tiptap/core';
 import { type Node as PMNode } from '@tiptap/pm/model';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
-import { checkMarkdownRoundTrip, parseMarkdown } from './markdown-codec';
+import {
+  checkMarkdownRoundTrip,
+  parseMarkdown,
+  serializeMarkdown,
+} from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
 
 const PASTE = '1. one\n2. two';
@@ -105,6 +109,23 @@ describe('policy editor plain-text paste', () => {
     );
     expect(types(doc)).not.toContain('orderedList');
     expect(JSON.stringify(doc)).toContain('1. one');
+  });
+
+  it('starts the paragraph after a pasted list without whitespace', () => {
+    for (const [offset, length, rest] of [
+      [0, 'Intro `code`'.length - 2, 'after text.'],
+      ['Intro `code` after'.length - 2, 0, 'text.'],
+    ] as const) {
+      const doc = pasteInto(
+        'Intro `code` after text.\n',
+        (node) => node.type.name === 'paragraph',
+        1 + offset,
+        length,
+      );
+      expect(types(doc)).toContain('orderedList');
+      expect(JSON.stringify(doc.content?.at(-1))).toContain(`"text":"${rest}"`);
+      expect(serializeMarkdown(doc).exact).toBe(true);
+    }
   });
 
   it('turns numbered lines into a list over a whole document with inline code', () => {

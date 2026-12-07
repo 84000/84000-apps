@@ -6,7 +6,12 @@ import {
   type NodeConfig,
 } from '@tiptap/core';
 import { DOMParser, type Mark, type ParseOptions } from '@tiptap/pm/model';
-import { type EditorState, Plugin, PluginKey } from '@tiptap/pm/state';
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  type Transaction,
+} from '@tiptap/pm/state';
 import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
 import {
   renderTableToMarkdown,
@@ -100,7 +105,23 @@ const inCode = ({ selection, storedMarks }: EditorState) => {
 };
 
 /**
- * Upstream's plain-text list paste, except into code. The list's `type` is
+ * Drops the whitespace a pasted list leaves at the start of the paragraph
+ * after it: markdown cannot keep it, so that paragraph could not be saved.
+ */
+const trimAfter = (tr: Transaction, end: number) => {
+  const at = tr.mapping.map(end, 1);
+  const $at = tr.doc.resolve(at);
+  const after = $at.parent.textBetween(
+    $at.parentOffset,
+    $at.parent.content.size,
+  );
+  const space = /^\s+/.exec(after)?.[0].length ?? 0;
+  return space ? tr.delete(at, at + space) : tr;
+};
+
+/**
+ * Upstream's plain-text list paste, except into code, and without leaving the
+ * paragraph after the list starting with whitespace. The list's `type` is
  * repeated as `data-list-type` for its marker style: CSS matches a `type`
  * value regardless of case, so it cannot tell `a` from `A`.
  */
@@ -115,10 +136,18 @@ const policyOrderedList: Partial<NodeConfig> = {
         ...plugin.spec,
         props: {
           ...plugin.spec.props,
-          handlePaste: (view, event, slice) =>
-            inCode(view.state)
-              ? false
-              : handlePaste.call(plugin, view, event, slice),
+          handlePaste: (view, event, slice) => {
+            if (inCode(view.state)) {
+              return false;
+            }
+            const end = view.state.selection.to;
+            const trimming: typeof view = Object.create(view, {
+              dispatch: {
+                value: (tr: Transaction) => view.dispatch(trimAfter(tr, end)),
+              },
+            });
+            return handlePaste.call(plugin, trimming, event, slice);
+          },
         },
       });
     });
