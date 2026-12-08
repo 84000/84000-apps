@@ -110,7 +110,14 @@ describeLive('published definitions (live)', () => {
     await s?.cleanup();
     if (s) {
       const left = await s.leftovers();
-      expect(Object.values(left).every((n) => n === 0)).toBe(true);
+      expect(left).toEqual({
+        works: 0,
+        passages: 0,
+        creators: 0,
+        authorities: 0,
+        names: 0,
+        glossaries: 0,
+      });
       const { data } = await db
         .from('published_glossaries')
         .select('glossary_uuid')

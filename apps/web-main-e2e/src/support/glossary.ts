@@ -378,11 +378,13 @@ export const seedDefinitionThread = async (
   });
   fail('seed thread', inserted.error);
   const restore = async () => {
-    await db().from('comments').delete().eq('uuid', thread);
-    await db()
+    const removed = await db().from('comments').delete().eq('uuid', thread);
+    fail('remove seeded thread', removed.error);
+    const reset = await db()
       .from('glossaries')
       .update({ definition: original })
       .eq('uuid', uuid);
+    fail('restore definition', reset.error);
   };
   const updated = await db()
     .from('glossaries')
