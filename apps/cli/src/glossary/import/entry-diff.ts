@@ -51,6 +51,8 @@ export interface EntryDiff {
   problems: string[];
   /** What the editor should know before it is written. */
   warnings: string[];
+  /** The row's definition is not written: the entry shows its authority's. */
+  authorityDefinition?: boolean;
 }
 
 const LANGUAGE: Record<string, string> = {
@@ -118,7 +120,13 @@ export const definitionText = (html: string | null) =>
     .replace(/[‘’ʼ]/g, "'");
 
 /** Markup a table's plain-text definition can't carry: anything but paragraphs. */
-const FORMATTING = /<(?!\/?p\b)[a-z]/i;
+const FORMATTING = /<(?!\/?(?:p|br)\b)[a-z]/i;
+
+/** A definition clipped for a one-line warning. */
+const clip = (text: string) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 120 ? `${line.slice(0, 120)}…` : line;
+};
 
 /** A table's plain-text definition as entry HTML: one paragraph per line. */
 export const definitionHtml = (text: string) =>
@@ -284,14 +292,12 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
     // An entry that shows its authority's definition would hide one written
     // to it; a table exported from the reader carries the authority's text.
     if (stored.definitionRend === 'overrideWithStandard') {
-      warnings.push(
-        "the entry shows its authority's definition (rend overrideWithStandard), so the row's definition is not written",
-      );
+      diff.authorityDefinition = true;
       return diff;
     }
     if (stored.definition && FORMATTING.test(stored.definition))
       warnings.push(
-        `the stored definition has formatting the table's plain text replaces: "${definitionText(stored.definition).trim()}" → "${row.definition.replace(/\s+/g, ' ').trim()}"`,
+        `the stored definition has formatting the table's plain text replaces: "${clip(definitionText(stored.definition))}" → "${clip(row.definition)}"`,
       );
     diff.set.definition = definitionHtml(row.definition);
     diff.expect.definition = stored.definition;

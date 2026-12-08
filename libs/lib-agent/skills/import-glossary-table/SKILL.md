@@ -123,7 +123,9 @@ A table carries no matching mode or definition rend. A new entry gets matching
 mode `match`, and the rend `incompatibleWithStandard` (it shows its own
 definition) when the row has a definition, or `overrideWithStandard` (it shows
 its authority's) when it has none; the report says so. An update never changes
-an entry's matching mode or rend.
+an entry's matching mode or rend. An entry that shows its authority's definition (rend
+`overrideWithStandard`) is not given the row's definition, since the reader
+would hide it; the report counts these entries in one line.
 
 ## 4. Find authorities for the new rows
 

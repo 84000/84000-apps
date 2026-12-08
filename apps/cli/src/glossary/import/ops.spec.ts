@@ -187,6 +187,20 @@ describe('buildOps', () => {
     ]);
   });
 
+  it('leaves out a second new row whose new authority has the same headword and English', () => {
+    const result = buildOps(
+      comparisonOf([created(2, 'Blessed One'), created(3, 'Blessed One')]),
+      {
+        '2': { new: { headword: 'bhagavat', headwordLanguage: 'Sa-Ltn' } },
+        '3': { new: { headword: 'bhagavat', headwordLanguage: 'Sa-Ltn' } },
+      },
+      [],
+      options,
+    );
+    expect(result.batches.flatMap((b) => b.rows)).toEqual([2]);
+    expect(result.undecided.map((u) => u.row)).toEqual([3]);
+  });
+
   it('lists a batch whose one op is estimated past the size limit', () => {
     const result = buildOps(
       comparisonOf([created(2), created(3, 'x'.repeat(2000))]),

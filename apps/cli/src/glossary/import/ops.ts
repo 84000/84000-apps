@@ -184,14 +184,21 @@ export function buildOps(
         undecided.push({ row: row.row, reason: chosen.reason });
         continue;
       }
-      // apply-work-edits derives a new entry's uuid from its authority and
-      // main English, so two such rows would write one entry.
+      // apply-work-edits derives a new entry's uuid from its authority (a
+      // new one by its headword) and main English, so two such rows would
+      // write one entry.
+      const authority = chosen.authority as
+        | string
+        | {
+            new: { uuid?: string; headword: string; headwordLanguage: string };
+          };
       const authorityKey =
-        typeof chosen.authority === 'string'
-          ? chosen.authority
-          : (chosen.authority as { new: { uuid?: string } }).new.uuid;
+        typeof authority === 'string'
+          ? authority
+          : (authority.new.uuid ??
+            `new:${authority.new.headwordLanguage}:${authority.new.headword}`);
       const root = row.create.names[0];
-      if (authorityKey && root?.language === 'en') {
+      if (root?.language === 'en') {
         const key = `${authorityKey}\u0001${englishKey(root.content)}`;
         const first = entryKeys.get(key);
         if (first !== undefined) {

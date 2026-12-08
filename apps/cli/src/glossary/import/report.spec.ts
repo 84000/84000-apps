@@ -35,6 +35,7 @@ describe('renderReport', () => {
         reasons: ['no Tibetan'],
       }),
       result({ row: 4, status: 'unchanged', warnings: ['an old warning'] }),
+      result({ row: 5, status: 'unchanged', authorityDefinition: true }),
     ]),
     'Toh 1',
   );
@@ -50,5 +51,11 @@ describe('renderReport', () => {
     );
     expect(report).toContain('## Other warnings (1 rows)');
     expect(report).toContain('- Row 4: mind · *sems* — an old warning');
+  });
+
+  it('counts the entries that keep their authority’s definition in one line', () => {
+    expect(report).toContain(
+      "1 matched entries show their authority's definition (rend `overrideWithStandard`), so the table's definitions are not written to them.",
+    );
   });
 });

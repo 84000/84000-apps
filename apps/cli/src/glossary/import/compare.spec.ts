@@ -372,9 +372,8 @@ describe('compareRows', () => {
       [stored],
     ).rows;
     expect(r.status).toBe('unchanged');
-    expect(r.warnings).toEqual([
-      "the entry shows its authority's definition (rend overrideWithStandard), so the row's definition is not written",
-    ]);
+    expect(r.warnings).toEqual([]);
+    expect(r.authorityDefinition).toBe(true);
   });
 
   it('warns when an update replaces a formatted definition with plain text', () => {

@@ -29,6 +29,8 @@ export interface RowResult {
   /** For a flagged row: why it is not written. */
   reasons: string[];
   warnings: string[];
+  /** The row's definition is not written: the matched entry shows its authority's. */
+  authorityDefinition?: boolean;
   /** The entry an update or unchanged row matched. */
   entry?: EntryRef;
   /** The entries an ambiguous row matched. */
@@ -165,6 +167,7 @@ export function compareRows(
       const diff = diffEntry(row, stored);
       result.reasons.push(...diff.problems);
       result.warnings.push(...diff.warnings);
+      if (diff.authorityDefinition) result.authorityDefinition = true;
       if (result.reasons.length) continue;
       if (diff.changes.length) {
         result.status = 'update';

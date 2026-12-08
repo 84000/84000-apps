@@ -47,6 +47,12 @@ export function renderReport(comparison: Comparison, title: string): string {
   out.push(`- Updated: ${summary.update}`);
   out.push(`- Unchanged: ${summary.unchanged}`);
   out.push(`- In the glossary, not in the table: ${summary.missing}`);
+  const shown = rows.filter((r) => r.authorityDefinition).length;
+  if (shown)
+    out.push(
+      '',
+      `${shown} matched entries show their authority's definition (rend \`overrideWithStandard\`), so the table's definitions are not written to them.`,
+    );
   if (summary.new || summary.update) out.push('', SCRIPT_FROM_WYLIE);
   out.push('', `## New (${summary.new})`, '');
   if (summary.new) out.push(NEW_DEFAULTS, '');
