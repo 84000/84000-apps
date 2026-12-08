@@ -62,6 +62,10 @@ export const saveButton = (page: Page): Locator =>
     .locator('button:not([role="dialog"] *)')
     .filter({ hasText: /^Save$/, visible: true });
 
+/** The editor's Save button while a save is running. */
+export const savingButton = (page: Page): Locator =>
+  page.getByRole('button', { name: 'Saving', exact: true });
+
 /** A toast with this text that appeared since the last `markToasts`. */
 export const toast = (page: Page, text: string | RegExp): Locator =>
   page.locator('[data-sonner-toast]:not([data-e2e-seen])', { hasText: text });

@@ -8,9 +8,17 @@ export const EditorHeader = () => {
   const { dirtyStore, save, readOnly, editPermitted } = useEditorState();
 
   // Subscribe to dirty state directly
+  const subscribe = dirtyStore.subscribe.bind(dirtyStore);
   const isDirty = useSyncExternalStore(
-    dirtyStore.subscribe.bind(dirtyStore),
+    subscribe,
     dirtyStore.getSnapshot.bind(dirtyStore),
+    () => false,
+  );
+  // A save in flight keeps the button, disabled and spinning, until it
+  // settles: the edits are not stored before then.
+  const isSaving = useSyncExternalStore(
+    subscribe,
+    dirtyStore.getSaving.bind(dirtyStore),
     () => false,
   );
 
@@ -21,7 +29,9 @@ export const EditorHeader = () => {
           Read-only
         </Badge>
       )}
-      {isDirty && <SaveButton size="xs" onClick={save} />}
+      {(isDirty || isSaving) && (
+        <SaveButton size="xs" onClick={save} saving={isSaving} />
+      )}
     </div>
   );
 };

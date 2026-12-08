@@ -119,3 +119,18 @@ not depend on how the save is carried out.
   server: `1.12` is gone, the old `1.13` is labelled `1.12`, and there is no
   Save button.
 - Stored: `1.12` is gone, after exactly one save request.
+
+### ED-SAV-11 A save in flight (D)
+
+- Fixture: `1.4`; the glossary entry "bodhisattva"; a bibliography entry.
+- Do: edit `1.4`, hold the save's request (the test holds it in the
+  browser), and click Save.
+- Screen: the button stays, disabled and named "Saving", with a spinner.
+- Do: close the tab, then dismiss the prompt.
+- Screen: the browser asks before leaving, and the save is still running.
+- Do: let the request through.
+- Screen: a "Content saved" toast appears, and the Save button is gone.
+- Stored: `1.4` has the edit.
+- The same holds for an edit to the glossary definition and to the
+  bibliography entry, whose held request the test aborts instead, so nothing
+  is written: an "Error saving content." toast appears and Save stays.

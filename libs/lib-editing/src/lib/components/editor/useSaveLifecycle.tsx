@@ -300,6 +300,8 @@ export const useSaveLifecycle = ({
       return;
     }
     isSavingRef.current = true;
+    // Shown until the save settles: its edits are not stored before then.
+    dirtyStore.setSaving(true);
     try {
       // Paused by a conflict: nothing more is sent until the user reloads.
       if (conflictRef.current) {
@@ -360,6 +362,7 @@ export const useSaveLifecycle = ({
       dirtyStore.setDirty(stack?.isDirty() ?? false);
     } finally {
       isSavingRef.current = false;
+      dirtyStore.setSaving(false);
     }
   }, [
     confirmUnknownSave,

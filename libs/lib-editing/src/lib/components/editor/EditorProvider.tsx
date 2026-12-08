@@ -127,6 +127,18 @@ const EditorSession = ({
     reload,
   });
 
+  // Leaving drops unsaved edits, and cancels a save in flight before the
+  // server has them, so the browser asks first.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirtyStore.getSnapshot() || dirtyStore.getSaving()) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirtyStore]);
+
   const [editPermitted, setEditPermitted] = useState<boolean>();
   useEffect(() => {
     let active = true;
