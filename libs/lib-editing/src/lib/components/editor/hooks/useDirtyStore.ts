@@ -4,10 +4,14 @@ import { useState } from 'react';
 
 export interface DirtyStore {
   isDirty: boolean;
+  /** Whether a save is running. Its edits are not stored until it settles. */
+  isSaving: boolean;
   listeners: Set<() => void>;
   subscribe(listener: () => void): () => void;
   setDirty(value: boolean): void;
+  setSaving(value: boolean): void;
   getSnapshot(): boolean;
+  getSaving(): boolean;
 }
 
 export const useDirtyStore = (): DirtyStore => {
@@ -16,6 +20,7 @@ export const useDirtyStore = (): DirtyStore => {
   // object literal on every render, which `useRef` did.
   const [store] = useState<DirtyStore>(() => ({
     isDirty: false,
+    isSaving: false,
     listeners: new Set<() => void>(),
     subscribe(listener: () => void) {
       this.listeners.add(listener);
@@ -27,8 +32,17 @@ export const useDirtyStore = (): DirtyStore => {
         this.listeners.forEach((listener) => listener());
       }
     },
+    setSaving(value: boolean) {
+      if (this.isSaving !== value) {
+        this.isSaving = value;
+        this.listeners.forEach((listener) => listener());
+      }
+    },
     getSnapshot() {
       return this.isDirty;
+    },
+    getSaving() {
+      return this.isSaving;
     },
   }));
 

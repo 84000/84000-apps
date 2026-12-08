@@ -139,6 +139,7 @@ export const EditorContext = createContext<EditorContextState>({
   },
   dirtyStore: {
     isDirty: false,
+    isSaving: false,
     listeners: new Set(),
     subscribe: () => () => {
       // No-op cleanup - safe for useSyncExternalStore in reader mode
@@ -146,7 +147,11 @@ export const EditorContext = createContext<EditorContextState>({
     setDirty: () => {
       // No-op when outside provider (reader mode)
     },
+    setSaving: () => {
+      // No-op when outside provider (reader mode)
+    },
     getSnapshot: () => false,
+    getSaving: () => false,
   },
   canEdit: async () => false,
   canAdminister: async () => false,

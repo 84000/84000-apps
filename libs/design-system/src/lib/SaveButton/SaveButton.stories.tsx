@@ -15,6 +15,10 @@ export const Primary: Story = {
     disabled: {
       control: { type: 'boolean' },
     },
+    saving: {
+      control: { type: 'boolean' },
+      description: 'Show a save that is already running',
+    },
     onClick: {
       action: 'clicked',
       description: 'Function to call when the button is clicked',
@@ -22,6 +26,7 @@ export const Primary: Story = {
   },
   args: {
     disabled: false,
+    saving: false,
     onClick: async () => {
       // Simulate a save operation
       return new Promise((resolve) => setTimeout(resolve, 1000));
