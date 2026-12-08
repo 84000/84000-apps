@@ -4,6 +4,10 @@ import type { Comparison, EntryRef, RowResult } from './compare';
 export const NEW_DEFAULTS =
   "A table gives no matching mode or definition rend, so new entries get the defaults: matching mode `match`, and rend `incompatibleWithStandard` (the entry's own definition) when the row has a definition, `overrideWithStandard` (the authority's) when it has none.";
 
+/** How a Wylie name without its Tibetan script is written. */
+export const SCRIPT_FROM_WYLIE =
+  'A Wylie name the table gives without its Tibetan script is written with the script spelled from the Wylie; a row whose Wylie the script would not give back exactly is flagged instead.';
+
 /** What an update leaves as it is. */
 export const UPDATE_KEEPS =
   'Updates change only names and definitions; each entry keeps its matching mode and definition rend.';
@@ -43,6 +47,7 @@ export function renderReport(comparison: Comparison, title: string): string {
   out.push(`- Updated: ${summary.update}`);
   out.push(`- Unchanged: ${summary.unchanged}`);
   out.push(`- In the glossary, not in the table: ${summary.missing}`);
+  if (summary.new || summary.update) out.push('', SCRIPT_FROM_WYLIE);
   out.push('', `## New (${summary.new})`, '');
   if (summary.new) out.push(NEW_DEFAULTS, '');
   for (const r of of('new')) out.push(written(r, ''));

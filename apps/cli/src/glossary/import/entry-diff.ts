@@ -1,4 +1,7 @@
-import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
+import {
+  fromEwtsWithWarnings,
+  toEwtsWithWarnings,
+} from '@eightyfourthousand/lib-tibetan';
 import {
   escapeHtml,
   htmlToText,
@@ -140,15 +143,27 @@ const asExpectName = (n: OpName): OpName => {
   return glossaryUuid === undefined ? n : rest;
 };
 
+/**
+ * A name as it is written: a Wylie name the row gives without its script
+ * gets the script spelled from the Wylie, which apply-work-edits needs. A
+ * Wylie whose script does not read back as the same Wylie is a problem.
+ */
+function written(n: RowName, problems: string[]): OpName {
+  if (n.language !== 'Bo-Ltn' || n.contentTransformed) return { ...n };
+  const { tibetan, warnings } = fromEwtsWithWarnings(n.content, {
+    finalShad: 'add',
+  });
+  if (warnings.length)
+    problems.push(
+      `the Wylie "${n.content}" can't be spelled in Tibetan script with certainty (${warnings.map((w) => w.replace(/\.$/, '')).join('; ')}): give its Tibetan`,
+    );
+  return { ...n, contentTransformed: tibetan };
+}
+
 /** The new entry a row describes, as `upsert-glossary-entry` takes it without `authority`. */
 export function newEntry(row: ParsedRow) {
   const problems: string[] = [];
-  for (const n of row.names)
-    if (n.language === 'Bo-Ltn' && !n.contentTransformed)
-      problems.push(
-        `the Wylie "${n.content}" has no Tibetan script, which a new name needs`,
-      );
-  const names: OpName[] = row.names.map((n) => ({ ...n }));
+  const names = row.names.map((n) => written(n, problems));
   // As the per-work import did: an entry's own definition stands alone,
   // and one without a definition shows its authority's.
   const entry = row.definition
@@ -227,11 +242,7 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
         )
           continue;
       }
-      if (n.language === 'Bo-Ltn' && !n.contentTransformed)
-        problems.push(
-          `the Wylie "${n.content}" is new to the entry and has no Tibetan script`,
-        );
-      const added: OpName = { ...n };
+      const added = written(n, problems);
       names.push(added);
       paired.add(added);
       changes.push(`add ${label(n.language)} "${n.content}"`);
@@ -241,13 +252,8 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
     if (!sameText(s.content, n.content)) {
       changes.push(`${label(n.language)} "${s.content}" → "${n.content}"`);
       s.content = n.content;
-      if (n.language === 'Bo-Ltn') {
-        if (n.contentTransformed) s.contentTransformed = n.contentTransformed;
-        else
-          problems.push(
-            `the Wylie "${n.content}" changes and has no Tibetan script`,
-          );
-      }
+      if (n.language === 'Bo-Ltn')
+        s.contentTransformed = written(n, problems).contentTransformed;
     } else if (
       n.language === 'Bo-Ltn' &&
       n.contentTransformed &&

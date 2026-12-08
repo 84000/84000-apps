@@ -99,7 +99,8 @@ picks one. Each row is then:
 - **unchanged**: it matches one entry and nothing differs;
 - **flagged**, with the reason, and not written: no English, no Tibetan, an
   attestation mark it can't read, Tibetan and Wylie lists that can't be paired,
-  a new Wylie name without Tibetan script (`apply-work-edits` needs the script),
+  a new or respelled Wylie name without Tibetan script whose script can't be
+  spelled from it with certainty,
   matching several entries, an English that matches an entry whose Tibetan
   differs, or another row matching the same entry or giving the same term.
 
@@ -111,6 +112,12 @@ It writes `comparison.json` (every row), `report.md`, `summary.json` and
 Definitions from a table are plain text: a new or changed definition is written
 as paragraphs, one per line of the cell, and markup in a stored definition is
 not compared.
+
+`apply-work-edits` needs the Tibetan script of every new or respelled Wylie
+name. Where the table gives only Wylie, the script is spelled from the Wylie,
+and the row is flagged if that script would not give back the same Wylie, as
+plain-EWTS spellings such as `bha` (for `b+ha`) or capitalized Wylie do not;
+the editor can give the Tibetan, or correct the Wylie to the house profile.
 
 A table carries no matching mode or definition rend. A new entry gets matching
 mode `match`, and the rend `incompatibleWithStandard` (it shows its own

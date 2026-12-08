@@ -265,12 +265,12 @@ describe('compareRows', () => {
     expect(result.rows[3].reasons).toEqual(['rows 4, 5 give the same term']);
   });
 
-  it('flags problem rows with their reasons, and new names without Tibetan script', () => {
+  it('flags problem rows with their reasons, and Wylie it cannot spell in script', () => {
     const result = compareRows(
       [
         row(2, null, [bo('lus')], null, ['no English']),
-        row(3, 'king', [bo('rgyal po')]),
-        row(4, 'mind', [bo('sems'), bo('yid')]),
+        row(3, 'king', [bo('Rgyal po')]),
+        row(4, 'mind', [bo('sems'), bo('bha')]),
       ],
       STORED,
     );
@@ -278,13 +278,36 @@ describe('compareRows', () => {
       ['flagged', ['no English']],
       [
         'flagged',
-        ['the Wylie "rgyal po" has no Tibetan script, which a new name needs'],
+        [
+          'the Wylie "Rgyal po" can\'t be spelled in Tibetan script with certainty ("Rgyal" is not a syllable EWTS can spell): give its Tibetan',
+        ],
       ],
       [
         'flagged',
-        ['the Wylie "yid" is new to the entry and has no Tibetan script'],
+        [
+          'the Wylie "bha" can\'t be spelled in Tibetan script with certainty (The script reads back as "b+ha", not "bha"): give its Tibetan',
+        ],
       ],
     ]);
+  });
+
+  it('spells the script of a new or respelled Wylie name the row gives without it', () => {
+    const [created, updated] = compareRows(
+      [
+        row(3, 'king', [bo('rgyal po')]),
+        row(4, 'mind', [bo('sems'), bo('yid')]),
+      ],
+      STORED,
+    ).rows;
+    expect(created.create?.names[1]).toEqual({
+      language: 'Bo-Ltn',
+      content: 'rgyal po',
+      contentTransformed: 'རྒྱལ་པོ།',
+    });
+    expect(updated.status).toBe('update');
+    expect(
+      updated.patch?.set.names?.find((n) => n.content === 'yid'),
+    ).toMatchObject({ contentTransformed: 'ཡིད།' });
   });
 
   it('gives a new entry without a definition its authority’s', () => {
