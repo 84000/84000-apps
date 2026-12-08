@@ -161,6 +161,20 @@ describe('a save in flight', () => {
     expect(saveButton()?.hasAttribute('disabled')).toBe(false);
   });
 
+  it('keeps the button after a refused save', async () => {
+    await renderEdited();
+    act(() => {
+      fireEvent.click(saveButton() as HTMLElement);
+    });
+
+    await settle(
+      { outcome: 'conflict', conflict: { passages: ['1.4'] } },
+      true,
+    );
+    expect(saveButton()?.hasAttribute('disabled')).toBe(false);
+    expect(asksBeforeLeaving()).toBe(true);
+  });
+
   it('keeps the button for edits made while it ran', async () => {
     await renderEdited();
     act(() => {
