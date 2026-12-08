@@ -18,6 +18,7 @@ import {
   extendStarterKitNodes,
   withoutListPaste,
 } from '../extensions/starter-kit-nodes';
+import { TripleClickSelectsCell } from '../extensions/table-triple-click';
 
 /**
  * Tiptap's table serializer wraps its output in a newline on each side, which
@@ -27,6 +28,9 @@ import {
 const MarkdownTable = Table.extend({
   renderMarkdown: (node, helpers) =>
     renderTableToMarkdown(node, helpers).replace(/^\n/, '').replace(/\n$/, ''),
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), TripleClickSelectsCell];
+  },
 });
 
 /**

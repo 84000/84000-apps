@@ -10,9 +10,12 @@ const workspaceRoot = resolve(__dirname, '../../..');
 const FORBIDDEN =
   /^(?:next(?:-themes)?|@eightyfourthousand\/client-graphql|yjs|y-prosemirror|@tiptap\/y-tiptap|@tiptap\/extension-collaboration[^/]*)(?:\/.*)?$/;
 
-/** Packages the policy editor leaves to its host; a new one fails until listed here. */
+/**
+ * Packages the policy editor leaves to its host; a new one fails until listed
+ * here. `@tiptap/pm/tables` is already a dependency of `@tiptap/extension-table`.
+ */
 const ALLOWED_EXTERNALS =
-  /^(?:react(?:\/jsx-runtime)?|@tiptap\/(?:core|react|starter-kit|markdown|extension-table|pm\/(?:model|state))|clsx|tailwind-merge|react-day-picker|react-resizable-panels|@radix-ui\/react-[\w-]+|@tanstack\/(?:react-table|match-sorter-utils)|class-variance-authority|lucide-react|use-debounce)$/;
+  /^(?:react(?:\/jsx-runtime)?|@tiptap\/(?:core|react|starter-kit|markdown|extension-table|pm\/(?:model|state|tables))|clsx|tailwind-merge|react-day-picker|react-resizable-panels|@radix-ui\/react-[\w-]+|@tanstack\/(?:react-table|match-sorter-utils)|class-variance-authority|lucide-react|use-debounce)$/;
 
 /**
  * Fails the build on any forbidden import or unlisted package. Listed packages
