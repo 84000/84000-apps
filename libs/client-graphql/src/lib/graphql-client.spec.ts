@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { CombinedError } from '@urql/core';
 import {
   HasPermissionDocument as QUERY,
@@ -142,6 +143,24 @@ describe('GraphQLClient', () => {
     const call = client().request(QUERY, { permission: 'EDITOR_READ' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await call;
+  });
+
+  it('waits for headers that come as a promise from another realm', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const other = (code: string) =>
+      runInNewContext(code) as Promise<Record<string, string>>;
+    await client(() => other('Promise.resolve({ h: "v" })')).request(QUERY, {
+      permission: 'EDITOR_READ',
+    });
+    expect(sent().init.headers).toEqual({ h: 'v' });
+
+    fetchMock.mockClear();
+    await expect(
+      client(() => other('Promise.reject("no token")')).request(QUERY, {
+        permission: 'EDITOR_READ',
+      }),
+    ).rejects.toBe('no token');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('reads the headers when the call is made', async () => {

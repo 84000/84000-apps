@@ -86,7 +86,7 @@ export class GraphQLClient {
     const headers = this.#headers();
     const init: RequestInit = {
       method: 'POST',
-      headers: headers instanceof Promise ? await headers : headers,
+      headers: 'then' in headers ? await headers : headers,
       body,
     };
     if (signal !== undefined) init.signal = signal;
