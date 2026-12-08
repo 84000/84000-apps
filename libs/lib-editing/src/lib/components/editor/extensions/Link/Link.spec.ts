@@ -19,6 +19,9 @@ const createEditor = () => {
   jest
     .spyOn(editor.view, 'posAtCoords')
     .mockReturnValue({ pos: inside, inside: -1 });
+  jest
+    .spyOn(editor.view, 'coordsAtPos')
+    .mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
   return { editor, anchor, element };
 };
 

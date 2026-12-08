@@ -56,7 +56,6 @@
     "lucide-react": "^1.16.0",
     "motion": "^12.40.0",
     "prosemirror-state": "^1.4.3",
-    "prosemirror-view": ">=1.42.3 <1.43.0",
     "tippy.js": "^6.3.7",
     "uuid": "^14.0.0",
     "yjs": "13.6.30"

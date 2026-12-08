@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { Editor, Node } from '@tiptap/core';
-import type { DecorationSet } from 'prosemirror-view';
+import type { DecorationSet } from '@tiptap/pm/view';
 
 import { ForeignMark } from '../Foreign/Foreign';
 import { Italic } from '../Italic';
