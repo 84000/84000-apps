@@ -1,11 +1,23 @@
 import 'server-only';
-import { GraphQLClient } from 'graphql-request';
 import { cookies } from 'next/headers';
 import {
   CONTENT_SOURCE_HEADER,
   contentSourceFromEnv,
 } from '@eightyfourthousand/data-access';
 import { getGraphQLUrl } from './config';
+import { GraphQLClient } from './graphql-client';
+
+/** The headers every server request carries. */
+const BASE_HEADERS = {
+  accept: 'application/graphql-response+json, application/json',
+  'content-type': 'application/json',
+};
+
+/** A client that sends the same headers on every request. */
+const clientWithHeaders = (url: string, headers: Record<string, string>) => {
+  const all = { ...BASE_HEADERS, ...headers };
+  return new GraphQLClient(url, () => new Headers(all));
+};
 
 /**
  * Create a GraphQL client for server-side requests (SSR/RSC).
@@ -26,15 +38,11 @@ export async function createServerGraphQLClient(): Promise<GraphQLClient> {
     .map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`)
     .join('; ');
 
-  const client = new GraphQLClient(url, {
-    headers: {
-      // Forward cookies for authentication
-      ...(cookieHeader ? { cookie: cookieHeader } : {}),
-      [CONTENT_SOURCE_HEADER]: contentSourceFromEnv(),
-    },
+  return clientWithHeaders(url, {
+    // Forward cookies for authentication
+    ...(cookieHeader ? { cookie: cookieHeader } : {}),
+    [CONTENT_SOURCE_HEADER]: contentSourceFromEnv(),
   });
-
-  return client;
 }
 
 /**
@@ -44,9 +52,8 @@ export async function createServerGraphQLClient(): Promise<GraphQLClient> {
  * Use this in generateStaticParams and other build-time contexts.
  */
 export function createBuildGraphQLClient(): GraphQLClient {
-  const url = getGraphQLUrl();
-  return new GraphQLClient(url, {
-    headers: { [CONTENT_SOURCE_HEADER]: contentSourceFromEnv() },
+  return clientWithHeaders(getGraphQLUrl(), {
+    [CONTENT_SOURCE_HEADER]: contentSourceFromEnv(),
   });
 }
 
@@ -58,11 +65,9 @@ export function createBuildGraphQLClient(): GraphQLClient {
 export function createBearerGraphQLClient(
   authorization: string,
 ): GraphQLClient {
-  return new GraphQLClient(getGraphQLUrl(), {
-    headers: {
-      authorization,
-      'apollo-require-preflight': 'true',
-      [CONTENT_SOURCE_HEADER]: contentSourceFromEnv(),
-    },
+  return clientWithHeaders(getGraphQLUrl(), {
+    authorization,
+    'apollo-require-preflight': 'true',
+    [CONTENT_SOURCE_HEADER]: contentSourceFromEnv(),
   });
 }

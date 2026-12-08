@@ -101,9 +101,10 @@ Helper functions:
 
 ### Client-Side GraphQL
 
-`libs/client-graphql/` provides typed functions that wrap `graphql-request`:
+`libs/client-graphql/` provides typed functions that send operations with `fetch`, printing them with `graphql` and rejecting with `@urql/core`'s `CombinedError`:
 
-- Client setup: `createGraphQLClient()` with Bearer token middleware
+- Client setup: `createGraphQLClient()` reads the Bearer token on each request
+- Every operation is a POST, and every call is its own request, with no cache
 - Each function in `libs/client-graphql/src/lib/functions/` writes its operation with `graphql()` from `../generated`, sends it, and maps the result. Fragments shared between files are spread by name; codegen adds their definitions to each document
 - Codegen: `npm run codegen:client-graphql` validates every operation against the API schema and writes typed documents (`TypedDocumentNode`) to `src/lib/generated/`, so `client.request()` infers result and variable types. The generated files are committed as written; `nx lint` fails when they are stale
 

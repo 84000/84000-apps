@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import { permissionDeniedOr, type GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { WorkSnapshot } from '../generated/schema';
 
@@ -43,17 +43,6 @@ const isAbort = (error: unknown, signal?: AbortSignal): boolean =>
   (error instanceof Error &&
     (error.name === 'AbortError' || error.name === 'TimeoutError'));
 
-/** A permission failure is passed on as the resolver worded it; anything else is generic. */
-const failureMessage = (error: unknown): string => {
-  const response = (
-    error as { response?: { errors?: { message?: string }[] } } | undefined
-  )?.response;
-  const message = response?.errors?.[0]?.message?.trim() ?? '';
-  return message.startsWith('Permission denied')
-    ? message
-    : 'The work snapshot request failed.';
-};
-
 /**
  * Ensure a work's draft snapshot exists and return it, building it on first request.
  *
@@ -76,11 +65,11 @@ export async function ensureWorkSnapshot({
   signal?: AbortSignal;
 }): Promise<EnsureWorkSnapshotResult> {
   try {
-    const response = await client.request({
-      document: ENSURE_WORK_SNAPSHOT,
-      variables: { work, withDownload },
-      signal,
-    });
+    const response = await client.request(
+      ENSURE_WORK_SNAPSHOT,
+      { work, withDownload },
+      { signal },
+    );
     return {
       snapshot: response.ensureWorkSnapshot,
       error: null,
@@ -95,6 +84,10 @@ export async function ensureWorkSnapshot({
       };
     }
     console.error('Error ensuring work snapshot:', error);
-    return { snapshot: null, error: failureMessage(error), aborted: false };
+    return {
+      snapshot: null,
+      error: permissionDeniedOr(error, 'The work snapshot request failed.'),
+      aborted: false,
+    };
   }
 }

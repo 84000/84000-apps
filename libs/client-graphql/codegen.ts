@@ -26,8 +26,8 @@ const config: CodegenConfig = {
         fragmentMasking: false,
       },
       config: {
-        // Documents are `TypedDocumentNode`s, which graphql-request and
-        // @urql/core both accept and infer result and variable types from.
+        // Documents are `TypedDocumentNode`s, which the client accepts and
+        // infers result and variable types from.
         documentMode: 'documentNode',
         enumsAsTypes: true,
         useTypeImports: true,

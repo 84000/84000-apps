@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import { graphQLErrorMessage, type GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { PublishFinding } from './get-publish-readiness';
 
@@ -101,10 +101,7 @@ const ADVANCE_PUBLISH_JOB = graphql(`
  * transport-level string.
  */
 const failureMessage = (error: unknown): string => {
-  const response = (
-    error as { response?: { errors?: { message?: string }[] } } | undefined
-  )?.response;
-  const message = response?.errors?.[0]?.message;
+  const message = graphQLErrorMessage(error);
   return message?.trim() || 'The publish request failed.';
 };
 

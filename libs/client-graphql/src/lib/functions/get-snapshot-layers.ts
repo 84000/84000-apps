@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import { permissionDeniedOr, type GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { SnapshotLayerCatalog } from '../generated/schema';
 
@@ -45,17 +45,6 @@ export type GetSnapshotLayersResult =
   | { catalog: SnapshotLayerCatalog; error: null }
   | { catalog: null; error: string };
 
-/** A permission failure is passed on as the resolver worded it; anything else is generic. */
-const failureMessage = (error: unknown): string => {
-  const response = (
-    error as { response?: { errors?: { message?: string }[] } } | undefined
-  )?.response;
-  const message = response?.errors?.[0]?.message?.trim() ?? '';
-  return message.startsWith('Permission denied')
-    ? message
-    : 'The snapshot layer list request failed.';
-};
-
 /**
  * Every layer a snapshot bundle can hold, with its options, whether the client
  * may have it, the presets and the bundle-wide formats. Never throws: failures
@@ -69,13 +58,18 @@ export async function getSnapshotLayers({
   signal?: AbortSignal;
 }): Promise<GetSnapshotLayersResult> {
   try {
-    const response = await client.request({
-      document: SNAPSHOT_LAYERS,
+    const response = await client.request(SNAPSHOT_LAYERS, undefined, {
       signal,
     });
     return { catalog: response.snapshotLayers, error: null };
   } catch (error) {
     console.error('Error getting snapshot layers:', error);
-    return { catalog: null, error: failureMessage(error) };
+    return {
+      catalog: null,
+      error: permissionDeniedOr(
+        error,
+        'The snapshot layer list request failed.',
+      ),
+    };
   }
 }

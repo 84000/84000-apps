@@ -45,7 +45,7 @@ CLI scripts for one-time data migrations (endnote processing, glossary instance 
 | Library            | Alias                                | Purpose                                                                                                             |
 | ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | **data-access**    | `@eightyfourthousand/data-access`    | Supabase clients, auth, domain queries, types, DTOs. The core data layer.                                           |
-| **client-graphql** | `@eightyfourthousand/client-graphql` | Typed GraphQL client functions. Wraps `graphql-request`. Codegen types each operation written in its function file. |
+| **client-graphql** | `@eightyfourthousand/client-graphql` | Typed GraphQL client functions. Requests go via `fetch`. Codegen types each operation written in its function file. |
 | **design-system**  | `@eightyfourthousand/design-system`  | 49 UI components built on Radix UI + Tailwind + CVA. Has Storybook.                                                 |
 | **lib-editing**    | `@eightyfourthousand/lib-editing`    | TipTap editor integration. Passage ↔ editor node transformations, 42 custom extensions, exporters.                  |
 | **lib-explore**    | `@lib-explore`                       | Chat-based exploration interface. Lamatic API integration for AI workflows.                                         |

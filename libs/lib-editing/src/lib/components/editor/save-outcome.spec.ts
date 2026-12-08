@@ -1,4 +1,3 @@
-import { ClientError } from 'graphql-request';
 import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import { canReload, judgeSave, readStored } from './save-outcome';
 import type { UnconfirmedSave } from './editor-context';
@@ -21,20 +20,6 @@ const dataAccess = jest.requireMock('@eightyfourthousand/data-access') as {
   getPassageSorts: jest.Mock;
   getWorkPassageUuids: jest.Mock;
 };
-
-const clientError = (
-  status: number,
-  errors?: { message: string; path?: string[] }[],
-) =>
-  new ClientError(
-    {
-      status,
-      errors,
-      headers: new Headers(),
-      body: '',
-    } as unknown as ConstructorParameters<typeof ClientError>[0],
-    { query: 'mutation SavePassages' },
-  );
 
 describe('readStored', () => {
   beforeEach(() => dataAccess.getPassageSorts.mockReset());
@@ -126,7 +111,7 @@ describe('canReload', () => {
   });
 
   it('is false when the API cannot be reached', async () => {
-    request.mockRejectedValue(clientError(502));
+    request.mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await canReload(graphql, 'w1', ['a'])).toBe(false);
   });
 

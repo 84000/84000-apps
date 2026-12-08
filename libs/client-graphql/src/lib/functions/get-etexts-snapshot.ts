@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import { permissionDeniedOr, type GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import type { EtextsDataset, EtextsSnapshot } from '../generated/schema';
 
@@ -29,17 +29,6 @@ export type GetEtextsSnapshotResult =
   | { snapshot: EtextsSnapshot; error: null }
   | { snapshot: null; error: string };
 
-/** A permission failure is passed on as the resolver worded it; anything else is generic. */
-const failureMessage = (error: unknown): string => {
-  const response = (
-    error as { response?: { errors?: { message?: string }[] } } | undefined
-  )?.response;
-  const message = response?.errors?.[0]?.message?.trim() ?? '';
-  return message.startsWith('Permission denied')
-    ? message
-    : 'The eText snapshot request failed.';
-};
-
 /**
  * A signed download for one archive of the published eText build: the catalog, or
  * one collection's text. Requires `editor.read`, checked server-side against the
@@ -58,14 +47,17 @@ export async function getEtextsSnapshot({
   signal?: AbortSignal;
 }): Promise<GetEtextsSnapshotResult> {
   try {
-    const response = await client.request({
-      document: ETEXTS_SNAPSHOT,
-      variables: { dataset, collection },
-      signal,
-    });
+    const response = await client.request(
+      ETEXTS_SNAPSHOT,
+      { dataset, collection },
+      { signal },
+    );
     return { snapshot: response.etextsSnapshot, error: null };
   } catch (error) {
     console.error('Error getting eText snapshot:', error);
-    return { snapshot: null, error: failureMessage(error) };
+    return {
+      snapshot: null,
+      error: permissionDeniedOr(error, 'The eText snapshot request failed.'),
+    };
   }
 }
