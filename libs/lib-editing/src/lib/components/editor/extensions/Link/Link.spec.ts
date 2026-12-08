@@ -12,20 +12,34 @@ const Paragraph = Node.create({
 });
 const Text = Node.create({ name: 'text', group: 'inline' });
 
-const createEditor = () =>
-  new Editor({
+const createEditor = () => {
+  const editor = new Editor({
     element: document.createElement('div'),
     extensions: [Doc, Paragraph, Text, Link],
     content:
       '<p>Before <a href="https://example.org/x">the link</a> after.</p>',
   });
-
-const clickLink = (editor: Editor, init: MouseEventInit = {}) => {
-  const anchor = editor.view.dom.querySelector('a') as HTMLAnchorElement;
-  anchor.dispatchEvent(
-    new MouseEvent('click', { bubbles: true, button: 0, detail: 1, ...init }),
-  );
+  // jsdom has no layout: every press lands inside the link.
+  jest
+    .spyOn(editor.view, 'posAtCoords')
+    .mockReturnValue({ pos: 12, inside: -1, affinity: 0 });
+  jest
+    .spyOn(editor.view, 'coordsAtPos')
+    .mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
+  return editor;
 };
+
+/** Dispatches mouse events of the given types on the link, in order. */
+const press = (editor: Editor, types: string[], init: MouseEventInit = {}) => {
+  const anchor = editor.view.dom.querySelector('a') as HTMLAnchorElement;
+  for (const type of types)
+    anchor.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, button: 0, detail: 1, ...init }),
+    );
+};
+
+const clickLink = (editor: Editor, init: MouseEventInit = {}) =>
+  press(editor, ['mousedown', 'mouseup', 'click'], init);
 
 describe('Link', () => {
   let open: jest.SpyInstance;
@@ -64,9 +78,6 @@ describe('Link', () => {
   it('opens a tapped link once', () => {
     const editor = createEditor();
     editor.commands.setTextSelection(10);
-    jest
-      .spyOn(editor.view, 'posAtCoords')
-      .mockReturnValue({ pos: 12, inside: -1, affinity: 0 });
     const anchor = editor.view.dom.querySelector('a') as HTMLAnchorElement;
     // A tap: touch events, then the mouse events the browser derives from it.
     for (const type of ['touchstart', 'touchend']) {
@@ -75,10 +86,7 @@ describe('Link', () => {
       Object.assign(touch, { touches, changedTouches: touches });
       anchor.dispatchEvent(touch);
     }
-    for (const type of ['mousedown', 'mouseup', 'click'])
-      anchor.dispatchEvent(
-        new MouseEvent(type, { bubbles: true, button: 0, detail: 1 }),
-      );
+    clickLink(editor);
     expect(open).toHaveBeenCalledTimes(1);
     editor.destroy();
   });
@@ -95,10 +103,20 @@ describe('Link', () => {
     editor.destroy();
   });
 
-  it('does not open when the click leaves a selection', () => {
+  it('does not open when the click ends a drag that left a selection', () => {
     const editor = createEditor();
+    editor.commands.setTextSelection(10);
+    press(editor, ['mousedown']);
     editor.commands.setTextSelection({ from: 2, to: 12 });
-    clickLink(editor);
+    press(editor, ['click']);
+    expect(open).not.toHaveBeenCalled();
+    editor.destroy();
+  });
+
+  it('does not open on a click with no press in the editor', () => {
+    const editor = createEditor();
+    editor.commands.setTextSelection(10);
+    press(editor, ['click']);
     expect(open).not.toHaveBeenCalled();
     editor.destroy();
   });

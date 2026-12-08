@@ -13,32 +13,41 @@ const openLink = (view: EditorView, event: MouseEvent) => {
   return true;
 };
 
-/** Views whose click handler opened a link since the last mousedown. */
-const openedByHandler = new WeakSet<EditorView>();
+/**
+ * Views with a mousedown whose click is still to come, and whether the view's
+ * click handler has already opened a link for it.
+ */
+const pressed = new WeakMap<EditorView, { opened: boolean }>();
 
 /**
  * Opens a link on a plain left click. prosemirror-view 1.43+ runs the view's
  * click handler, which Tiptap's `openOnClick` uses, only for a click inside
  * the selection or a tap; any other click is caught once it has placed the
- * caret.
+ * caret. As before, a click with no mousedown in the editor opens nothing.
  */
 const OpenLinkOnClick = new Plugin({
   props: {
     handleClick: (view, _pos, event) => {
       const opened = openLink(view, event);
-      if (opened) openedByHandler.add(view);
+      const press = pressed.get(view);
+      if (opened && press) press.opened = true;
       return opened;
     },
     handleDOMEvents: {
       mousedown: (view) => {
-        openedByHandler.delete(view);
+        pressed.set(view, { opened: false });
         return false;
       },
-      click: (view, event) =>
-        !openedByHandler.delete(view) &&
-        event.detail <= 1 &&
-        view.state.selection.empty &&
-        openLink(view, event),
+      click: (view, event) => {
+        const press = pressed.get(view);
+        pressed.delete(view);
+        return (
+          press?.opened === false &&
+          event.detail <= 1 &&
+          view.state.selection.empty &&
+          openLink(view, event)
+        );
+      },
     },
   },
 });
