@@ -4,6 +4,18 @@
 export const escapeScriptClose = (code: string) =>
   code.replace(/<\/(script)/gi, '<\\/$1');
 
+/**
+ * Replaces each dynamic-import preload marker, hashed or bare, with `void 0`
+ * ("nothing to preload"). vite-plugin-singlefile inlines the chunk before Vite
+ * rewrites the markers and knows only the bare one.
+ */
+export const dropPreloadMarkers = (code: string) =>
+  code.replace(/__VITE_PRELOAD__(?:[\da-f]{32})?/g, 'void 0');
+
+/** The body of the page's first inlined script, or '' when it has none. */
+export const inlinedScript = (html: string) =>
+  /<script\b[^>]*>([\s\S]*?)<\/script/i.exec(html)?.[1] ?? '';
+
 /** Why `html` is not one self-contained document; empty when it is. */
 export function selfContainedProblems(html: string): string[] {
   const problems: string[] = [];

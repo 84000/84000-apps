@@ -1,4 +1,9 @@
-import { escapeScriptClose, selfContainedProblems } from './self-contained';
+import {
+  dropPreloadMarkers,
+  escapeScriptClose,
+  inlinedScript,
+  selfContainedProblems,
+} from './self-contained';
 
 const font = "@font-face{src:url('data:font/woff2;base64,AAAA')}";
 const page = ({ head = '', css = font, js = 'run()' } = {}) =>
@@ -9,6 +14,27 @@ describe('escapeScriptClose', () => {
     expect(escapeScriptClose('a("</script>", "</SCRIPT >")')).toBe(
       'a("<\\/script>", "<\\/SCRIPT >")',
     );
+  });
+});
+
+describe('dropPreloadMarkers', () => {
+  it('replaces hashed and bare markers whole', () => {
+    const hash = '77db7e75b2ad8ec256407bb66ed6f610';
+    expect(
+      dropPreloadMarkers(
+        `p(f,__VITE_PRELOAD__${hash},import.meta.url);p(g,__VITE_PRELOAD__)`,
+      ),
+    ).toBe('p(f,void 0,import.meta.url);p(g,void 0)');
+  });
+});
+
+describe('inlinedScript', () => {
+  it('returns the first script body', () => {
+    expect(inlinedScript(page({ js: 'a();b()' }))).toBe('a();b()');
+  });
+
+  it('is empty without a script', () => {
+    expect(inlinedScript('<html></html>')).toBe('');
   });
 });
 
