@@ -61,6 +61,9 @@ describe('fromEwts', () => {
     expect(shad('dbang phyug')).toBe('དབང་ཕྱུག');
     expect(shad('byang')).toBe('བྱང་།');
     expect(shad('sems')).not.toBe(fromEwts('sems'));
+    expect(shad('rgyal po/')).toBe('རྒྱལ་པོ།');
+    expect(shad('dang /')).toBe('དང་།');
+    expect(shad('')).toBe('');
   });
 
   it('warns about a syllable EWTS cannot spell, and keeps its text', () => {

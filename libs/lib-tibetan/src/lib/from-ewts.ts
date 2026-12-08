@@ -300,8 +300,10 @@ const normal = (ewts: string) =>
 const TSHEG = '་';
 const SHAD = '།';
 
-function withShad(tibetan: string): string {
-  if (/[ཀག]$/.test(tibetan)) return tibetan;
+function withShad(text: string): string {
+  // A shad the input already ends with is not written twice.
+  const tibetan = text.replace(/[\s\u0f0b\u0f0d\u0f0e]+$/u, '');
+  if (!tibetan || /[ཀག]$/.test(tibetan)) return tibetan;
   if (tibetan.endsWith('ང')) return `${tibetan}${TSHEG}${SHAD}`;
   return `${tibetan}${SHAD}`;
 }
