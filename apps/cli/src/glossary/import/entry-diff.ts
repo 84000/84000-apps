@@ -7,7 +7,7 @@ import {
   htmlToText,
   removeSoftHyphens,
 } from '@eightyfourthousand/lib-utils/string';
-import { englishKey, sanskritKey, tibetanKey } from '../candidates';
+import { englishKey, sanskritKey } from '../candidates';
 import type { ParsedRow, RowName } from './row';
 
 /** A stored name, as `raw/glossary.jsonl` holds it. */
@@ -44,7 +44,11 @@ export type OpName = {
 /** What a matched row would change in its entry; empty `set` when nothing differs. */
 export interface EntryDiff {
   set: { names?: OpName[]; definition?: string };
-  expect: { names?: OpName[]; definition?: string | null };
+  expect: {
+    names?: OpName[];
+    definition?: string | null;
+    definitionRend?: string | null;
+  };
   /** One line per change, for the report. */
   changes: string[];
   /** Why the change can't be written. */
@@ -62,10 +66,22 @@ const LANGUAGE: Record<string, string> = {
 };
 const label = (language: string) => LANGUAGE[language] ?? language;
 
+/**
+ * Wylie as a key for matching: as `tibetanKey` in candidates, but keeping
+ * case, which tells letters apart in EWTS (`ta` ཏ, `Ta` ཊ).
+ */
+export const wylieKey = (s: string) =>
+  removeSoftHyphens(s)
+    .normalize('NFC')
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[/|]+\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Key that pairs two names of one language as the same name. */
 export function nameKey(language: string | null, content: string): string {
   if (language === 'en') return englishKey(content);
-  if (language === 'Bo-Ltn') return tibetanKey(content);
+  if (language === 'Bo-Ltn') return wylieKey(content);
   if (language?.startsWith('Sa')) return sanskritKey(content);
   return removeSoftHyphens(content).normalize('NFC').toLowerCase().trim();
 }
@@ -86,12 +102,12 @@ export function tibetanKeys(names: readonly StoredName[]): string[] {
   const keys = new Set<string>();
   for (const n of names) {
     if (n.language !== 'Bo-Ltn') continue;
-    keys.add(tibetanKey(n.content));
+    keys.add(wylieKey(n.content));
     if (n.contentTransformed) {
       const { ewts, warnings } = toEwtsWithWarnings(n.contentTransformed, {
         finalShad: 'drop',
       });
-      if (!warnings.length) keys.add(tibetanKey(ewts));
+      if (!warnings.length) keys.add(wylieKey(ewts));
     }
   }
   keys.delete('');
@@ -232,7 +248,11 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
       // The row's main English is stored as an alternative: swap them, and
       // keep the old main as an alternative. The main name stays first.
       for (const x of names)
-        if (x.language === 'en' && x.termType === 'translationMain') {
+        if (
+          x !== s &&
+          x.language === 'en' &&
+          x.termType !== 'translationAlternative'
+        ) {
           x.termType = 'translationAlternative';
           changes.push(`English "${x.content}" becomes an alternative`);
         }
@@ -283,6 +303,10 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
   if (changes.length) {
     diff.set.names = names;
     diff.expect.names = stored.names.map(asOpName).map(asExpectName);
+    if (stored.names.some((n) => !n.language))
+      problems.push(
+        'the entry has a name with no language, which a names update cannot carry: fix it in the editor first',
+      );
   }
   if (
     row.definition &&
@@ -301,6 +325,8 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
       );
     diff.set.definition = definitionHtml(row.definition);
     diff.expect.definition = stored.definition;
+    if (stored.definitionRend !== undefined)
+      diff.expect.definitionRend = stored.definitionRend;
     changes.push(stored.definition ? 'definition changed' : 'definition added');
   }
   return diff;

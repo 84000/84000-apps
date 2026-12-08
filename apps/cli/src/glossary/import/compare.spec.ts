@@ -353,8 +353,10 @@ describe('compareRows', () => {
       'definition',
       'names',
     ]);
+    // the rend is only guarded, never written
     expect(Object.keys(r.patch?.expect ?? {}).sort()).toEqual([
       'definition',
+      'definitionRend',
       'names',
     ]);
   });
@@ -422,6 +424,69 @@ describe('compareRows', () => {
       ['en', 'mind', 'translationMain'],
       ['en', 'thought', 'translationAlternative'],
       ['Bo-Ltn', 'sems', null],
+    ]);
+  });
+
+  it('tells Wylie letters apart by case', () => {
+    const stored = entry('ta', [
+      name('en', 'that'),
+      name('Bo-Ltn', 'ta', { contentTransformed: 'ཏ།' }),
+    ]);
+    const [r] = compareRows([row(2, 'drum', [bo('Ta', 'ཊ།')])], [stored]).rows;
+    expect(r.status).toBe('new');
+  });
+
+  it('demotes a main English stored without a term type when an alternative is promoted', () => {
+    const stored = entry('mind', [
+      name('en', 'thought', { termType: null }),
+      name('en', 'mind', { termType: 'translationAlternative' }),
+      name('Bo-Ltn', 'sems', { contentTransformed: 'སེམས།' }),
+    ]);
+    const [r] = compareRows(
+      [row(2, 'mind', [bo('sems', 'སེམས།')])],
+      [stored],
+    ).rows;
+    expect(
+      r.patch?.set.names
+        ?.filter((n) => n.language === 'en')
+        .map((n) => [n.content, n.termType]),
+    ).toEqual([
+      ['mind', 'translationMain'],
+      ['thought', 'translationAlternative'],
+    ]);
+  });
+
+  it('guards a definition update by the stored rend, and flags a names update the entry cannot carry', () => {
+    const stored = {
+      ...entry(
+        'staff',
+        [
+          name('en', 'staff'),
+          name('Bo-Ltn', 'dbyug pa', { contentTransformed: 'དབྱུག་པ།' }),
+        ],
+        '<p>A stick.</p>',
+      ),
+      definitionRend: 'incompatibleWithStandard',
+    };
+    const [r] = compareRows(
+      [row(2, 'staff', [bo('dbyug pa', 'དབྱུག་པ།')], 'A long stick.')],
+      [stored],
+    ).rows;
+    expect(r.patch?.expect).toEqual({
+      definition: '<p>A stick.</p>',
+      definitionRend: 'incompatibleWithStandard',
+    });
+    const legacy = {
+      ...stored,
+      names: [...stored.names, name('en', 'rod', { language: null })],
+    };
+    const [l] = compareRows(
+      [row(3, 'staff', [bo('dbyug pa', 'དབྱུག་པ།'), bo('yid')])],
+      [legacy],
+    ).rows;
+    expect(l.status).toBe('flagged');
+    expect(l.reasons).toEqual([
+      'the entry has a name with no language, which a names update cannot carry: fix it in the editor first',
     ]);
   });
 

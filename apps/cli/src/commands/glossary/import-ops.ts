@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   need,
@@ -67,6 +74,9 @@ function run(args: string[], flags: Flags, io: Io): number {
     maxChars: numberFlag(flags, 'max-chars', 40_000),
   });
   mkdirSync(out, { recursive: true });
+  // Batches of an earlier run would be read as this run's.
+  for (const f of readdirSync(out))
+    if (/^ops-\d+\.json$/.test(f)) rmSync(join(out, f));
   const files = result.batches.map((b, i) => {
     const name = `ops-${String(i + 1).padStart(3, '0')}.json`;
     writeFileSync(

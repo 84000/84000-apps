@@ -1,8 +1,9 @@
-import { englishKey, tibetanKey } from '../candidates';
+import { englishKey } from '../candidates';
 import {
   diffEntry,
   newEntry,
   tibetanKeys,
+  wylieKey,
   type EntryDiff,
   type OpName,
   type StoredEntry,
@@ -98,7 +99,7 @@ function index(entries: readonly StoredEntry[]) {
 const rowTibetanKeys = (row: ParsedRow) =>
   row.names
     .filter((n) => n.language === 'Bo-Ltn')
-    .map((n) => tibetanKey(n.content))
+    .map((n) => wylieKey(n.content))
     .filter(Boolean);
 
 /** The stored entries a row matches: by Tibetan, narrowed by English when several share it. */

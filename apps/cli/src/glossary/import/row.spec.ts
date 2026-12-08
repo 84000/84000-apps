@@ -177,6 +177,11 @@ describe('parseRow', () => {
         attestation: 'reconstructedSemantic',
       },
     ]);
+    // a blank slot keeps its place
+    expect(sanskrit(['mind', 'sems', 'citta; manas', '; AS'])).toEqual([
+      { language: 'Sa-Ltn', content: 'citta' },
+      { language: 'Sa-Ltn', content: 'manas', attestation: 'attestedSource' },
+    ]);
     expect(
       parseRow({ row: 2, cells: ['mind', 'sems', 'citta', 'AD, SU'] }, m)
         .problems,

@@ -1,6 +1,6 @@
 import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
-import { tibetanKey } from '../candidates';
 import type { TableRow } from '../table/read';
+import { wylieKey } from './entry-diff';
 import { readMark, splitMark, type Attestation } from './attestation';
 import type { Mapping } from './mapping';
 
@@ -113,14 +113,21 @@ function sanskritNames(
   marks: Mapping['marks'],
 ): RowName[] {
   const marked = split(cell, LIST).map(splitMark);
-  const column = attestationCell === null ? [] : split(attestationCell, LIST);
+  // Blank slots keep their place, so "; AS" marks only the second name; one
+  // mark with no separator is for every name.
+  const cellText = (attestationCell ?? '').trim();
+  const column = !cellText
+    ? []
+    : LIST.test(cellText)
+      ? cellText.split(LIST).map((s) => s.trim())
+      : [cellText];
   if (column.length > 1 && column.length !== marked.length)
     problems.push(
       `${column.length} attestations for ${marked.length} Sanskrit names, so they can't be paired`,
     );
   return marked.map(({ content, mark }, i) => {
     const given =
-      mark ?? (column.length === 1 ? column[0] : (column[i] ?? null));
+      mark ?? ((column.length === 1 ? column[0] : column[i]) || null);
     if (given === null) return { language: 'Sa-Ltn', content };
     const attestation = readMark(given, marks);
     if (!attestation) {
@@ -173,7 +180,7 @@ export function parseRow(row: TableRow, mapping: Mapping): ParsedRow {
     const { ewts } = toEwtsWithWarnings(name.contentTransformed, {
       finalShad: 'drop',
     });
-    if (tibetanKey(ewts) !== tibetanKey(name.content))
+    if (wylieKey(ewts) !== wylieKey(name.content))
       warnings.push(
         `the Wylie "${name.content}" does not spell the Tibetan "${name.contentTransformed}" (read as "${ewts}")`,
       );

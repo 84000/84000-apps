@@ -146,6 +146,9 @@ describe('eft glossary table, compare and import-ops', () => {
     );
 
     writeFileSync(at('decisions.json'), JSON.stringify({ 3: AUTH }));
+    // a batch left by an earlier run is removed
+    mkdirSync(at('o'), { recursive: true });
+    writeFileSync(at('o', 'ops-009.json'), '{}');
     const ops = call([
       'glossary',
       'import-ops',
