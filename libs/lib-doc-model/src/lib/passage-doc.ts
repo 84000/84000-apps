@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { Node as PMNode, Schema } from '@tiptap/pm/model';
+// Seed through y-prosemirror, not y-tiptap: as of y-tiptap 3.3.2, fragments it
+// seeds mis-merge concurrent edits in line groups of three or more.
 import {
   prosemirrorToYXmlFragment,
   updateYFragment,
