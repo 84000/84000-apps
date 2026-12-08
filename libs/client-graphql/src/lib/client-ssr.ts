@@ -16,7 +16,7 @@ const BASE_HEADERS = {
 /** A client that sends the same headers on every request. */
 const clientWithHeaders = (url: string, headers: Record<string, string>) => {
   const all = { ...BASE_HEADERS, ...headers };
-  return new GraphQLClient(url, () => all);
+  return new GraphQLClient(url, () => ({ ...all }));
 };
 
 /**

@@ -41,12 +41,20 @@ const queryText = (document: DocumentNode) => {
   return text;
 };
 
+/** The operation's name, when the document holds exactly one operation. */
+const operationName = (document: DocumentNode) =>
+  document.definitions.filter((node) => node.kind === 'OperationDefinition')
+    .length === 1
+    ? getOperationName(document)
+    : undefined;
+
 /**
  * Sends GraphQL operations over HTTP, one POST per call, and resolves with the
  * operation's `data`.
  *
  * Rejects with the fetch's own error when no response arrived or its body
- * could not be read, with what the header source throws (nothing is sent), and
+ * could not be read, with what the header source throws, or with a
+ * `TypeError` when the URL is invalid (in both cases nothing is sent), and
  * with a parse error when a successful response is not a GraphQL result. A
  * response with GraphQL errors or an HTTP error status rejects with a
  * `CombinedError`, even alongside `data`.
@@ -65,19 +73,21 @@ export class GraphQLClient {
     document: TypedDocumentNode<TData, TVariables>,
     ...[variables, options]: VariablesArgs<TVariables>
   ): Promise<TData> {
+    const signal = options?.signal;
     const body = JSON.stringify({
       query: queryText(document),
       variables,
-      operationName: getOperationName(document),
+      operationName: operationName(document),
     });
+    const url = new URL(this.#url);
     const init: RequestInit = {
       method: 'POST',
       headers: await this.#headers(),
       body,
     };
-    if (options?.signal) init.signal = options.signal;
+    if (signal !== undefined) init.signal = signal;
 
-    const response = await fetch(this.#url, init);
+    const response = await fetch(url, init);
     const outcome = outcomeOf(response, await response.text());
     if ('error' in outcome) throw outcome.error;
     return outcome.data as TData;

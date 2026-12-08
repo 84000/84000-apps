@@ -9,6 +9,7 @@ import {
   GraphQLClient,
   graphQLErrorMessage,
   requestErrorMessage,
+  type RequestHeaders,
 } from './graphql-client';
 
 const URL = 'http://api.test/graphql';
@@ -18,12 +19,12 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
 
-const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
+const fetchMock = jest.fn<Promise<Response>, [URL, RequestInit]>();
 const sent = (n = 0) => {
   const [url, init] = fetchMock.mock.calls[n];
   return { url, init, body: JSON.parse(init.body as string) };
 };
-const client = (headers = () => ({ h: 'v' })) =>
+const client = (headers: RequestHeaders = () => ({ h: 'v' })) =>
   new GraphQLClient(URL, headers);
 
 beforeEach(() => {
@@ -40,7 +41,7 @@ describe('GraphQLClient', () => {
     ).resolves.toEqual({ hasPermission: true });
 
     const { url, init, body } = sent();
-    expect(url).toBe(URL);
+    expect(String(url)).toBe(URL);
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ h: 'v' });
     expect(body).toEqual({
@@ -141,6 +142,60 @@ describe('GraphQLClient', () => {
     const call = client(headers).request(QUERY, { permission: 'EDITOR_READ' });
     expect(headers).toHaveBeenCalledTimes(1);
     await call;
+  });
+
+  it('writes the body before reading the headers', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const order: string[] = [];
+    const variables = {
+      get permission() {
+        order.push('body');
+        return 'EDITOR_READ' as const;
+      },
+    };
+    await client(() => {
+      order.push('headers');
+      return {};
+    }).request(QUERY, variables);
+    expect(order).toEqual(['body', 'headers']);
+  });
+
+  it("keeps the caller's signal as it was when called", async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const controller = new AbortController();
+    const options: { signal?: AbortSignal } = { signal: controller.signal };
+    let release = () => undefined as void;
+    const call = client(
+      () =>
+        new Promise<Record<string, string>>((resolve) => {
+          release = () => resolve({});
+        }),
+    ).request(QUERY, { permission: 'EDITOR_READ' }, options);
+    delete options.signal;
+    release();
+    await call;
+    expect(sent().init.signal).toBe(controller.signal);
+  });
+
+  it('rejects an endpoint that is not a URL before reading the headers', async () => {
+    const headers = jest.fn(() => ({}));
+    await expect(
+      new GraphQLClient('/api/graphql', headers).request(QUERY, {
+        permission: 'EDITOR_READ',
+      }),
+    ).rejects.toThrow('Invalid URL');
+    expect(headers).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('names no operation when the document holds several', async () => {
+    fetchMock.mockResolvedValue(json({ data: {} }));
+    const document = {
+      ...QUERY,
+      definitions: [...QUERY.definitions, ...NO_VARIABLES.definitions],
+    };
+    await client().request(document, { permission: 'EDITOR_READ' });
+    expect(sent().body).not.toHaveProperty('operationName');
   });
 
   it('rejects with what the header source threw, sending nothing', async () => {
@@ -259,11 +314,19 @@ describe('GraphQLClient with a successful status', () => {
     expect(graphQLErrorMessage(error)).toBe('no');
   });
 
-  it('drops only null entries from the error list', async () => {
+  it('keeps every entry of the error list it can read', async () => {
     const error = await send(json({ errors: [{ message: 'no' }, 1] })).catch(
       (e: unknown) => e,
     );
     expect((error as CombinedError).graphQLErrors).toHaveLength(2);
+  });
+
+  it('keeps the first GraphQL error when a later entry cannot be read', async () => {
+    const error = await send(
+      json({ errors: [{ message: 'no' }, { toString: null }] }),
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CombinedError);
+    expect(graphQLErrorMessage(error)).toBe('no');
   });
 
   it('resolves a batch with each result', async () => {

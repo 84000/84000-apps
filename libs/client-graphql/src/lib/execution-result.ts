@@ -71,13 +71,18 @@ const hasErrors = ({ errors }: ExecutionResult) =>
 const failure = (response: Response, errors: unknown): CombinedError => {
   const first = (errors as { 0?: { message?: unknown } } | undefined)?.[0];
   if (typeof first?.message === 'string') {
-    return new CombinedError({
-      // urql's CombinedError throws on a null entry.
-      graphQLErrors: Array.isArray(errors)
-        ? errors.filter((entry) => entry !== null)
-        : [first],
-      response,
-    });
+    try {
+      return new CombinedError({
+        graphQLErrors: Array.isArray(errors) ? errors : [first],
+        response,
+      });
+    } catch {
+      // urql's CombinedError throws on an entry it cannot read, such as null.
+      return new CombinedError({
+        graphQLErrors: [first as { message: string }],
+        response,
+      });
+    }
   }
   return new CombinedError({
     networkError: new Error(`GraphQL Error (Code: ${response.status})`),
