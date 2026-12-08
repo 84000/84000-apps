@@ -41,6 +41,7 @@ describe('GraphQLClient', () => {
     ).resolves.toEqual({ hasPermission: true });
 
     const { url, init, body } = sent();
+    expect(url).toBeInstanceOf(globalThis.URL);
     expect(String(url)).toBe(URL);
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({ h: 'v' });
@@ -134,6 +135,13 @@ describe('GraphQLClient', () => {
     fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
     await client().request(QUERY, { permission: 'EDITOR_READ' });
     expect(sent().init).not.toHaveProperty('signal');
+  });
+
+  it('sends in the same tick when the headers are at hand', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const call = client().request(QUERY, { permission: 'EDITOR_READ' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await call;
   });
 
   it('reads the headers when the call is made', async () => {
@@ -307,13 +315,15 @@ describe('GraphQLClient with a successful status', () => {
   });
 
   it.each([[null], [{ toString: null }]])(
-    'keeps the first GraphQL error when a later entry is %p',
+    'keeps the readable GraphQL errors around an entry that is %p',
     async (entry) => {
       const error = await send(
-        json({ errors: [{ message: 'no' }, entry] }),
+        json({ errors: [{ message: 'no' }, entry, { message: 'last' }] }),
       ).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(CombinedError);
-      expect(graphQLErrorMessage(error)).toBe('no');
+      expect(
+        (error as CombinedError).graphQLErrors.map((e) => e.message),
+      ).toEqual(['no', 'last']);
     },
   );
 

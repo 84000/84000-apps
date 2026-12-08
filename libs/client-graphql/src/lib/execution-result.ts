@@ -65,21 +65,25 @@ const parseBody = (
 const hasErrors = ({ errors }: ExecutionResult) =>
   Array.isArray(errors) ? errors.length > 0 : Boolean(errors);
 
+/** Whether urql's `CombinedError` can read the entry; it throws on null, for one. */
+const readable = (entry: unknown) => {
+  try {
+    new CombinedError({ graphQLErrors: [entry as Error] });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const failure = (response: Response, errors: unknown): CombinedError => {
   const first = (errors as { 0?: { message?: unknown } } | undefined)?.[0];
   if (typeof first?.message === 'string') {
-    try {
-      return new CombinedError({
-        graphQLErrors: Array.isArray(errors) ? errors : [first],
-        response,
-      });
-    } catch {
-      // urql's CombinedError throws on an entry it cannot read, such as null.
-      return new CombinedError({
-        graphQLErrors: [first as { message: string }],
-        response,
-      });
-    }
+    return new CombinedError({
+      graphQLErrors: Array.isArray(errors)
+        ? errors.filter(readable)
+        : [first as { message: string }],
+      response,
+    });
   }
   return new CombinedError({
     networkError: new Error(`GraphQL Error (Code: ${response.status})`),

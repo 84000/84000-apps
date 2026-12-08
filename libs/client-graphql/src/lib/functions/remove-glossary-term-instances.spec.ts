@@ -1,7 +1,7 @@
 import { GraphQLClient } from '../graphql-client';
 import { removeGlossaryTermInstances } from './remove-glossary-term-instances';
 
-const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
+const fetchMock = jest.fn<Promise<Response>, [URL, RequestInit]>();
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -53,6 +53,9 @@ describe('removeGlossaryTermInstances', () => {
       passages: [],
       error,
     });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.operationName).toBe('RemoveGlossaryTermInstances');
+    expect(body.query).toContain('removeGlossaryTermInstances(');
   });
 
   it("words a failed fetch with the fetch's own message", async () => {

@@ -10,6 +10,7 @@ import { dataOf } from './execution-result';
 /** The headers of one request, read as it is sent. */
 export type RequestHeaders = () =>
   | Record<string, string>
+  | Headers
   | Promise<Record<string, string>>;
 
 /** Per-request options. */
@@ -81,9 +82,11 @@ export class GraphQLClient {
       operationName: operationName(document),
     });
     const url = new URL(this.#url);
+    // Headers at hand are sent in the same tick, as graphql-request sent them.
+    const headers = this.#headers();
     const init: RequestInit = {
       method: 'POST',
-      headers: await this.#headers(),
+      headers: headers instanceof Promise ? await headers : headers,
       body,
     };
     if (signal !== undefined) init.signal = signal;

@@ -27,8 +27,11 @@ const ok = () =>
 const fetchMock = jest.fn<Promise<Response>, [unknown, RequestInit?]>(
   async () => ok(),
 );
-const headersSent = (n = 0) =>
-  fetchMock.mock.calls[n][1]?.headers as Record<string, string>;
+const headersSent = (n = 0) => {
+  const headers = fetchMock.mock.calls[n][1]?.headers;
+  expect(headers).toBeInstanceOf(Headers);
+  return Object.fromEntries(headers as Headers);
+};
 const ask = (client: GraphQLClient) =>
   client.request(HasPermissionDocument, { permission: 'EDITOR_READ' });
 
@@ -66,9 +69,9 @@ describe('server clients', () => {
   it('gives fetch its own headers on every request', async () => {
     const seen: string[] = [];
     fetchMock.mockImplementation(async (_url, init) => {
-      const headers = init?.headers as Record<string, string>;
-      seen.push(headers['authorization']);
-      delete headers['authorization'];
+      const headers = init?.headers as Headers;
+      seen.push(String(headers.get('authorization')));
+      headers.delete('authorization');
       return ok();
     });
     const client = createBearerGraphQLClient('Bearer t');
