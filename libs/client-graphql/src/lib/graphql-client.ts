@@ -5,7 +5,7 @@ import {
   type AnyVariables,
 } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import { outcomeOf } from './execution-result';
+import { dataOf } from './execution-result';
 
 /** The headers of one request, read as it is sent. */
 export type RequestHeaders = () =>
@@ -29,8 +29,9 @@ type DocumentNode = Parameters<typeof getOperationName>[0];
 const printed = new WeakMap<DocumentNode, string>();
 
 /**
- * The document's query text. urql's printer writes `loc` onto what it prints,
- * so it prints a copy, once per document.
+ * The document's query text. urql's printer writes `loc` onto what it prints
+ * and keeps every node it prints for good, so this prints one copy per
+ * document and keeps the text.
  */
 const queryText = (document: DocumentNode) => {
   let text = printed.get(document);
@@ -52,12 +53,12 @@ const operationName = (document: DocumentNode) =>
  * Sends GraphQL operations over HTTP, one POST per call, and resolves with the
  * operation's `data`.
  *
- * Rejects with the fetch's own error when no response arrived or its body
- * could not be read, with what the header source throws, or with a
- * `TypeError` when the URL is invalid (in both cases nothing is sent), and
- * with a parse error when a successful response is not a GraphQL result. A
- * response with GraphQL errors or an HTTP error status rejects with a
- * `CombinedError`, even alongside `data`.
+ * Rejects, sending nothing, with the `TypeError` `JSON.stringify` throws for
+ * the variables, a `TypeError` for an invalid URL, or what the header source
+ * throws. Once sent, rejects with fetch's own error when no response arrives
+ * or its body cannot be read, with a `CombinedError` when the response has
+ * GraphQL errors or an HTTP error status (even alongside `data`), and with a
+ * parse error when a successful response is not a GraphQL result.
  */
 export class GraphQLClient {
   readonly #url: string;
@@ -88,9 +89,7 @@ export class GraphQLClient {
     if (signal !== undefined) init.signal = signal;
 
     const response = await fetch(url, init);
-    const outcome = outcomeOf(response, await response.text());
-    if ('error' in outcome) throw outcome.error;
-    return outcome.data as TData;
+    return dataOf(response, await response.text()) as TData;
   }
 }
 

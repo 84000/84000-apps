@@ -306,27 +306,22 @@ describe('GraphQLClient with a successful status', () => {
     ).resolves.toEqual({ hasPermission: true });
   });
 
-  it('keeps a GraphQL error readable when a later entry is null', async () => {
-    const error = await send(json({ errors: [{ message: 'no' }, null] })).catch(
-      (e: unknown) => e,
-    );
-    expect(error).toBeInstanceOf(CombinedError);
-    expect(graphQLErrorMessage(error)).toBe('no');
-  });
+  it.each([[null], [{ toString: null }]])(
+    'keeps the first GraphQL error when a later entry is %p',
+    async (entry) => {
+      const error = await send(
+        json({ errors: [{ message: 'no' }, entry] }),
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(CombinedError);
+      expect(graphQLErrorMessage(error)).toBe('no');
+    },
+  );
 
   it('keeps every entry of the error list it can read', async () => {
     const error = await send(json({ errors: [{ message: 'no' }, 1] })).catch(
       (e: unknown) => e,
     );
     expect((error as CombinedError).graphQLErrors).toHaveLength(2);
-  });
-
-  it('keeps the first GraphQL error when a later entry cannot be read', async () => {
-    const error = await send(
-      json({ errors: [{ message: 'no' }, { toString: null }] }),
-    ).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(CombinedError);
-    expect(graphQLErrorMessage(error)).toBe('no');
   });
 
   it('resolves a batch with each result', async () => {

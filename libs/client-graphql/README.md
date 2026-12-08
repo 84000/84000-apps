@@ -23,7 +23,9 @@ schema in `apps/api-graphql/src/graphql/schema/` and writes `src/lib/generated/`
 variables from the document, so functions declare no response types of their
 own. It sends the operation with `fetch` as a POST, with no cache and no
 sharing between calls, and rejects when the response carries GraphQL errors
-or an HTTP error status.
+or an HTTP error status. Those rejections are `CombinedError`s from
+`@urql/core`; word them with `graphQLErrorMessage`, `requestErrorMessage` or
+`permissionDeniedOr` from `src/lib/graphql-client.ts`.
 
 Run codegen after changing an operation, a fragment or the schema, and commit
 the output exactly as written; it is excluded from Prettier. `nx lint

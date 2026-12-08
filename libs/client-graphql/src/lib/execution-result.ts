@@ -1,8 +1,5 @@
 import { CombinedError } from '@urql/core';
 
-/** How a request settles once its response body has been read. */
-export type Outcome = { data: unknown } | { error: CombinedError };
-
 interface ExecutionResult {
   data?: unknown;
   errors?: unknown;
@@ -91,33 +88,28 @@ const failure = (response: Response, errors: unknown): CombinedError => {
 };
 
 /**
- * Decides how a request settles from its response and body text. Throws when a
- * successful response's body is not a GraphQL result.
+ * The response's `data`. Throws when the request failed or the body is not a
+ * GraphQL result.
  */
-export const outcomeOf = (response: Response, body: string): Outcome => {
-  let result: ExecutionResult | ExecutionResult[] | Error;
+export const dataOf = (response: Response, body: string): unknown => {
+  let result: ExecutionResult | ExecutionResult[];
   try {
     result = parseBody(body, response.headers.get('content-type'));
   } catch (error) {
     if (response.ok) throw error;
-    result = error as Error;
+    throw failure(response, undefined);
   }
 
-  const single =
-    result instanceof Error || Array.isArray(result) ? undefined : result;
-  if (!response.ok) return { error: failure(response, single?.errors) };
-
-  const results = Array.isArray(result) ? result : [result as ExecutionResult];
-  if (results.some(hasErrors)) {
-    return { error: failure(response, single?.errors) };
+  const single = Array.isArray(result) ? undefined : result;
+  const results = single ? [single] : (result as ExecutionResult[]);
+  if (!response.ok || results.some(hasErrors)) {
+    throw failure(response, single?.errors);
   }
-  return {
-    data: single
-      ? single.data
-      : results.map(({ data, extensions }) => ({
-          extensions,
-          data,
-          errors: undefined,
-        })),
-  };
+  return single
+    ? single.data
+    : results.map(({ data, extensions }) => ({
+        extensions,
+        data,
+        errors: undefined,
+      }));
 };
