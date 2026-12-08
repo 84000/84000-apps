@@ -6,11 +6,6 @@ import {
   TERMS,
 } from './support/glossary';
 
-/**
- * Comments anchored on a selection in a glossary definition, seeded straight
- * to the database.
- */
-
 test.describe('Comments on a glossary definition', () => {
   let restore: () => Promise<void> = async () => undefined;
   test.afterEach(async () => restore());
