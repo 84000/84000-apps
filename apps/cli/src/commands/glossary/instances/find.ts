@@ -33,11 +33,11 @@ Writes <out-dir>/candidates.jsonl, one proposed instance per line, and
 <out-dir>/summary.json, and prints the summary without its per-term counts.
 Needs no network access and no credentials.`;
 
-/** A flag's text value; refuses a missing one, or the next flag read as its value. */
+/** A flag's text value; refuses a missing or empty one, or the next flag read as its value. */
 function textFlag(flags: Flags, name: string): string | undefined {
   const value = flags.get(name);
   if (value === undefined) return undefined;
-  if (value === true || value.startsWith('--'))
+  if (value === true || value === '' || value.startsWith('--'))
     throw new Error(`--${name} needs a value.`);
   return value;
 }

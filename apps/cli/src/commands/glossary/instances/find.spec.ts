@@ -205,6 +205,8 @@ describe('bad input', () => {
     for (const args of [
       ['--term'],
       ['--rejections', '--many', '5'],
+      ['--term', ''],
+      ['--rejections', ''],
       ['--many', 'lots'],
     ])
       expect(call(['find', snap, out('o'), ...args]).status).toBe(1);
