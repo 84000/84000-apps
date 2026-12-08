@@ -21,8 +21,8 @@ schema in `apps/api-graphql/src/graphql/schema/` and writes `src/lib/generated/`
 
 `client.request(document, variables)` infers the result and checks the
 variables from the document, so functions declare no response types of their
-own. It sends the operation through `@urql/core` as a POST, with no cache and
-no sharing between calls, and rejects when the response carries GraphQL errors
+own. It sends the operation with `fetch` as a POST, with no cache and no
+sharing between calls, and rejects when the response carries GraphQL errors
 or an HTTP error status.
 
 Run codegen after changing an operation, a fragment or the schema, and commit

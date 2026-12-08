@@ -1,17 +1,11 @@
 import {
-  Client,
   CombinedError,
-  createRequest,
-  fetchExchange,
   getOperationName,
   stringifyDocument,
   type AnyVariables,
 } from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import { outcomeOf, type Outcome } from './execution-result';
-
-const SETTLED = '{"data":null}';
-const JSON_HEADERS = { 'content-type': 'application/json' };
+import { outcomeOf } from './execution-result';
 
 /** The headers of one request, read as it is sent. */
 export type RequestHeaders = () =>
@@ -30,11 +24,21 @@ type VariablesArgs<V> =
     ? [variables?: V, options?: RequestOptions]
     : [variables: V, options?: RequestOptions];
 
-const operationType = (document: Pick<TypedDocumentNode, 'definitions'>) => {
-  for (const definition of document.definitions) {
-    if (definition.kind === 'OperationDefinition') return definition.operation;
+type DocumentNode = Parameters<typeof getOperationName>[0];
+
+const printed = new WeakMap<DocumentNode, string>();
+
+/**
+ * The document's query text. urql's printer writes `loc` onto what it prints,
+ * so it prints a copy, once per document.
+ */
+const queryText = (document: DocumentNode) => {
+  let text = printed.get(document);
+  if (text === undefined) {
+    text = stringifyDocument({ ...document });
+    printed.set(document, text);
   }
-  return undefined;
+  return text;
 };
 
 /**
@@ -48,21 +52,12 @@ const operationType = (document: Pick<TypedDocumentNode, 'definitions'>) => {
  * `CombinedError`, even alongside `data`.
  */
 export class GraphQLClient {
-  readonly #client: Client;
+  readonly #url: string;
   readonly #headers: RequestHeaders;
-  // urql shares one in-flight request between identical queries by key; a
-  // key of its own per call, from this counter, keeps every call a request
-  // of its own.
-  #key = 0;
 
   constructor(url: string, headers: RequestHeaders) {
+    this.#url = url;
     this.#headers = headers;
-    this.#client = new Client({
-      url,
-      exchanges: [fetchExchange],
-      preferGetMethod: false,
-      requestPolicy: 'network-only',
-    });
   }
 
   /** Send one operation and resolve with its `data`. */
@@ -70,45 +65,20 @@ export class GraphQLClient {
     document: TypedDocumentNode<TData, TVariables>,
     ...[variables, options]: VariablesArgs<TVariables>
   ): Promise<TData> {
-    // urql never sees the variables: its serializer calls any truthy
-    // `toJSON`, and runs a tick later. The key is the call's own.
-    const request = {
-      ...createRequest(document, {} as TVariables),
-      key: --this.#key,
-    };
     const body = JSON.stringify({
-      query: stringifyDocument(request.query),
+      query: queryText(document),
       variables,
-      operationName: getOperationName(request.query),
+      operationName: getOperationName(document),
     });
-
-    let outcome: Outcome | undefined;
-    const send = async (input: RequestInfo | URL, init?: RequestInit) => {
-      const headers = await this.#headers();
-      const response = await fetch(input, {
-        ...init,
-        body,
-        headers,
-        signal: options?.signal ?? init?.signal,
-      });
-      outcome = outcomeOf(response, await response.text());
-      // The outcome is settled; urql gets a stand-in it reads without fault.
-      return new Response(SETTLED, { headers: JSON_HEADERS });
+    const init: RequestInit = {
+      method: 'POST',
+      headers: await this.#headers(),
+      body,
     };
+    if (options?.signal) init.signal = options.signal;
 
-    const context = { fetch: send };
-    const kind = operationType(document);
-    const source =
-      kind === 'query'
-        ? this.#client.executeQuery(request, context)
-        : kind === 'mutation'
-          ? this.#client.executeMutation(request, context)
-          : undefined;
-    if (!source) throw new Error(`Unsupported operation type: ${kind}`);
-
-    const { error } = await source.toPromise();
-    if (!outcome)
-      throw error?.networkError ?? error ?? new Error('No response');
+    const response = await fetch(this.#url, init);
+    const outcome = outcomeOf(response, await response.text());
     if ('error' in outcome) throw outcome.error;
     return outcome.data as TData;
   }
@@ -117,6 +87,18 @@ export class GraphQLClient {
 /** The first GraphQL error's message, when the API answered with errors. */
 export const graphQLErrorMessage = (error: unknown): string | undefined =>
   error instanceof CombinedError ? error.graphQLErrors[0]?.message : undefined;
+
+/**
+ * The resolver's message when the API refused for lack of permission,
+ * otherwise `fallback`.
+ */
+export const permissionDeniedOr = (
+  error: unknown,
+  fallback: string,
+): string => {
+  const message = graphQLErrorMessage(error)?.trim() ?? '';
+  return message.startsWith('Permission denied') ? message : fallback;
+};
 
 const UNEXPLAINED = 'The API reported an error without a message.';
 

@@ -33,7 +33,7 @@ const ALLOWED_REQUEST_HEADERS = [
  * by origin, so it cannot be poisoned by a cache and needs no `Vary`.
  *
  * Credentials are not part of the contract: the browser client
- * (`libs/client-graphql`) uses `@urql/core`, whose fetch defaults to
+ * (`libs/client-graphql`) calls `fetch`, which defaults to
  * `credentials: 'same-origin'`, and authenticates with an `Authorization`
  * bearer token. The cookie fallback in `createContext` only ever fires
  * same-origin, where CORS does not apply. Dropping the credentials header is

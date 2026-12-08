@@ -1,6 +1,7 @@
 import { CombinedError } from '@urql/core';
 import {
   HasPermissionDocument as QUERY,
+  PublishReadinessDocument as WITH_FRAGMENT,
   PublishStatusesDocument as NO_VARIABLES,
   type HasPermissionQueryVariables,
 } from './generated/graphql';
@@ -44,9 +45,19 @@ describe('GraphQLClient', () => {
     expect(init.headers).toEqual({ h: 'v' });
     expect(body).toEqual({
       operationName: 'HasPermission',
-      query: expect.stringContaining('hasPermission(permission: $permission)'),
+      query:
+        'query HasPermission($permission: Permission!) {\n  hasPermission(permission: $permission)\n}',
       variables: { permission: 'EDITOR_READ' },
     });
+  });
+
+  it('sends a document with fragments as one query text', async () => {
+    fetchMock.mockResolvedValue(json({ data: { publishReadiness: null } }));
+    await client().request(WITH_FRAGMENT, { work: 'toh1' });
+    expect(sent().body.query).toBe(
+      'query PublishReadiness($work: String!) {\n  publishReadiness(work: $work) {\n    ok\n    errors {\n      ...PublishFindingFields\n    }\n    warnings {\n      ...PublishFindingFields\n    }\n  }\n}\nfragment PublishFindingFields on ValidationFinding {\n  rule\n  severity\n  message\n  subjects\n  count\n}',
+    );
+    expect(WITH_FRAGMENT).not.toHaveProperty('loc');
   });
 
   it('leaves absent variables out of the body', async () => {
@@ -118,6 +129,20 @@ describe('GraphQLClient', () => {
     expect(sent().init.signal).toBe(controller.signal);
   });
 
+  it('gives fetch no signal when the caller passes none', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    await client().request(QUERY, { permission: 'EDITOR_READ' });
+    expect(sent().init).not.toHaveProperty('signal');
+  });
+
+  it('reads the headers when the call is made', async () => {
+    fetchMock.mockResolvedValue(json({ data: { hasPermission: true } }));
+    const headers = jest.fn(() => ({ h: 'v' }));
+    const call = client(headers).request(QUERY, { permission: 'EDITOR_READ' });
+    expect(headers).toHaveBeenCalledTimes(1);
+    await call;
+  });
+
   it('rejects with what the header source threw, sending nothing', async () => {
     const failure = new Error('no token');
     await expect(
@@ -135,6 +160,20 @@ describe('GraphQLClient', () => {
       client().request(QUERY, { permission: 'EDITOR_READ' }),
     ).rejects.toBe(failure);
   });
+
+  it.each([undefined, null])(
+    'rejects with what fetch rejected with, even %s',
+    async (value) => {
+      fetchMock.mockRejectedValue(value);
+      const settled = await client()
+        .request(QUERY, { permission: 'EDITOR_READ' })
+        .then(
+          () => 'resolved',
+          (error: unknown) => ({ error }),
+        );
+      expect(settled).toEqual({ error: value });
+    },
+  );
 
   it.each([
     ['errors and no data', json({ data: null, errors: [{ message: 'no' }] })],
@@ -159,6 +198,9 @@ describe('GraphQLClient', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CombinedError);
     expect(graphQLErrorMessage(error)).toBeUndefined();
+    expect((error as CombinedError).networkError?.message).toBe(
+      'GraphQL Error (Code: 502)',
+    );
   });
 });
 
@@ -209,12 +251,44 @@ describe('GraphQLClient with a successful status', () => {
     ).resolves.toEqual({ hasPermission: true });
   });
 
-  it('reads the first error past entries that are not errors', async () => {
+  it('keeps a GraphQL error readable when a later entry is null', async () => {
     const error = await send(json({ errors: [{ message: 'no' }, null] })).catch(
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(CombinedError);
     expect(graphQLErrorMessage(error)).toBe('no');
+  });
+
+  it('drops only null entries from the error list', async () => {
+    const error = await send(json({ errors: [{ message: 'no' }, 1] })).catch(
+      (e: unknown) => e,
+    );
+    expect((error as CombinedError).graphQLErrors).toHaveLength(2);
+  });
+
+  it('resolves a batch with each result', async () => {
+    await expect(
+      send(json([{ data: { a: 1 } }, { data: null }])),
+    ).resolves.toEqual([
+      { data: { a: 1 }, extensions: undefined, errors: undefined },
+      { data: null, extensions: undefined, errors: undefined },
+    ]);
+  });
+
+  it('rejects a batch when any result has errors', async () => {
+    const error = await send(
+      json([{ data: { a: 1 } }, { errors: [{ message: 'no' }] }]),
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CombinedError);
+    expect((error as CombinedError).networkError?.message).toBe(
+      'GraphQL Error (Code: 200)',
+    );
+  });
+
+  it('rejects a batch entry that is not an object', async () => {
+    await expect(send(json([1]))).rejects.toThrow(
+      'Invalid execution result: result is not object',
+    );
   });
 
   it('rejects when errors is an object rather than a list', async () => {

@@ -7,7 +7,7 @@ import {
 import { getGraphQLUrl } from './config';
 import { GraphQLClient } from './graphql-client';
 
-/** The headers every server request carries, as they always have. */
+/** The headers every server request carries. */
 const BASE_HEADERS = {
   accept: 'application/graphql-response+json, application/json',
   'content-type': 'application/json',
@@ -16,7 +16,7 @@ const BASE_HEADERS = {
 /** A client that sends the same headers on every request. */
 const clientWithHeaders = (url: string, headers: Record<string, string>) => {
   const all = { ...BASE_HEADERS, ...headers };
-  return new GraphQLClient(url, () => ({ ...all }));
+  return new GraphQLClient(url, () => all);
 };
 
 /**

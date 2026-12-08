@@ -72,27 +72,22 @@ const failure = (response: Response, errors: unknown): CombinedError => {
   const first = (errors as { 0?: { message?: unknown } } | undefined)?.[0];
   if (typeof first?.message === 'string') {
     return new CombinedError({
-      // urql cannot take an entry that is neither an object nor a string.
+      // urql's CombinedError throws on a null entry.
       graphQLErrors: Array.isArray(errors)
-        ? errors.filter(
-            (entry) =>
-              typeof entry === 'string' ||
-              (typeof entry === 'object' && entry !== null),
-          )
+        ? errors.filter((entry) => entry !== null)
         : [first],
       response,
     });
   }
-  const reason = response.ok
-    ? `GraphQL Error (Code: ${response.status})`
-    : response.statusText || `HTTP status ${response.status}`;
-  return new CombinedError({ networkError: new Error(reason), response });
+  return new CombinedError({
+    networkError: new Error(`GraphQL Error (Code: ${response.status})`),
+    response,
+  });
 };
 
 /**
- * Decides how a request settles from its response, reading the body as the
- * client always has. Throws when a successful response's body is not a
- * GraphQL result.
+ * Decides how a request settles from its response and body text. Throws when a
+ * successful response's body is not a GraphQL result.
  */
 export const outcomeOf = (response: Response, body: string): Outcome => {
   let result: ExecutionResult | ExecutionResult[] | Error;
