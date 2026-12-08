@@ -1,10 +1,6 @@
-import {
-  CombinedError,
-  getOperationName,
-  stringifyDocument,
-  type AnyVariables,
-} from '@urql/core';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { CombinedError } from '@urql/core';
+import { getOperationAST, print, type DocumentNode } from 'graphql';
 import { dataOf } from './execution-result';
 
 /** The headers of one request, read as it is sent. */
@@ -25,19 +21,16 @@ type VariablesArgs<V> =
     ? [variables?: V, options?: RequestOptions]
     : [variables: V, options?: RequestOptions];
 
-type DocumentNode = Parameters<typeof getOperationName>[0];
+/** What an operation's variables may be. */
+type Variables = { [name: string]: unknown } | void | undefined;
 
 const printed = new WeakMap<DocumentNode, string>();
 
-/**
- * The document's query text. urql's printer writes `loc` onto what it prints
- * and keeps every node it prints for good, so this prints one copy per
- * document and keeps the text.
- */
+/** The document's query text, printed once per document. */
 const queryText = (document: DocumentNode) => {
   let text = printed.get(document);
   if (text === undefined) {
-    text = stringifyDocument({ ...document });
+    text = print(document);
     printed.set(document, text);
   }
   return text;
@@ -45,10 +38,7 @@ const queryText = (document: DocumentNode) => {
 
 /** The operation's name, when the document holds exactly one operation. */
 const operationName = (document: DocumentNode) =>
-  document.definitions.filter((node) => node.kind === 'OperationDefinition')
-    .length === 1
-    ? getOperationName(document)
-    : undefined;
+  getOperationAST(document)?.name?.value;
 
 /**
  * Sends GraphQL operations over HTTP, one POST per call, and resolves with the
@@ -71,7 +61,7 @@ export class GraphQLClient {
   }
 
   /** Send one operation and resolve with its `data`. */
-  async request<TData, TVariables extends AnyVariables>(
+  async request<TData, TVariables extends Variables>(
     document: TypedDocumentNode<TData, TVariables>,
     ...[variables, options]: VariablesArgs<TVariables>
   ): Promise<TData> {

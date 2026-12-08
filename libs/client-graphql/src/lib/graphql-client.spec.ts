@@ -1,5 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { CombinedError } from '@urql/core';
+import { Kind, parse, visit, type StringValueNode } from 'graphql';
 import {
   HasPermissionDocument as QUERY,
   PublishReadinessDocument as WITH_FRAGMENT,
@@ -58,9 +59,21 @@ describe('GraphQLClient', () => {
     fetchMock.mockResolvedValue(json({ data: { publishReadiness: null } }));
     await client().request(WITH_FRAGMENT, { work: 'toh1' });
     expect(sent().body.query).toBe(
-      'query PublishReadiness($work: String!) {\n  publishReadiness(work: $work) {\n    ok\n    errors {\n      ...PublishFindingFields\n    }\n    warnings {\n      ...PublishFindingFields\n    }\n  }\n}\nfragment PublishFindingFields on ValidationFinding {\n  rule\n  severity\n  message\n  subjects\n  count\n}',
+      'query PublishReadiness($work: String!) {\n  publishReadiness(work: $work) {\n    ok\n    errors {\n      ...PublishFindingFields\n    }\n    warnings {\n      ...PublishFindingFields\n    }\n  }\n}\n\nfragment PublishFindingFields on ValidationFinding {\n  rule\n  severity\n  message\n  subjects\n  count\n}',
     );
     expect(WITH_FRAGMENT).not.toHaveProperty('loc');
+  });
+
+  it('sends a block string argument with its value intact', async () => {
+    fetchMock.mockResolvedValue(json({ data: { a: null } }));
+    await client().request(parse('query Q { a(b: """  first""") }'));
+    const values: string[] = [];
+    visit(parse(sent().body.query), {
+      [Kind.STRING]: (node: StringValueNode) => {
+        values.push(node.value);
+      },
+    });
+    expect(values).toEqual(['  first']);
   });
 
   it('leaves absent variables out of the body', async () => {
