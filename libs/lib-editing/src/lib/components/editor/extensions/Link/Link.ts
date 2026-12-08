@@ -1,3 +1,4 @@
+import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,18 +14,19 @@ const openLink = (view: EditorView, event: MouseEvent) => {
   return true;
 };
 
-/**
- * Views with a mousedown whose click is still to come, and whether the view's
- * click handler has already opened a link for it.
- */
-const pressed = new WeakMap<EditorView, { opened: boolean }>();
+type Press = { x: number; y: number; moved: boolean; opened: boolean };
 
-/**
- * Opens a link on a plain left click. prosemirror-view 1.43+ runs the view's
- * click handler, which Tiptap's `openOnClick` uses, only for a click inside
- * the selection or a tap; any other click is caught once it has placed the
- * caret. As before, a click with no mousedown in the editor opens nothing.
- */
+/** Each view's mousedown whose click is still to come. */
+const pressed = new WeakMap<EditorView, Press>();
+
+/** How far a press may move and still be a click, as in prosemirror-view. */
+const CLICK_TOLERANCE = 4;
+
+const movedFrom = (press: Press, event: MouseEvent) =>
+  Math.abs(event.clientX - press.x) > CLICK_TOLERANCE ||
+  Math.abs(event.clientY - press.y) > CLICK_TOLERANCE;
+
+/** Opens a link from the view's click handler: a click inside the selection, or a tap. */
 const OpenLinkOnClick = new Plugin({
   props: {
     handleClick: (view, _pos, event) => {
@@ -33,16 +35,41 @@ const OpenLinkOnClick = new Plugin({
       if (opened && press) press.opened = true;
       return opened;
     },
+  },
+});
+
+/**
+ * Opens a link on any other plain left click. prosemirror-view 1.43+ runs the
+ * view's click handler, which Tiptap's `openOnClick` used, only for a click
+ * inside the selection or a tap. This plugin runs last, so it sees only a
+ * press no other plugin claimed, which is when the view would have run that
+ * handler. A press that moved, or a click with no press, opens nothing.
+ */
+const OpenLinkOnPlainClick = new Plugin({
+  props: {
     handleDOMEvents: {
-      mousedown: (view) => {
-        pressed.set(view, { opened: false });
+      mousedown: (view, event) => {
+        pressed.set(view, {
+          x: event.clientX,
+          y: event.clientY,
+          moved: false,
+          opened: false,
+        });
+        return false;
+      },
+      mousemove: (view, event) => {
+        const press = pressed.get(view);
+        if (press && movedFrom(press, event)) press.moved = true;
         return false;
       },
       click: (view, event) => {
         const press = pressed.get(view);
         pressed.delete(view);
         return (
-          press?.opened === false &&
+          !!press &&
+          !press.opened &&
+          !press.moved &&
+          !movedFrom(press, event) &&
           event.detail <= 1 &&
           view.state.selection.empty &&
           openLink(view, event)
@@ -52,7 +79,20 @@ const OpenLinkOnClick = new Plugin({
   },
 });
 
+/**
+ * Adds {@link OpenLinkOnPlainClick} after every other extension's plugins.
+ * Tiptap treats a priority of 0 as its default of 100, so this uses 1.
+ */
+const LinkPlainClick = Extension.create({
+  name: 'linkPlainClick',
+  priority: 1,
+  addProseMirrorPlugins: () => [OpenLinkOnPlainClick],
+});
+
 export const Link = LinkSSR.extend({
+  addExtensions() {
+    return [...(this.parent?.() ?? []), LinkPlainClick];
+  },
   addProseMirrorPlugins() {
     return [...(this.parent?.() ?? []), OpenLinkOnClick];
   },

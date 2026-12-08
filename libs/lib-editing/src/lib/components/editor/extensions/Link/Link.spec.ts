@@ -1,4 +1,6 @@
-import { Editor, Node } from '@tiptap/core';
+import { Editor, Extension, Node } from '@tiptap/core';
+import type { Extensions } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 
 import { Link } from './Link';
 
@@ -12,10 +14,22 @@ const Paragraph = Node.create({
 });
 const Text = Node.create({ name: 'text', group: 'inline' });
 
-const createEditor = () => {
+/** Claims every mousedown, as an extension that handles a press itself does. */
+const ClaimsPress = Extension.create({
+  name: 'claimsPress',
+  addProseMirrorPlugins: () => [
+    new Plugin({ props: { handleDOMEvents: { mousedown: () => true } } }),
+  ],
+});
+
+/**
+ * Extra extensions go first: Tiptap runs the plugins of an earlier-listed
+ * extension after those of a later one of equal priority.
+ */
+const createEditor = (extra: Extensions = []) => {
   const editor = new Editor({
     element: document.createElement('div'),
-    extensions: [Doc, Paragraph, Text, Link],
+    extensions: [...extra, Doc, Paragraph, Text, Link],
     content:
       '<p>Before <a href="https://example.org/x">the link</a> after.</p>',
   });
@@ -109,6 +123,24 @@ describe('Link', () => {
     press(editor, ['mousedown']);
     editor.commands.setTextSelection({ from: 2, to: 12 });
     press(editor, ['click']);
+    expect(open).not.toHaveBeenCalled();
+    editor.destroy();
+  });
+
+  it('does not open when the press moved before the click', () => {
+    const editor = createEditor();
+    editor.commands.setTextSelection(10);
+    press(editor, ['mousedown']);
+    press(editor, ['mousemove'], { clientX: 20 });
+    press(editor, ['mousemove', 'mouseup', 'click']);
+    expect(open).not.toHaveBeenCalled();
+    editor.destroy();
+  });
+
+  it('does not open when another extension claimed the press', () => {
+    const editor = createEditor([ClaimsPress]);
+    editor.commands.setTextSelection(10);
+    clickLink(editor);
     expect(open).not.toHaveBeenCalled();
     editor.destroy();
   });
