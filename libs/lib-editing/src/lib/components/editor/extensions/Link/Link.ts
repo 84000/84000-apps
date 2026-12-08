@@ -13,16 +13,29 @@ const openLink = (view: EditorView, event: MouseEvent) => {
   return true;
 };
 
+/** Views whose click handler opened a link since the last mousedown. */
+const openedByHandler = new WeakSet<EditorView>();
+
 /**
  * Opens a link on a plain left click. prosemirror-view 1.43+ runs the view's
  * click handler, which Tiptap's `openOnClick` uses, only for a click inside
- * the selection; any other click is caught once it has placed the caret.
+ * the selection or a tap; any other click is caught once it has placed the
+ * caret.
  */
 const OpenLinkOnClick = new Plugin({
   props: {
-    handleClick: (view, _pos, event) => openLink(view, event),
+    handleClick: (view, _pos, event) => {
+      const opened = openLink(view, event);
+      if (opened) openedByHandler.add(view);
+      return opened;
+    },
     handleDOMEvents: {
+      mousedown: (view) => {
+        openedByHandler.delete(view);
+        return false;
+      },
       click: (view, event) =>
+        !openedByHandler.delete(view) &&
         event.detail <= 1 &&
         view.state.selection.empty &&
         openLink(view, event),

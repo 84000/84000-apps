@@ -61,6 +61,28 @@ describe('Link', () => {
     editor.destroy();
   });
 
+  it('opens a tapped link once', () => {
+    const editor = createEditor();
+    editor.commands.setTextSelection(10);
+    jest
+      .spyOn(editor.view, 'posAtCoords')
+      .mockReturnValue({ pos: 12, inside: -1, affinity: 0 });
+    const anchor = editor.view.dom.querySelector('a') as HTMLAnchorElement;
+    // A tap: touch events, then the mouse events the browser derives from it.
+    for (const type of ['touchstart', 'touchend']) {
+      const touch = new Event(type, { bubbles: true });
+      const touches = type === 'touchstart' ? [{ clientX: 0, clientY: 0 }] : [];
+      Object.assign(touch, { touches, changedTouches: touches });
+      anchor.dispatchEvent(touch);
+    }
+    for (const type of ['mousedown', 'mouseup', 'click'])
+      anchor.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, button: 0, detail: 1 }),
+      );
+    expect(open).toHaveBeenCalledTimes(1);
+    editor.destroy();
+  });
+
   it.each([
     ['a shift-click', { shiftKey: true }],
     ['the second click of a double click', { detail: 2 }],
