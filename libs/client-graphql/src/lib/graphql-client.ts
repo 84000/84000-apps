@@ -21,8 +21,9 @@ type VariablesArgs<V> =
     ? [variables?: V, options?: RequestOptions]
     : [variables: V, options?: RequestOptions];
 
-/** What an operation's variables may be. */
-type Variables = { [name: string]: unknown } | void | undefined;
+/** What an operation's variables may be; `any` lets interfaces satisfy it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Variables = { [name: string]: any } | void | undefined;
 
 const printed = new WeakMap<DocumentNode, string>();
 

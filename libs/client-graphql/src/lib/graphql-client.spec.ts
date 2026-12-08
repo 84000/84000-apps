@@ -1,4 +1,5 @@
 import { runInNewContext } from 'node:vm';
+import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { CombinedError } from '@urql/core';
 import { Kind, parse, visit, type StringValueNode } from 'graphql';
 import {
@@ -74,6 +75,20 @@ describe('GraphQLClient', () => {
       },
     });
     expect(values).toEqual(['  first']);
+  });
+
+  it('accepts variables typed as an interface', async () => {
+    interface PermissionVariables {
+      permission: string;
+    }
+    const document: TypedDocumentNode<{ a: null }, PermissionVariables> = parse(
+      'query Q($permission: String!) { a(permission: $permission) }',
+    );
+    fetchMock.mockResolvedValue(json({ data: { a: null } }));
+    await client().request<{ a: null }, PermissionVariables>(document, {
+      permission: 'EDITOR_READ',
+    });
+    expect(sent().body.variables).toEqual({ permission: 'EDITOR_READ' });
   });
 
   it('leaves absent variables out of the body', async () => {
