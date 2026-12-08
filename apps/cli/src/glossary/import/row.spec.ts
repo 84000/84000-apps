@@ -186,5 +186,21 @@ describe('parseRow', () => {
       parseRow({ row: 2, cells: ['mind', 'sems', 'citta', 'AD, SU'] }, m)
         .problems,
     ).toEqual(["2 attestations for 1 Sanskrit names, so they can't be paired"]);
+    // a trailing separator is not a slot
+    expect(sanskrit(['mind', 'sems', 'citta', 'AS;'])).toEqual([
+      { language: 'Sa-Ltn', content: 'citta', attestation: 'attestedSource' },
+    ]);
+  });
+
+  it('lower-cases title-case Wylie, but keeps case that spells a letter', () => {
+    const wylie = (cell: string) =>
+      parse(['', cell, '', 'mind', '', '', '']).names.find(
+        (n) => n.language === 'Bo-Ltn',
+      );
+    expect(wylie('Rgyal po')).toEqual({
+      language: 'Bo-Ltn',
+      content: 'rgyal po',
+    });
+    expect(wylie('Ta')).toMatchObject({ content: 'Ta' });
   });
 });

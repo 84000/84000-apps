@@ -1,4 +1,7 @@
-import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
+import {
+  fromEwtsWithWarnings,
+  toEwtsWithWarnings,
+} from '@eightyfourthousand/lib-tibetan';
 import type { TableRow } from '../table/read';
 import { wylieKey } from './entry-diff';
 import { readMark, splitMark, type Attestation } from './attestation';
@@ -57,6 +60,14 @@ function cellsOf(row: TableRow, mapping: Mapping, field: string) {
     }));
 }
 
+/** Lower-cases Wylie written in title case, which EWTS can't spell; case that spells a letter stays. */
+function houseCase(wylie: string): string {
+  const lower = wylie.toLowerCase();
+  if (lower === wylie) return wylie;
+  const spells = (w: string) => !fromEwtsWithWarnings(w).warnings.length;
+  return !spells(wylie) && spells(lower) ? lower : wylie;
+}
+
 function tibetanNames(
   scripts: string[],
   wylies: string[],
@@ -81,7 +92,7 @@ function tibetanNames(
   const names: RowName[] = [];
   for (let i = 0; i < count; i++) {
     const script = scripts[i];
-    let content = marked[i]?.content;
+    let content = marked[i]?.content && houseCase(marked[i].content);
     if (!content && script) {
       const { ewts, warnings } = toEwtsWithWarnings(script, {
         finalShad: 'drop',
@@ -115,7 +126,7 @@ function sanskritNames(
   const marked = split(cell, LIST).map(splitMark);
   // Blank slots keep their place, so "; AS" marks only the second name; one
   // mark with no separator is for every name.
-  const cellText = (attestationCell ?? '').trim();
+  const cellText = (attestationCell ?? '').replace(/[\s,;]+$/, '').trim();
   const column = !cellText
     ? []
     : LIST.test(cellText)

@@ -436,6 +436,18 @@ describe('compareRows', () => {
     expect(r.status).toBe('new');
   });
 
+  it('matches a row by its script when its Wylie is spelled differently', () => {
+    const stored = entry('king', [
+      name('en', 'king'),
+      name('Bo-Ltn', 'rgyal po', { contentTransformed: 'རྒྱལ་པོ།' }),
+    ]);
+    const [r] = compareRows(
+      [row(2, 'king', [bo('rgyal-po', 'རྒྱལ་པོ།')])],
+      [stored],
+    ).rows;
+    expect([r.status, r.entry?.uuid]).toEqual(['update', stored.uuid]);
+  });
+
   it('demotes a main English stored without a term type when an alternative is promoted', () => {
     const stored = entry('mind', [
       name('en', 'thought', { termType: null }),

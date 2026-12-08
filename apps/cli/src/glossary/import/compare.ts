@@ -1,3 +1,4 @@
+import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import { englishKey } from '../candidates';
 import {
   diffEntry,
@@ -96,11 +97,22 @@ function index(entries: readonly StoredEntry[]) {
   return { byTibetan, byEnglish };
 }
 
-const rowTibetanKeys = (row: ParsedRow) =>
-  row.names
-    .filter((n) => n.language === 'Bo-Ltn')
-    .map((n) => wylieKey(n.content))
-    .filter(Boolean);
+/** A row's Wylie keys, also read from its script. */
+function rowTibetanKeys(row: ParsedRow): string[] {
+  const keys = new Set<string>();
+  for (const n of row.names) {
+    if (n.language !== 'Bo-Ltn') continue;
+    keys.add(wylieKey(n.content));
+    if (n.contentTransformed) {
+      const { ewts, warnings } = toEwtsWithWarnings(n.contentTransformed, {
+        finalShad: 'drop',
+      });
+      if (!warnings.length) keys.add(wylieKey(ewts));
+    }
+  }
+  keys.delete('');
+  return [...keys];
+}
 
 /** The stored entries a row matches: by Tibetan, narrowed by English when several share it. */
 function matchRow(row: ParsedRow, idx: ReturnType<typeof index>) {
