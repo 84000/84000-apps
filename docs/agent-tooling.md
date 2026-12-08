@@ -16,8 +16,8 @@ layer, an `eft` command or a skill.
 
 Example: linking a work's glossary terms in its text is one workflow. It has no
 tool of its own. The `resolve-glossary-instances` skill
-(`libs/lib-agent/skills/resolve-glossary-instances/`) does the finding in a
-bundled script, `scripts/glossary-instances.mjs`, and writes with the general
+(`libs/lib-agent/skills/resolve-glossary-instances/`) does the finding with
+`eft glossary instances`, and writes with the general
 `apply-passage-edits` tool, as ordinary `add-annotation` edits of kind
 `glossary-instance`.
 
@@ -32,7 +32,7 @@ A write tool for this pattern offers a dry run, and guards each write with the
 state the processing was based on, so a write fails rather than landing on data
 that has since changed. `apply-passage-edits` does both, as below.
 
-Example: `resolve-glossary-instances` runs `glossary-instances.mjs find`, then
+Example: `resolve-glossary-instances` runs `eft glossary instances find`, then
 `ops`, which writes `ops-001.json`, `ops-002.json` and so on, about 50 edits
 each. For each file it calls `apply-passage-edits` with `dryRun: true`, checks
 the result, then calls it again to write. It re-downloads the snapshot first
@@ -42,7 +42,7 @@ to confirm the draft has not moved. The tool's guard is the `text` field of
 from the snapshot, `text` is what they covered then, and an edit whose text is
 not there is refused, and the whole call with it. `text` is optional on
 `add-annotation`, so a script that reads offsets from a snapshot must always
-send it, as `glossary-instances.mjs` does. The guard catches most stale edits,
+send it, as `eft glossary instances ops` does. The guard catches most stale edits,
 not all, so the skill re-downloads the snapshot before it applies.
 
 ## 3. Nothing local needs database credentials

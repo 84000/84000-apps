@@ -42,7 +42,11 @@
         "libs/lib-agent/skills/add-glossary-entries",
         "libs/lib-agent/skills/import-glossary-table"
       ],
-      "eft": ["add-glossary-entries", "import-glossary-table"],
+      "eft": [
+        "resolve-glossary-instances",
+        "add-glossary-entries",
+        "import-glossary-table"
+      ],
       "agents": [],
       "renames": {},
       "sharedReference": {
@@ -52,6 +56,7 @@
           "libs/lib-agent/reference/passage-editing"
         ],
         "resolve-glossary-instances": [
+          "libs/lib-agent/reference/eft",
           "libs/lib-agent/reference/import-model",
           "libs/lib-agent/reference/whole-work-analysis",
           "libs/lib-agent/reference/passage-editing",
