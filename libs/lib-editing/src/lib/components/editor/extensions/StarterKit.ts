@@ -7,6 +7,7 @@ import {
   CODE_STYLE,
   OL_STYLE,
 } from '@eightyfourthousand/design-system';
+import { extendStarterKitNodes, withoutListPaste } from './starter-kit-nodes';
 
 export const STARTER_KIT_CONFIG: Partial<StarterKitOptions> = {
   document: false,
@@ -35,6 +36,13 @@ export const STARTER_KIT_CONFIG: Partial<StarterKitOptions> = {
   },
 };
 
-export const StarterKit = TiptapStarterKit.configure(STARTER_KIT_CONFIG);
+/**
+ * StarterKit for the translation editors, without the plain-text list paste:
+ * the list exporter keeps neither `type` nor `start`, so a pasted `iv. x`
+ * would reload as 1.
+ */
+export const StarterKit = extendStarterKitNodes(TiptapStarterKit, {
+  orderedList: withoutListPaste,
+}).configure(STARTER_KIT_CONFIG);
 
 export default StarterKit;

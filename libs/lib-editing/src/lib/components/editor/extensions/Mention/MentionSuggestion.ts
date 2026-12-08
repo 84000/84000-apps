@@ -50,10 +50,9 @@ export const mentionSuggestion: Omit<
       .run();
   },
   render: () => {
-    // Both stay unset until `onStart`, which the plugin calls only after an
-    // async `items` lookup. Its view can be torn down in between (the stack
-    // re-keys its BubbleMenu when focus moves), calling `onExit` first, so
-    // every hook tolerates them being missing.
+    // Both stay unset until `onStart`. The view can be torn down before it
+    // runs (the stack re-keys its BubbleMenu when focus moves), calling
+    // `onExit` first, so every hook tolerates them being missing.
     let component:
       | ReactRenderer<MentionListHandle, SuggestionProps<MentionSearchResult>>
       | undefined;

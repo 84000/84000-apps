@@ -1,4 +1,9 @@
-import { Extension, type Extensions } from '@tiptap/core';
+import {
+  Extension,
+  type Extensions,
+  type JSONContent,
+  type NodeConfig,
+} from '@tiptap/core';
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -9,6 +14,10 @@ import {
   TableHeader,
   TableRow,
 } from '@tiptap/extension-table';
+import {
+  extendStarterKitNodes,
+  withoutListPaste,
+} from '../extensions/starter-kit-nodes';
 
 /**
  * Tiptap's table serializer wraps its output in a newline on each side, which
@@ -77,9 +86,74 @@ const MarkdownSoftBreaks = Extension.create({
 });
 
 /**
- * The markdown-safe extension subset for editing policies: stock `@tiptap/*`
- * extensions only. Nothing from the translation editor -- its extensions add
- * uuids and translation attributes that markdown has no syntax for.
+ * Without upstream's plain-text list paste, as in the translation editors. The
+ * list's `type` is repeated as `data-list-type` for its marker style: CSS
+ * matches a `type` value regardless of case, so it cannot tell `a` from `A`.
+ */
+const policyOrderedList: Partial<NodeConfig> = {
+  ...withoutListPaste,
+  renderHTML(props) {
+    const spec = this.parent?.(props) ?? ['ol', 0];
+    const type = props.node.attrs['type'];
+    if (!Array.isArray(spec) || !type || type === '1') {
+      return spec;
+    }
+    const [tag, attrs, ...content] = spec;
+    return [tag, { ...attrs, 'data-list-type': type }, ...content];
+  },
+};
+
+/** A short placeholder that does not occur in `text`. */
+const placeholderFor = (text: string) => {
+  let n = 0;
+  while (text.includes(`\uE000${n}\uE001`)) {
+    n += 1;
+  }
+  return `\uE000${n}\uE001`;
+};
+
+/**
+ * Upstream lines up an ordered item's later blocks with its marker. A
+ * paragraph indented that far does not parse back the same, so paragraphs
+ * keep the two-space indent sources were written with.
+ */
+const policyListItem: Partial<NodeConfig> = {
+  renderMarkdown(node, h, ctx) {
+    const render = this.parent;
+    if (!render || ctx?.parentType !== 'orderedList') {
+      return render?.(node, h, ctx) ?? '';
+    }
+    const placeholder = placeholderFor(JSON.stringify(node));
+    const paragraphs: string[] = [];
+    const renderChild = (child: JSONContent, index: number) => {
+      const rendered =
+        h.renderChild?.(child, index) ?? h.renderChildren([child]);
+      return child.type === 'paragraph'
+        ? `${placeholder}${paragraphs.push(rendered) - 1}${placeholder}`
+        : rendered;
+    };
+    return render(node, { ...h, renderChild }, ctx).replace(
+      new RegExp(`^[ \\t]*${placeholder}(\\d+)${placeholder}$`, 'gm'),
+      (_, index: string) =>
+        paragraphs[Number(index)]
+          .split('\n')
+          .map((line) => h.indent(line))
+          .join('\n'),
+    );
+  },
+};
+
+/** StarterKit with the policy editor's ordered list and list item. */
+const PolicyStarterKit = extendStarterKitNodes(StarterKit, {
+  orderedList: policyOrderedList,
+  listItem: policyListItem,
+});
+
+/**
+ * The markdown-safe extension subset for editing policies: `@tiptap/*`
+ * extensions only, with the list overrides above. Nothing from the
+ * translation editor -- its extensions add uuids and translation attributes
+ * that markdown has no syntax for.
  *
  * Off on purpose:
  * - `underline`: markdown has no underline syntax.
@@ -88,11 +162,11 @@ const MarkdownSoftBreaks = Extension.create({
  *   untouched policy read as changed.
  *
  * A change here changes which documents round-trip byte for byte: rerun the
- * markdown specs (`markdown-codec.spec.ts` and any corpus spec) and update
+ * markdown specs (`markdown-codec*.spec.ts` and any corpus spec) and update
  * their expectations deliberately.
  */
 export const createMarkdownExtensions = (): Extensions => [
-  StarterKit.configure({
+  PolicyStarterKit.configure({
     underline: false,
     trailingNode: false,
     link: { openOnClick: false, autolink: false },

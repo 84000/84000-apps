@@ -10,19 +10,8 @@ import {
   serializeMarkdown,
 } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
+import { doc, node, p, t } from './markdown-nodes.fixture';
 
-const t = (text: string, marks?: string[]): JSONContent => ({
-  type: 'text',
-  text,
-  ...(marks && { marks: marks.map((type) => ({ type })) }),
-});
-const node = (type: string, content: JSONContent[] = [], attrs?: object) => ({
-  type,
-  ...(attrs && { attrs }),
-  ...(content.length && { content }),
-});
-const p = (...content: JSONContent[]) => node('paragraph', content);
-const doc = (...content: JSONContent[]) => node('doc', content);
 const link = (text: string, href: string): JSONContent => ({
   type: 'text',
   text,
@@ -288,6 +277,12 @@ describe('markdown codec', () => {
         true,
       ],
       ['| in a table cell', doc(table(cell(t('a | *b*')))), true],
+      ['a backtick in inline code', doc(p(t('a`b', ['code']))), true],
+      [
+        '| in a table-cell code span',
+        doc(table(cell(t('a|b', ['code'])))),
+        true,
+      ],
       [
         'marks',
         doc(
@@ -305,12 +300,6 @@ describe('markdown codec', () => {
       ['4 leading spaces', doc(p(t('    code'))), false],
       ['a leading tab', doc(p(t('\tcode'))), false],
       ['an empty blockquote', doc(p(t('a')), node('blockquote', [p()])), false],
-      ['a backtick in inline code', doc(p(t('a`b', ['code']))), false],
-      [
-        '| in a table-cell code span',
-        doc(table(cell(t('a|b', ['code'])))),
-        false,
-      ],
       ['a fence in a code block', doc(code('```\nx')), false],
       ['an href with a space', doc(p(link('x', 'a b'))), false],
       ['an href with )', doc(p(link('x', 'a)b'))), false],
@@ -346,6 +335,36 @@ describe('markdown codec', () => {
       ['a number after a letter and a space', doc(p(t('x 1. y'))), true],
       ['a number right after a letter', doc(p(t('x10. y'))), true],
       ['a number after a parenthesis', doc(p(t('(1. a'))), true],
+      // Upstream also starts an ordered list at a letter or roman marker.
+      ['a letter marker', doc(p(t('a) text'))), true],
+      ['an upper-case letter marker', doc(p(t('A. Scope'))), true],
+      ['a two-letter marker', doc(p(t('MR. Smith'))), true],
+      ['a letter marker before a tab', doc(p(t('a)\ttext'))), true],
+      ['a roman marker', doc(p(t('iv. text'))), true],
+      ['an upper-case roman marker', doc(p(t('XII) text'))), true],
+      ['a long roman marker', doc(p(t('mcmxc. text'))), true],
+      ['a letter marker alone', doc(p(t('b.'))), true],
+      ['a marker in a second paragraph', doc(p(t('x')), p(t('i) y'))), true],
+      [
+        'a marker in a blockquote',
+        doc(node('blockquote', [p(t('B. text'))])),
+        true,
+      ],
+      [
+        'a marker on a wrapped line of a list item',
+        doc(node('orderedList', [node('listItem', [p(t('x\nIV. y'))])])),
+        true,
+      ],
+      ['a marker on a wrapped line', doc(p(t('x\na) y'))), true],
+      ['a mixed-case marker', doc(p(t('Iv. text'))), true],
+      ['a word ending in a period', doc(p(t('abc. text'))), true],
+      ['a marker before a non-breaking space', doc(p(t('a.\u00a0text'))), true],
+      [
+        'a marker before an ideographic space',
+        doc(p(t('IV)\u3000text'))),
+        true,
+      ],
+      ['a marker after a non-breaking space', doc(p(t('\u00a0a. text'))), true],
     ])('%s', (_, shape, expected) => {
       const [plain, withNewline] =
         typeof expected === 'boolean' ? [expected, expected] : expected;
