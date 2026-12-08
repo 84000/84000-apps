@@ -7,6 +7,7 @@ import {
   type Node as ProseMirrorNode,
 } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
 import { BoundaryKeymap } from './BoundaryKeymap';
 import { buildGlossarySchemaExtensions } from './glossary-extensions';
@@ -76,20 +77,21 @@ const textOf = (slice: Slice) =>
  * definition comes back as it was, markup and all, so moving a cross-linked
  * name keeps its link. Anything else is pasted plain. The last slice taken
  * from any glossary editor is shared by all of them, and is recognized by its
- * text. A paste with no HTML on the clipboard is plain text, whatever its text.
+ * text. A paste or drop from outside with no HTML is plain text, whatever its
+ * text.
  */
 export const glossaryClipboard = () => {
   let copied: Slice | null = null;
   // prosemirror-view only flags an explicit plain-text paste as plain.
-  let textOnlyPaste = false;
+  let textOnly = false;
   return {
     handleDOMEvents: {
       paste: (_view: unknown, event: ClipboardEvent) => {
-        textOnlyPaste = !event.clipboardData?.getData('text/html');
+        textOnly = !event.clipboardData?.getData('text/html');
         return false;
       },
-      drop: () => {
-        textOnlyPaste = false;
+      drop: (view: EditorView, event: DragEvent) => {
+        textOnly = !view.dragging && !event.dataTransfer?.getData('text/html');
         return false;
       },
     },
@@ -98,8 +100,8 @@ export const glossaryClipboard = () => {
       return slice;
     },
     transformPasted: (slice: Slice, _view?: unknown, plain = false) => {
-      const asText = plain || textOnlyPaste;
-      textOnlyPaste = false;
+      const asText = plain || textOnly;
+      textOnly = false;
       return !asText && copied && textOf(copied) === textOf(slice)
         ? copied
         : plainPastedSlice(slice);
