@@ -6,10 +6,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/postcss';
-import { defineConfig } from 'vite';
+import { defineConfig, parseAst } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import {
+  dropPreloadMarkers,
   escapeScriptClose,
+  inlinedScript,
   selfContainedProblems,
 } from './src/self-contained.ts';
 
@@ -17,11 +19,23 @@ const root = dirname(fileURLToPath(import.meta.url));
 const outDir = join(root, '../../dist/apps/policy-editor-mcp-app');
 const htmlModule = join(root, 'generated/app-html.ts');
 
-/** Escapes `</script` in every chunk before it is inlined. */
-const escapeScriptCloseInChunks = () => ({
-  name: 'policy-editor:escape-script-close',
-  renderChunk: (code) => ({ code: escapeScriptClose(code), map: null }),
+/** Prepares every chunk for inlining: no preload markers, no `</script`. */
+const prepareChunksForInlining = () => ({
+  name: 'policy-editor:prepare-chunks-for-inlining',
+  renderChunk: (code) => ({
+    code: escapeScriptClose(dropPreloadMarkers(code)),
+    map: null,
+  }),
 });
+
+/** Why the inlined script does not parse as a module; undefined when it does. */
+const parseProblem = (html) => {
+  try {
+    parseAst(inlinedScript(html));
+  } catch (error) {
+    return `the inlined script does not parse: ${error.message}`;
+  }
+};
 
 /** Checks the inlined HTML and writes it as `POLICY_EDITOR_APP_HTML`. */
 const emitHtmlModule = () => ({
@@ -29,7 +43,9 @@ const emitHtmlModule = () => ({
   writeBundle(_options, bundle) {
     const asset = bundle['index.html'];
     const html = asset?.type === 'asset' ? String(asset.source) : '';
-    const problems = html ? selfContainedProblems(html) : ['no index.html'];
+    const problems = html
+      ? [...selfContainedProblems(html), parseProblem(html)].filter(Boolean)
+      : ['no index.html'];
     if (problems.length) {
       this.error(
         `policy editor HTML is not self-contained: ${problems.join('; ')}`,
@@ -75,5 +91,5 @@ export default defineConfig({
     sourcemap: false,
     reportCompressedSize: false,
   },
-  plugins: [escapeScriptCloseInChunks(), viteSingleFile(), emitHtmlModule()],
+  plugins: [prepareChunksForInlining(), viteSingleFile(), emitHtmlModule()],
 });
