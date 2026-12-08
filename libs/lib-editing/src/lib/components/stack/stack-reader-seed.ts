@@ -2,8 +2,8 @@ import {
   getPassageMetaPage,
   getTranslationBlocks,
   getWorkBibliography,
+  type GraphQLClient,
 } from '@eightyfourthousand/client-graphql/ssr';
-import type { GraphQLClient } from 'graphql-request';
 
 import {
   FIRST_PAGE,

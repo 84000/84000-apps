@@ -5,6 +5,9 @@ import {
 } from '@eightyfourthousand/data-access';
 import { getGraphQLUrl } from './config';
 
+/** The client every function in this package takes as `client`. */
+export type { GraphQLClient };
+
 let clientInstance: GraphQLClient | null = null;
 let getAccessToken: (() => Promise<string | null>) | null = null;
 

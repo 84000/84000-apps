@@ -2,10 +2,10 @@ import {
   createBuildGraphQLClient,
   getPassageMetaPage,
   getWorkGlossaryTerms,
+  type GraphQLClient,
 } from '@eightyfourthousand/client-graphql/ssr';
 import { isStaticFeatureEnabled } from '@eightyfourthousand/lib-instr/static';
 import { isUuid } from '@eightyfourthousand/lib-utils';
-import type { GraphQLClient } from 'graphql-request';
 import { notFound } from 'next/navigation';
 import { isReaderPublished } from './reader-publication';
 import { StackReaderBackMatterPanel } from './StackReaderBackMatterPanel';

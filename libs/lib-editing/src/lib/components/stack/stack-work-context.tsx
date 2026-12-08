@@ -10,13 +10,15 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { createGraphQLClient } from '@eightyfourthousand/client-graphql';
+import {
+  type GraphQLClient,
+  createGraphQLClient,
+} from '@eightyfourthousand/client-graphql';
 import { createBrowserClient } from '@eightyfourthousand/data-access';
 import type {
   PassageSource,
   WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
-import type { GraphQLClient } from 'graphql-request';
 
 import type { StackController } from './StackController';
 import {

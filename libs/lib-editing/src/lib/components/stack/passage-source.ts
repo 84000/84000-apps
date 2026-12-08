@@ -1,5 +1,5 @@
-import type { GraphQLClient } from 'graphql-request';
 import {
+  type GraphQLClient,
   getPassageMetaPage,
   getTranslationBlocks,
   getTranslationBlocksAround,

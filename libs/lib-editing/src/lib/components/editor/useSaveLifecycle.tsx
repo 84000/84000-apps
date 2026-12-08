@@ -12,7 +12,7 @@ import {
   CircleCheckIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import type { Work } from '@eightyfourthousand/data-access';
 import { toast } from '@eightyfourthousand/design-system';
 import { type DirtyStore } from './hooks/useDirtyStore';

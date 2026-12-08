@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import {
   getGlossaryEntries,
   getWorkGlossaryTermsPage,

@@ -1,4 +1,4 @@
-import type { GraphQLClient } from 'graphql-request';
+import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import { Spine, type PassageSnapshot } from '@eightyfourthousand/lib-doc-model';
 
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';

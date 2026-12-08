@@ -1,5 +1,7 @@
-import type { GraphQLClient } from 'graphql-request';
-import { findWorkPassages } from '@eightyfourthousand/client-graphql';
+import {
+  type GraphQLClient,
+  findWorkPassages,
+} from '@eightyfourthousand/client-graphql';
 import {
   createBrowserClient,
   getPassageSorts,
