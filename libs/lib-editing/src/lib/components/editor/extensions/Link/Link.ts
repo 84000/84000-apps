@@ -1,8 +1,39 @@
+import { Plugin } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import { v4 as uuidv4 } from 'uuid';
 import { createMarkViewDom, registerEditorElement } from '../../util';
 import { LinkSSR } from './Link.ssr';
 
+const openLink = (view: EditorView, event: MouseEvent) => {
+  if (event.button !== 0 || event.shiftKey || !view.editable) return false;
+  const link =
+    event.target instanceof Element ? event.target.closest('a') : null;
+  if (!link?.href || !view.dom.contains(link)) return false;
+  window.open(link.href, link.target);
+  return true;
+};
+
+/**
+ * Opens a link on a plain left click. prosemirror-view 1.43+ runs the view's
+ * click handler, which Tiptap's `openOnClick` uses, only for a click inside
+ * the selection; any other click is caught once it has placed the caret.
+ */
+const OpenLinkOnClick = new Plugin({
+  props: {
+    handleClick: (view, _pos, event) => openLink(view, event),
+    handleDOMEvents: {
+      click: (view, event) =>
+        event.detail <= 1 &&
+        view.state.selection.empty &&
+        openLink(view, event),
+    },
+  },
+});
+
 export const Link = LinkSSR.extend({
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), OpenLinkOnClick];
+  },
   addCommands() {
     const name = this.name;
     return {
@@ -24,7 +55,6 @@ export const Link = LinkSSR.extend({
   },
   addMarkView() {
     return (props) => {
-      const isEditable = props.editor.isEditable;
       const { dom } = createMarkViewDom({
         ...props,
         element: 'a',
@@ -51,5 +81,5 @@ export const Link = LinkSSR.extend({
     };
   },
 }).configure({
-  openOnClick: true,
+  openOnClick: false,
 });

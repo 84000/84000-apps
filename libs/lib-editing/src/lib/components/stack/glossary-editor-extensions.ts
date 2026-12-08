@@ -76,19 +76,34 @@ const textOf = (slice: Slice) =>
  * definition comes back as it was, markup and all, so moving a cross-linked
  * name keeps its link. Anything else is pasted plain. The last slice taken
  * from any glossary editor is shared by all of them, and is recognized by its
- * text.
+ * text. A paste with no HTML on the clipboard is plain text, whatever its text.
  */
 export const glossaryClipboard = () => {
   let copied: Slice | null = null;
+  // prosemirror-view only flags an explicit plain-text paste as plain.
+  let textOnlyPaste = false;
   return {
+    handleDOMEvents: {
+      paste: (_view: unknown, event: ClipboardEvent) => {
+        textOnlyPaste = !event.clipboardData?.getData('text/html');
+        return false;
+      },
+      drop: () => {
+        textOnlyPaste = false;
+        return false;
+      },
+    },
     transformCopied: (slice: Slice) => {
       copied = slice;
       return slice;
     },
-    transformPasted: (slice: Slice, _view?: unknown, plain = false) =>
-      !plain && copied && textOf(copied) === textOf(slice)
+    transformPasted: (slice: Slice, _view?: unknown, plain = false) => {
+      const asText = plain || textOnlyPaste;
+      textOnlyPaste = false;
+      return !asText && copied && textOf(copied) === textOf(slice)
         ? copied
-        : plainPastedSlice(slice),
+        : plainPastedSlice(slice);
+    },
   };
 };
 
