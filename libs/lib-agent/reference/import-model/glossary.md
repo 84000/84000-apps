@@ -113,6 +113,12 @@ Fixed values, refused otherwise:
   `overrideWithStandard`, `incompatibleWithStandard`.
 - `glossMode`: `match`, `marked` (unset reads as `match`).
 
+A stored definition can carry comment marks,
+`<span class="comment-mark" type="comment" comment="…" uuid="…">…</span>`,
+which anchor editors' comment threads to its text. When you patch a
+definition, keep each mark unchanged around the text it covers. A dropped mark
+leaves its thread unanchored.
+
 ## `expect`
 
 `expect` holds the stored values you read: `authority`, `definition`,
