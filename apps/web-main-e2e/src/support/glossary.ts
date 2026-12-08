@@ -342,3 +342,55 @@ export const isPassagesRequest = (request: Request): boolean => {
   if (/glossaryTerm(Excerpts|Passages)\b/.test(body)) return true;
   return /glossary/i.test(body) && /\bpassages\s*(\(|\{|\\n|\s)/.test(body);
 };
+
+/** Text in the definition of `TERMS.bodhisattva`. */
+export const BODHISATTVA_DEFINITION_TEXT = 'the audience for every teaching';
+
+/** The seeded editor account, as the author of a thread written to the database. */
+const EDITOR_USER = '33333333-3333-3333-3333-333333333333';
+
+/**
+ * Anchors a thread on the first `text` in an entry's draft definition, in the
+ * form the editor stores: the thread in `comments` and a comment mark around
+ * the text. `restore` puts the definition back and removes the thread; the
+ * suite's own restore does not cover either.
+ */
+export const seedDefinitionThread = async (
+  uuid: string,
+  text: string,
+): Promise<{ thread: string; restore: () => Promise<void> }> => {
+  const { data, error } = await db()
+    .from('glossaries')
+    .select('definition')
+    .eq('uuid', uuid)
+    .single();
+  fail('read definition', error);
+  const original = (data?.definition as string | null) ?? '';
+  if (!original.includes(text)) throw new Error(`"${text}" is not in ${uuid}`);
+  const thread = randomUUID();
+  const mark = `<span class="comment-mark" type="comment" comment="${thread}" uuid="${randomUUID()}">${text}</span>`;
+  const inserted = await db().from('comments').insert({
+    uuid: thread,
+    entity_type: 'glossary',
+    entity_uuid: uuid,
+    content: '<p>Seeded thread</p>',
+    user_uuid: EDITOR_USER,
+  });
+  fail('seed thread', inserted.error);
+  const restore = async () => {
+    await db().from('comments').delete().eq('uuid', thread);
+    await db()
+      .from('glossaries')
+      .update({ definition: original })
+      .eq('uuid', uuid);
+  };
+  const updated = await db()
+    .from('glossaries')
+    .update({ definition: original.replace(text, mark) })
+    .eq('uuid', uuid);
+  if (updated.error) {
+    await restore();
+    fail('seed anchor', updated.error);
+  }
+  return { thread, restore };
+};
