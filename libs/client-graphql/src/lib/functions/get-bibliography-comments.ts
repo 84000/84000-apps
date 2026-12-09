@@ -1,7 +1,10 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import { commentsFromGraphQL } from '../mappers';
-import type { CommentAnchor, PassageComments } from './get-passage-comments';
+import {
+  entryAnchorsByThread,
+  type PassageComments,
+} from './get-passage-comments';
 
 /** The `type` a bibliography entry's comments carry. */
 export const BIBLIOGRAPHY_COMMENTS_TYPE = 'bibliography';
@@ -52,13 +55,7 @@ export async function getBibliographyComments({
     const entries = response.work?.bibliographyComments ?? [];
 
     return entries.map((entry, sort) => {
-      const byThread = new Map<string, CommentAnchor[]>();
-      for (const { comment, ...anchor } of entry.anchors) {
-        const anchors = byThread.get(comment) ?? [];
-        anchors.push({ ...anchor, passageUuid: entry.uuid });
-        byThread.set(comment, anchors);
-      }
-
+      const byThread = entryAnchorsByThread(entry.uuid, entry.anchors);
       return {
         passageUuid: entry.uuid,
         label: entry.label ?? '',

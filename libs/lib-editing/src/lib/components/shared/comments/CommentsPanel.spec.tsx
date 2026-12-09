@@ -924,6 +924,129 @@ describe('CommentsPanel', () => {
     });
   });
 
+  describe('glossary definition threads', () => {
+    /** A glossary entry holding `t1`, marked in its definition at `anchors`. */
+    const entry = (anchors: { uuid: string; start: number; end: number }[]) => [
+      {
+        passageUuid: 'g9',
+        label: 'Indra',
+        type: 'glossary',
+        sort: 0,
+        anchored: [
+          {
+            thread: thread('t1', { tags: ['pending'] }),
+            anchors: anchors.map((anchor) => ({
+              ...anchor,
+              passageUuid: 'g9',
+            })),
+          },
+        ],
+        unanchored: [],
+      },
+    ];
+    /** `t1` as the work-wide read places a glossary thread: on no passage. */
+    const onEntry = place('t1', {
+      entityType: 'glossary',
+      entityUuid: 'g9',
+      passageUuids: [],
+      tags: ['pending'],
+    });
+
+    beforeEach(() => {
+      mockGetWorkCommentThreads.mockResolvedValue([onEntry, place('t0')]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t0', 'p1')] }),
+      );
+    });
+
+    it('lists a thread marked in a definition and opens its entry', async () => {
+      mockGetGlossaryComments.mockResolvedValue(
+        entry([
+          { uuid: 'a1', start: 2, end: 6 },
+          { uuid: 'a2', start: 10, end: 14 },
+        ]),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await user.click(await screen.findByText('body of t1'));
+
+      expect(screen.getByText('Glossary Indra')).toBeTruthy();
+      expect(screen.getByText('2 places')).toBeTruthy();
+      expect(screen.queryByText(/Unanchored/)).toBeNull();
+      expect(mockUpdatePanel).toHaveBeenCalledWith({
+        name: 'right',
+        state: { open: true, tab: 'glossary', hash: 'g9' },
+      });
+    });
+
+    it('counts and filters a thread marked in a definition', async () => {
+      mockGetGlossaryComments.mockResolvedValue(
+        entry([{ uuid: 'a1', start: 2, end: 6 }]),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('body of t1')).toBeTruthy();
+      expect(await screen.findByText('2 open')).toBeTruthy();
+
+      await hideTag(user, 'pending');
+
+      expect(await screen.findByText('1 open')).toBeTruthy();
+      expect(screen.queryByText('body of t1')).toBeNull();
+      expect(screen.getByText('body of t0')).toBeTruthy();
+    });
+
+    it('loads the entry holding its marks before taking them off', async () => {
+      mockGetGlossaryComments.mockResolvedValue(
+        entry([{ uuid: 'a1', start: 2, end: 6 }]),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      await user.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() =>
+        expect(mockDeleteComment).toHaveBeenCalledWith(
+          expect.objectContaining({ uuid: 't1' }),
+        ),
+      );
+      expect(mockRemoveCommentAnchors).toHaveBeenCalledWith('t1', [], ['g9']);
+    });
+
+    it('loads no entry for a thread started on the entry as a whole', async () => {
+      mockGetGlossaryComments.mockResolvedValue(entry([]));
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      await user.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() =>
+        expect(mockRemoveCommentAnchors).toHaveBeenCalledWith('t1', [], []),
+      );
+    });
+
+    it('keeps a thread whose entry it cannot reach, and opens the entry', async () => {
+      mockRemoveCommentAnchors.mockResolvedValue(['g9']);
+      mockGetGlossaryComments.mockResolvedValue(
+        entry([{ uuid: 'a1', start: 2, end: 6 }]),
+      );
+
+      render(<CommentsPanel workUuid="w-glossary-blocked" />);
+      await screen.findByText('body of t1');
+      await user.click(screen.getAllByRole('button', { name: 'Delete' })[1]);
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      expect(await screen.findByText(/Delete it again to finish/)).toBeTruthy();
+      expect(mockDeleteComment).not.toHaveBeenCalled();
+      expect(mockUpdatePanel).toHaveBeenCalledWith({
+        name: 'right',
+        state: { open: true, tab: 'glossary', hash: 'g9' },
+      });
+    });
+  });
+
   describe('whole work', () => {
     it('reads the comments of every passage holding a thread', async () => {
       mockGetWorkCommentThreads.mockResolvedValue([
@@ -1037,7 +1160,11 @@ describe('CommentsPanel', () => {
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
       await waitFor(() =>
-        expect(mockRemoveCommentAnchors).toHaveBeenCalledWith('far', ['p9']),
+        expect(mockRemoveCommentAnchors).toHaveBeenCalledWith(
+          'far',
+          ['p9'],
+          [],
+        ),
       );
     });
 

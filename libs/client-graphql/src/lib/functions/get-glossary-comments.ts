@@ -1,7 +1,10 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import { commentsFromGraphQL } from '../mappers';
-import type { PassageComments } from './get-passage-comments';
+import {
+  entryAnchorsByThread,
+  type PassageComments,
+} from './get-passage-comments';
 
 /** The `type` a glossary entry's comments carry. */
 export const GLOSSARY_COMMENTS_TYPE = 'glossary';
@@ -13,6 +16,12 @@ const GET_GLOSSARY_COMMENTS = graphql(`
       glossaryComments {
         uuid
         label
+        anchors {
+          uuid
+          comment
+          start
+          end
+        }
         comments {
           ...CommentThreadFields
         }
@@ -25,8 +34,9 @@ const GET_GLOSSARY_COMMENTS = graphql(`
  * Comment threads on a work's glossary entries, by entry name.
  *
  * Shaped like a passage's so the comments panel lists both alike: `passageUuid`
- * is the entry's uuid and `type` is `glossary`. An entry has no text for a
- * thread to point at, so every thread is anchored, with no anchors.
+ * is the entry's uuid and `type` is `glossary`. Every thread belongs to its
+ * entry, so every thread is anchored: at the marks in the definition that
+ * point at it, or with no anchors when it was started on the entry as a whole.
  */
 export async function getGlossaryComments({
   client,
@@ -44,17 +54,20 @@ export async function getGlossaryComments({
       (a.label ?? '').localeCompare(b.label ?? ''),
     );
 
-    return entries.map((entry, sort) => ({
-      passageUuid: entry.uuid,
-      label: entry.label ?? '',
-      type: GLOSSARY_COMMENTS_TYPE,
-      sort,
-      anchored: commentsFromGraphQL(entry.comments).map((thread) => ({
-        thread,
-        anchors: [],
-      })),
-      unanchored: [],
-    }));
+    return entries.map((entry, sort) => {
+      const byThread = entryAnchorsByThread(entry.uuid, entry.anchors);
+      return {
+        passageUuid: entry.uuid,
+        label: entry.label ?? '',
+        type: GLOSSARY_COMMENTS_TYPE,
+        sort,
+        anchored: commentsFromGraphQL(entry.comments).map((thread) => ({
+          thread,
+          anchors: byThread.get(thread.uuid) ?? [],
+        })),
+        unanchored: [],
+      };
+    });
   } catch (error) {
     console.error('Error fetching glossary comments:', error);
     return [];

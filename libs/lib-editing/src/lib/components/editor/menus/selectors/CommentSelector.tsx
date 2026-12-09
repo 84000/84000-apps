@@ -26,6 +26,13 @@ import { CommentComposer } from '../../../shared/comments';
 import { useNavigation } from '../../../shared';
 import { passageUuidForSelection } from '../../util';
 
+/** How a failure names the row a comment is written on. */
+const ENTITY_NAMES: Record<CommentEntityType, string> = {
+  passage: 'passage',
+  bibliography: 'bibliography entry',
+  glossary: 'glossary entry',
+};
+
 /**
  * How long the popover needs to release focus before the document is mutated.
  * Radix restores focus to the trigger as it closes, which would take it back
@@ -43,7 +50,8 @@ const EDITOR_UPDATE_DELAY_MS = 50;
  * Commenting over an existing comment mark starts a new thread. Replies come
  * from the panel, where the thread they belong to is visible.
  *
- * `entityType` is what the focused row is: a passage, or a bibliography entry.
+ * `entityType` is what the focused row is: a passage, a bibliography entry, or
+ * a glossary entry, whose definition holds the selection.
  */
 export const CommentSelector = ({
   editor,
@@ -83,7 +91,9 @@ export const CommentSelector = ({
   const submit = async (content: string) => {
     const entityUuid = passageUuidForSelection(editor);
     if (!entityUuid) {
-      fail(`Could not tell which ${entityType} this is. Try again.`);
+      fail(
+        `Could not tell which ${ENTITY_NAMES[entityType]} this is. Try again.`,
+      );
       return;
     }
 

@@ -1,5 +1,6 @@
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
+import type { EntryCommentAnchor } from '../generated/schema';
 import type {
   CommentAnnotation,
   CommentThread,
@@ -20,12 +21,26 @@ export interface CommentAnchor {
   end: number;
 }
 
+/** An entry's comment marks, by the thread each points at. */
+export const entryAnchorsByThread = (
+  entryUuid: string,
+  anchors: Pick<EntryCommentAnchor, 'uuid' | 'comment' | 'start' | 'end'>[],
+): Map<string, CommentAnchor[]> => {
+  const byThread = new Map<string, CommentAnchor[]>();
+  for (const { comment, ...anchor } of anchors) {
+    const placed = byThread.get(comment) ?? [];
+    placed.push({ ...anchor, passageUuid: entryUuid });
+    byThread.set(comment, placed);
+  }
+  return byThread;
+};
+
 /** A thread together with every anchor placing it in one passage. */
 export interface AnchoredCommentThread {
   thread: CommentThread;
   /**
-   * In document order within the passage. Empty for a thread on a glossary
-   * entry, which has no text to anchor it.
+   * In document order within the passage. Empty for a thread started on a
+   * glossary entry as a whole rather than on its definition's text.
    */
   anchors: CommentAnchor[];
 }

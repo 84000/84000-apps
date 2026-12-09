@@ -1,5 +1,5 @@
 import { PassageLoader } from '@eightyfourthousand/lib-doc-model';
-import { removeStackCommentAnchors } from './stack-comments';
+import { removeWorksCommentAnchors } from './stack-comments';
 import { createStackWorkDocument } from './stack-work';
 
 // See PassageStackController.spec.ts — building the stack schema reaches
@@ -39,7 +39,7 @@ const commentsIn = (
   return found;
 };
 
-describe('removeStackCommentAnchors', () => {
+describe('removeWorksCommentAnchors', () => {
   it("takes a thread's anchors off every held passage, and only that thread's", async () => {
     const work = createStackWorkDocument({ workUuid: 'w1' });
     work.seedSpine([
@@ -49,7 +49,7 @@ describe('removeStackCommentAnchors', () => {
     work.store.create('p1', [commented('a', 't1')]);
     work.store.create('p2', [commented('b', 't2')]);
 
-    await removeStackCommentAnchors(work, 't1');
+    await removeWorksCommentAnchors('t1', [work], []);
 
     expect(commentsIn(work, 'p1')).toEqual([]);
     expect(work.store.ensure('p1').text).toBe('a noted word');
@@ -71,7 +71,7 @@ describe('removeStackCommentAnchors', () => {
     work.seedSpine([{ uuid: 'far', label: '9', type: 'translation' }]);
     expect(work.store.has('far')).toBe(false);
 
-    await removeStackCommentAnchors(work, 't1', ['far']);
+    await removeWorksCommentAnchors('t1', [work], [[work, ['far']]]);
 
     expect(loadPassages).toHaveBeenCalledWith('w1', ['far']);
     expect(commentsIn(work, 'far')).toEqual([]);
@@ -88,9 +88,84 @@ describe('removeStackCommentAnchors', () => {
     work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
     work.store.create('p1', [commented('a', 't1')]);
 
-    expect(await removeStackCommentAnchors(work, 't1', ['gone'])).toEqual([
-      'gone',
-    ]);
+    expect(
+      await removeWorksCommentAnchors('t1', [work], [[work, ['gone']]]),
+    ).toEqual(['gone']);
     expect(commentsIn(work, 'p1')).toEqual(['t1']);
+  });
+
+  /** A work that loads each row it is asked for with a mark for `t1`. */
+  const loading = (workUuid: string) => {
+    const loadPassages = jest.fn(async (_work: string, uuids: string[]) =>
+      uuids.map((uuid) => ({ uuid, content: [commented(`n-${uuid}`, 't1')] })),
+    );
+    const work = createStackWorkDocument({
+      workUuid,
+      loader: new PassageLoader({ sources: [{ name: 'test', loadPassages }] }),
+    });
+    return { work, loadPassages };
+  };
+
+  it('loads the glossary entries it is told about, in their own work', async () => {
+    const passages = loading('w1');
+    const glossary = loading('w1-glossary');
+    passages.work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
+    glossary.work.seedSpine([{ uuid: 'g9', label: 'Indra', type: 'glossary' }]);
+
+    expect(
+      await removeWorksCommentAnchors(
+        't1',
+        [passages.work, glossary.work],
+        [
+          [passages.work, ['p1']],
+          [glossary.work, ['g9']],
+        ],
+      ),
+    ).toEqual([]);
+
+    expect(glossary.loadPassages).toHaveBeenCalledWith('w1-glossary', ['g9']);
+    expect(passages.loadPassages).toHaveBeenCalledWith('w1', ['p1']);
+    expect(commentsIn(glossary.work, 'g9')).toEqual([]);
+    expect(glossary.work.store.ensure('g9').isDirty).toBe(true);
+    expect(commentsIn(passages.work, 'p1')).toEqual([]);
+  });
+
+  it('changes no passage when a glossary entry it names is out of reach', async () => {
+    const passages = loading('w1');
+    const glossary = loading('w1-glossary');
+    passages.work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
+    passages.work.store.create('p1', [commented('a', 't1')]);
+    // Read, but on no page the glossary has loaded, so no save would reach it.
+    glossary.work.seedSpine([{ uuid: 'g1', label: 'Indra', type: 'glossary' }]);
+
+    expect(
+      await removeWorksCommentAnchors(
+        't1',
+        [passages.work, glossary.work],
+        [
+          [passages.work, []],
+          [glossary.work, ['g9']],
+        ],
+      ),
+    ).toEqual(['g9']);
+    expect(commentsIn(passages.work, 'p1')).toEqual(['t1']);
+  });
+
+  it('reports the entries it names as out of reach when there is no glossary', async () => {
+    const passages = loading('w1');
+    passages.work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
+    passages.work.store.create('p1', [commented('a', 't1')]);
+
+    expect(
+      await removeWorksCommentAnchors(
+        't1',
+        [passages.work],
+        [
+          [passages.work, []],
+          [undefined, ['g9']],
+        ],
+      ),
+    ).toEqual(['g9']);
+    expect(commentsIn(passages.work, 'p1')).toEqual(['t1']);
   });
 });

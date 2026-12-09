@@ -1,4 +1,5 @@
 import {
+  commentAnchorsInHtml,
   englishNameOf,
   getBibliographyCommentAnchors,
   getCommentsByEntityUuids,
@@ -26,6 +27,7 @@ interface BibliographyEntryComments {
 interface GlossaryEntryComments {
   uuid: string;
   label: string | null;
+  anchors: HtmlCommentAnchor[];
   comments: Comment[];
 }
 
@@ -207,8 +209,9 @@ export const workBibliographyCommentsResolver = async (
 /**
  * Field resolver for `Work.glossaryComments`.
  *
- * A glossary entry has no text to anchor a thread, so every thread in an
- * entry's scope belongs to it.
+ * Every thread in an entry's scope belongs to it, whether a mark in the
+ * definition points at it or it was started on the entry as a whole. The
+ * marks give the anchored ones their place in the definition.
  */
 export const workGlossaryCommentsResolver = async (
   parent: WorkParent,
@@ -242,6 +245,7 @@ export const workGlossaryCommentsResolver = async (
           {
             uuid: entry.uuid,
             label: englishNameOf(entry)?.content ?? null,
+            anchors: commentAnchorsInHtml(entry.definition ?? ''),
             comments,
           },
         ];

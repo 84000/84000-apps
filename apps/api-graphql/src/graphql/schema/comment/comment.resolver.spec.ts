@@ -10,9 +10,10 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   getCommentsByEntityUuids: (args: unknown) => mockScope(args),
 }));
 
-const entry = (uuid: string, english?: string) =>
+const entry = (uuid: string, english?: string, definition?: string) =>
   ({
     uuid,
+    definition: definition ?? null,
     names: english
       ? [{ language: 'en', content: english, termType: 'translationMain' }]
       : [],
@@ -39,8 +40,13 @@ describe('workGlossaryCommentsResolver', () => {
     );
 
     await expect(resolve()).resolves.toEqual([
-      { uuid: 'g1', label: 'Indra', comments: [thread('t1')] },
-      { uuid: 'g2', label: null, comments: [thread('t2'), thread('t3')] },
+      { uuid: 'g1', label: 'Indra', anchors: [], comments: [thread('t1')] },
+      {
+        uuid: 'g2',
+        label: null,
+        anchors: [],
+        comments: [thread('t2'), thread('t3')],
+      },
     ]);
     expect(mockEntries).toHaveBeenCalledWith(
       expect.objectContaining({ workUuid: 'w1' }),
@@ -51,6 +57,28 @@ describe('workGlossaryCommentsResolver', () => {
         entityType: 'glossary',
       }),
     );
+  });
+
+  it("places the threads the definition marks, beside the entry's own", async () => {
+    mockEntries.mockResolvedValue([
+      entry(
+        'g1',
+        'Indra',
+        '<p>King of <span type="comment" comment="t2" uuid="a1">the gods</span>.</p>',
+      ),
+    ]);
+    mockScope.mockResolvedValue(
+      new Map([['g1', [thread('t1'), thread('t2')]]]),
+    );
+
+    await expect(resolve()).resolves.toEqual([
+      {
+        uuid: 'g1',
+        label: 'Indra',
+        anchors: [{ uuid: 'a1', comment: 't2', start: 8, end: 16 }],
+        comments: [thread('t1'), thread('t2')],
+      },
+    ]);
   });
 
   it('leaves out an entry whose threads are gone', async () => {

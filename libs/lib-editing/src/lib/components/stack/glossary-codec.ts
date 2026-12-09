@@ -109,8 +109,9 @@ const unshapeBlocks = (container: HTMLElement) => {
  *
  * Paragraphs and the blocks around them, with the bibliography's marks and the
  * TEI markup a definition carries, each keeping the element it was read from,
- * so an unedited definition is written back as it was stored. Comments are
- * not kept.
+ * so an unedited definition is written back as it was stored. Comment marks
+ * are kept as anchors, like a bibliography entry's: readers never see them,
+ * since every derived definition has them unwrapped.
  */
 export const glossaryDefinitionToContent = (
   definition: string | null,

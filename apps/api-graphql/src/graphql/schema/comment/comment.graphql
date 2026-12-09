@@ -150,7 +150,8 @@ type WorkCommentThread {
 
   """
   The passages anchoring the thread, or the one it was written on when nothing
-  anchors it. Empty for a bibliography or glossary thread.
+  anchors it. Empty for a bibliography or glossary thread, whose marks
+  `Work.bibliographyComments` and `Work.glossaryComments` report.
   """
   passageUuids: [ID!]!
 
@@ -207,9 +208,10 @@ extend type Passage {
 }
 
 """
-Where one comment mark sits in a bibliography entry.
+Where one comment mark sits in a bibliography entry or a glossary entry's
+definition.
 """
-type BibliographyCommentAnchor {
+type EntryCommentAnchor {
   """
   The mark's own identity
   """
@@ -221,7 +223,8 @@ type BibliographyCommentAnchor {
   comment: ID!
 
   """
-  Text offsets into the entry, markup excluded
+  Text offsets into the entry's text, or a glossary entry's definition, markup
+  excluded
   """
   start: Int!
   end: Int!
@@ -248,7 +251,7 @@ type BibliographyEntryComments {
   """
   The entry's comment marks, in document order
   """
-  anchors: [BibliographyCommentAnchor!]!
+  anchors: [EntryCommentAnchor!]!
 
   """
   Threads the entry's marks point at. Roots only, replies nested.
@@ -273,8 +276,10 @@ extend type Work {
 """
 One glossary entry's comment threads.
 
-An entry has no text for a thread to point at, so every thread written on it
-belongs to the entry itself.
+A definition stores its anchors inline, as marks in its HTML, as a
+bibliography entry does. Every thread written on the entry belongs to it,
+whether a mark in the definition points at it or it was started on the entry
+as a whole, so there is no unanchored list.
 """
 type GlossaryEntryComments {
   """
@@ -288,7 +293,13 @@ type GlossaryEntryComments {
   label: String
 
   """
-  The entry's threads. Roots only, replies nested.
+  The comment marks in the entry's definition, in document order
+  """
+  anchors: [EntryCommentAnchor!]!
+
+  """
+  The entry's threads, marked in its definition or not. Roots only, replies
+  nested.
   """
   comments: [Comment!]!
 }

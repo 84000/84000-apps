@@ -1,3 +1,4 @@
+import { stripCommentMarks } from '../../html/comment-marks';
 import { inBatches } from '../../passage/in-batches';
 import { trySearchEntities } from '../../search';
 import type { DataClient } from '../../types';
@@ -154,11 +155,12 @@ export const getGlossaryEntriesOfAuthority = async ({
  * their term types and attestations, the root first.
  *
  * A name owned by another authority cannot be linked to an entry of this
- * one, so it is written as a new name with the same text instead.
+ * one, so it is written as a new name with the same text instead. The
+ * definition's comment marks stay behind: their threads belong to the source.
  */
 export const glossaryCopyOf = (source: GlossaryEntry) => ({
   authorityUuid: source.authorityUuid,
-  definition: source.definition,
+  definition: source.definition && stripCommentMarks(source.definition),
   definitionRend: source.definitionRend,
   glossMode: source.glossMode,
   names: source.names.map(

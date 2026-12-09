@@ -47,6 +47,16 @@ const SOURCE: GlossaryEntry = {
 };
 
 describe('glossaryCopyOf', () => {
+  it("leaves the source's comment marks behind", () => {
+    const copy = glossaryCopyOf({
+      ...SOURCE,
+      definition:
+        '<p><span class="comment-mark" type="comment" comment="t1" uuid="a1">Defined</span>.</p>',
+    });
+
+    expect(copy.definition).toBe('<p>Defined.</p>');
+  });
+
   it("carries the source's authority, definition, rend, mode and names", () => {
     expect(glossaryCopyOf(SOURCE)).toEqual({
       authorityUuid: 'a1',

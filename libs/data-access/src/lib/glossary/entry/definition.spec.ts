@@ -27,6 +27,18 @@ describe('termDefinition', () => {
     expect(termDefinition(null, 'std', 'appendWithStandard')).toBe('');
     expect(termDefinition('work', null, 'prependWithStandard')).toBe('');
   });
+
+  it('unwraps comment marks, keeping the text and other markup', () => {
+    const stored =
+      '<p class="definition">King of <span class="comment-mark" type="comment" comment="t1" uuid="a1">the <span data-glossary-id="g">gods</span></span>.</p>';
+    const read =
+      '<p class="definition">King of the <span data-glossary-id="g">gods</span>.</p>';
+
+    expect(termDefinition(stored, 'std', null)).toBe(read);
+    expect(termDefinition(stored, 'std', 'appendWithStandard')).toBe(
+      `${read} std`,
+    );
+  });
 });
 
 describe('formatAttestation', () => {
