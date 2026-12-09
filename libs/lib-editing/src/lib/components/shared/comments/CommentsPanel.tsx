@@ -8,13 +8,14 @@ import {
   getCommentThread,
   getGlossaryComments,
   getPassageComments,
-  getTaggedComments,
+  getWorkCommentThreads,
   GLOSSARY_COMMENTS_TYPE,
   replyToComment,
   resolveComment,
   setCommentTags,
   updateComment,
   type PassageComments,
+  type WorkCommentThreadEntry,
 } from '@eightyfourthousand/client-graphql';
 import {
   createBrowserClient,
@@ -35,37 +36,36 @@ import { CommentThreadCard, type CommentActions } from './CommentThreadCard';
 import { orderThreads, type PanelThread } from './order-threads';
 import { anchorSelector, attributeValue } from './selectors';
 import { useCommentAnchorStyles } from './useCommentAnchorStyles';
-import { useVisiblePassageUuids } from './useVisiblePassageUuids';
 import { COMMENT_TAG_PARAM } from './tags';
 import { TagPicker } from './TagPicker';
 
 /** How many passages one comments read covers. */
 const PASSAGES_PER_READ = 100;
 
-/** Where the work's threads carrying a tag are, and which threads they are. */
-type TaggedThreads = { threadUuids: Set<string>; passageUuids: string[] };
+/** The user's tag filter: only threads carrying the tag, or all but those. */
+type TagFilter = { tag: string; mode: 'only' | 'hide' };
 
-const initialFilterTag = () =>
-  typeof window === 'undefined'
-    ? undefined
-    : (normalizeCommentTag(
-        new URLSearchParams(window.location.search).get(COMMENT_TAG_PARAM) ??
-          '',
-      ) ?? undefined);
-
-/** Every tag on the threads in `passages`, replies included. */
-const tagsIn = (passages: PassageComments[]): string[] => {
-  const tags = new Set<string>();
-  const walk = (comment: CommentThread) => {
-    comment.tags.forEach((tag) => tags.add(tag));
-    comment.replies.forEach(walk);
-  };
-  for (const passage of passages) {
-    passage.anchored.forEach(({ thread }) => walk(thread));
-    passage.unanchored.forEach(walk);
-  }
-  return [...tags].sort();
+const initialFilter = (): TagFilter | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  const tag = normalizeCommentTag(
+    new URLSearchParams(window.location.search).get(COMMENT_TAG_PARAM) ?? '',
+  );
+  return tag ? { tag, mode: 'only' } : undefined;
 };
+
+/** Whether the filter lists a thread, judged by every tag in it. */
+const passes = (filter: TagFilter | undefined, tags: readonly string[] = []) =>
+  !filter ||
+  (filter.mode === 'only'
+    ? tags.includes(filter.tag)
+    : !tags.includes(filter.tag));
+
+const emptyMessage = (filter?: TagFilter) =>
+  !filter
+    ? 'No comments in this work.'
+    : filter.mode === 'only'
+      ? `No comments tagged “${filter.tag}” in this work.`
+      : `No comments without “${filter.tag}” in this work.`;
 
 /** How a thread's heading names where it sits. */
 const placeLabel = (label?: string, type?: string) => {
@@ -79,9 +79,8 @@ const placeLabel = (label?: string, type?: string) => {
 };
 
 /**
- * Comment threads for the passages on screen and the work's bibliography and
- * glossary entries, beside the text they annotate, or, filtered by a tag,
- * every thread in the work carrying it.
+ * Every comment thread in the work, in text order, narrowed only by the tag
+ * filter the user applies.
  *
  * Editor-only. Comments are draft-only working material and never reach a
  * published version, so a reader has nothing to read here.
@@ -95,14 +94,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     updatePanel,
   } = useNavigation();
   const { removeCommentAnchors } = useEditorState();
-  const passageUuids = useVisiblePassageUuids();
   const [passages, setPassages] = useState<PassageComments[]>([]);
   const [bibliography, setBibliography] = useState<PassageComments[]>([]);
   const [glossary, setGlossary] = useState<PassageComments[]>([]);
   const [loading, setLoading] = useState(true);
   const [showResolved, setShowResolved] = useState(false);
-  const [filterTag, setFilterTag] = useState(initialFilterTag);
-  const [taggedThreads, setTaggedThreads] = useState<TaggedThreads>();
+  const [filter, setFilter] = useState(initialFilter);
+  const [threads, setThreads] = useState<WorkCommentThreadEntry[]>();
+  const [failed, setFailed] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
@@ -121,36 +120,36 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const reload = useCallback(() => setReadCount((count) => count + 1), []);
 
   useEffect(() => {
-    if (!filterTag) return;
-
     let current = true;
 
     (async () => {
-      const tagged = await getTaggedComments({
-        client,
-        tag: filterTag,
-        workUuid,
-      });
+      const read = await getWorkCommentThreads({ client, workUuid });
       if (!current) return;
-
-      setTaggedThreads({
-        threadUuids: new Set(
-          tagged.flatMap(({ threadUuid }) => (threadUuid ? [threadUuid] : [])),
-        ),
-        passageUuids: [
-          ...new Set(tagged.flatMap(({ passageUuids }) => passageUuids)),
-        ],
-      });
+      setFailed(!read);
+      if (read) setThreads(read);
+      else setLoading(false);
     })();
 
     return () => {
       current = false;
     };
-  }, [client, workUuid, filterTag, readCount, commentsRevision]);
+  }, [client, workUuid, readCount, commentsRevision]);
 
-  // Filtered, the panel reads where the tagged threads are rather than what is
-  // on screen.
-  const readUuids = filterTag ? taggedThreads?.passageUuids : passageUuids;
+  // Every passage holding a thread. Keyed by content, so a re-read that finds
+  // the same passages does not read their comments twice.
+  const readKey = useMemo(
+    () =>
+      threads &&
+      [...new Set(threads.flatMap(({ passageUuids }) => passageUuids))]
+        .sort()
+        .join(','),
+    [threads],
+  );
+  const readUuids = useMemo(
+    () =>
+      readKey === undefined ? undefined : readKey.split(',').filter(Boolean),
+    [readKey],
+  );
 
   useEffect(() => {
     if (!readUuids) return;
@@ -210,14 +209,19 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     };
   }, [client, workUuid, readCount, commentsRevision]);
 
+  const tagsByThread = useMemo(
+    () => new Map(threads?.map(({ threadUuid, tags }) => [threadUuid, tags])),
+    [threads],
+  );
+
   const { anchored, unanchored } = useMemo(() => {
     const all = orderThreads(passages, [...bibliography, ...glossary]);
-    const isTagged = ({ thread }: PanelThread) =>
-      !!taggedThreads?.threadUuids.has(thread.uuid);
-    const ordered = filterTag
+    const listed = ({ thread }: PanelThread) =>
+      passes(filter, tagsByThread.get(thread.uuid));
+    const ordered = filter
       ? {
-          anchored: all.anchored.filter(isTagged),
-          unanchored: all.unanchored.filter(isTagged),
+          anchored: all.anchored.filter(listed),
+          unanchored: all.unanchored.filter(listed),
         }
       : all;
 
@@ -245,7 +249,15 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         ({ thread }) => !pendingUuids.has(thread.uuid),
       ),
     };
-  }, [passages, bibliography, glossary, taggedThreads, filterTag]);
+  }, [passages, bibliography, glossary, tagsByThread, filter]);
+
+  /** The work's threads the filter lists, open and resolved. */
+  const summary = useMemo(() => {
+    if (!threads) return undefined;
+    const matching = threads.filter(({ tags }) => passes(filter, tags));
+    const resolved = matching.filter(({ resolvedAt }) => resolvedAt).length;
+    return { open: matching.length - resolved, resolved };
+  }, [threads, filter]);
 
   const resolvedCount = useMemo(
     () =>
@@ -406,43 +418,53 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const filterSuggestions = [
     ...new Set([
       ...COMMENT_TAG_SUGGESTIONS,
-      ...tagsIn([...passages, ...bibliography, ...glossary]),
+      ...(threads ?? []).flatMap(({ tags }) => tags).sort(),
     ]),
   ];
-
-  const changeFilter = (tag?: string) => {
-    if (tag === filterTag) return;
-    setLoading(true);
-    setTaggedThreads(undefined);
-    setFilterTag(tag);
-  };
 
   return (
     <div ref={listRef} className="pb-8">
       <div className="flex items-center justify-end gap-1 flex-wrap">
-        {filterTag ? (
+        {summary && (
+          <p
+            data-comment-summary
+            className="me-auto text-[11px] text-muted-foreground"
+          >
+            {summary.open} open · {summary.resolved} resolved
+          </p>
+        )}
+        {filter ? (
           <Badge
             variant="outline"
-            data-comment-filter={filterTag}
+            data-comment-filter={filter.tag}
+            data-comment-filter-mode={filter.mode}
             className="gap-0.5 px-1.5 py-0 text-[10px] font-medium"
           >
-            {filterTag}
+            {filter.mode === 'hide' ? `hiding ${filter.tag}` : filter.tag}
             <button
               type="button"
-              aria-label={`Clear ${filterTag} filter`}
+              aria-label={`Clear ${filter.tag} filter`}
               className="text-muted-foreground hover:text-foreground cursor-pointer"
-              onClick={() => changeFilter(undefined)}
+              onClick={() => setFilter(undefined)}
             >
               <XIcon className="size-2.5" />
             </button>
           </Badge>
         ) : (
-          <TagPicker
-            label="Filter by tag"
-            inputLabel="Filter tag"
-            suggestions={filterSuggestions}
-            onPick={changeFilter}
-          />
+          <>
+            <TagPicker
+              label="Filter by tag"
+              inputLabel="Filter tag"
+              suggestions={filterSuggestions}
+              onPick={(tag) => setFilter({ tag, mode: 'only' })}
+            />
+            <TagPicker
+              label="Hide tag"
+              inputLabel="Hide tag"
+              suggestions={filterSuggestions}
+              onPick={(tag) => setFilter({ tag, mode: 'hide' })}
+            />
+          </>
         )}
         {resolvedCount > 0 && (
           <Button
@@ -456,17 +478,22 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         )}
       </div>
 
-      {loading && (
+      {loading && !failed && (
         <p className="text-xs text-muted-foreground py-4">Loading comments…</p>
       )}
 
+      {failed && (
+        <p className="text-xs text-destructive py-4">
+          Could not load this work’s comments.
+        </p>
+      )}
+
       {!loading &&
+        !failed &&
         anchoredVisible.length === 0 &&
         unanchoredVisible.length === 0 && (
           <p className="text-xs text-muted-foreground py-4">
-            {filterTag
-              ? `No comments tagged “${filterTag}” in this work.`
-              : 'No comments on the passages in view.'}
+            {emptyMessage(filter)}
           </p>
         )}
 

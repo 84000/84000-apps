@@ -1,6 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PassageComments } from '@eightyfourthousand/client-graphql';
+import type {
+  PassageComments,
+  WorkCommentThreadEntry,
+} from '@eightyfourthousand/client-graphql';
 import type { CommentThread } from '@eightyfourthousand/data-access';
 import { CommentsPanel } from './CommentsPanel';
 
@@ -17,7 +20,10 @@ const mockResolveComment = jest.fn();
 const mockReplyToComment = jest.fn();
 const mockDeleteComment = jest.fn();
 const mockSetCommentTags = jest.fn();
-const mockGetTaggedComments = jest.fn();
+const mockGetWorkCommentThreads = jest.fn<
+  Promise<WorkCommentThreadEntry[] | null>,
+  unknown[]
+>();
 
 // See PassageStackController.spec.ts — the editor provider reaches
 // `data-access/ssr` through two client barrels that leak it.
@@ -41,7 +47,8 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   updateComment: jest.fn(),
   deleteComment: (...args: unknown[]) => mockDeleteComment(...args),
   setCommentTags: (...args: unknown[]) => mockSetCommentTags(...args),
-  getTaggedComments: (...args: unknown[]) => mockGetTaggedComments(...args),
+  getWorkCommentThreads: (...args: unknown[]) =>
+    mockGetWorkCommentThreads(...args),
 }));
 
 jest.mock('@eightyfourthousand/data-access', () => ({
@@ -67,13 +74,18 @@ jest.mock('../NavigationProvider', () => ({
   }),
 }));
 
-// One array for every render, as the real hook keeps: a new one each render
-// re-ran the panel's read effect, which re-rendered it, in a loop that read the
-// comments hundreds of times a second for as long as a test ran.
-const mockVisiblePassageUuids = ['p1'];
-jest.mock('./useVisiblePassageUuids', () => ({
-  useVisiblePassageUuids: () => mockVisiblePassageUuids,
-}));
+/** A thread as the work-wide read places it. */
+const place = (
+  threadUuid: string,
+  overrides: Partial<WorkCommentThreadEntry> = {},
+): WorkCommentThreadEntry => ({
+  threadUuid,
+  entityType: 'passage',
+  entityUuid: 'p1',
+  passageUuids: ['p1'],
+  tags: [],
+  ...overrides,
+});
 
 const thread = (
   uuid: string,
@@ -140,7 +152,7 @@ beforeEach(() => {
   mockDeleteComment.mockResolvedValue({ success: true, deletedUuids: [] });
   mockRequestEditorFor.mockResolvedValue(null);
   mockSetCommentTags.mockResolvedValue({ success: true });
-  mockGetTaggedComments.mockResolvedValue([]);
+  mockGetWorkCommentThreads.mockResolvedValue([place('t0')]);
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
 });
@@ -413,8 +425,18 @@ describe('CommentsPanel', () => {
 
   it('lists the tagged bibliography threads under a tag filter', async () => {
     window.history.replaceState(null, '', '/?commentTag=pending');
-    mockGetTaggedComments.mockResolvedValue([
-      { workUuid: 'w1', threadUuid: 't1', passageUuids: [] },
+    mockGetWorkCommentThreads.mockResolvedValue([
+      place('t1', {
+        entityType: 'bibliography',
+        entityUuid: 'b1',
+        passageUuids: [],
+        tags: ['pending'],
+      }),
+      place('t2', {
+        entityType: 'bibliography',
+        entityUuid: 'b1',
+        passageUuids: [],
+      }),
     ]);
     mockGetBibliographyComments.mockResolvedValue([
       {
@@ -737,24 +759,27 @@ describe('CommentsPanel', () => {
       expect(mockSetFocusedComment).not.toHaveBeenCalled();
     });
 
-    it('lists every thread in the work carrying the filter tag, not only those in view', async () => {
-      mockGetTaggedComments.mockResolvedValue([
-        { workUuid: 'w1', threadUuid: 't9', passageUuids: ['p9'] },
+    it('lists every thread in the work carrying the filter tag', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1'),
+        place('t9', {
+          entityUuid: 'p9',
+          passageUuids: ['p9'],
+          tags: ['pending'],
+        }),
+        place('t8', { entityUuid: 'p9', passageUuids: ['p9'] }),
       ]);
-      mockGetPassageComments.mockImplementation(async (...args: unknown[]) =>
-        (args[0] as { passageUuids: string[] }).passageUuids.includes('p9')
-          ? [
-              {
-                passageUuid: 'p9',
-                label: '9.1',
-                type: 'translation',
-                sort: 9,
-                anchored: [anchoredAt('t9', 'p9'), anchoredAt('t8', 'p9')],
-                unanchored: [],
-              },
-            ]
-          : page({ anchored: [anchoredAt('t1', 'p1')] }),
-      );
+      mockGetPassageComments.mockResolvedValue([
+        ...page({ anchored: [anchoredAt('t1', 'p1')] }),
+        {
+          passageUuid: 'p9',
+          label: '9.1',
+          type: 'translation',
+          sort: 9,
+          anchored: [anchoredAt('t9', 'p9'), anchoredAt('t8', 'p9')],
+          unanchored: [],
+        },
+      ]);
 
       render(<CommentsPanel workUuid="w1" />);
       await screen.findByText('body of t1');
@@ -769,21 +794,50 @@ describe('CommentsPanel', () => {
       expect(screen.queryByText('body of t1')).toBeNull();
     });
 
+    it('hides the threads carrying a tag, by any comment in them', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { tags: ['pending'] }),
+        place('t2'),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1'), anchoredAt('t2', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+
+      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
+      await user.click(screen.getByRole('button', { name: 'pending' }));
+
+      expect(await screen.findByText('hiding pending')).toBeTruthy();
+      expect(screen.queryByText('body of t1')).toBeNull();
+      expect(screen.getByText('body of t2')).toBeTruthy();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Clear pending filter' }),
+      );
+      expect(await screen.findByText('body of t1')).toBeTruthy();
+    });
+
     it('opens filtered when the URL names a tag', async () => {
       window.history.replaceState(null, '', '/?commentTag=Pending');
-      mockGetTaggedComments.mockResolvedValue([]);
 
       render(<CommentsPanel workUuid="w1" />);
 
       expect(
         await screen.findByText('No comments tagged “pending” in this work.'),
       ).toBeTruthy();
-      expect(mockGetTaggedComments).toHaveBeenCalledWith(
-        expect.objectContaining({ tag: 'pending', workUuid: 'w1' }),
-      );
     });
 
-    it('filters by any tag typed, and suggests tags already in view', async () => {
+    it('filters by any tag typed, and suggests tags in the work', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { tags: ['needs source'] }),
+        place('t2', {
+          entityUuid: 'p9',
+          passageUuids: ['p9'],
+          tags: ['query'],
+        }),
+      ]);
       mockGetPassageComments.mockResolvedValue(
         page({
           anchored: [anchoredAt('t1', 'p1', { tags: ['needs source'] })],
@@ -796,15 +850,18 @@ describe('CommentsPanel', () => {
       await user.click(screen.getByRole('button', { name: 'Filter by tag' }));
       expect(screen.getByRole('button', { name: 'pending' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'needs source' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'query' })).toBeTruthy();
 
       await user.type(
         screen.getByRole('textbox', { name: 'Filter tag' }),
         'Link Toh 123{Enter}',
       );
 
-      expect(mockGetTaggedComments).toHaveBeenLastCalledWith(
-        expect.objectContaining({ tag: 'link toh 123', workUuid: 'w1' }),
-      );
+      expect(
+        await screen.findByText(
+          'No comments tagged “link toh 123” in this work.',
+        ),
+      ).toBeTruthy();
       await user.click(
         await screen.findByRole('button', {
           name: 'Clear link toh 123 filter',
@@ -812,12 +869,62 @@ describe('CommentsPanel', () => {
       );
       expect(await screen.findByText('body of t1')).toBeTruthy();
     });
+  });
 
-    it('reads no tagged comments until a filter is chosen', async () => {
+  describe('whole work', () => {
+    it('reads the comments of every passage holding a thread', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1'),
+        place('t9', { entityUuid: 'p9', passageUuids: ['p9'] }),
+      ]);
+
       render(<CommentsPanel workUuid="w1" />);
-      await screen.findByRole('button', { name: 'Filter by tag' });
 
-      expect(mockGetTaggedComments).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(mockGetPassageComments).toHaveBeenCalledWith(
+          expect.objectContaining({
+            passageUuids: expect.arrayContaining(['p1', 'p9']),
+          }),
+        ),
+      );
+    });
+
+    it('says when the work has no comments', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([]);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('No comments in this work.')).toBeTruthy();
+      expect(mockGetPassageComments).not.toHaveBeenCalled();
+    });
+
+    it('says so when the work cannot be read, rather than claiming none', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockGetWorkCommentThreads.mockResolvedValue(null);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(
+        await screen.findByText('Could not load this work’s comments.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('No comments in this work.')).toBeNull();
+    });
+
+    it('summarizes the open and resolved threads the filter lists', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { tags: ['pending'] }),
+        place('t2', { resolvedAt: '2026-12-01T00:00:00Z' }),
+        place('t3'),
+      ]);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('2 open · 1 resolved')).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
+      await user.click(screen.getByRole('button', { name: 'pending' }));
+
+      expect(await screen.findByText('1 open · 1 resolved')).toBeTruthy();
     });
   });
 });
