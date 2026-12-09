@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   need,
@@ -14,6 +7,7 @@ import {
   type Flags,
   type Io,
 } from '../../command';
+import { writeBatchFiles } from '../../glossary/batches';
 import type { Comparison } from '../../glossary/import/compare';
 import {
   buildOps,
@@ -73,18 +67,19 @@ function run(args: string[], flags: Flags, io: Io): number {
     maxOps: numberFlag(flags, 'max-ops', 50) || 50,
     maxChars: numberFlag(flags, 'max-chars', 40_000),
   });
-  mkdirSync(out, { recursive: true });
-  // Batches of an earlier run would be read as this run's.
-  for (const f of readdirSync(out))
-    if (/^ops-\d+\.json$/.test(f)) rmSync(join(out, f));
-  const files = result.batches.map((b, i) => {
-    const name = `ops-${String(i + 1).padStart(3, '0')}.json`;
-    writeFileSync(
-      join(out, name),
-      `${JSON.stringify({ workUuid: comparison.workUuid, rows: b.rows, ops: b.ops }, null, 2)}\n`,
-    );
-    return { file: name, ops: b.ops.length, estimate: b.estimate };
-  });
+  const names = writeBatchFiles(
+    out,
+    result.batches.map((b) => ({
+      workUuid: comparison.workUuid,
+      rows: b.rows,
+      ops: b.ops,
+    })),
+  );
+  const files = result.batches.map((b, i) => ({
+    file: names[i],
+    ops: b.ops.length,
+    estimate: b.estimate,
+  }));
   const plan = {
     batches: files,
     undecided: result.undecided,

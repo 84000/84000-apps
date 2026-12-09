@@ -98,14 +98,22 @@ export interface CandidateResult {
   warnings: string[];
 }
 
+/** A definition other works show for an authority, as the first of them stores it. */
+export interface LibraryDefinition {
+  html: string;
+  /** Every Toh of every work that shows it, primary first, each once. */
+  tohs: string[];
+}
+
 interface Usage {
   works: Set<string>;
   tohs: string[];
   names: Record<Kind, Set<string>>;
-  definitions: Map<string, string | null>;
+  /** By display text, in library order. */
+  definitions: Map<string, LibraryDefinition>;
 }
 
-interface Library {
+export interface Library {
   authorities: Map<
     string,
     {
@@ -118,7 +126,8 @@ interface Library {
   index: Record<Kind, Map<string, Set<string>>>;
 }
 
-const unescape = (cell: string) =>
+/** A library TSV cell as written: backslash escapes undone. */
+export const unescape = (cell: string) =>
   cell.replace(
     /\\([\\tnr])/g,
     (_, c: string) => ({ '\\': '\\', t: '\t', n: '\n', r: '\r' })[c] ?? c,
@@ -135,14 +144,20 @@ const values = (cell: string) =>
 const codePoint = (entity: string, n: number) =>
   n <= 0x10ffff ? String.fromCodePoint(n) : entity;
 
-/** Display text: tags become spaces, so adjacent paragraphs stay apart. */
-const plain = (html: string) =>
+/**
+ * Display text of stored HTML: tags become spaces, so adjacent paragraphs
+ * stay apart, and whitespace is collapsed.
+ */
+export const textOf = (html: string) =>
   htmlToText(
-    unescape(html)
+    html
       .replace(/<[^>]*>/g, ' ')
       .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
       .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d))),
   );
+
+/** A library cell's display text. */
+export const plain = (cell: string) => textOf(unescape(cell));
 
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;
@@ -238,7 +253,8 @@ export function loadLibrary(dir: string, work?: string): Library {
     };
     usage.set(e.authority, u);
     u.works.add(e.work);
-    const toh = e.toh.split(',')[0];
+    const tohs = e.toh.split(',').filter(Boolean);
+    const toh = tohs[0];
     if (toh && !u.tohs.includes(toh)) u.tohs.push(toh);
     const names: Names = {
       tibetan: values(e.wylie),
@@ -254,8 +270,14 @@ export function loadLibrary(dir: string, work?: string): Library {
       }
     }
     const definition = plain(e.definition);
-    if (definition && !u.definitions.has(definition))
-      u.definitions.set(definition, toh || null);
+    if (definition) {
+      const d = u.definitions.get(definition) ?? {
+        html: unescape(e.definition),
+        tohs: [],
+      };
+      u.definitions.set(definition, d);
+      for (const t of tohs) if (!d.tohs.includes(t)) d.tohs.push(t);
+    }
   }
   // An authority's own headword is one of its names, even where no entry gives it.
   for (const [uuid, u] of usage) {
@@ -293,7 +315,7 @@ const describe = (
     },
     definitions: [...u.definitions]
       .slice(0, MAX_DEFINITIONS)
-      .map(([text, toh]) => ({ toh, text: clip(text) })),
+      .map(([text, d]) => ({ toh: d.tohs[0] ?? null, text: clip(text) })),
   };
 };
 

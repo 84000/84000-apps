@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import {
+  need,
+  numberFlag,
+  type Command,
+  type Flags,
+  type Io,
+} from '../../command';
+import {
+  clearBatchFiles,
+  packBatches,
+  writeBatchFiles,
+} from '../../glossary/batches';
+import { decisionOps } from '../../glossary/check/decisions';
+import { readDraftSnapshot } from '../../glossary/snapshot';
+
+const USAGE = `eft glossary ops <run-dir> <decisions.json> <out-dir> [--max-ops <n>] [--max-chars <n>]
+
+Turns an editor's decisions on \`eft glossary check\` findings into batches of
+apply-work-edits ops, offline.
+
+<run-dir> is check's out-dir: its run.json names the snapshot the entries are
+read from. <decisions.json> is a JSON array of
+{ "uuid": "<entry uuid>", "action": "apply" | "skip", "definition"?: string,
+"definitionRend"?: string | null }. Each apply becomes a patch-glossary-entry
+that sets only the fields it gives and expects the values the snapshot
+stored, so apply-work-edits refuses it if the entry has changed since. A
+decision for an entry not in the snapshot, an apply with nothing to set, a
+definitionRend outside the allowed values, or two decisions for one entry
+fail the command, and nothing is written.
+
+A batch closes at --max-ops ops (50) or when its dry run would come to more
+than --max-chars characters (40000) by estimate. Writes <out-dir>/ops-001.json
+and so on, each { workUuid, ops }, and prints their paths; with every
+decision a skip, writes none and says so.`;
+
+const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'));
+
+function run(args: string[], flags: Flags, io: Io): number {
+  need(args, 3, 'glossary ops', USAGE);
+  const [runDir, decisionsPath, out] = args;
+  const runInfo = readJson<{ snapshot?: string }>(join(runDir, 'run.json'));
+  if (!runInfo.snapshot)
+    throw new Error(
+      `${join(runDir, 'run.json')} names no snapshot: run eft glossary check again.`,
+    );
+  const snapshot = readDraftSnapshot(runInfo.snapshot, 'ops');
+  const { ops, skipped } = decisionOps(
+    readJson<unknown>(decisionsPath),
+    snapshot.entries,
+  );
+  if (!ops.length) {
+    // An earlier run's batches would be read as this one's.
+    clearBatchFiles(out);
+    io.stdout(
+      `${JSON.stringify({ batches: [], ops: 0, skipped: skipped.length, note: 'Every decision is a skip: no operations file written.' })}\n`,
+    );
+    return 0;
+  }
+  const { batches, oversized } = packBatches(
+    ops.map((op) => ({ row: op.uuid, op })),
+    {
+      maxOps: numberFlag(flags, 'max-ops', 50) || 50,
+      maxChars: numberFlag(flags, 'max-chars', 40_000),
+    },
+  );
+  const files = writeBatchFiles(
+    out,
+    batches.map((b) => ({ workUuid: snapshot.workUuid, ops: b.ops })),
+  ).map((name) => resolve(out, name));
+  io.stdout(
+    `${JSON.stringify({
+      batches: files,
+      ops: ops.length,
+      skipped: skipped.length,
+      oversized: oversized.map((i) => files[i - 1]),
+    })}\n`,
+  );
+  return 0;
+}
+
+/** `eft glossary ops`: apply-work-edits ops for approved check decisions. */
+export const opsCommand: Command = {
+  name: 'ops',
+  summary: "Batched apply-work-edits ops for a check's approved fixes.",
+  usage: USAGE,
+  run,
+};
