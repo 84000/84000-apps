@@ -64,6 +64,21 @@ describe('markdown task lists', () => {
     expect(types(source)).toContain('taskItem');
   });
 
+  it('keeps the block after a task list under a numbered item', () => {
+    const source = '1. Step\n   - [ ] One\n   - [x] Two\n   > Quoted\n';
+    expect(types(source)).toContain('blockquote');
+    expect(JSON.stringify(parseMarkdown(source))).toContain('Quoted');
+  });
+
+  it('leaves a task list alone for a bracketed line later in a code block', () => {
+    const source =
+      '- [ ] One\n  ```\n    indented\n  ```\n\n```\n - [ ] example\n```\n';
+    expect(checkMarkdownRoundTrip(source)).toMatchObject({
+      ok: true,
+      serialized: source,
+    });
+  });
+
   it('reads sibling tasks under a numbered item as siblings', () => {
     const list = parseMarkdown('1. Step\n   - [ ] One\n   - [x] Two\n')
       .content?.[0].content?.[0].content?.[1];
@@ -130,6 +145,39 @@ describe('markdown task lists', () => {
     );
     typeText(editor, '[x] ');
     expect(save(editor, '\n').markdown).toBe('- [ ] One\n- [x] Two\n');
+    editor.destroy();
+  });
+
+  it('keeps nested checks when a parent list becomes a task list', () => {
+    const editor = mountMarkdown('- One\n  - [x] Done\n  - [ ] Open\n');
+    editor.commands.setTextSelection(3);
+    editor.commands.toggleTaskList();
+    expect(save(editor, '\n').markdown).toBe(
+      '- [ ] One\n  - [x] Done\n  - [ ] Open\n',
+    );
+    editor.destroy();
+  });
+
+  it.each(['[] ', '[(] '])(
+    'leaves %j typed at a bullet start as text',
+    (typed) => {
+      const editor = mountMarkdown('- One\n');
+      editor.commands.setTextSelection(3);
+      typeText(editor, typed);
+      expect(types(save(editor, '\n').markdown)).not.toContain('taskItem');
+      editor.destroy();
+    },
+  );
+
+  it('disables checkboxes while the editor is not editable', () => {
+    const editor = mountMarkdown('- [ ] One\n');
+    const box = () =>
+      editor.view.dom.querySelector('input[type=checkbox]') as HTMLInputElement;
+    expect(box().disabled).toBe(false);
+    editor.setEditable(false, false);
+    expect(box().disabled).toBe(true);
+    editor.setEditable(true, false);
+    expect(box().disabled).toBe(false);
     editor.destroy();
   });
 
