@@ -1247,6 +1247,21 @@ describe('CommentsPanel', () => {
       expect(mockSetFocusedComment).not.toHaveBeenCalled();
     });
 
+    it('opens the passage when the card is clicked beside its actions', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([place('t1')]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      const actions = screen.getByRole('button', { name: 'Delete' })
+        .parentElement as HTMLElement;
+      await user.click(actions);
+
+      expect(mockSetFocusedComment).toHaveBeenCalledWith('t1');
+    });
+
     it('does not report missing comments while a read is outstanding', async () => {
       mockGetWorkCommentThreads.mockResolvedValue([place('t1')]);
       mockGetPassageComments.mockReturnValue(new Promise(() => undefined));
