@@ -1,6 +1,4 @@
-import { toEwts } from '@eightyfourthousand/lib-tibetan';
-
-const TIBETAN_SCRIPT = /[ༀ-࿿]/u;
+import { detectScript, toEwts } from '@eightyfourthousand/lib-tibetan';
 
 /**
  * The Wylie for a query typed in Tibetan script, which the draft search also
@@ -12,7 +10,7 @@ export const wylieSearchTerm = (
   text: string,
   useRegex = false,
 ): string | undefined => {
-  if (useRegex || !TIBETAN_SCRIPT.test(text)) return undefined;
+  if (useRegex || detectScript(text) !== 'unicode') return undefined;
   const wylie = toEwts(text.trim(), { finalShad: 'drop' }).trim();
   return wylie || undefined;
 };
