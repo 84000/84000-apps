@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import { db } from './db';
+import { tab } from './editor';
 import { TEST_USER_EMAIL, TEST_WORK } from './local-stack';
 
 /** The seeded threads of the test work (infra `toh90001_comments.sql`). */
@@ -274,10 +275,7 @@ export const openComments = async (page: Page): Promise<void> => {
     .locator('[data-stack-passage]:visible')
     .first()
     .waitFor({ timeout: 120_000 });
-  await page
-    .getByRole('tab', { name: 'Comments', exact: true })
-    .filter({ visible: true })
-    .click();
+  await tab(page, 'Comments').click();
 };
 
 /** Hides a tag with the panel's "Filter by tag" control. */
@@ -286,7 +284,6 @@ export const hideTag = async (page: Page, tag: string): Promise<void> => {
     .getByRole('button', { name: 'Filter by tag', exact: true })
     .filter({ visible: true })
     .click();
-  // Always chosen: the control may reopen in the mode last used.
   await page
     .getByRole('combobox', { name: 'Filter mode' })
     .filter({ visible: true })
