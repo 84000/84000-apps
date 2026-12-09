@@ -15,6 +15,9 @@ const COMMENT_ANNOTATION_TYPE = 'comment';
  */
 const UUID_BATCH_SIZE = 200;
 
+/** PostgREST returns at most this many rows per request. */
+const PAGE_SIZE = 1000;
+
 /**
  * The passages anchoring each of `commentUuids`, keyed by comment uuid. A
  * comment nothing anchors is absent. Null when the read fails.
@@ -37,30 +40,36 @@ export const getCommentAnchorPassageUuids = async ({
   for (let i = 0; i < commentUuids.length; i += UUID_BATCH_SIZE) {
     const batch = commentUuids.slice(i, i + UUID_BATCH_SIZE) as string[];
 
-    const { data, error } = await client.rpc(
-      rpcFor('passageReferences', source),
-      {
-        annotation_type: COMMENT_ANNOTATION_TYPE,
-        target_uuids: batch,
-      },
-    );
+    // A thread may be marked on many passages, so one batch can return more
+    // rows than a page holds.
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await client
+        .rpc(rpcFor('passageReferences', source), {
+          annotation_type: COMMENT_ANNOTATION_TYPE,
+          target_uuids: batch,
+        })
+        .order('target_uuid', { ascending: true })
+        .order('passage_uuid', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
 
-    if (error) {
-      console.error('Error reading comment anchors:', error);
-      return null;
-    }
-
-    const rows = (data ?? []) as {
-      passage_uuid: string | null;
-      target_uuid: string | null;
-    }[];
-    for (const { passage_uuid, target_uuid } of rows) {
-      if (!target_uuid) continue;
-      const passages = passagesByComment.get(target_uuid) ?? [];
-      if (passage_uuid && !passages.includes(passage_uuid)) {
-        passages.push(passage_uuid);
+      if (error) {
+        console.error('Error reading comment anchors:', error);
+        return null;
       }
-      passagesByComment.set(target_uuid, passages);
+
+      const rows = (data ?? []) as {
+        passage_uuid: string | null;
+        target_uuid: string | null;
+      }[];
+      for (const { passage_uuid, target_uuid } of rows) {
+        if (!target_uuid) continue;
+        const passages = passagesByComment.get(target_uuid) ?? [];
+        if (passage_uuid && !passages.includes(passage_uuid)) {
+          passages.push(passage_uuid);
+        }
+        passagesByComment.set(target_uuid, passages);
+      }
+      if (rows.length < PAGE_SIZE) break;
     }
   }
 
