@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
   PassageComments,
@@ -1105,6 +1105,38 @@ describe('CommentsPanel', () => {
           'Could not load some of these comments. Reload to try again.',
         ),
       ).toBeTruthy();
+    });
+
+    it('says so when some of the threads it counts do not load', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1'),
+        place('t2', { entityUuid: 'p2', passageUuids: ['p2'] }),
+      ]);
+      // The read holding t2's passage failed; t1's came back.
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('body of t1')).toBeTruthy();
+      expect(
+        await screen.findByText(
+          'Could not load some of these comments. Reload to try again.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('does not report missing comments while a read is outstanding', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([place('t1')]);
+      mockGetPassageComments.mockReturnValue(new Promise(() => undefined));
+
+      render(<CommentsPanel workUuid="w1" />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByText(/Could not load/)).toBeNull();
     });
 
     it('does not call a work empty while its threads are still being read', async () => {

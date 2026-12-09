@@ -52,6 +52,9 @@ const initialFilter = (): TagFilter | undefined => {
 };
 
 /** Whether the filter lists a thread, judged by every tag in it. */
+/** The reads the panel waits on before judging that cards are missing. */
+type Read = 'threads' | 'passages' | 'bibliography' | 'glossary';
+
 const passes = (filter: TagFilter | undefined, tags: readonly string[] = []) =>
   !filter ||
   (filter.mode === 'only'
@@ -103,8 +106,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const [filter, setFilter] = useState(initialFilter);
   const [threads, setThreads] = useState<WorkCommentThreadEntry[]>();
   const [failed, setFailed] = useState(false);
-  const [bibliographyRead, setBibliographyRead] = useState(false);
-  const [glossaryRead, setGlossaryRead] = useState(false);
+  /** The revision each read last answered, so stale results never count. */
+  const [answered, setAnswered] = useState<Partial<Record<Read, string>>>({});
   /** A thread whose delete waits on its passage being opened. */
   const [notice, setNotice] = useState<string>();
   /** Each read passage's type, which decides the tab it opens in. */
@@ -125,6 +128,12 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
   /** Re-reads the panel. Every write goes through it, so a change shows at once. */
   const reload = useCallback(() => setReadCount((count) => count + 1), []);
+  const revision = `${readCount}:${commentsRevision}`;
+  const answer = useCallback(
+    (read: Read, at: string) =>
+      setAnswered((before) => ({ ...before, [read]: at })),
+    [],
+  );
 
   useEffect(() => {
     let current = true;
@@ -133,6 +142,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       const read = await getWorkCommentThreads({ client, workUuid });
       if (!current) return;
       setFailed(!read);
+      answer('threads', revision);
       if (read) setThreads(read);
       else setLoading(false);
     })();
@@ -140,7 +150,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     return () => {
       current = false;
     };
-  }, [client, workUuid, readCount, commentsRevision]);
+  }, [client, workUuid, revision, answer]);
 
   // Every passage holding a thread. Keyed by content, so a re-read that finds
   // the same passages does not read their comments twice.
@@ -178,13 +188,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       );
       if (!current) return;
       setPassages(reads.flat());
+      answer('passages', `${revision}|${readKey}`);
       setLoading(false);
     })();
 
     return () => {
       current = false;
     };
-  }, [client, workUuid, readUuids, readCount, commentsRevision]);
+  }, [client, workUuid, readUuids, readKey, revision, answer]);
 
   // Every bibliography thread, whatever is in view or filtered by: the
   // bibliography is short, and on a phone it never shares the screen with this
@@ -196,13 +207,13 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       const read = await getBibliographyComments({ client, workUuid });
       if (!current) return;
       setBibliography(read);
-      setBibliographyRead(true);
+      answer('bibliography', revision);
     })();
 
     return () => {
       current = false;
     };
-  }, [client, workUuid, readCount, commentsRevision]);
+  }, [client, workUuid, revision, answer]);
 
   // Every glossary entry thread, whatever is in view: few entries carry one.
   useEffect(() => {
@@ -212,13 +223,13 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       const read = await getGlossaryComments({ client, workUuid });
       if (!current) return;
       setGlossary(read);
-      setGlossaryRead(true);
+      answer('glossary', revision);
     })();
 
     return () => {
       current = false;
     };
-  }, [client, workUuid, readCount, commentsRevision]);
+  }, [client, workUuid, revision, answer]);
 
   const tagsByThread = useMemo(
     () => new Map(threads?.map(({ threadUuid, tags }) => [threadUuid, tags])),
@@ -320,13 +331,25 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   /** How many cards the work-wide read says the panel should be listing. */
   const expected =
     summary && summary.open + (showResolved ? summary.resolved : 0);
-  // Every read has answered, yet threads the work-wide read counts are absent.
-  const cardsMissing =
-    !loading &&
-    bibliographyRead &&
-    glossaryRead &&
-    !!expected &&
-    listedUuids.size === 0;
+  const settled =
+    answered.threads === revision &&
+    answered.passages === `${revision}|${readKey}` &&
+    answered.bibliography === revision &&
+    answered.glossary === revision;
+  // Every read for the current revision has answered, yet a thread the
+  // work-wide read says should be listed has no card: some read failed.
+  const cardsMissing = useMemo(() => {
+    if (!settled || !threads) return false;
+    const cards = new Set(
+      [...all.anchored, ...all.unanchored].map(({ thread }) => thread.uuid),
+    );
+    return threads.some(
+      ({ threadUuid, tags, resolvedAt }) =>
+        passes(filter, tags) &&
+        (showResolved || !resolvedAt) &&
+        !cards.has(threadUuid),
+    );
+  }, [settled, threads, all, filter, showResolved]);
 
   // Hover wins over selection: it is the more recent intent, and it returns to
   // the selected thread on leave.
