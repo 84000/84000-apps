@@ -76,6 +76,16 @@ describe('bold and italic on inline code', () => {
       [t('x', ['code']), t('y', ['italic', 'code']), t('z', ['code'])],
       '`x`*`y`*`z`',
     ],
+    [
+      'bold starts after a space',
+      [t('hello ', ['code']), t('world', ['bold', 'code'])],
+      '`hello `**`world`**',
+    ],
+    [
+      'bold ends before a space',
+      [t('hello', ['bold', 'code']), t(' world', ['code'])],
+      '**`hello`**` world`',
+    ],
   ])('splits a code span where %s', (_, content, markdown) => {
     expect(serializeMarkdown(doc(p(...content)))).toEqual({
       markdown,

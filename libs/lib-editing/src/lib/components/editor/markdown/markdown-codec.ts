@@ -146,32 +146,54 @@ export type MarkdownFormat = {
 const otherMarks = (node: JSONContent) =>
   JSON.stringify((node.marks ?? []).filter((mark) => mark.type !== 'code'));
 
+const isCode = (node?: JSONContent) =>
+  node?.marks?.some((mark) => mark.type === 'code') ?? false;
+
+/** A private-use character that does not occur in `doc`. */
+const guardFor = (doc: JSONContent) => {
+  const json = JSON.stringify(doc);
+  let code = 0xe000;
+  while (json.includes(String.fromCharCode(code))) {
+    code += 1;
+  }
+  return String.fromCharCode(code);
+};
+
 /**
- * Numbers each run of inline code whose other marks stay the same. Upstream
- * keeps one code span open across a bold or italic boundary, writing the
- * delimiters inside the backticks; a distinct `run` on each code mark makes
- * it close the span and open another instead. Serialization only.
+ * Splits inline code into one run per set of other marks: upstream keeps a
+ * code span open across a bold or italic boundary, writing the delimiters
+ * inside the backticks, and a distinct `run` on each code mark makes it
+ * close the span and open another instead. Whitespace at a split, which
+ * upstream would move out of the backticks, is wrapped in `guard`.
  */
-const withCodeRuns = (node: JSONContent): JSONContent => {
-  if (!node.content) {
+const withCodeRuns = (node: JSONContent, guard: string): JSONContent => {
+  const children = node.content;
+  if (!children) {
     return node;
   }
+  const splits = children.map(
+    (child, i) =>
+      i > 0 &&
+      isCode(child) &&
+      isCode(children[i - 1]) &&
+      otherMarks(child) !== otherMarks(children[i - 1]),
+  );
   let run = 0;
-  let previous: JSONContent | undefined;
-  const content = node.content.map((child) => {
-    const code = child.marks?.find((mark) => mark.type === 'code');
-    if (!code) {
-      previous = undefined;
-      return withCodeRuns(child);
+  const content = children.map((child, i) => {
+    if (!isCode(child)) {
+      return withCodeRuns(child, guard);
     }
-    if (previous && otherMarks(previous) !== otherMarks(child)) {
-      run += 1;
-    }
-    previous = child;
+    run += splits[i] ? 1 : 0;
+    const text = (child.text ?? '')
+      .replace(splits[i] ? /^\s/ : /(?!)/, `${guard}$&${guard}`)
+      .replace(splits[i + 1] ? /\s$/ : /(?!)/, `${guard}$&${guard}`);
     return {
       ...child,
+      text,
       marks: child.marks?.map((mark) =>
-        mark === code ? { ...mark, attrs: { ...mark.attrs, run } } : mark,
+        mark.type === 'code'
+          ? { ...mark, attrs: { ...mark.attrs, run } }
+          : mark,
       ),
     };
   });
@@ -186,8 +208,12 @@ const render = (
   const state = getCodec();
   state.escaping = escaping;
   state.letters = letters;
+  const guard = guardFor(doc);
   try {
-    return state.manager.serialize(withCodeRuns(doc)).replace(/\n+$/, '');
+    return state.manager
+      .serialize(withCodeRuns(doc, guard))
+      .replace(new RegExp(`${guard}(\\s)${guard}`, 'g'), '$1')
+      .replace(/\n+$/, '');
   } finally {
     state.escaping = null;
     state.letters = null;
