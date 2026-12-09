@@ -17,6 +17,13 @@ reader should check against the Unicode.
 Every caller — the `transliterate` MCP tool and the download layers — uses this
 one function, so the same input gives the same EWTS everywhere.
 
+`fromEwts(text, { finalShad })` goes the other way, from EWTS (the house profile
+or plain EWTS) to Tibetan Unicode; `finalShad: 'add'` ends a term or name with
+a shad as it is written. `fromEwtsWithWarnings` also reports any syllable it
+can't spell and any input the script does not give back through `toEwts`: use
+the script only when there are none, since EWTS spellings such as `bha` (for
+`b+ha`) or `dags` (Unicode `དགས`, read as `dgas`) do not round-trip.
+
 ## Syllables for search
 
 `tibetanSyllables(text)` splits Tibetan Unicode or EWTS into syllables, each
