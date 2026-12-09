@@ -20,7 +20,7 @@
     {
       "name": "84000-digital-editor-tools",
       "displayName": "84000 Digital Editor Tools",
-      "description": "Tooling for digital content the 84000 translation studio. Import copy-edited translation .docx files into a work as structured passages, titles, and metadata, convert the folio break markers in an imported work into folio mention annotations, link a work's glossary terms in its text as glossary instances, and add new glossary entries linked to the right shared authority.",
+      "description": "Tooling for digital content the 84000 translation studio. Import copy-edited translation .docx files into a work as structured passages, titles, and metadata, convert the folio break markers in an imported work into folio mention annotations, link a work's glossary terms in its text as glossary instances, add new glossary entries linked to the right shared authority, and import a translator's glossary table into a work's glossary.",
       "keywords": [
         "84000",
         "translation",
@@ -39,9 +39,10 @@
         "libs/lib-agent/skills/resolve-folio-mentions",
         "libs/lib-agent/skills/folio-reference-audit",
         "libs/lib-agent/skills/resolve-glossary-instances",
-        "libs/lib-agent/skills/add-glossary-entries"
+        "libs/lib-agent/skills/add-glossary-entries",
+        "libs/lib-agent/skills/import-glossary-table"
       ],
-      "eft": ["add-glossary-entries"],
+      "eft": ["add-glossary-entries", "import-glossary-table"],
       "agents": [],
       "renames": {},
       "sharedReference": {
@@ -59,6 +60,12 @@
         ],
         "folio-reference-audit": ["libs/lib-agent/reference/local-files"],
         "add-glossary-entries": [
+          "libs/lib-agent/reference/glossary-authorities",
+          "libs/lib-agent/reference/eft",
+          "libs/lib-agent/reference/import-model",
+          "libs/lib-agent/reference/local-files"
+        ],
+        "import-glossary-table": [
           "libs/lib-agent/reference/glossary-authorities",
           "libs/lib-agent/reference/eft",
           "libs/lib-agent/reference/import-model",

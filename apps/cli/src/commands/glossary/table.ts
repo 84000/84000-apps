@@ -21,9 +21,9 @@ Without --table it reads the table (.docx) or sheet (.xlsx) with the most
 rows; --header-row is the row holding the column names, 1 by default.
 
 Writes <out-dir>/table.json (the header and every data row, with its row
-number) and <out-dir>/mapping.json (the proposed mapping, for the editor to
-confirm or correct), and prints the tables found and the proposed mapping
-with sample values.`;
+number) and <out-dir>/mapping.json (the proposed mapping, which the editor
+confirms or corrects before \`eft glossary compare\` reads it), and prints the
+tables found and the proposed mapping with sample values.`;
 
 function run(args: string[], flags: Flags, io: Io): number {
   need(args, 2, 'glossary table', USAGE);

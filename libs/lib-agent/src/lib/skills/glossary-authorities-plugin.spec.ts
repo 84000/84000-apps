@@ -39,12 +39,12 @@ describe('glossary-authorities reference', () => {
     }
   });
 
-  it('is cited by the skill at its vendored path', () => {
-    const skill = readFileSync(
-      join(LIB, 'skills/add-glossary-entries/SKILL.md'),
-      'utf8',
-    );
-    expect(skill).toContain('reference/glossary-authorities/assigning.md');
-    expect(skill).toContain('reference/eft/running.md');
+  it('is cited by each skill that ships it, at its vendored path', () => {
+    expect(citing).toEqual(['add-glossary-entries', 'import-glossary-table']);
+    for (const name of citing) {
+      const skill = readFileSync(join(LIB, `skills/${name}/SKILL.md`), 'utf8');
+      expect(skill).toContain('reference/glossary-authorities/assigning.md');
+      expect(skill).toContain('reference/eft/running.md');
+    }
   });
 });
