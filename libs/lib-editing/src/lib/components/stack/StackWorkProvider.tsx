@@ -30,7 +30,7 @@ import {
   trackEdits,
   unsavedStackChanges,
 } from './stack-save';
-import { removeStackCommentAnchors } from './stack-comments';
+import { removeWorksCommentAnchors } from './stack-comments';
 import { deleteStackEndnote } from './stack-endnotes';
 import {
   StackWorkContextProvider,
@@ -136,22 +136,13 @@ export const StackWorkProvider = ({
       revision: edits.revision,
       applyReplaced: (passages) => applyServerPassages(work, passages),
       deleteEndnote: (endNote) => deleteStackEndnote({ stack, endNote }),
-      removeCommentAnchors: async (comment, passageUuids = []) => {
-        // The work holding passages goes first: if it cannot reach every
-        // anchor, nothing is touched and the thread stays.
-        const unreachable = await removeStackCommentAnchors(
-          work,
-          comment,
-          passageUuids,
-        );
-        if (unreachable.length) return unreachable;
-        await Promise.all(
-          works
-            .filter((each) => each !== work)
-            .map((each) => removeStackCommentAnchors(each, comment)),
-        );
-        return [];
-      },
+      // The passages and glossary entries named load first, so anchors
+      // outside the window go too.
+      removeCommentAnchors: (comment, passageUuids = [], entryUuids = []) =>
+        removeWorksCommentAnchors(comment, works, [
+          [work, passageUuids],
+          [glossary?.work, entryUuids],
+        ]),
     });
     // Offer the save as soon as there is something to save. Clearing it is
     // the save's job, which knows about the paginated editors too.

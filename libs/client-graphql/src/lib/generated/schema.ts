@@ -1873,7 +1873,8 @@ export type WorkCommentThread = {
   entityUuid: Scalars['ID']['output'];
   /**
    * The passages anchoring the thread, or the one it was written on when nothing
-   * anchors it. Empty for a bibliography or glossary thread.
+   * anchors it. Empty for a bibliography or glossary thread, whose marks
+   * `Work.bibliographyComments` and `Work.glossaryComments` report.
    */
   passageUuids: Array<Scalars['ID']['output']>;
   /** When the thread was resolved, ISO 8601 */

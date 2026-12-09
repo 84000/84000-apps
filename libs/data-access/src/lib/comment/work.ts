@@ -27,7 +27,8 @@ export type WorkCommentThread = {
   entityUuid: string;
   /**
    * The passages anchoring the thread, or the one it was written on when
-   * nothing anchors it. Empty for a bibliography or glossary thread.
+   * nothing anchors it. Empty for a bibliography or glossary thread, whose
+   * marks sit in the entry and are read with it.
    */
   passageUuids: string[];
   /** Whether comment marks on passages place it, as `passageUuids` then says. */

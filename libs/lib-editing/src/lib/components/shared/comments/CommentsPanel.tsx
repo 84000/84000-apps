@@ -110,7 +110,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   /** The revision each read last answered, so stale results never count. */
   const [answered, setAnswered] = useState<Partial<Record<Read, string>>>({});
   const [notice, setNotice] = usePendingDelete(workUuid);
-  /** Each read passage's type, which decides the tab it opens in. */
+  /** Each read passage's or glossary entry's type: the tab it opens in. */
   const passageTypeRef = useRef(new Map<string, string>());
   const [currentUserId, setCurrentUserId] = useState<string>();
   const [hovered, setHovered] = useState<string>();
@@ -410,15 +410,23 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       const card = all.anchored.find(
         ({ thread }) => thread.uuid === commentUuid,
       );
+      const marked = [
+        ...new Set(card?.anchors.map(({ passageUuid }) => passageUuid)),
+      ];
       const onCard =
         card &&
         card.passageType !== BIBLIOGRAPHY_COMMENTS_TYPE &&
         card.passageType !== GLOSSARY_COMMENTS_TYPE
-          ? [...new Set(card.anchors.map(({ passageUuid }) => passageUuid))]
+          ? marked
           : [];
+      // A glossary entry's marks sit in its definition, which the work-wide
+      // read does not see, so its card says which entry to load.
+      const entries =
+        card?.passageType === GLOSSARY_COMMENTS_TYPE ? marked : [];
       const unreachable = await removeCommentAnchors(
         commentUuid,
         place ? (place.anchored ? place.passageUuids : []) : onCard,
+        entries,
       );
       if (unreachable.length) return unreachable;
       const anchors = [
@@ -536,9 +544,12 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   );
   useEffect(() => {
     passageTypeRef.current = new Map(
-      passages.map(({ passageUuid, type }) => [passageUuid, type]),
+      [...passages, ...glossary].map(({ passageUuid, type }) => [
+        passageUuid,
+        type,
+      ]),
     );
-  }, [passages]);
+  }, [passages, glossary]);
 
   const filterSuggestions = [
     ...new Set([

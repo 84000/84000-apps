@@ -61,13 +61,15 @@ export type SaveHandler = {
   /** Delete an endnote and its links, if the handler holds the endnotes. */
   deleteEndnote?: (uuid: string) => Promise<boolean>;
   /**
-   * Take a comment thread's anchors off every passage the handler holds,
-   * loading `passageUuids` first so anchors outside the window go too.
-   * Returns those that could not be loaded, in which case nothing was removed.
+   * Take a comment thread's anchors off every passage and entry the handler
+   * holds, loading `passageUuids` and the glossary `entryUuids` first so
+   * anchors outside the window go too. Returns those that could not be
+   * loaded, in which case nothing was removed.
    */
   removeCommentAnchors?: (
     comment: string,
     passageUuids?: string[],
+    entryUuids?: string[],
   ) => string[] | Promise<string[]>;
 };
 
@@ -108,13 +110,15 @@ export interface EditorContextState {
   /** Delete an endnote through the passage stack. False when it can't. */
   deleteEndnote: (uuid: string) => Promise<boolean>;
   /**
-   * Take a comment thread's anchors off the passages the stack holds,
-   * including those not drawn, after loading `passageUuids`. Returns those
-   * that could not be loaded, in which case nothing was removed.
+   * Take a comment thread's anchors off the passages and entries the stack
+   * holds, including those not drawn, after loading `passageUuids` and the
+   * glossary `entryUuids`. Returns those that could not be loaded, in which
+   * case nothing was removed.
    */
   removeCommentAnchors: (
     comment: string,
     passageUuids?: string[],
+    entryUuids?: string[],
   ) => Promise<string[]>;
   /** The stack's endnote labels, or null when no stack holds them. */
   endnoteLabels: EndnoteLabels | null;
