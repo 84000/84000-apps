@@ -85,8 +85,11 @@ export const MarkdownTaskList = TaskList.extend({
     return {
       toggleTaskList:
         () =>
-        ({ tr, commands }) => {
+        ({ tr, commands, dispatch }) => {
           const item = this.options.itemTypeName;
+          if (!dispatch) {
+            return commands.toggleList(this.name, item);
+          }
           // Conversion rebuilds items one for one and in order.
           const before = listItems(tr.doc).map(
             ({ node }) => node.type.name === item && node.attrs['checked'],
@@ -97,7 +100,8 @@ export const MarkdownTaskList = TaskList.extend({
           const after = listItems(tr.doc);
           if (after.length === before.length) {
             after.forEach(({ node, pos }, i) => {
-              if (before[i] && node.type.name === item) {
+              const lost = node.type.name === item && !node.attrs['checked'];
+              if (before[i] && lost) {
                 tr.setNodeMarkup(pos, undefined, {
                   ...node.attrs,
                   checked: true,
