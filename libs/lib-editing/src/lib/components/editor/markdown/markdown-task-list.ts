@@ -33,7 +33,7 @@ const tokenize: MarkdownTokenizer['tokenize'] = (src, tokens, lexer) => {
       .map((line) => (indentOf(line) > base ? line.slice(1) : line)),
   ];
   const token = upstreamTokenizer.tokenize(repaired.join('\n'), tokens, lexer);
-  if (!token) {
+  if (!token?.raw) {
     return token;
   }
   const count = token.raw.split('\n').length;

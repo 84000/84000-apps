@@ -1,4 +1,5 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
+import { detectMarkerType } from '@tiptap/extension-list';
 import { MarkdownManager } from '@tiptap/markdown';
 import { Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { createMarkdownExtensions } from './markdown-extensions';
@@ -79,16 +80,6 @@ export type EncoderTarget = {
   codeTypes?: Set<string>;
 };
 
-/**
- * True for a single-case marker upstream reads as an ordered-list start: one
- * or two letters, or a well-formed roman numeral. Upstream's own check,
- * `detectMarkerType`, is in `@tiptap/extension-list`, which the policy
- * editor's bundle does not include.
- */
-const isLetterMarker = (marker: string) =>
-  marker.length <= 2 ||
-  /^m*(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(marker);
-
 /** Backslash-escapes whatever in `text` could read as markdown syntax. */
 const escapeMarkup = (text: string, first: boolean, letters: boolean) =>
   text
@@ -104,7 +95,7 @@ const escapeMarkup = (text: string, first: boolean, letters: boolean) =>
     .replace(
       letters ? /(^|\n)([^\S\n]*)([a-z]+|[A-Z]+)([.)])(?=[^\S\n]|$)/g : /(?!)/,
       (match, start: string, indent: string, marker: string, delimiter) =>
-        isLetterMarker(marker)
+        detectMarkerType(marker)
           ? `${start}${indent}${marker}\\${delimiter}`
           : match,
     )
