@@ -66,9 +66,9 @@ export function definitionCandidates(
   return [...(definitions ?? [])]
     .flatMap((d) => {
       const tohs = d.tohs.filter((t) => !ownTohs.includes(t));
-      // One only the work's own Tohs show is the work's own; one from a
-      // work without a Toh stays, with none listed.
-      return tohs.length || !d.tohs.length
+      // One only the work's own Tohs show is the work's own; one a work
+      // without a Toh shows stays, with the Tohs left.
+      return tohs.length || d.untitled
         ? [{ definition: d.html, text: d.text, tohs }]
         : [];
     })

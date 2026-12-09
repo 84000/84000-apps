@@ -13,6 +13,7 @@ import {
   writeBatchFiles,
 } from '../../glossary/batches';
 import { decisionOps } from '../../glossary/check/decisions';
+import type { StoredEntry } from '../../glossary/import/entry-diff';
 import { readDraftSnapshot } from '../../glossary/snapshot';
 
 const USAGE = `eft glossary ops <run-dir> <decisions.json> <out-dir> [--max-ops <n>] [--max-chars <n>]
@@ -34,6 +35,21 @@ A batch closes at --max-ops ops (50) or when its dry run would come to more
 than --max-chars characters (40000) by estimate. Writes <out-dir>/ops-001.json
 and so on, each { workUuid, ops }, and prints their paths; with every
 decision a skip, writes none and says so.`;
+
+/** The length of an entry as a dry run reports it: its stored fields, not the reader's. */
+const reported = (entry?: StoredEntry) => {
+  if (!entry) return 0;
+  const { uuid, authorityUuid, definition, definitionRend, glossMode, names } =
+    entry;
+  return JSON.stringify({
+    uuid,
+    authorityUuid,
+    definition,
+    definitionRend,
+    glossMode,
+    names,
+  }).length;
+};
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -65,9 +81,7 @@ function run(args: string[], flags: Flags, io: Io): number {
     ops.map((op) => ({
       row: op.uuid,
       op,
-      chars:
-        JSON.stringify(op).length +
-        2 * JSON.stringify(stored.get(op.uuid)).length,
+      chars: JSON.stringify(op).length + 2 * reported(stored.get(op.uuid)),
     })),
     {
       maxOps: numberFlag(flags, 'max-ops', 50) || 50,

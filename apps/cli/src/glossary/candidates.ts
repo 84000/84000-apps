@@ -105,6 +105,8 @@ export interface LibraryDefinition {
   text: string;
   /** Every Toh of every work that shows it, primary first, each once. */
   tohs: string[];
+  /** Whether a work without a Toh shows it too. */
+  untitled: boolean;
 }
 
 interface Usage {
@@ -156,8 +158,12 @@ const decodeNumeric = (s: string) =>
     .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
     .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d)));
 
-/** Visible text of tag-free HTML: entities decoded, no soft hyphens, whitespace collapsed. */
-const visible = (s: string) => htmlToText(removeSoftHyphens(decodeNumeric(s)));
+/** Visible text of HTML whose tags are handled: entities decoded, no soft hyphens, whitespace collapsed. */
+const visible = (s: string) =>
+  // Decoded after tags are stripped, so an encoded < stays text.
+  decodeNumeric(htmlToText(removeSoftHyphens(s)))
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
  * Display text of stored HTML: block tags become spaces, so adjacent
@@ -294,9 +300,11 @@ export function loadLibrary(dir: string, work?: string): Library {
         html,
         text: textOf(html),
         tohs: [],
+        untitled: false,
       };
       u.definitions.set(key, d);
       for (const t of tohs) if (!d.tohs.includes(t)) d.tohs.push(t);
+      if (!tohs.length) d.untitled = true;
     }
   }
   // An authority's own headword is one of its names, even where no entry gives it.

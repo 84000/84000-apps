@@ -187,9 +187,19 @@ describe('definitionCandidates', () => {
   });
 
   it('keeps a definition from a work without a Toh', () => {
-    const lib = library([['w1', '', '<p>Untitled.</p>']]);
+    const lib = library([
+      ['w1', '', '<p>Untitled.</p>'],
+      ['w2', 'toh9', '<p>Untitled.</p>'],
+    ]);
     expect(definitionCandidates(lib, AUTH, ['toh9'])).toEqual([
       { definition: '<p>Untitled.</p>', text: 'Untitled.', tohs: [] },
+    ]);
+  });
+
+  it('keeps encoded angle brackets as text', () => {
+    const lib = library([['w1', 'toh1', '<p>&#60;mind&#62;</p>']]);
+    expect(definitionCandidates(lib, AUTH, [])).toEqual([
+      expect.objectContaining({ text: '<mind>' }),
     ]);
   });
 

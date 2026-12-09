@@ -152,6 +152,8 @@ describe('eft glossary ops', () => {
       definitionRend: 'overrideWithStandard',
       glossMode: 'match',
       names: [],
+      // Reader fields are not in the dry run, so they don't count.
+      authority: { uuid: AUTH, headword: 'h', definition: 'x'.repeat(9000) },
       readerDefinition: '',
     }));
     writeFileSync(
@@ -178,6 +180,7 @@ describe('eft glossary ops', () => {
       '20000',
     ]);
     expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ oversized: [] });
     expect(JSON.parse(r.stdout).batches).toHaveLength(2);
   });
 
