@@ -151,29 +151,30 @@ const codePoint = (entity: string, n: number) =>
 const BREAKING_TAG =
   /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
 
-const NAMED: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: '\u00a0',
-};
+const NAMED = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', '\u00a0'],
+]);
 
 /**
  * Entities decoded in one pass, so `&amp;#160;` stays the text `&#160;`.
  * lib-utils' `decodeHtmlEntities` decodes one name after another and knows
- * no numeric entities.
+ * no numeric entities. Names are case-sensitive, as browsers read them; an
+ * unknown one stays as written.
  */
 const decodeEntities = (s: string) =>
   s.replace(
-    /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi,
+    /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-z]+));/g,
     (e, hex?: string, dec?: string, name?: string) =>
       hex
         ? codePoint(e, parseInt(hex, 16))
         : dec
           ? codePoint(e, Number(dec))
-          : (NAMED[(name ?? '').toLowerCase()] ?? e),
+          : (NAMED.get(name ?? '') ?? e),
   );
 
 /**

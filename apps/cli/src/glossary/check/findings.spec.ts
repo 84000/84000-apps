@@ -208,10 +208,15 @@ describe('definitionCandidates', () => {
       ['w2', 'toh2', '<p>bodhisattva</p>'],
       ['w3', 'toh3', '<p>&#173;</p>'],
       ['w4', 'toh4', '<p>&amp;#160;</p>'],
+      ['w5', 'toh5', '<p>&NBSP;&constructor;</p>'],
     ]);
     expect(definitionCandidates(lib, AUTH, [])).toEqual([
       expect.objectContaining({ text: 'bodhisattva', tohs: ['toh1', 'toh2'] }),
       expect.objectContaining({ text: '&#160;', tohs: ['toh4'] }),
+      expect.objectContaining({
+        text: '&NBSP;&constructor;',
+        tohs: ['toh5'],
+      }),
     ]);
   });
 
