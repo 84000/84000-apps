@@ -139,7 +139,8 @@ describe('markdown codec', () => {
     const doc = parseMarkdown('x');
     const withText = (text: string) =>
       serializeMarkdown({ ...doc, content: [p(t(text))] }).markdown;
-    expect(withText('<b> &amp; a > b')).toBe('&lt;b> &amp;amp; a > b\n');
+    expect(withText('<b> &amp; a > b')).toBe('\\<b\\> &amp;amp; a > b\n');
+    expect(withText('1 < 2 <x and -->')).toBe('1 < 2 \\<x and --\\>\n');
     expect(withText('> not a quote')).toBe('&gt; not a quote\n');
   });
 

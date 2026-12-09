@@ -142,7 +142,25 @@ const backslashBreak: Partial<NodeConfig> = {
  * emphasis around the backticks. Upstream's code excludes every other mark;
  * this one still excludes the rest.
  */
-const MarkdownCode = Code.extend({ excludes: 'code link strike' });
+const MarkdownCode = Code.extend({
+  excludes: 'code link strike',
+  // Upstream reads a code span's line break as a space, so a span wrapped
+  // across lines would save on one. Read from its source instead, without
+  // the container's indent and with CommonMark's one-space padding removed.
+  parseMarkdown: (token, helpers) => {
+    const fence = /^`*/.exec(token.raw ?? '')?.[0].length ?? 0;
+    const text = (token.raw ?? '')
+      .slice(fence, -fence || undefined)
+      .replace(/\n[ \t]*/g, '\n');
+    const padded = /^[ \n]/.test(text) && /[ \n]$/.test(text);
+    return helpers.applyMark('code', [
+      {
+        type: 'text',
+        text: padded && /[^ \n]/.test(text) ? text.slice(1, -1) : text,
+      },
+    ]);
+  },
+});
 
 /** StarterKit with the policy editor's lists and hard break. */
 const PolicyStarterKit = extendStarterKitNodes(StarterKit, {

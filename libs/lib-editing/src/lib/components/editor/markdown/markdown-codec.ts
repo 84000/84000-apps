@@ -46,7 +46,8 @@ const getCodec = (): Codec => {
  * Sanskrit" can never round-trip. This replaces that private method on our
  * instance (`markdown-codec.spec.ts` fails if it disappears) with an encoder
  * that, by default, escapes only what always changes meaning: `<`, an `&`
- * that starts an entity, and `>` that starts a line. `serializeMarkdown`
+ * that starts an entity, and `>` that starts a line or ends `\<…` or `--`.
+ * `serializeMarkdown`
  * escapes fully the text that needs it (`state.escaping`).
  */
 const overrideEncoder = (state: Codec) => {
@@ -113,7 +114,11 @@ const escapeMarkup = (text: string, first: boolean, letters: boolean) =>
 const encodeText = (text: string) =>
   text
     .replace(/&(?=#?\w+;)/g, '&amp;')
-    .replace(/</g, '&lt;')
+    // Backslashes rather than entities, as sources Prettier formats keep
+    // them; a `<` before whitespace opens nothing.
+    .replace(/<([^<>\n]*)>/g, '\\<$1\\>')
+    .replace(/(?<!\\)<(?=\S)/g, '\\<')
+    .replace(/-->/g, '--\\>')
     .replace(/(^|\n)>/g, '$1&gt;');
 
 /**

@@ -148,16 +148,19 @@ describe('markdown in Prettier form', () => {
     });
   });
 
-  // Upstream reads the newline as a space and Tiptap re-escapes `<`, so a
-  // save would respell either: they open raw rather than change.
   it.each([
     ['a code span wrapped across lines', CODE_WRAP],
+    [
+      'a code span wrapped in a list item',
+      `- An item with \`a span\nthat wraps\` inside.\n`,
+    ],
     ['escaped angle brackets', ANGLE],
-  ])('opens %s raw', async (_name, source) => {
+    ['an arrow and a bare angle', 'From --\\> to, and 1 < 2.\n'],
+  ])('opens %s rich and saves it as is', async (_name, source) => {
     expect(await formatMarkdown(source)).toBe(source);
     expect(await checkMarkdownRoundTrip(source)).toMatchObject({
-      ok: false,
-      reason: 'not-identical',
+      ok: true,
+      serialized: source,
     });
   });
 
