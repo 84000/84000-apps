@@ -285,6 +285,27 @@ const withoutTrailingEmpty = (doc: JSONContent): JSONContent => {
 };
 
 /**
+ * Each table cell aligned as its column's header: markdown aligns columns,
+ * not cells, so an added row loads back aligned with its column.
+ */
+const withColumnAlignment = (node: JSONContent): JSONContent => {
+  if (node.type !== 'table') {
+    return node.content
+      ? { ...node, content: node.content.map(withColumnAlignment) }
+      : node;
+  }
+  const header = node.content?.[0]?.content ?? [];
+  const content = node.content?.map((row) => ({
+    ...row,
+    content: row.content?.map((cell, i) => ({
+      ...cell,
+      attrs: { ...cell.attrs, align: header[i]?.attrs?.['align'] ?? null },
+    })),
+  }));
+  return { ...node, content };
+};
+
+/**
  * True when `markdown`, exactly as it would be written, parses back to `doc`.
  * Trailing empty paragraphs count on neither side. Never throws: markdown
  * that cannot be parsed back is not exact.
@@ -294,7 +315,7 @@ const parsesBackTo = (markdown: string, doc: JSONContent) => {
   try {
     const parsed = withoutTrailingEmpty(parseMarkdown(markdown));
     return PMNode.fromJSON(schema, parsed).eq(
-      PMNode.fromJSON(schema, withoutTrailingEmpty(doc)),
+      PMNode.fromJSON(schema, withColumnAlignment(withoutTrailingEmpty(doc))),
     );
   } catch {
     return false;
@@ -404,7 +425,11 @@ export const saveMarkdown = async (
   doc: JSONContent,
 ): Promise<SerializedMarkdown> => {
   const written = withoutTrailingEmpty(doc);
-  const markdown = await formatMarkdown(serializeMarkdown(written).markdown);
+  // Upstream indents the blank lines within a nested list, which Prettier's
+  // reader then does not take for blank.
+  const markdown = await formatMarkdown(
+    serializeMarkdown(written).markdown.replace(/^[ \t]+$/gm, ''),
+  );
   return { markdown, exact: parsesBackTo(markdown, written) };
 };
 

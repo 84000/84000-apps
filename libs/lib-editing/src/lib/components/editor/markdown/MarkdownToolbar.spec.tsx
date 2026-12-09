@@ -64,10 +64,10 @@ describe('MarkdownToolbar', () => {
     expect(editor()).not.toBeNull();
   });
 
-  it('is not offered for raw markdown', () => {
+  it('is not offered for raw markdown', async () => {
     setup('<div>x</div>\n');
     expect(
-      screen.getByRole('textbox', { name: 'Markdown source' }),
+      await screen.findByRole('textbox', { name: 'Markdown source' }),
     ).toBeTruthy();
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
@@ -78,23 +78,29 @@ describe('MarkdownToolbar', () => {
     selectFirstWord(editor() as Editor);
 
     fireEvent.click(button('Bold'));
-    expect(onChange).toHaveBeenLastCalledWith(
-      '**Plain** text here.\n',
-      true,
-      true,
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        '**Plain** text here.\n',
+        true,
+        true,
+      ),
     );
     expect(button('Bold').getAttribute('aria-pressed')).toBe('true');
 
     fireEvent.click(button('Heading 2'));
-    expect(onChange).toHaveBeenLastCalledWith(
-      '## **Plain** text here.\n',
-      true,
-      true,
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        '## **Plain** text here.\n',
+        true,
+        true,
+      ),
     );
 
     fireEvent.click(button('Undo'));
     fireEvent.click(button('Undo'));
-    expect(onChange).toHaveBeenLastCalledWith(SOURCE, false, true);
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(SOURCE, false, true),
+    );
   });
 
   it('makes a task list', async () => {
@@ -103,10 +109,12 @@ describe('MarkdownToolbar', () => {
     selectFirstWord(editor() as Editor);
 
     fireEvent.click(button('Task list'));
-    expect(onChange).toHaveBeenLastCalledWith(
-      '- [ ] Plain text here.\n',
-      true,
-      true,
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        '- [ ] Plain text here.\n',
+        true,
+        true,
+      ),
     );
     expect(button('Task list').getAttribute('aria-pressed')).toBe('true');
   });
@@ -131,10 +139,12 @@ describe('MarkdownToolbar', () => {
       target: { value: 'https://84000.co' },
     });
     fireEvent.click(button('Apply'));
-    expect(onChange).toHaveBeenLastCalledWith(
-      '[Plain](https://84000.co) text here.\n',
-      true,
-      true,
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        '[Plain](https://84000.co) text here.\n',
+        true,
+        true,
+      ),
     );
     expect(button('Link').getAttribute('aria-pressed')).toBe('true');
 

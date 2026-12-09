@@ -2,8 +2,8 @@
 
 ## Principles
 
-Translate for a *general reader* first, and keep **technical terms** in the
-glossary. See the [style guide](https://84000.co/guidelines "Guidelines") and
+Translate for a _general reader_ first, and keep **technical terms** in the
+glossary. See the [style guide](https://84000.co/guidelines 'Guidelines') and
 the `glossary` tool.
 
 > Where a term has no settled English, say so in a note
@@ -26,5 +26,5 @@ the `glossary` tool.
 | bodhicitta | mind of awakening |
 | karman     | action            |
 
-Tibetan & Sanskrit names follow the same rule, with ***strong emphasis***
+Tibetan & Sanskrit names follow the same rule, with **_strong emphasis_**
 used sparingly.

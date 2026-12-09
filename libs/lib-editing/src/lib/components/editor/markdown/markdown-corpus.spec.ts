@@ -3,10 +3,10 @@ import { join, relative } from 'node:path';
 import {
   checkMarkdownRoundTrip,
   hasMarkdownChanges,
-  markdownFormatOf,
-  serializeMarkdown,
+  saveMarkdown,
   type MarkdownFallbackReason,
 } from './markdown-codec';
+import { formatMarkdown } from './markdown-format';
 import { editTextNodes, mountMarkdown } from './markdown-editing.fixture';
 
 /**
@@ -14,7 +14,7 @@ import { editTextNodes, mountMarkdown } from './markdown-editing.fixture';
  *
  * By default the corpus is the vendored fixtures and every file's outcome is
  * pinned, so a change to the extension set that changes which policies
- * round-trip fails here. With POLICY_CORPUS_DIR set, it walks that directory
+ * open rich fails here. With POLICY_CORPUS_DIR set, it walks that directory
  * instead and reports, without failing on fallbacks -- see
  * src/fixtures/policies/README.md for the local run against a mirror of the
  * production policies.
@@ -32,20 +32,21 @@ const EXPECTED: Record<string, Outcome> = {
   'seed/translator-guidelines/IV.A-spelling.md': 'round-trips',
   'seed/translator-guidelines/IV.G-mantras-and-dharanis.md': 'round-trips',
   'synthetic/rich.md': 'round-trips',
-  'synthetic/soft-wraps.md': 'round-trips',
   'synthetic/nested-ordered.md': 'round-trips',
   'synthetic/task-list.md': 'round-trips',
   'synthetic/code-emphasis.md': 'round-trips',
   // Brackets that are not a task marker stay text in a bullet.
   'synthetic/bracket-bullets.md': 'round-trips',
-  // Re-padded to the widest cell.
-  'synthetic/table-unpadded.md': 'not-identical',
-  // Re-written as * and **.
-  'synthetic/underscore-emphasis.md': 'not-identical',
+  // Respelled by Prettier: padded, and written with _ and **.
+  'synthetic/table-unpadded.md': 'round-trips',
+  'synthetic/underscore-emphasis.md': 'round-trips',
+  'synthetic/asterisk-emphasis.md': 'round-trips',
+  // Prettier keeps an escape the markdown needs.
+  'synthetic/escaped-character.md': 'round-trips',
+  // Its two-space hard break is saved as a backslash.
+  'synthetic/soft-wraps.md': 'not-identical',
   // A GFM autolink is written back as [url](url).
   'synthetic/bare-url.md': 'not-identical',
-  // An escaped character comes back unescaped where no escape is needed.
-  'synthetic/escaped-character.md': 'not-identical',
   // Raw HTML is dropped by the parser.
   'synthetic/html.md': 'not-identical',
   // Images have no node in the subset: unsupported.
@@ -69,18 +70,25 @@ const firstDifference = (source: string, serialized: string) => {
 };
 
 const run = (dir: string) =>
-  markdownFiles(dir).map((path) => {
-    const source = readFileSync(join(dir, path), 'utf8');
-    return { path, source, ...checkMarkdownRoundTrip(source) };
-  });
+  Promise.all(
+    markdownFiles(dir).map(async (path) => {
+      const source = readFileSync(join(dir, path), 'utf8');
+      return { path, source, ...(await checkMarkdownRoundTrip(source)) };
+    }),
+  );
+
+type Results = Awaited<ReturnType<typeof run>>;
 
 /** The guard's invariants, which hold for every source in any corpus. */
-const expectGuardInvariants = (results: ReturnType<typeof run>) => {
+const expectGuardInvariants = async (results: Results) => {
   for (const { path, source, ok, serialized } of results) {
-    // Rich editing only when byte-identical; otherwise the raw fallback.
-    expect({ path, ok }).toEqual({ path, ok: serialized === source });
-    // An untouched document that round-trips is never written.
+    // Rich editing only when the save is the source as Prettier formats it.
+    const formatted = await formatMarkdown(source);
     if (ok) {
+      expect({ path, serialized }).toEqual({ path, serialized: formatted });
+    }
+    // An untouched document in Prettier's form is never written.
+    if (ok && source === formatted) {
       expect({ path, write: hasMarkdownChanges(serialized, source) }).toEqual({
         path,
         write: false,
@@ -96,9 +104,9 @@ const EDIT = ' edited';
  * way typing does, and returns how many lines it edited. Each edit must change
  * only its own line: a soft break must not come back as a hard break, or move.
  */
-const expectEditsKeepLines = (results: ReturnType<typeof run>) => {
+const expectEditsKeepLines = async (results: Results) => {
   let edits = 0;
-  for (const { path, source, ok } of results) {
+  for (const { path, source, ok, serialized } of results) {
     if (!ok) {
       continue;
     }
@@ -106,13 +114,10 @@ const expectEditsKeepLines = (results: ReturnType<typeof run>) => {
     edits += editTextNodes(editor, (text) =>
       text.includes('\n') ? text.replace('\n', `${EDIT}\n`) : null,
     );
-    const { markdown, exact } = serializeMarkdown(
-      editor.getJSON(),
-      markdownFormatOf(source),
-    );
+    const { markdown, exact } = await saveMarkdown(editor.getJSON());
     editor.destroy();
 
-    const before = source.split('\n');
+    const before = serialized.split('\n');
     const after = markdown.split('\n');
     const changed = after.flatMap((line, index) =>
       line === before[index] ? [] : [{ line: index + 1, text: line }],
@@ -136,7 +141,10 @@ const expectEditsKeepLines = (results: ReturnType<typeof run>) => {
 const corpusDir = process.env['POLICY_CORPUS_DIR'];
 
 (corpusDir ? describe.skip : describe)('markdown fixture corpus', () => {
-  const results = run(FIXTURES);
+  let results: Results = [];
+  beforeAll(async () => {
+    results = await run(FIXTURES);
+  });
 
   it('has an expected outcome for every fixture', () => {
     expect(results.map(({ path }) => path)).toEqual(
@@ -156,14 +164,14 @@ const corpusDir = process.env['POLICY_CORPUS_DIR'];
 
   it('holds the guard invariants', () => expectGuardInvariants(results));
 
-  it('keeps soft and hard breaks where they are through an edit', () => {
-    expect(expectEditsKeepLines(results)).toBeGreaterThan(0);
+  it('keeps soft and hard breaks where they are through an edit', async () => {
+    expect(await expectEditsKeepLines(results)).toBeGreaterThan(0);
   });
 });
 
 (corpusDir ? describe : describe.skip)('markdown corpus report', () => {
-  it('reports how many policies fall back', () => {
-    const results = run(corpusDir as string);
+  it('reports how many policies fall back', async () => {
+    const results = await run(corpusDir as string);
     const fallbacks = results.flatMap((result) =>
       result.ok
         ? []
@@ -184,7 +192,7 @@ const corpusDir = process.env['POLICY_CORPUS_DIR'];
       ].join('\n'),
     );
     expect(results.length).toBeGreaterThan(0);
-    expectGuardInvariants(results);
-    expectEditsKeepLines(results);
+    await expectGuardInvariants(results);
+    await expectEditsKeepLines(results);
   });
 });
