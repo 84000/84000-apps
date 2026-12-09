@@ -5,6 +5,18 @@ import { rootUuidOf } from './rows';
 
 const PAGE_SIZE = 1000;
 
+/** A comment as `get_work_comments` returns it: placed, without its body. */
+type WorkCommentRow = Pick<
+  CommentDTO,
+  | 'uuid'
+  | 'parent_uuid'
+  | 'entity_uuid'
+  | 'entity_type'
+  | 'created_at'
+  | 'resolved_at'
+  | 'tags'
+>;
+
 /** One comment thread in a work: where it sits and what it carries. */
 export type WorkCommentThread = {
   /** The thread's root comment. */
@@ -40,7 +52,7 @@ export const getWorkCommentThreads = async ({
 }): Promise<WorkCommentThread[] | null> => {
   if (source === 'published') return [];
 
-  const rows: CommentDTO[] = [];
+  const rows: WorkCommentRow[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await client
       .rpc('get_work_comments', { p_work_uuid: workUuid })
@@ -53,7 +65,7 @@ export const getWorkCommentThreads = async ({
       return null;
     }
 
-    const page = (data ?? []) as CommentDTO[];
+    const page = (data ?? []) as WorkCommentRow[];
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
   }

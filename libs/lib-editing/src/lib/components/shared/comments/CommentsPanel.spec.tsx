@@ -60,6 +60,12 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   getSession: async () => ({ user: { id: 'u1' } }),
 }));
 
+const mockRemoveCommentAnchors = jest.fn();
+jest.mock('../../editor/EditorProvider', () => ({
+  ...jest.requireActual('../../editor/EditorProvider'),
+  useEditorState: () => ({ removeCommentAnchors: mockRemoveCommentAnchors }),
+}));
+
 const mockSetFocusedComment = jest.fn();
 const mockUpdatePanel = jest.fn();
 const mockRequestEditorFor = jest.fn();
@@ -117,6 +123,11 @@ const page = ({
     unanchored,
   },
 ];
+
+const anchoredAt = (uuid: string, passageUuid: string, extra = {}) => ({
+  thread: thread(uuid, extra),
+  anchors: [{ uuid: `a-${uuid}`, passageUuid, start: 0, end: 4 }],
+});
 
 const anchorRules = () => {
   const el = document.getElementById(
@@ -196,6 +207,10 @@ describe('CommentsPanel', () => {
   it('takes the mark off a resolved thread it is not listing, and puts it back', async () => {
     // The text and the panel say the same thing: a thread the panel is hiding
     // leaves no marking behind for someone to click.
+    mockGetWorkCommentThreads.mockResolvedValue([
+      place('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
+      place('live'),
+    ]);
     mockGetPassageComments.mockResolvedValue(
       page({
         anchored: [
@@ -243,6 +258,9 @@ describe('CommentsPanel', () => {
   });
 
   it('hides resolved threads until asked for them', async () => {
+    mockGetWorkCommentThreads.mockResolvedValue([
+      place('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
+    ]);
     mockGetPassageComments.mockResolvedValue(
       page({
         anchored: [
@@ -654,11 +672,6 @@ describe('CommentsPanel', () => {
   });
 
   describe('tags', () => {
-    const anchoredAt = (uuid: string, passageUuid: string, extra = {}) => ({
-      thread: thread(uuid, extra),
-      anchors: [{ uuid: `a-${uuid}`, passageUuid, start: 0, end: 4 }],
-    });
-
     it('shows a tag on the comment carrying it, reply included', async () => {
       mockGetPassageComments.mockResolvedValue(
         page({
@@ -907,6 +920,88 @@ describe('CommentsPanel', () => {
       expect(
         await screen.findByText('Could not load this work’s comments.'),
       ).toBeTruthy();
+      expect(screen.queryByText('No comments in this work.')).toBeNull();
+    });
+
+    it('takes the mark off a resolved thread the filter hides, even with resolved shown', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('done', {
+          tags: ['pending'],
+          resolvedAt: '2026-09-02T00:00:00Z',
+        }),
+        place('live'),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({
+          anchored: [
+            {
+              thread: thread('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
+              anchors: [{ uuid: 'a1', passageUuid: 'p1', start: 0, end: 4 }],
+            },
+            {
+              thread: thread('live'),
+              anchors: [{ uuid: 'a2', passageUuid: 'p1', start: 8, end: 12 }],
+            },
+          ],
+        }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of live');
+      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
+      await user.click(screen.getByRole('button', { name: 'pending' }));
+      await screen.findByText('hiding pending');
+
+      expect(anchorRules()).toContain('[comment="done"]');
+      expect(
+        screen.queryByRole('button', { name: /Show \d+ resolved/ }),
+      ).toBeNull();
+    });
+
+    it('lists a thread the text pointed at, though the filter hides it', async () => {
+      mockNavigation.focusedComment = 'hidden';
+      window.history.replaceState(null, '', '/?commentTag=other');
+      mockGetWorkCommentThreads.mockResolvedValue([place('hidden')]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('hidden', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('body of hidden')).toBeTruthy();
+    });
+
+    it('loads the passages anchoring a thread before taking its marks off', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('far', { entityUuid: 'p9', passageUuids: ['p9'] }),
+      ]);
+      mockGetPassageComments.mockResolvedValue([
+        {
+          passageUuid: 'p9',
+          label: '9.1',
+          type: 'translation',
+          sort: 9,
+          anchored: [anchoredAt('far', 'p9')],
+          unanchored: [],
+        },
+      ]);
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of far');
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() =>
+        expect(mockRemoveCommentAnchors).toHaveBeenCalledWith('far', ['p9']),
+      );
+    });
+
+    it('does not call a work empty while its threads are still being read', async () => {
+      mockGetPassageComments.mockReturnValue(new Promise(() => undefined));
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('1 open · 0 resolved')).toBeTruthy();
       expect(screen.queryByText('No comments in this work.')).toBeNull();
     });
 

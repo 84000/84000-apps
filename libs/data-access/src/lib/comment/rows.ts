@@ -57,9 +57,11 @@ export const readCommentRows = async (
  * Pass a map keyed by uuid when walking many comments over the same rows;
  * an array is indexed on every call.
  */
-export const rootUuidOf = (
+export const rootUuidOf = <
+  Row extends Pick<CommentDTO, 'uuid' | 'parent_uuid'>,
+>(
   uuid: string,
-  rows: CommentDTO[] | ReadonlyMap<string, CommentDTO>,
+  rows: Row[] | ReadonlyMap<string, Row>,
 ): string | undefined => {
   const byUuid = Array.isArray(rows)
     ? new Map(rows.map((row) => [row.uuid, row]))

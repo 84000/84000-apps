@@ -214,16 +214,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [threads],
   );
 
-  const { anchored, unanchored } = useMemo(() => {
-    const all = orderThreads(passages, [...bibliography, ...glossary]);
-    const listed = ({ thread }: PanelThread) =>
-      passes(filter, tagsByThread.get(thread.uuid));
-    const ordered = filter
-      ? {
-          anchored: all.anchored.filter(listed),
-          unanchored: all.unanchored.filter(listed),
-        }
-      : all;
+  const all = useMemo(() => {
+    const ordered = orderThreads(passages, [...bibliography, ...glossary]);
 
     if (typeof document === 'undefined') {
       return ordered;
@@ -249,7 +241,20 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         ({ thread }) => !pendingUuids.has(thread.uuid),
       ),
     };
-  }, [passages, bibliography, glossary, tagsByThread, filter]);
+  }, [passages, bibliography, glossary]);
+
+  // A thread the panel has been pointed at stays listed whatever the filter
+  // says, as a mark click on a filtered-out thread should still show it.
+  const { anchored, unanchored } = useMemo(() => {
+    if (!filter) return all;
+    const listed = ({ thread }: PanelThread) =>
+      thread.uuid === focusedComment ||
+      passes(filter, tagsByThread.get(thread.uuid));
+    return {
+      anchored: all.anchored.filter(listed),
+      unanchored: all.unanchored.filter(listed),
+    };
+  }, [all, filter, tagsByThread, focusedComment]);
 
   /** The work's threads the filter lists, open and resolved. */
   const summary = useMemo(() => {
@@ -258,13 +263,6 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     const resolved = matching.filter(({ resolvedAt }) => resolvedAt).length;
     return { open: matching.length - resolved, resolved };
   }, [threads, filter]);
-
-  const resolvedCount = useMemo(
-    () =>
-      [...anchored, ...unanchored].filter(({ thread }) => thread.resolvedAt)
-        .length,
-    [anchored, unanchored],
-  );
 
   // A thread the panel has been pointed at stays listed whatever the filter
   // says — a deep link to a resolved thread should not open an empty panel.
@@ -279,21 +277,25 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [showResolved, focusedComment],
   );
 
-  // A resolved thread the panel is not listing leaves no mark on the text
-  // either, so the marking in the text and the list in the panel say the same
-  // thing.
-  const suppressed = useMemo(
-    () =>
-      showResolved
-        ? []
-        : [...anchored, ...unanchored]
-            .filter(
-              ({ thread }) =>
-                thread.resolvedAt && thread.uuid !== focusedComment,
-            )
-            .map(({ thread }) => thread.uuid),
-    [anchored, unanchored, showResolved, focusedComment],
+  const anchoredVisible = useMemo(() => visible(anchored), [visible, anchored]);
+  const unanchoredVisible = useMemo(
+    () => visible(unanchored),
+    [visible, unanchored],
   );
+
+  // A resolved thread the panel is not listing, whether hidden as resolved or
+  // by the filter, leaves no mark on the text either, so the marking in the
+  // text and the list in the panel say the same thing.
+  const suppressed = useMemo(() => {
+    const listed = new Set(
+      [...anchoredVisible, ...unanchoredVisible].map(
+        ({ thread }) => thread.uuid,
+      ),
+    );
+    return [...all.anchored, ...all.unanchored]
+      .filter(({ thread }) => thread.resolvedAt && !listed.has(thread.uuid))
+      .map(({ thread }) => thread.uuid);
+  }, [all, anchoredVisible, unanchoredVisible]);
 
   // Hover wins over selection: it is the more recent intent, and it returns to
   // the selected thread on leave.
@@ -323,8 +325,13 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
    */
   const unsetAnchors = useCallback(
     async (commentUuid: string) => {
-      // The stack's passages outside the window hold anchors too.
-      removeCommentAnchors(commentUuid);
+      // The stack's passages outside the window hold anchors too, and those
+      // not loaded at all are loaded first.
+      await removeCommentAnchors(
+        commentUuid,
+        threads?.find(({ threadUuid }) => threadUuid === commentUuid)
+          ?.passageUuids,
+      );
       const anchors = [
         ...document.querySelectorAll<HTMLElement>(anchorSelector(commentUuid)),
       ];
@@ -342,7 +349,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         editor.commands.unsetComment({ comment: commentUuid }),
       );
     },
-    [requestEditorFor, removeCommentAnchors],
+    [requestEditorFor, removeCommentAnchors, threads],
   );
 
   const actions: CommentActions = useMemo(
@@ -413,8 +420,6 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [anchored, setFocusedComment, updatePanel],
   );
 
-  const anchoredVisible = visible(anchored);
-  const unanchoredVisible = visible(unanchored);
   const filterSuggestions = [
     ...new Set([
       ...COMMENT_TAG_SUGGESTIONS,
@@ -466,14 +471,16 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
             />
           </>
         )}
-        {resolvedCount > 0 && (
+        {!!summary?.resolved && (
           <Button
             size="xs"
             variant="ghost"
             className="text-[11px] text-muted-foreground"
             onClick={() => setShowResolved((shown) => !shown)}
           >
-            {showResolved ? 'Hide resolved' : `Show ${resolvedCount} resolved`}
+            {showResolved
+              ? 'Hide resolved'
+              : `Show ${summary.resolved} resolved`}
           </Button>
         )}
       </div>
@@ -488,8 +495,10 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         </p>
       )}
 
-      {!loading &&
-        !failed &&
+      {/* Judged by the work-wide read, not the cards: a card read that failed
+          or is still running must not pass for an empty work. */}
+      {summary &&
+        summary.open + (showResolved ? summary.resolved : 0) === 0 &&
         anchoredVisible.length === 0 &&
         unanchoredVisible.length === 0 && (
           <p className="text-xs text-muted-foreground py-4">
