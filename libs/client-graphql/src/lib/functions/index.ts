@@ -105,6 +105,10 @@ export {
   type TaggedCommentWorkEntry,
 } from './get-tagged-comment-works';
 export {
+  getWorkCommentThreads,
+  type WorkCommentThreadEntry,
+} from './get-work-comment-threads';
+export {
   getPassageComments,
   type AnchoredCommentThread,
   type CommentAnchor,
