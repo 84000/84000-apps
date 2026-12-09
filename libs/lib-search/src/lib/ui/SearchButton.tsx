@@ -499,6 +499,13 @@ export const SearchButton = ({
                           className="grow min-h-0"
                           value={tab}
                         >
+                          {tab === 'glossaries' && results.glossaryTotal && (
+                            <div className="pb-2 text-sm text-foreground/60">
+                              Showing the first {results.glossaries.length} of{' '}
+                              {results.glossaryTotal} entries, those matched by
+                              name first. Refine the search to see the rest.
+                            </div>
+                          )}
                           <SearchResultsList
                             activeOccurrenceStart={
                               activeOccurrenceStart != null &&
