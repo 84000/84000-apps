@@ -827,6 +827,27 @@ describe('CommentsPanel', () => {
       expect(screen.queryByText('body of t1')).toBeNull();
     });
 
+    it('reopens the filter showing only, after a hide filter is cleared', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { tags: ['pending'] }),
+        place('t2'),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1'), anchoredAt('t2', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      await hideTag(user, 'pending');
+      await user.click(
+        await screen.findByRole('button', { name: 'Clear pending filter' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Filter by tag' }));
+      expect(
+        screen.getByRole('combobox', { name: 'Filter mode' }).textContent,
+      ).toBe('Only');
+    });
+
     it('hides the threads carrying a tag, by any comment in them', async () => {
       mockGetWorkCommentThreads.mockResolvedValue([
         place('t1', { tags: ['pending'] }),
@@ -842,14 +863,6 @@ describe('CommentsPanel', () => {
       await hideTag(user, 'pending');
 
       expect(await screen.findByText('Hidden: pending')).toBeTruthy();
-
-      await user.click(
-        screen.getByRole('button', { name: 'Clear pending filter' }),
-      );
-      await user.click(screen.getByRole('button', { name: 'Filter by tag' }));
-      expect(
-        screen.getByRole('combobox', { name: 'Filter mode' }).textContent,
-      ).toBe('Only');
       expect(screen.queryByText('body of t1')).toBeNull();
       expect(screen.getByText('body of t2')).toBeTruthy();
 
