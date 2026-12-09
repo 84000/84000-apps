@@ -24,8 +24,7 @@ import {
   normalizeCommentTag,
   type CommentThread,
 } from '@eightyfourthousand/data-access';
-import { Badge, Button } from '@eightyfourthousand/design-system';
-import { XIcon } from 'lucide-react';
+import { Button } from '@eightyfourthousand/design-system';
 import type { Editor } from '@tiptap/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEditorForElement } from '../../editor/util';
@@ -37,13 +36,12 @@ import { orderThreads, type PanelThread } from './order-threads';
 import { anchorSelector, attributeValue } from './selectors';
 import { useCommentAnchorStyles } from './useCommentAnchorStyles';
 import { COMMENT_TAG_PARAM } from './tags';
-import { TagPicker } from './TagPicker';
+import { CommentFilter, type TagFilter } from './CommentFilter';
 
 /** How many passages one comments read covers. */
 const PASSAGES_PER_READ = 100;
 
 /** The user's tag filter: only threads carrying the tag, or all but those. */
-type TagFilter = { tag: string; mode: 'only' | 'hide' };
 
 const initialFilter = (): TagFilter | undefined => {
   if (typeof window === 'undefined') return undefined;
@@ -500,47 +498,15 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
   return (
     <div ref={listRef} className="pb-8">
-      <div className="flex items-center justify-end gap-1 flex-wrap">
-        {summary && (
+      <div className="sticky top-0 z-10 mb-2 flex min-h-7 flex-wrap items-center justify-end gap-1 bg-surface py-1">
+        {summary && summary.open + summary.resolved > 0 && (
           <p
             data-comment-summary
             className="me-auto text-[11px] text-muted-foreground"
           >
-            {summary.open} open · {summary.resolved} resolved
+            {summary.open} open
+            {summary.resolved > 0 && ` · ${summary.resolved} resolved`}
           </p>
-        )}
-        {filter ? (
-          <Badge
-            variant="outline"
-            data-comment-filter={filter.tag}
-            data-comment-filter-mode={filter.mode}
-            className="gap-0.5 px-1.5 py-0 text-[10px] font-medium"
-          >
-            {filter.mode === 'hide' ? `hiding ${filter.tag}` : filter.tag}
-            <button
-              type="button"
-              aria-label={`Clear ${filter.tag} filter`}
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
-              onClick={() => setFilter(undefined)}
-            >
-              <XIcon className="size-2.5" />
-            </button>
-          </Badge>
-        ) : (
-          <>
-            <TagPicker
-              label="Filter by tag"
-              inputLabel="Filter tag"
-              suggestions={filterSuggestions}
-              onPick={(tag) => setFilter({ tag, mode: 'only' })}
-            />
-            <TagPicker
-              label="Hide tag"
-              inputLabel="Hide tag"
-              suggestions={filterSuggestions}
-              onPick={(tag) => setFilter({ tag, mode: 'hide' })}
-            />
-          </>
         )}
         {!!summary?.resolved && (
           <Button
@@ -554,6 +520,11 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
               : `Show ${summary.resolved} resolved`}
           </Button>
         )}
+        <CommentFilter
+          filter={filter}
+          suggestions={filterSuggestions}
+          onChange={setFilter}
+        />
       </div>
 
       {loading && !failed && (
@@ -562,12 +533,15 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
       {!failed && cardsMissing && (
         <p className="text-xs text-destructive py-4">
-          Could not load these comments.
+          Could not load some of these comments. Reload to try again.
         </p>
       )}
 
       {notice && (
-        <p className="text-xs text-muted-foreground py-2">
+        <p
+          role="status"
+          className="my-2 border-s-2 border-primary ps-2 text-xs text-foreground"
+        >
           Opened this comment’s passage so its mark can be removed. Delete it
           again to finish.
         </p>
@@ -575,7 +549,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
       {failed && (
         <p className="text-xs text-destructive py-4">
-          Could not load this work’s comments.
+          Could not load this work’s comments. Reload to try again.
         </p>
       )}
 

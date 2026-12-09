@@ -172,6 +172,24 @@ beforeEach(() => {
 
 afterEach(() => jest.useRealTimers());
 
+// Radix's Select needs pointer capture, which jsdom lacks.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => undefined;
+  Element.prototype.releasePointerCapture = () => undefined;
+});
+
+/** Opens the filter, switches it to hide, and picks `tag`. */
+const hideTag = async (
+  user: ReturnType<typeof userEvent.setup>,
+  tag: string,
+) => {
+  await user.click(screen.getByRole('button', { name: 'Filter by tag' }));
+  await user.click(screen.getByRole('combobox', { name: 'Filter mode' }));
+  await user.click(await screen.findByRole('option', { name: 'Hide' }));
+  await user.click(screen.getByRole('button', { name: tag }));
+};
+
 describe('CommentsPanel', () => {
   it('shows a thread beside the passage it annotates', async () => {
     mockGetPassageComments.mockResolvedValue(
@@ -821,10 +839,9 @@ describe('CommentsPanel', () => {
       render(<CommentsPanel workUuid="w1" />);
       await screen.findByText('body of t1');
 
-      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
-      await user.click(screen.getByRole('button', { name: 'pending' }));
+      await hideTag(user, 'pending');
 
-      expect(await screen.findByText('hiding pending')).toBeTruthy();
+      expect(await screen.findByText('Hidden: pending')).toBeTruthy();
       expect(screen.queryByText('body of t1')).toBeNull();
       expect(screen.getByText('body of t2')).toBeTruthy();
 
@@ -920,7 +937,9 @@ describe('CommentsPanel', () => {
       render(<CommentsPanel workUuid="w1" />);
 
       expect(
-        await screen.findByText('Could not load this work’s comments.'),
+        await screen.findByText(
+          'Could not load this work’s comments. Reload to try again.',
+        ),
       ).toBeTruthy();
       expect(screen.queryByText('No comments in this work.')).toBeNull();
     });
@@ -950,9 +969,8 @@ describe('CommentsPanel', () => {
 
       render(<CommentsPanel workUuid="w1" />);
       await screen.findByText('body of live');
-      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
-      await user.click(screen.getByRole('button', { name: 'pending' }));
-      await screen.findByText('hiding pending');
+      await hideTag(user, 'pending');
+      await screen.findByText('Hidden: pending');
 
       expect(anchorRules()).toContain('[comment="done"]');
       expect(
@@ -1062,7 +1080,9 @@ describe('CommentsPanel', () => {
       render(<CommentsPanel workUuid="w1" />);
 
       expect(
-        await screen.findByText('Could not load these comments.'),
+        await screen.findByText(
+          'Could not load some of these comments. Reload to try again.',
+        ),
       ).toBeTruthy();
     });
 
@@ -1071,7 +1091,7 @@ describe('CommentsPanel', () => {
 
       render(<CommentsPanel workUuid="w1" />);
 
-      expect(await screen.findByText('1 open · 0 resolved')).toBeTruthy();
+      expect(await screen.findByText('1 open')).toBeTruthy();
       expect(screen.queryByText('No comments in this work.')).toBeNull();
     });
 
@@ -1086,8 +1106,7 @@ describe('CommentsPanel', () => {
 
       expect(await screen.findByText('2 open · 1 resolved')).toBeTruthy();
 
-      await user.click(screen.getByRole('button', { name: 'Hide tag' }));
-      await user.click(screen.getByRole('button', { name: 'pending' }));
+      await hideTag(user, 'pending');
 
       expect(await screen.findByText('1 open · 1 resolved')).toBeTruthy();
     });
