@@ -146,14 +146,19 @@ const values = (cell: string) =>
 const codePoint = (entity: string, n: number) =>
   n <= 0x10ffff ? String.fromCodePoint(n) : entity;
 
+/** Tags that end a line of text: replaced by a space, so lines stay apart. */
+const BREAKING_TAG =
+  /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
+
 /**
- * Display text of stored HTML: tags become spaces, so adjacent paragraphs
- * stay apart, and whitespace is collapsed.
+ * Display text of stored HTML: block tags become spaces, so adjacent
+ * paragraphs stay apart, other tags go, and whitespace is collapsed.
  */
 export const textOf = (html: string) =>
   htmlToText(
     html
-      .replace(/<[^>]*>/g, ' ')
+      .replace(BREAKING_TAG, ' ')
+      .replace(/<[^>]*>/g, '')
       .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
       .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d))),
   );
