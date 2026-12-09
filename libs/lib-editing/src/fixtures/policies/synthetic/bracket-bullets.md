@@ -1,0 +1,5 @@
+- [1] note in brackets
+- [link](https://84000.co) text
+- [x](https://84000.co) a link named x
+- [] empty brackets
+- [ ]not followed by a space

@@ -18,6 +18,7 @@ import {
   extendStarterKitNodes,
   withoutListPaste,
 } from '../extensions/starter-kit-nodes';
+import { MarkdownTaskItem, MarkdownTaskList } from './markdown-task-list';
 
 /**
  * Tiptap's table serializer wraps its output in a newline on each side, which
@@ -175,6 +176,8 @@ export const createMarkdownExtensions = (): Extensions => [
   TableRow,
   TableHeader,
   TableCell,
+  MarkdownTaskList,
+  MarkdownTaskItem,
   MarkdownEscape,
   MarkdownSoftBreaks,
 ];

@@ -34,6 +34,9 @@ const EXPECTED: Record<string, Outcome> = {
   'synthetic/rich.md': 'round-trips',
   'synthetic/soft-wraps.md': 'round-trips',
   'synthetic/nested-ordered.md': 'round-trips',
+  'synthetic/task-list.md': 'round-trips',
+  // Brackets that are not a task marker stay text in a bullet.
+  'synthetic/bracket-bullets.md': 'round-trips',
   // Re-padded to the widest cell.
   'synthetic/table-unpadded.md': 'not-identical',
   // Re-written as * and **.
@@ -44,9 +47,8 @@ const EXPECTED: Record<string, Outcome> = {
   'synthetic/escaped-character.md': 'not-identical',
   // Raw HTML is dropped by the parser.
   'synthetic/html.md': 'not-identical',
-  // Images and task lists have no node in the subset: unsupported.
+  // Images have no node in the subset: unsupported.
   'synthetic/image.md': 'unsupported',
-  'synthetic/task-list.md': 'unsupported',
 };
 
 const markdownFiles = (dir: string): string[] =>

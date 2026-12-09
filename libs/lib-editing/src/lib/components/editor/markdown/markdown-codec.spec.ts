@@ -101,7 +101,7 @@ describe('markdown codec', () => {
 
   it('names irregular line endings even when the subset cannot hold it', () => {
     for (const source of [
-      '- [ ] task\r\n\r\nplain line\n',
+      '![img](x)\r\n\r\nplain line\n',
       '![i](x)\n\nfoo\r\n',
     ]) {
       expect(checkMarkdownRoundTrip(source)).toEqual({
@@ -114,7 +114,7 @@ describe('markdown codec', () => {
   });
 
   it('falls back instead of throwing on what the subset cannot hold', () => {
-    for (const source of ['![img](x)\n', '- [ ] task\n']) {
+    for (const source of ['![img](x)\n', 'Text.\n\n![img](x)\n']) {
       expect(checkMarkdownRoundTrip(source)).toEqual({
         ok: false,
         reason: 'unsupported',
