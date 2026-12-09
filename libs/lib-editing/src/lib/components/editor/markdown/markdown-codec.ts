@@ -3,11 +3,12 @@ import { detectMarkerType } from '@tiptap/extension-list';
 import { MarkdownManager } from '@tiptap/markdown';
 import { Node as PMNode, type Schema } from '@tiptap/pm/model';
 import { createMarkdownExtensions } from './markdown-extensions';
+import { formatMarkdown } from './markdown-format';
 
 /**
  * Markdown parse/serialize over the markdown-safe subset, plus the fidelity
- * guard: edit richly only what round-trips byte for byte, and never write an
- * unchanged document.
+ * guard: edit richly only what saves as Prettier would format it, and never
+ * write an unchanged document.
  */
 
 /** Which text nodes an escape applies to: none, a set of them, or all. */
@@ -115,31 +116,19 @@ const encodeText = (text: string) =>
     .replace(/</g, '&lt;')
     .replace(/(^|\n)>/g, '$1&gt;');
 
-const BOM = '\uFEFF';
-
 /**
  * Parse markdown into a document of the markdown subset's schema. Throws if
  * the parser produces something the schema cannot hold, e.g. an image.
  */
 export const parseMarkdown = (markdown: string): JSONContent => {
   const { manager, schema } = getCodec();
-  const json = manager.parse(markdown.replace(/^\uFEFF/, ''));
+  const json = manager.parse(markdown);
   if (!json.content?.length) {
     json.content = [{ type: 'paragraph' }];
   }
   const node = PMNode.fromJSON(schema, json);
   node.check();
   return node.toJSON();
-};
-
-/** How a serialized document should begin, end and break its lines. */
-export type MarkdownFormat = {
-  /** Start with a byte order mark. Default: false. */
-  byteOrderMark?: boolean;
-  /** Appended after the last block. Default: none. */
-  endOfFile?: string;
-  /** Line ending to emit. Default: `\n`. */
-  lineEnding?: '\n' | '\r\n';
 };
 
 /** A text node's marks other than code, as a comparable key. */
@@ -295,15 +284,6 @@ const withoutTrailingEmpty = (doc: JSONContent): JSONContent => {
   return { ...doc, content };
 };
 
-/** Adds the byte order mark, end-of-file newlines and line endings. */
-const finish = (
-  body: string,
-  { byteOrderMark, endOfFile, lineEnding }: Required<MarkdownFormat>,
-) => {
-  const text = (byteOrderMark ? BOM : '') + body + endOfFile;
-  return lineEnding === '\n' ? text : text.replace(/\n/g, '\r\n');
-};
-
 /**
  * True when `markdown`, exactly as it would be written, parses back to `doc`.
  * Trailing empty paragraphs count on neither side. Never throws: markdown
@@ -334,15 +314,11 @@ const addTextNodes = (node: JSONContent, into: Set<JSONContent>) => {
  * its letter and roman markers escaped too. Each block is checked followed by
  * a newline, as every block but the last is.
  */
-const textNeedingEscapes = (
-  doc: JSONContent,
-  format: Required<MarkdownFormat>,
-) => {
+const textNeedingEscapes = (doc: JSONContent) => {
   const nodes = new Set<JSONContent>();
   const letters = new Set<JSONContent>();
-  const followed = { ...format, endOfFile: '\n' };
   const exactAlone = (alone: JSONContent, escaping: Escaping) =>
-    parsesBackTo(finish(render(alone, escaping), followed), alone);
+    parsesBackTo(`${render(alone, escaping)}\n`, alone);
   for (const block of doc.content ?? []) {
     const alone = { ...doc, content: [block] };
     if (exactAlone(alone, null)) {
@@ -376,15 +352,7 @@ export type SerializedMarkdown = {
  * documents have no exact markdown, e.g. an empty blockquote or a link whose
  * address has a space; for those `exact` is false.
  */
-export const serializeMarkdown = (
-  doc: JSONContent,
-  {
-    byteOrderMark = false,
-    endOfFile = '',
-    lineEnding = '\n',
-  }: MarkdownFormat = {},
-): SerializedMarkdown => {
-  const format = { byteOrderMark, endOfFile, lineEnding };
+export const serializeMarkdown = (doc: JSONContent): SerializedMarkdown => {
   // Not written, so an Enter at the end changes nothing.
   const written = withoutTrailingEmpty(doc);
   // Exactness is a property of the bytes written, so it is checked on them:
@@ -393,14 +361,14 @@ export const serializeMarkdown = (
     escaping: Escaping,
     letters: Escaping = null,
   ): SerializedMarkdown => {
-    const markdown = finish(render(written, escaping, letters), format);
+    const markdown = `${render(written, escaping, letters)}\n`;
     return { markdown, exact: parsesBackTo(markdown, written) };
   };
   let result = write(null);
   if (result.exact) {
     return result;
   }
-  const blocks = textNeedingEscapes(written, format);
+  const blocks = textNeedingEscapes(written);
   if (blocks.nodes.size) {
     result = write(blocks.nodes);
   }
@@ -429,26 +397,15 @@ export const serializeMarkdown = (
 };
 
 /**
- * True when a source has a carriage return outside uniform CRLF line endings:
- * mixed endings or a lone CR. No serialization can keep those.
+ * `doc` as it is saved: serialized, then formatted by Prettier. `exact` is
+ * false when that markdown would load back as a different document.
  */
-export const hasIrregularLineEndings = (source: string): boolean =>
-  /\r(?!\n)/.test(source) ||
-  (source.includes('\r\n') && /(^|[^\r])\n/.test(source));
-
-/**
- * The formatting a source's serialization should keep: a byte order mark, its
- * end-of-file newlines and, when every line ends in CRLF, CRLF. None of them
- * is visible in the editor, so keeping them is the serializer's job.
- */
-export const markdownFormatOf = (source: string): Required<MarkdownFormat> => {
-  const crlf = source.includes('\r\n') && !/(^|[^\r])\n/.test(source);
-  const endOfFile = /\n*$/.exec(source.replace(/\r\n/g, '\n'))?.[0] ?? '';
-  return {
-    byteOrderMark: source.startsWith(BOM),
-    endOfFile,
-    lineEnding: crlf ? '\r\n' : '\n',
-  };
+export const saveMarkdown = async (
+  doc: JSONContent,
+): Promise<SerializedMarkdown> => {
+  const written = withoutTrailingEmpty(doc);
+  const markdown = await formatMarkdown(serializeMarkdown(written).markdown);
+  return { markdown, exact: parsesBackTo(markdown, written) };
 };
 
 /** Why a source cannot be edited richly. */
@@ -457,11 +414,15 @@ export type MarkdownFallbackReason =
   | 'unsupported'
   | 'not-identical';
 
-/** The result of round-tripping a source through the markdown subset. */
+/** Whether a source can be edited richly, and if so, its document. */
 export type MarkdownRoundTrip =
   | {
-      /** The source survives byte for byte: `serialized === source`. */
+      /**
+       * The document saves as Prettier formats the source, and that
+       * formatting loads as the same document.
+       */
       ok: true;
+      /** What saving the unedited document writes. */
       serialized: string;
       /** The parsed document, to load into an editor. */
       doc: JSONContent;
@@ -469,45 +430,38 @@ export type MarkdownRoundTrip =
   | {
       ok: false;
       reason: MarkdownFallbackReason;
-      /**
-       * The source after parse and serialize, or `null` when it could not be
-       * parsed into the subset (always for `unsupported`).
-       */
+      /** What saving the parsed document would write, or `null` if unparsed. */
       serialized: string | null;
       /** The parsed document, or `null` when it could not be parsed. */
       doc: JSONContent | null;
     };
 
 /**
- * Parse and re-serialize `source`. `ok` is a strict, byte-for-byte equality:
- * no whitespace or line-ending normalisation. A source that is not `ok` must
- * not be edited richly, or saving it would silently reformat it. Never
- * throws: a source the subset cannot hold is `unsupported`.
+ * Whether `source` can be edited richly: its document must save as Prettier
+ * formats the source, and load back from that unchanged, so a save changes
+ * the source no more than Prettier would. A byte order mark or a carriage
+ * return rules it out. Never rejects: a source the subset cannot hold is
+ * `unsupported`.
  */
-export const checkMarkdownRoundTrip = (source: string): MarkdownRoundTrip => {
-  let parsed: { doc: JSONContent; serialized: string } | null = null;
+export const checkMarkdownRoundTrip = async (
+  source: string,
+): Promise<MarkdownRoundTrip> => {
+  if (/^\uFEFF|\r/.test(source)) {
+    return { ok: false, reason: 'line-endings', serialized: null, doc: null };
+  }
+  let doc: JSONContent;
   try {
-    const doc = parseMarkdown(source);
-    const { markdown } = serializeMarkdown(doc, markdownFormatOf(source));
-    parsed = { doc, serialized: markdown };
+    doc = parseMarkdown(source);
   } catch {
-    // Unsupported by the subset, unless the line endings rule it out first.
-  }
-  if (hasIrregularLineEndings(source)) {
-    return {
-      ok: false,
-      reason: 'line-endings',
-      serialized: parsed?.serialized ?? null,
-      doc: parsed?.doc ?? null,
-    };
-  }
-  if (!parsed) {
     return { ok: false, reason: 'unsupported', serialized: null, doc: null };
   }
-  const { doc, serialized } = parsed;
-  return serialized === source
-    ? { ok: true, serialized, doc }
-    : { ok: false, reason: 'not-identical', serialized, doc };
+  const [saved, formatted] = await Promise.all([
+    saveMarkdown(doc),
+    formatMarkdown(source),
+  ]);
+  return saved.exact && saved.markdown === formatted
+    ? { ok: true, serialized: saved.markdown, doc }
+    : { ok: false, reason: 'not-identical', serialized: saved.markdown, doc };
 };
 
 /**
