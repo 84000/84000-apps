@@ -146,6 +146,8 @@ export const capSearchResults = (
   const totals = Object.fromEntries(
     RESULT_KINDS.map((kind) => [kind, results[kind].length]),
   ) as SearchTranslationTotals;
+  // The search itself may return only the first glossary entries.
+  totals.glossaries = results.glossaryTotal ?? totals.glossaries;
   const total = RESULT_KINDS.reduce((sum, kind) => sum + totals[kind], 0);
 
   const kept: SearchResults = {

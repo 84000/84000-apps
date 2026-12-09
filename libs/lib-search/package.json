@@ -20,6 +20,7 @@
     "@eightyfourthousand/client-graphql": "^2026.11.3",
     "@eightyfourthousand/data-access": "^2026.11.3",
     "@eightyfourthousand/design-system": "^2026.11.3",
+    "@eightyfourthousand/lib-tibetan": "^2026.11.3",
     "@eightyfourthousand/lib-utils": "^2026.11.3",
     "lucide-react": "^1.16.0"
   },
