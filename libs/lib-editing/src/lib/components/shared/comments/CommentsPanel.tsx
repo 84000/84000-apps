@@ -366,9 +366,20 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       const place = threads?.find(
         ({ threadUuid }) => threadUuid === commentUuid,
       );
+      // A thread the work-wide read has not reported yet falls back on its
+      // card's passage marks.
+      const card = all.anchored.find(
+        ({ thread }) => thread.uuid === commentUuid,
+      );
+      const onCard =
+        card &&
+        card.passageType !== BIBLIOGRAPHY_COMMENTS_TYPE &&
+        card.passageType !== GLOSSARY_COMMENTS_TYPE
+          ? [...new Set(card.anchors.map(({ passageUuid }) => passageUuid))]
+          : [];
       const unreachable = await removeCommentAnchors(
         commentUuid,
-        place?.anchored ? place.passageUuids : [],
+        place ? (place.anchored ? place.passageUuids : []) : onCard,
       );
       if (unreachable.length) return unreachable;
       const anchors = [
@@ -389,7 +400,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       );
       return [];
     },
-    [requestEditorFor, removeCommentAnchors, threads],
+    [requestEditorFor, removeCommentAnchors, threads, all],
   );
 
   const actions: CommentActions = useMemo(
