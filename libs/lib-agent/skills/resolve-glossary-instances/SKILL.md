@@ -1,6 +1,6 @@
 ---
 name: resolve-glossary-instances
-description: Add glossary-instance annotations wherever a work's glossary terms appear in its text. Use when an editor wants a work's glossary terms linked in the translation — "link the glossary terms in Toh 145", "add the missing glossary instances", "resolve glossary instances" — most often for a work that has a glossary but no instances yet. Downloads the draft snapshot, finds every use of each term with a bundled script, reports what it will add and what it is unsure of, and writes only after the editor confirms. Adds only; it never changes or removes an existing instance. Needs a shell with Node.
+description: Add glossary-instance annotations wherever a work's glossary terms appear in its text. Use when an editor wants a work's glossary terms linked in the translation — "link the glossary terms in Toh 145", "add the missing glossary instances", "resolve glossary instances" — most often for a work that has a glossary but no instances yet. Downloads the draft snapshot, finds every use of each term with eft, reports what it will add and what it is unsure of, and writes only after the editor confirms. Adds only; it never changes or removes an existing instance. Needs a shell; runs eft through its bundled launcher.
 ---
 
 # Resolve glossary instances
@@ -19,14 +19,20 @@ same spans again, and it skips entries whose matching mode is `marked`. See
 "Remembered rejections" below.
 
 Read `reference/whole-work-analysis/snapshot.md` first: it describes the
-snapshot, its freshness line and the `raw/` files the script reads. The
+snapshot, its freshness line and the `raw/` files eft reads. The
 "Unlinked glossary uses" recipe in `reference/whole-work-analysis/recipes.md` is
 the analysis this skill automates. The preview rules are in
 `reference/passage-editing/preview.md`; how to save the report is in
 `reference/session-documents/saving.md`. Where each file goes is in
-`reference/local-files/layout.md`: the snapshot in the cache, the script's
-output in `84000/scratch/<toh>/glossary-instances/`, the report in
-`84000/deliverables/<toh>/`.
+`reference/local-files/layout.md`: the snapshot in the cache, eft's output in
+`84000/scratch/<toh>/glossary-instances/`, the report in
+`84000/deliverables/<toh>/`. How to run eft, through this skill's
+`scripts/eft.sh`, is in `reference/eft/running.md`.
+
+The matching is done by eft's `glossary instances` commands, `find` and `ops`.
+**They are newer than some eft releases.** If eft answers `Unknown command:
+glossary` or `Unknown command: instances`, the eft this skill pins is too old:
+stop, tell the editor the skill needs a newer eft release, and write nothing.
 
 ## What an instance looks like
 
@@ -37,10 +43,10 @@ The `add-annotation` edit for one use:
 ```
 
 `start` and `end` index the passage content **as stored**, `text` is exactly
-what they cover, and both `data` fields are required. The script builds these;
-do not write them by hand.
+what they cover, and both `data` fields are required. `eft glossary instances
+ops` builds these; do not write them by hand.
 
-House conventions, which the script follows: plurals are inside the span
+House conventions, which eft follows: plurals are inside the span
 (`[[arhats]]`), a possessive `’s` is outside it, a hyphenated compound gets
 one instance per term, a leading "the" is not included, and an `alt` form links
 to its term. Text inside a cited title (`inline-title`) or a `mantra` is not
@@ -60,15 +66,15 @@ holds this snapshot.
 Note the freshness line. A snapshot that is not `current` is refreshed in the
 background, at most every two minutes: wait two minutes and download again,
 until the line reads `current`. After three tries, go on with the snapshot you
-have and tell the editor which one it is. The script needs
+have and tell the editor which one it is. `find` needs
 `raw/passages.jsonl`; a snapshot without it is in an older format and is
 refreshed the same way.
 
 ### 2. Find the candidates
 
 ```sh
-node "<this skill>/scripts/glossary-instances.mjs" find <snapshot>/<toh> <out>
-node "<this skill>/scripts/glossary-instances.mjs" find <snapshot>/<toh> <out> --term g-3074e30d
+sh "<this skill>/scripts/eft.sh" glossary instances find <snapshot>/<toh> <out>
+sh "<this skill>/scripts/eft.sh" glossary instances find <snapshot>/<toh> <out> --term g-3074e30d
 ```
 
 The second form runs on one entry, by its `g-` anchor from `glossary.md`, when
@@ -79,9 +85,8 @@ for that entry, and applies remembered rejections the same way.
 `84000/cache/work/<toh>/<generated>/`; the work's remembered rejections are two
 levels above the tree, in `84000/cache/work/<toh>/`. `<this skill>` is the
 directory this file is in. `<out>` is a new run folder,
-`84000/scratch/<toh>/glossary-instances/run1/`, then `run2/` and so on. The
-script reads
-`raw/passages.jsonl`, `raw/glossary.jsonl`, `anchors.tsv` and the files under
+`84000/scratch/<toh>/glossary-instances/run1/`, then `run2/` and so on. It
+reads `raw/passages.jsonl`, `raw/glossary.jsonl`, `anchors.tsv` and the files under
 `annotations/`, and writes to `<out>`:
 
 - `candidates.jsonl`: one proposed instance per line, with `id`
@@ -157,7 +162,7 @@ only once the editor has confirmed it: that is what the next step remembers.
 Then:
 
 ```sh
-node "<this skill>/scripts/glossary-instances.mjs" ops <out>
+sh "<this skill>/scripts/eft.sh" glossary instances ops <out>
 ```
 
 It writes `ops-001.json`, `ops-002.json`, … each about 50 edits, keeping a
