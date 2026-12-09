@@ -20,7 +20,7 @@
     {
       "name": "84000-digital-editor-tools",
       "displayName": "84000 Digital Editor Tools",
-      "description": "Tooling for digital content the 84000 translation studio. Import copy-edited translation .docx files into a work as structured passages, titles, and metadata, convert the folio break markers in an imported work into folio mention annotations, link a work's glossary terms in its text as glossary instances, add new glossary entries linked to the right shared authority, and import a translator's glossary table into a work's glossary.",
+      "description": "Tooling for digital content the 84000 translation studio. Import copy-edited translation .docx files into a work as structured passages, titles, and metadata, convert the folio break markers in an imported work into folio mention annotations, link a work's glossary terms in its text as glossary instances, add new glossary entries linked to the right shared authority, import a translator's glossary table into a work's glossary, and check a work's glossary before publication for entries that show an empty definition.",
       "keywords": [
         "84000",
         "translation",
@@ -40,12 +40,14 @@
         "libs/lib-agent/skills/folio-reference-audit",
         "libs/lib-agent/skills/resolve-glossary-instances",
         "libs/lib-agent/skills/add-glossary-entries",
-        "libs/lib-agent/skills/import-glossary-table"
+        "libs/lib-agent/skills/import-glossary-table",
+        "libs/lib-agent/skills/glossary-qa-check"
       ],
       "eft": [
         "resolve-glossary-instances",
         "add-glossary-entries",
-        "import-glossary-table"
+        "import-glossary-table",
+        "glossary-qa-check"
       ],
       "agents": [],
       "renames": {},
@@ -75,6 +77,12 @@
           "libs/lib-agent/reference/eft",
           "libs/lib-agent/reference/import-model",
           "libs/lib-agent/reference/local-files"
+        ],
+        "glossary-qa-check": [
+          "libs/lib-agent/reference/eft",
+          "libs/lib-agent/reference/import-model",
+          "libs/lib-agent/reference/local-files",
+          "libs/lib-agent/reference/session-documents"
         ]
       }
     },
