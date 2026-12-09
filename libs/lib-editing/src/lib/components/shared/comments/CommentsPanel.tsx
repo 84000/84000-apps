@@ -343,13 +343,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     const cards = new Set(
       [...all.anchored, ...all.unanchored].map(({ thread }) => thread.uuid),
     );
+    // A focused thread is listed whatever the filters say, so it counts too.
     return threads.some(
       ({ threadUuid, tags, resolvedAt }) =>
-        passes(filter, tags) &&
-        (showResolved || !resolvedAt) &&
+        (threadUuid === focusedComment ||
+          (passes(filter, tags) && (showResolved || !resolvedAt))) &&
         !cards.has(threadUuid),
     );
-  }, [settled, threads, all, filter, showResolved]);
+  }, [settled, threads, all, filter, showResolved, focusedComment]);
 
   const hasCard = useCallback(
     (uuid: string) =>
@@ -362,7 +363,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   // Back from the passage a blocked delete opened (on a phone, that closed
   // the panel): point at the thread again so its card is in view.
   useEffect(() => {
-    if (notice) setFocusedComment(notice);
+    // A thread the reader opened the panel on wins.
+    if (notice && !focusedComment) setFocusedComment(notice);
     // Only on mount: later focus changes are the reader's own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -470,8 +472,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
           });
           return;
         }
-        setNotice(undefined);
-        await deleteComment({ client, uuid });
+        const { success } = await deleteComment({ client, uuid });
+        // Only this thread's own delete settles its notice.
+        if (success && uuid === notice) setNotice(undefined);
         reload();
       },
       resolve: async (uuid, resolved) => {
@@ -490,7 +493,15 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         setGlossary((prev) => prev.map((p) => graftBranch(p, branch)));
       },
     }),
-    [client, reload, unsetAnchors, setFocusedComment, updatePanel, setNotice],
+    [
+      client,
+      reload,
+      unsetAnchors,
+      setFocusedComment,
+      updatePanel,
+      notice,
+      setNotice,
+    ],
   );
 
   const select = useCallback(

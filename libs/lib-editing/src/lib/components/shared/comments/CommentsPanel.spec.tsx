@@ -1084,6 +1084,86 @@ describe('CommentsPanel', () => {
       expect(mockSetFocusedComment).toHaveBeenCalledWith('far');
     });
 
+    it('leaves the thread the reader reopened the panel on focused', async () => {
+      mockRemoveCommentAnchors.mockResolvedValue(['p9']);
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('far', {
+          entityUuid: 'p1',
+          passageUuids: ['p9'],
+          anchored: true,
+        }),
+      ]);
+      mockGetPassageComments.mockResolvedValue([
+        {
+          passageUuid: 'p9',
+          label: '9.1',
+          type: 'translation',
+          sort: 9,
+          anchored: [anchoredAt('far', 'p9')],
+          unanchored: [],
+        },
+      ]);
+      const { unmount } = render(<CommentsPanel workUuid="w-reopened" />);
+      await screen.findByText('body of far');
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByText(/Delete it again to finish/);
+
+      unmount();
+      mockSetFocusedComment.mockClear();
+      mockNavigation.focusedComment = 'other';
+      render(<CommentsPanel workUuid="w-reopened" />);
+      await screen.findByText(/Delete it again to finish/);
+
+      expect(mockSetFocusedComment).not.toHaveBeenCalledWith('far');
+    });
+
+    it('keeps the notice when a different comment is deleted', async () => {
+      mockRemoveCommentAnchors.mockImplementation(async (uuid: string) =>
+        uuid === 'far' ? ['p9'] : [],
+      );
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('far', {
+          entityUuid: 'p1',
+          passageUuids: ['p9'],
+          anchored: true,
+        }),
+        place('near', {
+          entityUuid: 'p9',
+          passageUuids: ['p9'],
+          anchored: true,
+        }),
+      ]);
+      mockGetPassageComments.mockResolvedValue([
+        {
+          passageUuid: 'p9',
+          label: '9.1',
+          type: 'translation',
+          sort: 9,
+          anchored: [anchoredAt('far', 'p9'), anchoredAt('near', 'p9')],
+          unanchored: [],
+        },
+      ]);
+      render(<CommentsPanel workUuid="w-other-delete" />);
+      await screen.findByText('body of near');
+      const [farDelete, nearDelete] = screen.getAllByRole('button', {
+        name: 'Delete',
+      });
+      await user.click(farDelete);
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByText(/Delete it again to finish/);
+
+      await user.click(nearDelete);
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+      await waitFor(() =>
+        expect(mockDeleteComment).toHaveBeenCalledWith(
+          expect.objectContaining({ uuid: 'near' }),
+        ),
+      );
+
+      expect(screen.getByText(/Delete it again to finish/)).toBeTruthy();
+    });
+
     it('says there are no open comments when only resolved ones exist', async () => {
       mockGetWorkCommentThreads.mockResolvedValue([
         place('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
@@ -1134,6 +1214,37 @@ describe('CommentsPanel', () => {
           'Could not load some of these comments. Reload to try again.',
         ),
       ).toBeTruthy();
+    });
+
+    it('reports a focused thread that does not load, though the filters would hide it', async () => {
+      mockNavigation.focusedComment = 'done';
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
+      ]);
+      mockGetPassageComments.mockResolvedValue([]);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(
+        await screen.findByText(
+          'Could not load some of these comments. Reload to try again.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('does not open the passage when a comment action is clicked', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([place('t1')]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeTruthy();
+      expect(mockUpdatePanel).not.toHaveBeenCalled();
+      expect(mockSetFocusedComment).not.toHaveBeenCalled();
     });
 
     it('does not report missing comments while a read is outstanding', async () => {
