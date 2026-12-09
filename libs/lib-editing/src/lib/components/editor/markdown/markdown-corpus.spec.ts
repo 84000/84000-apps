@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
   checkMarkdownRoundTrip,
-  hasMarkdownChanges,
+  parseMarkdown,
   saveMarkdown,
   type MarkdownFallbackReason,
 } from './markdown-codec';
@@ -81,19 +81,16 @@ type Results = Awaited<ReturnType<typeof run>>;
 
 /** The guard's invariants, which hold for every source in any corpus. */
 const expectGuardInvariants = async (results: Results) => {
-  for (const { path, source, ok, serialized } of results) {
-    // Rich editing only when the save is the source as Prettier formats it.
-    const formatted = await formatMarkdown(source);
-    if (ok) {
-      expect({ path, serialized }).toEqual({ path, serialized: formatted });
+  for (const { path, ok, serialized, doc } of results) {
+    if (!ok) {
+      continue;
     }
-    // An untouched document in Prettier's form is never written.
-    if (ok && source === formatted) {
-      expect({ path, write: hasMarkdownChanges(serialized, source) }).toEqual({
-        path,
-        write: false,
-      });
-    }
+    // What a rich source saves is Prettier's form, and loads back the same.
+    expect({ path, stable: await formatMarkdown(serialized) }).toEqual({
+      path,
+      stable: serialized,
+    });
+    expect({ path, doc: parseMarkdown(serialized) }).toEqual({ path, doc });
   }
 };
 

@@ -297,5 +297,29 @@ describe('markdown in Prettier form', () => {
       const markdown = await expectPrettierForm();
       expect(markdown.startsWith('- [x] Open the draft')).toBe(true);
     });
+
+    it('stays exact while spaces are typed, which Prettier collapses', async () => {
+      editor = mountMarkdown('Hello.\n');
+      editor.commands.setTextSelection(endOf(editor, 'Hello.'));
+      for (const typed of [' ', 'Two', ' ', ' ', 'spaces.', ' ']) {
+        editor.commands.insertContent(typed);
+        await expectPrettierForm();
+      }
+      expect(await expectPrettierForm()).toBe('Hello. Two spaces.\n');
+    });
+
+    it('stays exact when a loose list loses its last item', async () => {
+      editor = mountMarkdown('- a\n- b\n\n- c\n');
+      const from = endOf(editor, 'b');
+      editor.commands.deleteRange({ from, to: endOf(editor, 'c') + 2 });
+      expect(await expectPrettierForm()).toBe('- a\n- b\n');
+    });
+
+    it('escapes typed stars that Prettier would read as emphasis', async () => {
+      editor = mountMarkdown('Sum:\n');
+      editor.commands.setTextSelection(endOf(editor, 'Sum:'));
+      editor.commands.insertContent(' 2 * 3 * 4');
+      expect(await expectPrettierForm()).toBe('Sum: 2 \\* 3 \\* 4\n');
+    });
   });
 });

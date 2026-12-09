@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { saveMarkdown } from './markdown-codec';
 import { editTextNodes } from './markdown-editing.fixture';
+import { formatMarkdown } from './markdown-format';
 import { MarkdownEditor } from './MarkdownEditor';
 
 const ROUND_TRIPS = '# Title\n\nA _short_ policy.\n';
@@ -58,6 +59,8 @@ describe('MarkdownEditor', () => {
       ).not.toBeNull();
       expect(screen.queryByRole('note')).toBeNull();
       expect(screen.getByRole('status').textContent).toBe('');
+      // A report from mounting would have been formatted by now.
+      await act(() => formatMarkdown(ROUND_TRIPS));
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -87,6 +90,35 @@ describe('MarkdownEditor', () => {
       });
       await waitFor(() =>
         expect(onChange).toHaveBeenLastCalledWith(ROUND_TRIPS, false, true),
+      );
+    });
+
+    it('is clean after an undo back to a source not in Prettier form', async () => {
+      const { onChange, editor } = setup('* A *short* item\n');
+      await waitFor(() => expect(editor()).not.toBeNull());
+
+      act(() => {
+        editor()?.commands.insertContentAt(
+          editor()?.state.doc.content.size ?? 0,
+          { type: 'paragraph', content: [{ type: 'text', text: 'More.' }] },
+        );
+      });
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith(
+          '- A _short_ item\n\nMore.\n',
+          true,
+          true,
+        ),
+      );
+      act(() => {
+        editor()?.commands.undo();
+      });
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith(
+          '- A _short_ item\n',
+          false,
+          true,
+        ),
       );
     });
 

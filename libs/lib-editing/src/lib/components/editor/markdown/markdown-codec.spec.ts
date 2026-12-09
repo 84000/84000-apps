@@ -10,6 +10,7 @@ import {
   serializeMarkdown,
 } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
+import * as format from './markdown-format';
 import { doc, node, p, t } from './markdown-nodes.fixture';
 
 const link = (text: string, href: string): JSONContent => ({
@@ -418,5 +419,21 @@ describe('markdown codec', () => {
       codec.serializeMarkdown(codec.parseMarkdown('b'));
       expect(create).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('checkMarkdownRoundTrip without Prettier', () => {
+  it('opens raw when Prettier fails to load', async () => {
+    const failing = jest
+      .spyOn(format, 'formatMarkdown')
+      .mockRejectedValue(new Error('chunk failed'));
+    try {
+      expect(await checkMarkdownRoundTrip('A policy.\n')).toMatchObject({
+        ok: false,
+        reason: 'unsupported',
+      });
+    } finally {
+      failing.mockRestore();
+    }
   });
 });

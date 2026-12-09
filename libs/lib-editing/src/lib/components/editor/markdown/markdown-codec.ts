@@ -284,39 +284,72 @@ const withoutTrailingEmpty = (doc: JSONContent): JSONContent => {
   return { ...doc, content };
 };
 
+/** Text as markdown shows it: a run of spaces and tabs as one, none by a newline. */
+const shownText = (text: string) =>
+  text.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]+/g, ' ');
+
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
 /**
- * Each table cell aligned as its column's header: markdown aligns columns,
- * not cells, so an added row loads back aligned with its column.
+ * `node` as its markdown loads back, for comparing: text whitespace as shown,
+ * none at a paragraph's edges; each table cell aligned as its column, since
+ * markdown aligns columns; and no blank line after a list's last item.
  */
-const withColumnAlignment = (node: JSONContent): JSONContent => {
-  if (node.type !== 'table') {
-    return node.content
-      ? { ...node, content: node.content.map(withColumnAlignment) }
-      : node;
+const asReloaded = (node: JSONContent): JSONContent => {
+  if (node.type === 'text') {
+    return isCode(node) ? node : { ...node, text: shownText(node.text ?? '') };
   }
-  const header = node.content?.[0]?.content ?? [];
-  const content = node.content?.map((row) => ({
-    ...row,
-    content: row.content?.map((cell, i) => ({
-      ...cell,
-      attrs: { ...cell.attrs, align: header[i]?.attrs?.['align'] ?? null },
-    })),
-  }));
+  if (!node.content || node.type === 'codeBlock') {
+    return node;
+  }
+  let content = node.content.map(asReloaded);
+  if (node.type === 'paragraph' || node.type === 'heading') {
+    const last = content.length - 1;
+    content = content
+      .map((child, i) =>
+        child.type !== 'text' || isCode(child)
+          ? child
+          : {
+              ...child,
+              text: (child.text ?? '')
+                .replace(i === 0 ? /^ +/ : /(?!)/, '')
+                .replace(i === last ? / +$/ : /(?!)/, ''),
+            },
+      )
+      .filter((child) => child.type !== 'text' || child.text);
+  }
+  if (node.type === 'table') {
+    const header = content[0]?.content ?? [];
+    content = content.map((row) => ({
+      ...row,
+      content: row.content?.map((cell, i) => ({
+        ...cell,
+        attrs: { ...cell.attrs, align: header[i]?.attrs?.['align'] ?? null },
+      })),
+    }));
+  }
+  if (LISTS.has(node.type ?? '') && content.length) {
+    const last = content[content.length - 1];
+    content[content.length - 1] = {
+      ...last,
+      attrs: { ...last.attrs, spaced: false },
+    };
+  }
   return { ...node, content };
 };
 
 /**
- * True when `markdown`, exactly as it would be written, parses back to `doc`.
- * Trailing empty paragraphs count on neither side. Never throws: markdown
- * that cannot be parsed back is not exact.
+ * True when `markdown`, exactly as it would be written, parses back to `doc`,
+ * as far as markdown can tell (`asReloaded`). Trailing empty paragraphs count
+ * on neither side. Never throws: markdown that cannot be parsed back is not
+ * exact.
  */
 const parsesBackTo = (markdown: string, doc: JSONContent) => {
   const { schema } = getCodec();
+  const reloaded = (node: JSONContent) =>
+    PMNode.fromJSON(schema, asReloaded(withoutTrailingEmpty(node)));
   try {
-    const parsed = withoutTrailingEmpty(parseMarkdown(markdown));
-    return PMNode.fromJSON(schema, parsed).eq(
-      PMNode.fromJSON(schema, withColumnAlignment(withoutTrailingEmpty(doc))),
-    );
+    return reloaded(parseMarkdown(markdown)).eq(reloaded(doc));
   } catch {
     return false;
   }
@@ -425,12 +458,20 @@ export const saveMarkdown = async (
   doc: JSONContent,
 ): Promise<SerializedMarkdown> => {
   const written = withoutTrailingEmpty(doc);
-  // Upstream indents the blank lines within a nested list, which Prettier's
-  // reader then does not take for blank.
-  const markdown = await formatMarkdown(
-    serializeMarkdown(written).markdown.replace(/^[ \t]+$/gm, ''),
-  );
-  return { markdown, exact: parsesBackTo(markdown, written) };
+  const save = async (serialized: string) => {
+    // Upstream indents the blank lines within a nested list, which
+    // Prettier's reader then does not take for blank.
+    const markdown = await formatMarkdown(serialized.replace(/^[ \t]+$/gm, ''));
+    return { markdown, exact: parsesBackTo(markdown, written) };
+  };
+  const saved = await save(serializeMarkdown(written).markdown);
+  if (saved.exact) {
+    return saved;
+  }
+  // Prettier reads emphasis in text the serializer could leave unescaped
+  // (`2 * 3 * 4`), so try it escaped throughout.
+  const escaped = await save(`${render(written, 'all', 'all')}\n`);
+  return escaped.exact ? escaped : saved;
 };
 
 /** Why a source cannot be edited richly. */
@@ -480,10 +521,17 @@ export const checkMarkdownRoundTrip = async (
   } catch {
     return { ok: false, reason: 'unsupported', serialized: null, doc: null };
   }
-  const [saved, formatted] = await Promise.all([
-    saveMarkdown(doc),
-    formatMarkdown(source),
-  ]);
+  let saved: SerializedMarkdown;
+  let formatted: string;
+  try {
+    [saved, formatted] = await Promise.all([
+      saveMarkdown(doc),
+      formatMarkdown(source),
+    ]);
+  } catch {
+    // Prettier failed to load: nothing can be saved in its form.
+    return { ok: false, reason: 'unsupported', serialized: null, doc };
+  }
   return saved.exact && saved.markdown === formatted
     ? { ok: true, serialized: saved.markdown, doc }
     : { ok: false, reason: 'not-identical', serialized: saved.markdown, doc };

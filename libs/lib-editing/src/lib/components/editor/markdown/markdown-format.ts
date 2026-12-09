@@ -9,13 +9,18 @@ const loadFormat = (): Promise<Format> => {
     import('prettier/plugins/markdown'),
   ]).then(
     ([prettier, markdown]) =>
-      (text) =>
+      (text: string) =>
         // The repository's `.prettierrc`.
         prettier.format(text, {
           parser: 'markdown',
           plugins: [markdown],
           singleQuote: true,
         }),
+    (error: unknown) => {
+      // Try again next time, e.g. after a chunk failed to load.
+      loading = undefined;
+      throw error;
+    },
   );
   return loading;
 };

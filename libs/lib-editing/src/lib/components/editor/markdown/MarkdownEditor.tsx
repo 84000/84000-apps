@@ -15,6 +15,7 @@ import {
   checkMarkdownRoundTrip,
   hasMarkdownChanges,
   saveMarkdown,
+  serializeMarkdown,
   type MarkdownFallbackReason,
   type MarkdownRoundTrip,
 } from './markdown-codec';
@@ -61,8 +62,8 @@ export type MarkdownEditorProps = {
    */
   onChange: (markdown: string, dirty: boolean, exact: boolean) => void;
   /**
-   * Called with the mode the source opened in, and whenever a new source
-   * changes it (an echo never does); in raw mode, also with why.
+   * Called with the mode each new source opens in, once it has been checked
+   * (an echo is not a new source); in raw mode, also with why.
    */
   onModeChange?: (
     mode: MarkdownEditorMode,
@@ -212,16 +213,25 @@ export const MarkdownEditor = ({
   // The last report, with the exactness of its markdown.
   const latest = useRef<{ markdown: string; exact: boolean } | null>(null);
   const [savable, setSavable] = useState(true);
+  // What saving the unedited content writes, while the loaded source is the
+  // baseline: a rich source not in Prettier's form saves respelled.
+  const unchanged = useRef<string | null>(null);
+  // The generation whose mode may report: a replaced one's may still be
+  // formatting.
+  const reporting = useRef(0);
 
   useEffect(() => {
+    unchanged.current = roundTrip?.ok ? roundTrip.serialized : null;
     if (mode) {
       onModeChangeRef.current?.(mode, reason);
     }
-  }, [mode, reason, onModeChangeRef]);
+  }, [roundTrip, mode, reason, onModeChangeRef]);
 
   const emit = useCallback<Report>(
     (markdown, exact) => {
-      const dirty = hasMarkdownChanges(markdown, baseline.current);
+      const dirty =
+        hasMarkdownChanges(markdown, baseline.current) &&
+        markdown !== unchanged.current;
       const ok = exact || !dirty;
       setSavable(ok);
       onChangeRef.current(markdown, dirty, ok);
@@ -240,6 +250,16 @@ export const MarkdownEditor = ({
     [emit],
   );
 
+  const reportFrom = useMemo(() => {
+    const own = generation;
+    const reportOwn: Report = (markdown, exact) => {
+      if (own === reporting.current) {
+        report(markdown, exact);
+      }
+    };
+    return reportOwn;
+  }, [generation, report]);
+
   useEffect(() => {
     if (source === baseline.current) {
       return;
@@ -251,12 +271,14 @@ export const MarkdownEditor = ({
       // keep the content, and report it against the new baseline. It and
       // what was reported before it can no longer come back as an echo.
       reported.current.splice(0, echoed + 1);
+      unchanged.current = null;
       emit(latest.current.markdown, latest.current.exact);
       return;
     }
     // Any other new source replaces the content, in whichever mode: say so.
     reported.current = [];
     latest.current = null;
+    reporting.current += 1;
     setLoaded(source);
     setGeneration((current) => current + 1);
     setSavable(true);
@@ -281,7 +303,7 @@ export const MarkdownEditor = ({
           <RichMarkdown
             doc={roundTrip.doc}
             editable={editable}
-            onReport={report}
+            onReport={reportFrom}
             menu={menu}
             toolbar={toolbar}
           />
@@ -291,7 +313,7 @@ export const MarkdownEditor = ({
           source={loaded}
           editable={editable && roundTrip.reason !== 'line-endings'}
           reason={roundTrip.reason}
-          onReport={report}
+          onReport={reportFrom}
         />
       )}
     </div>
@@ -340,11 +362,15 @@ const RichMarkdown = ({
         onCreate={({ editor }) => setEditor(editor)}
         onUpdate={({ editor }) => {
           const update = (updates.current += 1);
-          saveMarkdown(editor.getJSON()).then(({ markdown, exact }) => {
-            if (update === updates.current) {
-              onReport(markdown, exact);
-            }
-          });
+          const json = editor.getJSON();
+          saveMarkdown(json)
+            // Prettier failed to load: report it unsavable.
+            .catch(() => ({ ...serializeMarkdown(json), exact: false }))
+            .then(({ markdown, exact }) => {
+              if (update === updates.current) {
+                onReport(markdown, exact);
+              }
+            });
         }}
       />
     </>
