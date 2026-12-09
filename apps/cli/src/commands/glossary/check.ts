@@ -51,8 +51,8 @@ function run(args: string[], flags: Flags, io: Io): number {
       contexts.of,
     ),
   );
-  const candidates = library ? 'included' : 'skipped: no --library given';
   const notes = [
+    ...(library ? [] : ['Candidates skipped: no --library given.']),
     ...(contexts.instances
       ? []
       : [
@@ -78,7 +78,7 @@ function run(args: string[], flags: Flags, io: Io): number {
         toh: snapshot.tohs[0] ?? null,
         tohs: snapshot.tohs,
         formatVersion: snapshot.formatVersion,
-        candidates,
+        candidatesIncluded: Boolean(library),
         library: libraryDir ? resolve(libraryDir) : null,
         notes,
       },
@@ -94,7 +94,7 @@ function run(args: string[], flags: Flags, io: Io): number {
       entries: snapshot.entries.length,
       emptyDefinition: count('empty-definition'),
       invalidValue: count('invalid-value'),
-      candidates,
+      candidatesIncluded: Boolean(library),
       ...(notes.length ? { notes } : {}),
     })}\n`,
   );

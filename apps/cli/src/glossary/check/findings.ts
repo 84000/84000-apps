@@ -55,7 +55,7 @@ const MODES: readonly unknown[] = GLOSSARY_MODES;
 /**
  * Every definition other works show for `authority`, the most widely shown
  * first, without the work's own Tohs. Definitions are the same when their
- * display text is.
+ * text is, markup removed and whitespace collapsed (`definitionKey`).
  */
 export function definitionCandidates(
   library: Library,
@@ -63,10 +63,10 @@ export function definitionCandidates(
   ownTohs: readonly string[],
 ): DefinitionCandidate[] {
   const definitions = library.usage.get(authority)?.definitions;
-  return [...(definitions ?? [])]
-    .map(([text, d]) => ({
+  return [...(definitions?.values() ?? [])]
+    .map((d) => ({
       definition: d.html,
-      text,
+      text: d.text,
       tohs: d.tohs.filter((t) => !ownTohs.includes(t)),
     }))
     .filter((c) => c.tohs.length)

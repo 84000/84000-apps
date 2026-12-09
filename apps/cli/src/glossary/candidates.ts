@@ -101,6 +101,8 @@ export interface CandidateResult {
 /** A definition other works show for an authority, as the first of them stores it. */
 export interface LibraryDefinition {
   html: string;
+  /** Display text, as `plain` gives it. */
+  text: string;
   /** Every Toh of every work that shows it, primary first, each once. */
   tohs: string[];
 }
@@ -109,7 +111,7 @@ interface Usage {
   works: Set<string>;
   tohs: string[];
   names: Record<Kind, Set<string>>;
-  /** By display text, in library order. */
+  /** By `definitionKey`, in library order. */
   definitions: Map<string, LibraryDefinition>;
 }
 
@@ -158,6 +160,13 @@ export const textOf = (html: string) =>
 
 /** A library cell's display text. */
 export const plain = (cell: string) => textOf(unescape(cell));
+
+/**
+ * Stored HTML as a key for telling definitions apart: markup removed (not
+ * spaced, so markup inside a word changes nothing), entities decoded,
+ * whitespace collapsed.
+ */
+export const definitionKey = (html: string) => htmlToText(html);
 
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;
@@ -269,13 +278,15 @@ export function loadLibrary(dir: string, work?: string): Library {
         );
       }
     }
-    const definition = plain(e.definition);
-    if (definition) {
-      const d = u.definitions.get(definition) ?? {
-        html: unescape(e.definition),
+    const html = unescape(e.definition);
+    const key = definitionKey(html);
+    if (key) {
+      const d = u.definitions.get(key) ?? {
+        html,
+        text: textOf(html),
         tohs: [],
       };
-      u.definitions.set(definition, d);
+      u.definitions.set(key, d);
       for (const t of tohs) if (!d.tohs.includes(t)) d.tohs.push(t);
     }
   }
@@ -313,9 +324,9 @@ const describe = (
       tibetan: names('tibetan'),
       sanskrit: names('sanskrit'),
     },
-    definitions: [...u.definitions]
+    definitions: [...u.definitions.values()]
       .slice(0, MAX_DEFINITIONS)
-      .map(([text, d]) => ({ toh: d.tohs[0] ?? null, text: clip(text) })),
+      .map((d) => ({ toh: d.tohs[0] ?? null, text: clip(d.text) })),
   };
 };
 
