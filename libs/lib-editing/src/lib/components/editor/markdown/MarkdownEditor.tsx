@@ -13,17 +13,19 @@ import {
 import { EditorCore, type EditorMenuSlot } from '../EditorCore';
 import {
   checkMarkdownRoundTrip,
-  markdownFormatOf,
   hasMarkdownChanges,
+  saveMarkdown,
   serializeMarkdown,
   type MarkdownFallbackReason,
+  type MarkdownRoundTrip,
 } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
 import { MarkdownToolbar } from './MarkdownToolbar';
 
 /**
- * `rich` edits in the markdown subset; `raw` edits the markdown text, used
- * when the source does not round-trip byte for byte.
+ * `rich` edits in the markdown subset, saving Prettier's formatting; `raw`
+ * edits the markdown text, used when a rich save would change more than
+ * Prettier does.
  */
 export type MarkdownEditorMode = 'rich' | 'raw';
 
@@ -60,8 +62,8 @@ export type MarkdownEditorProps = {
    */
   onChange: (markdown: string, dirty: boolean, exact: boolean) => void;
   /**
-   * Called with the mode the source opened in, and whenever a new source
-   * changes it (an echo never does); in raw mode, also with why.
+   * Called with the mode each new source opens in, once it has been checked
+   * (an echo is not a new source); in raw mode, also with why.
    */
   onModeChange?: (
     mode: MarkdownEditorMode,
@@ -152,11 +154,12 @@ const WARNING_CLASS =
   'mb-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm';
 
 /**
- * Edits a markdown document without silently reformatting it. A source that
- * round-trips opens in the rich editor; one that does not opens as raw
- * markdown with a warning, read-only when its line endings cannot be kept.
- * The rich editor warns while its content has no exact markdown. Loading,
- * saving and permissions belong to the caller.
+ * Edits a markdown document without silently changing it beyond Prettier's
+ * formatting. A source whose document saves as Prettier formats it opens in
+ * the rich editor, and saves formatted; any other opens as raw markdown with
+ * a warning, read-only when it has a byte order mark or carriage returns. The
+ * rich editor warns while its content has no exact markdown. Loading, saving
+ * and permissions belong to the caller.
  */
 export const MarkdownEditor = ({
   source,
@@ -173,9 +176,31 @@ export const MarkdownEditor = ({
   // never moves the editor between rich and raw.
   const [loaded, setLoaded] = useState(source);
   const [generation, setGeneration] = useState(0);
-  const roundTrip = useMemo(() => checkMarkdownRoundTrip(loaded), [loaded]);
-  const mode: MarkdownEditorMode = roundTrip.ok ? 'rich' : 'raw';
-  const reason = roundTrip.ok ? undefined : roundTrip.reason;
+  // The current generation's check, once it has settled. Until then nothing
+  // is shown, so each generation mounts its mode afresh.
+  const [checked, setChecked] = useState<{
+    generation: number;
+    roundTrip: MarkdownRoundTrip;
+  } | null>(null);
+  useEffect(() => {
+    let current = true;
+    checkMarkdownRoundTrip(loaded).then((roundTrip) => {
+      if (current) {
+        setChecked({ generation, roundTrip });
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [loaded, generation]);
+  const roundTrip =
+    checked?.generation === generation ? checked.roundTrip : null;
+  const mode: MarkdownEditorMode | undefined = roundTrip
+    ? roundTrip.ok
+      ? 'rich'
+      : 'raw'
+    : undefined;
+  const reason = roundTrip && !roundTrip.ok ? roundTrip.reason : undefined;
   const onChangeRef = useLatest(onChange);
   const onModeChangeRef = useLatest(onModeChange);
   // The bytes dirtiness is measured against: the loaded source, or the last
@@ -188,14 +213,25 @@ export const MarkdownEditor = ({
   // The last report, with the exactness of its markdown.
   const latest = useRef<{ markdown: string; exact: boolean } | null>(null);
   const [savable, setSavable] = useState(true);
+  // What saving the unedited content writes, while the loaded source is the
+  // baseline: a rich source not in Prettier's form saves respelled.
+  const unchanged = useRef<string | null>(null);
+  // The generation whose mode may report: a replaced one's may still be
+  // formatting.
+  const reporting = useRef(0);
 
   useEffect(() => {
-    onModeChangeRef.current?.(mode, reason);
-  }, [mode, reason, onModeChangeRef]);
+    unchanged.current = roundTrip?.ok ? roundTrip.serialized : null;
+    if (mode) {
+      onModeChangeRef.current?.(mode, reason);
+    }
+  }, [roundTrip, mode, reason, onModeChangeRef]);
 
   const emit = useCallback<Report>(
     (markdown, exact) => {
-      const dirty = hasMarkdownChanges(markdown, baseline.current);
+      const dirty =
+        hasMarkdownChanges(markdown, baseline.current) &&
+        markdown !== unchanged.current;
       const ok = exact || !dirty;
       setSavable(ok);
       onChangeRef.current(markdown, dirty, ok);
@@ -214,6 +250,16 @@ export const MarkdownEditor = ({
     [emit],
   );
 
+  const reportFrom = useMemo(() => {
+    const own = generation;
+    const reportOwn: Report = (markdown, exact) => {
+      if (own === reporting.current) {
+        report(markdown, exact);
+      }
+    };
+    return reportOwn;
+  }, [generation, report]);
+
   useEffect(() => {
     if (source === baseline.current) {
       return;
@@ -225,12 +271,14 @@ export const MarkdownEditor = ({
       // keep the content, and report it against the new baseline. It and
       // what was reported before it can no longer come back as an echo.
       reported.current.splice(0, echoed + 1);
+      unchanged.current = null;
       emit(latest.current.markdown, latest.current.exact);
       return;
     }
     // Any other new source replaces the content, in whichever mode: say so.
     reported.current = [];
     latest.current = null;
+    reporting.current += 1;
     setLoaded(source);
     setGeneration((current) => current + 1);
     setSavable(true);
@@ -242,7 +290,7 @@ export const MarkdownEditor = ({
       className={cn('flex flex-col flex-1 min-h-0', className)}
       data-markdown-mode={mode}
     >
-      {roundTrip.ok ? (
+      {!roundTrip ? null : roundTrip.ok ? (
         <>
           <div role="status">
             {!savable && (
@@ -253,11 +301,9 @@ export const MarkdownEditor = ({
             )}
           </div>
           <RichMarkdown
-            source={loaded}
-            generation={generation}
             doc={roundTrip.doc}
             editable={editable}
-            onReport={report}
+            onReport={reportFrom}
             menu={menu}
             toolbar={toolbar}
           />
@@ -265,10 +311,9 @@ export const MarkdownEditor = ({
       ) : (
         <RawMarkdown
           source={loaded}
-          generation={generation}
-          editable={editable && reason !== 'line-endings'}
+          editable={editable && roundTrip.reason !== 'line-endings'}
           reason={roundTrip.reason}
-          onReport={report}
+          onReport={reportFrom}
         />
       )}
     </div>
@@ -276,16 +321,10 @@ export const MarkdownEditor = ({
 };
 
 type ModeProps = Pick<MarkdownEditorProps, 'editable' | 'menu' | 'toolbar'> & {
-  /** The source of the current load generation. */
-  source: string;
-  /** Bumped by every replacement: the content is reset to `source`. */
-  generation: number;
   onReport: Report;
 };
 
 const RichMarkdown = ({
-  source,
-  generation,
   doc,
   editable,
   onReport,
@@ -295,31 +334,20 @@ const RichMarkdown = ({
   const extensions = useMemo(() => createMarkdownExtensions(), []);
   const [initial] = useState(doc);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const format = useMemo(() => markdownFormatOf(source), [source]);
+  // Counts updates, so only the latest one's markdown is reported.
+  const updates = useRef(0);
 
   useEffect(() => {
     editor?.setEditable(editable, false);
   }, [editor, editable]);
 
-  // A new generation replaces the content, unless the editor already holds
-  // it. Keyed on the generation, not the source, so a reload with the bytes
-  // of the last one still resets; and not on the editor's arrival, so an edit
-  // made before `onCreate` reaches React is kept.
-  const loaded = useRef(generation);
-  useEffect(() => {
-    if (!editor || loaded.current === generation) {
-      return;
-    }
-    loaded.current = generation;
-    if (serializeMarkdown(editor.getJSON(), format).markdown === source) {
-      return;
-    }
-    editor
-      .chain()
-      .setMeta('addToHistory', false)
-      .setContent(doc, { emitUpdate: false })
-      .run();
-  }, [editor, generation, source, doc, format]);
+  // An update still formatting when the editor goes is not reported.
+  useEffect(
+    () => () => {
+      updates.current += 1;
+    },
+    [],
+  );
 
   return (
     <>
@@ -333,11 +361,16 @@ const RichMarkdown = ({
         menu={menu}
         onCreate={({ editor }) => setEditor(editor)}
         onUpdate={({ editor }) => {
-          const { markdown, exact } = serializeMarkdown(
-            editor.getJSON(),
-            format,
-          );
-          onReport(markdown, exact);
+          const update = (updates.current += 1);
+          const json = editor.getJSON();
+          saveMarkdown(json)
+            // Prettier failed to load: report it unsavable.
+            .catch(() => ({ ...serializeMarkdown(json), exact: false }))
+            .then(({ markdown, exact }) => {
+              if (update === updates.current) {
+                onReport(markdown, exact);
+              }
+            });
         }}
       />
     </>
@@ -346,45 +379,30 @@ const RichMarkdown = ({
 
 const WARNINGS: Record<MarkdownFallbackReason, string> = {
   'line-endings':
-    'This document mixes line endings or has a lone carriage return, which ' +
-    'this editor cannot keep exactly, so it is shown read-only as raw markdown.',
+    'This document has a byte order mark or carriage returns, which this ' +
+    'editor does not keep, so it is shown read-only as raw markdown.',
   unsupported:
     'This document uses markdown the rich editor does not support, so it is ' +
     'shown as raw markdown.',
   'not-identical':
-    'This document uses markdown the rich editor cannot reproduce exactly, ' +
-    'so it is shown as raw markdown to avoid reformatting it.',
+    'This document uses markdown the rich editor cannot save as Prettier ' +
+    'formats it, so it is shown as raw markdown to avoid changing it.',
 };
 
 const RawMarkdown = ({
   source,
-  generation,
   editable,
   reason,
   onReport,
 }: Omit<ModeProps, 'menu' | 'toolbar'> & {
+  source: string;
   reason: MarkdownFallbackReason;
 }) => {
   const [text, setText] = useState(source);
-  const { lineEnding } = markdownFormatOf(source);
-
-  // A new generation replaces the text, even with the bytes of the last one
-  // (React's adjust-state-on-prop-change).
-  const [loaded, setLoaded] = useState(generation);
-  if (loaded !== generation) {
-    setLoaded(generation);
-    setText(source);
-  }
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    // A textarea reports its value with LF line endings whatever it was
-    // given, so restore a CRLF source's endings.
-    const value =
-      lineEnding === '\n'
-        ? event.target.value
-        : event.target.value.replace(/\r?\n/g, lineEnding);
-    setText(value);
-    onReport(value, true);
+    setText(event.target.value);
+    onReport(event.target.value, true);
   };
 
   return (

@@ -62,14 +62,14 @@ describe('policy editor ordered list type', () => {
     );
   });
 
-  it('keeps the bytes of a typed list', () => {
+  it('keeps the bytes of a typed list', async () => {
     for (const source of [
       'a. x\nb. y\n',
       'A. x\nB. y\n',
       'i. x\nii. y\n',
       'IV. four\nV. five\n',
     ]) {
-      expect(checkMarkdownRoundTrip(source)).toMatchObject({
+      expect(await checkMarkdownRoundTrip(source)).toMatchObject({
         ok: true,
         serialized: source,
       });

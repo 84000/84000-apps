@@ -1,15 +1,9 @@
-import {
-  Extension,
-  type Extensions,
-  type JSONContent,
-  type NodeConfig,
-} from '@tiptap/core';
+import { Extension, type Extensions, type NodeConfig } from '@tiptap/core';
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import Code from '@tiptap/extension-code';
 import {
-  renderTableToMarkdown,
   Table,
   TableCell,
   TableHeader,
@@ -20,16 +14,6 @@ import {
   withoutListPaste,
 } from '../extensions/starter-kit-nodes';
 import { MarkdownTaskItem, MarkdownTaskList } from './markdown-task-list';
-
-/**
- * Tiptap's table serializer wraps its output in a newline on each side, which
- * the block joiner then turns into two blank lines around every table. Trim
- * them so a table separated by one blank line serializes the way it loaded.
- */
-const MarkdownTable = Table.extend({
-  renderMarkdown: (node, helpers) =>
-    renderTableToMarkdown(node, helpers).replace(/^\n/, '').replace(/\n$/, ''),
-});
 
 /**
  * Keeps a backslash-escaped character (`\*`) as text; upstream drops it.
@@ -105,44 +89,52 @@ const policyOrderedList: Partial<NodeConfig> = {
   },
 };
 
-/** A short placeholder that does not occur in `text`. */
-const placeholderFor = (text: string) => {
-  let n = 0;
-  while (text.includes(`\uE000${n}\uE001`)) {
-    n += 1;
-  }
-  return `\uE000${n}\uE001`;
+/**
+ * Whether a list item holds or is followed by a blank line, which Prettier
+ * keeps after it and which makes its list loose; upstream drops it.
+ */
+const spacedItem: Partial<NodeConfig> = {
+  addAttributes() {
+    return { ...this.parent?.(), spaced: { default: false, rendered: false } };
+  },
+  renderMarkdown(node, h, ctx) {
+    const markdown = this.parent?.(node, h, ctx) ?? '';
+    return node.attrs?.['spaced'] ? `${markdown}\n` : markdown;
+  },
 };
 
 /**
- * Upstream lines up an ordered item's later blocks with its marker. A
- * paragraph indented that far does not parse back the same, so paragraphs
- * keep the two-space indent sources were written with.
+ * Marks the spaced items of a parsed list: those whose stretch of the list's
+ * source, up to the next item, has a blank line.
  */
-const policyListItem: Partial<NodeConfig> = {
-  renderMarkdown(node, h, ctx) {
-    const render = this.parent;
-    if (!render || ctx?.parentType !== 'orderedList') {
-      return render?.(node, h, ctx) ?? '';
+const spacingItems: Partial<NodeConfig> = {
+  parseMarkdown(token, helpers) {
+    const node = this.parent?.(token, helpers) ?? [];
+    const items: { raw?: string }[] = token.items ?? [];
+    const raw = token.raw ?? '';
+    if (Array.isArray(node) || node.content?.length !== items.length) {
+      return node;
     }
-    const placeholder = placeholderFor(JSON.stringify(node));
-    const paragraphs: string[] = [];
-    const renderChild = (child: JSONContent, index: number) => {
-      const rendered =
-        h.renderChild?.(child, index) ?? h.renderChildren([child]);
-      return child.type === 'paragraph'
-        ? `${placeholder}${paragraphs.push(rendered) - 1}${placeholder}`
-        : rendered;
-    };
-    return render(node, { ...h, renderChild }, ctx).replace(
-      new RegExp(`^[ \\t]*${placeholder}(\\d+)${placeholder}$`, 'gm'),
-      (_, index: string) =>
-        paragraphs[Number(index)]
-          .split('\n')
-          .map((line) => h.indent(line))
-          .join('\n'),
-    );
+    const starts = items.map((item) => raw.indexOf(item.raw ?? ''));
+    const content = node.content.map((item, i) => {
+      const stretch = raw.slice(
+        starts[i],
+        starts[i + 1] ?? raw.trimEnd().length,
+      );
+      return starts[i] !== -1 && /\n[ \t]*\n/.test(stretch)
+        ? { ...item, attrs: { ...item.attrs, spaced: true } }
+        : item;
+    });
+    return { ...node, content };
   },
+};
+
+/**
+ * Upstream writes a hard break as two trailing spaces, which editors and
+ * whitespace trimming strip; a backslash cannot be lost.
+ */
+const backslashBreak: Partial<NodeConfig> = {
+  renderMarkdown: () => '\\\n',
 };
 
 /**
@@ -150,12 +142,37 @@ const policyListItem: Partial<NodeConfig> = {
  * emphasis around the backticks. Upstream's code excludes every other mark;
  * this one still excludes the rest.
  */
-const MarkdownCode = Code.extend({ excludes: 'code link strike' });
+const MarkdownCode = Code.extend({
+  excludes: 'code link strike',
+  // Upstream reads a code span's line break as a space, so a span wrapped
+  // across lines would save on one. Read from its source instead, without
+  // the container's indent and with CommonMark's one-space padding removed.
+  parseMarkdown: (token, helpers) => {
+    const fence = /^`*/.exec(token.raw ?? '')?.[0].length ?? 0;
+    const text = (token.raw ?? '')
+      .slice(fence, -fence || undefined)
+      // A line that could start a block would end the span's paragraph
+      // for CommonMark but not upstream: read it as upstream does.
+      .replace(
+        /\n[ \t]*(?=([<#>|=]|[-*+] |\d{1,9}[.)] |```|~~~)?)/g,
+        (_, block?: string) => (block === undefined ? '\n' : ' '),
+      );
+    const padded = /^[ \n]/.test(text) && /[ \n]$/.test(text);
+    return helpers.applyMark('code', [
+      {
+        type: 'text',
+        text: padded && /[^ \n]/.test(text) ? text.slice(1, -1) : text,
+      },
+    ]);
+  },
+});
 
-/** StarterKit with the policy editor's ordered list and list item. */
+/** StarterKit with the policy editor's lists and hard break. */
 const PolicyStarterKit = extendStarterKitNodes(StarterKit, {
-  orderedList: policyOrderedList,
-  listItem: policyListItem,
+  bulletList: spacingItems,
+  orderedList: { ...policyOrderedList, ...spacingItems },
+  listItem: spacedItem,
+  hardBreak: backslashBreak,
 });
 
 /**
@@ -170,7 +187,7 @@ const PolicyStarterKit = extendStarterKitNodes(StarterKit, {
  *   a list, table or quote as soon as an editor mounts, which would make an
  *   untouched policy read as changed.
  *
- * A change here changes which documents round-trip byte for byte: rerun the
+ * A change here changes which documents open rich: rerun the
  * markdown specs (`markdown-codec*.spec.ts` and any corpus spec) and update
  * their expectations deliberately.
  */
@@ -182,12 +199,12 @@ export const createMarkdownExtensions = (): Extensions => [
     link: { openOnClick: false, autolink: false },
   }),
   MarkdownCode,
-  MarkdownTable.configure({ resizable: false }),
+  Table.configure({ resizable: false }),
   TableRow,
   TableHeader,
   TableCell,
-  MarkdownTaskList,
-  MarkdownTaskItem,
+  MarkdownTaskList.extend(spacingItems),
+  MarkdownTaskItem.extend(spacedItem),
   MarkdownEscape,
   MarkdownSoftBreaks,
 ];

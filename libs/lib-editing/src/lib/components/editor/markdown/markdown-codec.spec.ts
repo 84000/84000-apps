@@ -4,12 +4,13 @@ import { Node as PMNode } from '@tiptap/pm/model';
 import {
   checkMarkdownRoundTrip,
   type EncoderTarget,
-  markdownFormatOf,
   hasMarkdownChanges,
   parseMarkdown,
+  saveMarkdown,
   serializeMarkdown,
 } from './markdown-codec';
 import { createMarkdownExtensions } from './markdown-extensions';
+import * as format from './markdown-format';
 import { doc, node, p, t } from './markdown-nodes.fixture';
 
 const link = (text: string, href: string): JSONContent => ({
@@ -32,79 +33,24 @@ describe('markdown codec', () => {
     ]);
   });
 
-  it('keeps the source end-of-file newlines and CRLF line endings', () => {
-    expect(markdownFormatOf('a\n\n')).toMatchObject({
-      endOfFile: '\n\n',
-      lineEnding: '\n',
-    });
-    expect(markdownFormatOf('a')).toMatchObject({
-      endOfFile: '',
-      lineEnding: '\n',
-    });
-    expect(markdownFormatOf('a\r\nb\r\n')).toMatchObject({
-      endOfFile: '\n',
-      lineEnding: '\r\n',
-    });
-    // Mixed endings are not CRLF, so they cannot round-trip.
-    expect(markdownFormatOf('a\r\nb\n').lineEnding).toBe('\n');
-
-    for (const source of ['a\n', 'a', 'a\n\n', 'a\r\nb\r\n']) {
-      expect(checkMarkdownRoundTrip(source)).toMatchObject({ ok: true });
-    }
-  });
-
-  it('sends irregular line endings to raw, never to rich', () => {
-    for (const source of ['a\r\nb\n', 'a\rb\n', 'a\r\nb\r']) {
-      expect(checkMarkdownRoundTrip(source)).toMatchObject({
-        ok: false,
-        reason: 'line-endings',
-      });
-    }
-  });
-
-  it('round-trips an empty source, one that is only newlines, and a BOM', () => {
-    for (const source of ['', '\n', '\n\n\n', '\uFEFF# Title\n']) {
-      expect(checkMarkdownRoundTrip(source)).toMatchObject({
+  it('saves exactly one trailing newline', async () => {
+    for (const source of ['a\n', 'a', 'a\n\n']) {
+      expect(await checkMarkdownRoundTrip(source)).toMatchObject({
         ok: true,
-        serialized: source,
+        serialized: 'a\n',
       });
     }
-    // The BOM is not content: the heading still parses as one.
-    expect(parseMarkdown('\uFEFF# Title').content?.[0].type).toBe('heading');
   });
 
-  it('keeps empty paragraphs, writing &nbsp; for consecutive ones', () => {
-    const p = (text?: string): JSONContent =>
-      text
-        ? { type: 'paragraph', content: [{ type: 'text', text }] }
-        : { type: 'paragraph' };
-    const doc = { type: 'doc', content: [p('a'), p(), p(), p('b')] };
-    const { markdown } = serializeMarkdown(doc);
-    expect(markdown).toBe('a\n\n\n\n&nbsp;\n\nb');
-    expect(parseMarkdown(markdown).content).toEqual(doc.content);
-    expect(checkMarkdownRoundTrip('a\n\n\n\nb\n').ok).toBe(true);
-  });
-
-  it('does not write trailing empty paragraphs, e.g. Enter twice at the end', () => {
-    const typed = doc(p(t('a')), p(), p());
-    expect(serializeMarkdown(typed)).toEqual({ markdown: 'a', exact: true });
-    expect(serializeMarkdown(typed, { endOfFile: '\n' })).toEqual({
-      markdown: 'a\n',
-      exact: true,
-    });
-    // A document of only empty paragraphs is still one empty paragraph.
-    expect(serializeMarkdown(doc(p(), p()))).toEqual({
-      markdown: '',
-      exact: true,
-    });
-  });
-
-  it('names irregular line endings even when the subset cannot hold it', () => {
+  it('sends a carriage return or a byte order mark to raw, never to rich', async () => {
     for (const source of [
-      '![img](x)\r\n\r\nplain line\n',
-      '![i](x)\n\nfoo\r\n',
+      'a\r\nb\n',
+      'a\r\nb\r\n',
+      'a\rb\n',
+      'a\r\nb\r',
+      '\uFEFF# Title\n',
     ]) {
-      expect(checkMarkdownRoundTrip(source)).toEqual({
+      expect(await checkMarkdownRoundTrip(source)).toEqual({
         ok: false,
         reason: 'line-endings',
         serialized: null,
@@ -113,9 +59,60 @@ describe('markdown codec', () => {
     }
   });
 
-  it('falls back instead of throwing on what the subset cannot hold', () => {
+  it('round-trips an empty source and one that is only newlines', async () => {
+    for (const source of ['', '\n', '\n\n\n']) {
+      expect(await checkMarkdownRoundTrip(source)).toMatchObject({
+        ok: true,
+        serialized: '',
+      });
+    }
+  });
+
+  it('keeps empty paragraphs, writing &nbsp; for consecutive ones', async () => {
+    const p = (text?: string): JSONContent =>
+      text
+        ? { type: 'paragraph', content: [{ type: 'text', text }] }
+        : { type: 'paragraph' };
+    const doc = { type: 'doc', content: [p('a'), p(), p(), p('b')] };
+    const { markdown } = serializeMarkdown(doc);
+    expect(markdown).toBe('a\n\n\n\n&nbsp;\n\nb\n');
+    expect(parseMarkdown(markdown).content).toEqual(doc.content);
+    // Prettier collapses the blank lines, so the paragraph would be lost.
+    expect(await checkMarkdownRoundTrip('a\n\n\n\nb\n')).toMatchObject({
+      ok: false,
+      reason: 'not-identical',
+      serialized: 'a\n\nb\n',
+    });
+  });
+
+  it('does not write trailing empty paragraphs, e.g. Enter twice at the end', async () => {
+    const typed = doc(p(t('a')), p(), p());
+    expect(serializeMarkdown(typed)).toEqual({ markdown: 'a\n', exact: true });
+    expect(await saveMarkdown(typed)).toEqual({ markdown: 'a\n', exact: true });
+    // A document of only empty paragraphs is still one empty paragraph.
+    expect(await saveMarkdown(doc(p(), p()))).toEqual({
+      markdown: '',
+      exact: true,
+    });
+  });
+
+  it('names carriage returns even when the subset cannot hold the source', async () => {
+    for (const source of [
+      '![img](x)\r\n\r\nplain line\n',
+      '![i](x)\n\nfoo\r\n',
+    ]) {
+      expect(await checkMarkdownRoundTrip(source)).toEqual({
+        ok: false,
+        reason: 'line-endings',
+        serialized: null,
+        doc: null,
+      });
+    }
+  });
+
+  it('falls back instead of throwing on what the subset cannot hold', async () => {
     for (const source of ['![img](x)\n', 'Text.\n\n![img](x)\n']) {
-      expect(checkMarkdownRoundTrip(source)).toEqual({
+      expect(await checkMarkdownRoundTrip(source)).toEqual({
         ok: false,
         reason: 'unsupported',
         serialized: null,
@@ -125,55 +122,72 @@ describe('markdown codec', () => {
     expect(() => parseMarkdown('![img](x)')).toThrow();
   });
 
-  it('keeps soft line breaks inside a paragraph', () => {
+  it('keeps soft line breaks inside a paragraph', async () => {
     const source = 'one paragraph\nhard-wrapped\nover three lines\n';
-    expect(checkMarkdownRoundTrip(source).ok).toBe(true);
+    expect((await checkMarkdownRoundTrip(source)).ok).toBe(true);
   });
 
-  it('does not escape a list number after another inline node', () => {
-    const source = '*a* **b**x 1. y\n';
-    expect(checkMarkdownRoundTrip(source).ok).toBe(true);
+  it('does not escape a list number after another inline node', async () => {
+    const source = '_a_ **b**x 1. y\n';
+    expect((await checkMarkdownRoundTrip(source)).ok).toBe(true);
   });
 
-  it('writes a plain ampersand as is but still escapes markup', () => {
-    expect(checkMarkdownRoundTrip('Tibetan & Sanskrit\n').ok).toBe(true);
+  it('writes a plain ampersand as is but still escapes markup', async () => {
+    expect((await checkMarkdownRoundTrip('Tibetan & Sanskrit\n')).ok).toBe(
+      true,
+    );
     const doc = parseMarkdown('x');
     const withText = (text: string) =>
       serializeMarkdown({ ...doc, content: [p(t(text))] }).markdown;
-    expect(withText('<b> &amp; a > b')).toBe('&lt;b> &amp;amp; a > b');
-    expect(withText('> not a quote')).toBe('&gt; not a quote');
+    expect(withText('<b> &amp; a > b')).toBe('\\<b\\> &amp;amp; a > b\n');
+    expect(withText('1 < 2 <x and -->')).toBe('1 < 2 \\<x and --\\>\n');
+    expect(withText('> not a quote')).toBe('&gt; not a quote\n');
   });
 
-  it('is strict: anything not byte-identical fails', () => {
+  it('opens rich what Prettier respells, saving it as Prettier does', async () => {
     const cases = [
-      'Some _italic_.\n', // re-serialized as *italic*
-      '* bullet\n', // re-serialized as -
-      '| a | b |\n| - | - |\n| c | d |\n', // re-padded
-      'Hello\\* there\n', // the escaped asterisk is lost
+      ['Some *italic*.\n', 'Some _italic_.\n'],
+      ['* bullet\n', '- bullet\n'],
+      [
+        '| a | b |\n| - | - |\n| c | d |\n',
+        '| a   | b   |\n| --- | --- |\n| c   | d   |\n',
+      ],
+      ['1) first\n', '1. first\n'],
+      ['Hello\\* there\n', 'Hello\\* there\n'],
+    ];
+    for (const [source, saved] of cases) {
+      expect(await checkMarkdownRoundTrip(source)).toMatchObject({
+        ok: true,
+        serialized: saved,
+      });
+    }
+  });
+
+  it('is strict: a source Prettier formats differently from its save fails', async () => {
+    const cases = [
       'A &amp; B\n', // decoded to &
-      'a\r\nb\n', // mixed line endings
-      '1) first\n', // re-serialized as 1.
+      'a  \nb\n', // a hard break is saved as a backslash
     ];
     for (const source of cases) {
-      const result = checkMarkdownRoundTrip(source);
+      const result = await checkMarkdownRoundTrip(source);
       expect(result.ok).toBe(false);
       expect(result.serialized).not.toBe(source);
     }
   });
 
-  it('keeps a number escaped only where upstream would start a list', () => {
+  it('keeps a number escaped only where upstream would start a list', async () => {
     // Not after a paragraph's first character, so the source is kept as is.
     const source = '\\*a\\* x 10. y\n';
     expect(parseMarkdown(source).content).toEqual([p(t('*a* x 10. y'))]);
-    expect(checkMarkdownRoundTrip(source)).toMatchObject({
+    expect(await checkMarkdownRoundTrip(source)).toMatchObject({
       ok: true,
       serialized: source,
     });
   });
 
-  it('gates saves on a byte-level change', () => {
+  it('gates saves on a byte-level change', async () => {
     const source = '# Title\n\nBody.\n';
-    const result = checkMarkdownRoundTrip(source);
+    const result = await checkMarkdownRoundTrip(source);
     if (!result.ok) {
       throw new Error(`${source} does not round-trip: ${result.reason}`);
     }
@@ -214,19 +228,19 @@ describe('markdown codec', () => {
     it('escapes only when, and only the blocks where, it must', () => {
       const write = (...content: JSONContent[]) =>
         serializeMarkdown(doc(...content)).markdown;
-      expect(write(p(t('2 * 3 and a_b')))).toBe('2 * 3 and a_b');
-      expect(write(p(t('*x*')))).toBe('\\*x\\*');
+      expect(write(p(t('2 * 3 and a_b')))).toBe('2 * 3 and a_b\n');
+      expect(write(p(t('*x*')))).toBe('\\*x\\*\n');
       expect(write(p(t('a * b | c')), p(t('*x*')))).toBe(
-        'a * b | c\n\n\\*x\\*',
+        'a * b | c\n\n\\*x\\*\n',
       );
     });
 
-    it('keeps a | inside a table cell', () => {
+    it('keeps a | inside a table cell', async () => {
       const source = '| a \\| b | c   |\n| ------ | --- |\n| d      | e   |\n';
       const doc = parseMarkdown(source);
       const cell = doc.content?.[0].content?.[0].content?.[0];
       expect(cell?.content?.[0].content?.[0].text).toBe('a | b');
-      expect(checkMarkdownRoundTrip(source).ok).toBe(true);
+      expect((await checkMarkdownRoundTrip(source)).ok).toBe(true);
     });
 
     it('relies on a private encoder that still exists upstream', () => {
@@ -256,8 +270,7 @@ describe('markdown codec', () => {
 
     // Every shape the round-2 review found, and what is typed most often.
     // `true`: it round-trips. `false`: it has no exact markdown here.
-    // A pair pins `{}` and `{ endOfFile: '\\n' }` separately.
-    it.each<[string, JSONContent, boolean | readonly [boolean, boolean]]>([
+    it.each<[string, JSONContent, boolean]>([
       ['a bare URL', doc(p(t('see https://e.co now'))), true],
       ['a www. link', doc(p(t('see www.e.co'))), true],
       ['an email', doc(p(t('mail a@b.co'))), true],
@@ -324,8 +337,8 @@ describe('markdown codec', () => {
         doc(node('orderedList', [item(t('a'))], { start: 0 })),
         false,
       ],
-      // Fine alone, but an end-of-file newline changes how they parse.
-      ['a soft newline then a space', doc(p(t('a\n '))), [true, false]],
+      // Fine alone, but the closing newline changes how they parse.
+      ['a soft newline then a space', doc(p(t('a\n '))), false],
       ['a soft newline then a fence', doc(p(t('a\n```js'))), true],
       ['a soft newline then a ~~~ fence', doc(p(t('a\n~~~'))), true],
       ['a number ending a line', doc(p(t('x 10.'))), true],
@@ -366,27 +379,17 @@ describe('markdown codec', () => {
       ],
       ['a marker after a non-breaking space', doc(p(t('\u00a0a. text'))), true],
     ])('%s', (_, shape, expected) => {
-      const [plain, withNewline] =
-        typeof expected === 'boolean' ? [expected, expected] : expected;
-      for (const [format, pinned] of [
-        [{}, plain],
-        [{ endOfFile: '\n' }, withNewline],
-      ] as const) {
-        const { markdown, exact } = serializeMarkdown(shape, format);
-        let reparsed: PMNode | null = null;
-        try {
-          reparsed = PMNode.fromJSON(schema, parseMarkdown(markdown));
-        } catch {
-          // Unsupported on reload: not exact.
-        }
-        // Never exact when the reparse differs, and never the other way
-        // round. Checked on the bytes as written, end-of-file newline and all.
-        expect({ format, exact }).toEqual({
-          format,
-          exact: reparsed?.eq(PMNode.fromJSON(schema, shape)) ?? false,
-        });
-        expect({ format, exact }).toEqual({ format, exact: pinned });
+      const { markdown, exact } = serializeMarkdown(shape);
+      let reparsed: PMNode | null = null;
+      try {
+        reparsed = PMNode.fromJSON(schema, parseMarkdown(markdown));
+      } catch {
+        // Unsupported on reload: not exact.
       }
+      // Never exact when the reparse differs, and never the other way
+      // round. Checked on the bytes as written, closing newline and all.
+      expect(exact).toBe(reparsed?.eq(PMNode.fromJSON(schema, shape)) ?? false);
+      expect(exact).toBe(expected);
     });
 
     it('reports a document whose markdown throws on reparse as not exact', () => {
@@ -395,7 +398,7 @@ describe('markdown codec', () => {
       );
       expect(() => parseMarkdown('1. ')).toThrow();
       expect(serializeMarkdown(emptyItem)).toEqual({
-        markdown: '1. ',
+        markdown: '1. \n',
         exact: false,
       });
     });
@@ -417,5 +420,21 @@ describe('markdown codec', () => {
       codec.serializeMarkdown(codec.parseMarkdown('b'));
       expect(create).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('checkMarkdownRoundTrip without Prettier', () => {
+  it('opens raw when Prettier fails to load', async () => {
+    const failing = jest
+      .spyOn(format, 'formatMarkdown')
+      .mockRejectedValue(new Error('chunk failed'));
+    try {
+      expect(await checkMarkdownRoundTrip('A policy.\n')).toMatchObject({
+        ok: false,
+        reason: 'unsupported',
+      });
+    } finally {
+      failing.mockRestore();
+    }
   });
 });

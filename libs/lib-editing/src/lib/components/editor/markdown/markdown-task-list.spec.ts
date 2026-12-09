@@ -1,14 +1,12 @@
 import type { Editor } from '@tiptap/core';
 import {
   checkMarkdownRoundTrip,
-  markdownFormatOf,
   parseMarkdown,
-  serializeMarkdown,
+  saveMarkdown,
 } from './markdown-codec';
 import { mountMarkdown } from './markdown-editing.fixture';
 
-const save = (editor: Editor, source: string) =>
-  serializeMarkdown(editor.getJSON(), markdownFormatOf(source));
+const save = (editor: Editor) => saveMarkdown(editor.getJSON());
 
 /** The node types in `source`'s document, depth first. */
 const types = (source: string) => {
@@ -43,7 +41,7 @@ describe('markdown task lists', () => {
       'bold, links and inline code',
       '- [ ] **Bold**, [a link](https://84000.co) and `code`\n',
     ],
-    ['text that wraps', '- [ ] First line\n  wraps here\n- [x] Two\n'],
+    ['text that wraps', '- [ ] First line\n      wraps here\n- [x] Two\n'],
     ['nested in a task', '- [ ] One\n  - [x] Inner\n- [ ] Two\n'],
     ['under a bullet', '- Item\n  - [ ] One\n  - [x] Two\n- Next\n'],
     ['under a numbered item', '1. Step\n   - [ ] One\n   - [x] Two\n2. Next\n'],
@@ -53,11 +51,11 @@ describe('markdown task lists', () => {
     ],
     [
       'wrapping under a numbered item',
-      '1. Step\n   - [ ] One\n     wraps\n   - [x] Two\n',
+      '1. Step\n   - [ ] One\n         wraps\n   - [x] Two\n',
     ],
     ['between paragraphs', 'Before:\n\n- [ ] One\n\nAfter.\n'],
-  ])('round-trip %s byte for byte', (_name, source) => {
-    expect(checkMarkdownRoundTrip(source)).toMatchObject({
+  ])('round-trip %s byte for byte', async (_name, source) => {
+    expect(await checkMarkdownRoundTrip(source)).toMatchObject({
       ok: true,
       serialized: source,
     });
@@ -65,15 +63,15 @@ describe('markdown task lists', () => {
   });
 
   it('keeps the block after a task list under a numbered item', () => {
-    const source = '1. Step\n   - [ ] One\n   - [x] Two\n   > Quoted\n';
+    const source = '1. Step\n   - [ ] One\n   - [x] Two\n     > Quoted\n';
     expect(types(source)).toContain('blockquote');
     expect(JSON.stringify(parseMarkdown(source))).toContain('Quoted');
   });
 
-  it('leaves a task list alone for a bracketed line later in a code block', () => {
+  it('leaves a task list alone for a bracketed line later in a code block', async () => {
     const source =
       '- [ ] One\n  ```\n    indented\n  ```\n\n```\n - [ ] example\n```\n';
-    expect(checkMarkdownRoundTrip(source)).toMatchObject({
+    expect(await checkMarkdownRoundTrip(source)).toMatchObject({
       ok: true,
       serialized: source,
     });
@@ -94,15 +92,15 @@ describe('markdown task lists', () => {
     '- [link](https://84000.co) text\n',
     '- [x](https://84000.co) a link named x\n',
     '- [ ]no space after\n',
-  ])('keeps %j a bullet', (source) => {
-    expect(checkMarkdownRoundTrip(source)).toMatchObject({
+  ])('keeps %j a bullet', async (source) => {
+    expect(await checkMarkdownRoundTrip(source)).toMatchObject({
       ok: true,
       serialized: source,
     });
     expect(types(source)).not.toContain('taskItem');
   });
 
-  it('toggles a checkbox, changing only its line', () => {
+  it('toggles a checkbox, changing only its line', async () => {
     const source = 'Intro.\n\n- [ ] One\n- [x] Two\n- [ ] Three\n';
     const editor = mountMarkdown(source);
     const boxes = editor.view.dom.querySelectorAll<HTMLInputElement>(
@@ -115,7 +113,7 @@ describe('markdown task lists', () => {
     boxes[1].checked = false;
     boxes[1].dispatchEvent(new Event('change'));
 
-    expect(save(editor, source)).toEqual({
+    expect(await save(editor)).toEqual({
       markdown: 'Intro.\n\n- [x] One\n- [ ] Two\n- [ ] Three\n',
       exact: true,
     });
@@ -126,33 +124,33 @@ describe('markdown task lists', () => {
     ['in an empty paragraph', '[ ] Task', '- [ ] Task\n'],
     ['after a bullet marker', '- [ ] Task', '- [ ] Task\n'],
     ['checked', '- [x] Done', '- [x] Done\n'],
-  ])('starts a task list when typed %s', (_name, typed, expected) => {
+  ])('starts a task list when typed %s', async (_name, typed, expected) => {
     const editor = mountMarkdown('\n');
     editor.commands.focus('start');
     typeText(editor, typed);
-    expect(save(editor, expected)).toEqual({
+    expect(await save(editor)).toEqual({
       markdown: expected,
       exact: true,
     });
     editor.destroy();
   });
 
-  it('turns a bullet list into a task list when typed at an item start', () => {
+  it('turns a bullet list into a task list when typed at an item start', async () => {
     const editor = mountMarkdown('- One\n- Two\n');
     // The start of "Two": list, item, paragraph, then text.
     editor.commands.setTextSelection(
       editor.state.doc.content.size - 'Two'.length - 3,
     );
     typeText(editor, '[x] ');
-    expect(save(editor, '\n').markdown).toBe('- [ ] One\n- [x] Two\n');
+    expect((await save(editor)).markdown).toBe('- [ ] One\n- [x] Two\n');
     editor.destroy();
   });
 
-  it('keeps nested checks when a parent list becomes a task list', () => {
+  it('keeps nested checks when a parent list becomes a task list', async () => {
     const editor = mountMarkdown('- One\n  - [x] Done\n  - [ ] Open\n');
     editor.commands.setTextSelection(3);
     editor.commands.toggleTaskList();
-    expect(save(editor, '\n').markdown).toBe(
+    expect((await save(editor)).markdown).toBe(
       '- [ ] One\n  - [x] Done\n  - [ ] Open\n',
     );
     editor.destroy();
@@ -160,11 +158,11 @@ describe('markdown task lists', () => {
 
   it.each(['[] ', '[(] '])(
     'leaves %j typed at a bullet start as text',
-    (typed) => {
+    async (typed) => {
       const editor = mountMarkdown('- One\n');
       editor.commands.setTextSelection(3);
       typeText(editor, typed);
-      expect(types(save(editor, '\n').markdown)).not.toContain('taskItem');
+      expect(types((await save(editor)).markdown)).not.toContain('taskItem');
       editor.destroy();
     },
   );
@@ -181,11 +179,11 @@ describe('markdown task lists', () => {
     editor.destroy();
   });
 
-  it('leaves brackets typed mid-item as text', () => {
+  it('leaves brackets typed mid-item as text', async () => {
     const editor = mountMarkdown('- One\n');
     editor.commands.focus('end');
     typeText(editor, ' [ ] ');
-    expect(types(save(editor, '\n').markdown)).not.toContain('taskItem');
+    expect(types((await save(editor)).markdown)).not.toContain('taskItem');
     editor.destroy();
   });
 });
