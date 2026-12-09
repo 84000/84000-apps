@@ -1061,7 +1061,8 @@ describe('CommentsPanel', () => {
         },
       ]);
 
-      render(<CommentsPanel workUuid="w1" />);
+      // Its own work: a blocked delete outlives the panel.
+      const { unmount } = render(<CommentsPanel workUuid="w-blocked" />);
       await screen.findByText('body of far');
       await user.click(screen.getByRole('button', { name: 'Delete' }));
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -1073,6 +1074,14 @@ describe('CommentsPanel', () => {
           state: expect.objectContaining({ hash: 'p9' }),
         }),
       );
+
+      // On a phone, opening the passage closes the panel.
+      unmount();
+      mockSetFocusedComment.mockClear();
+      render(<CommentsPanel workUuid="w-blocked" />);
+
+      expect(await screen.findByText(/Delete it again to finish/)).toBeTruthy();
+      expect(mockSetFocusedComment).toHaveBeenCalledWith('far');
     });
 
     it('says there are no open comments when only resolved ones exist', async () => {

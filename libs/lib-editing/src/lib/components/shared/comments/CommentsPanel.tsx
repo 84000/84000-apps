@@ -35,6 +35,7 @@ import { CommentThreadCard, type CommentActions } from './CommentThreadCard';
 import { orderThreads, type PanelThread } from './order-threads';
 import { anchorSelector, attributeValue } from './selectors';
 import { useCommentAnchorStyles } from './useCommentAnchorStyles';
+import { usePendingDelete } from './usePendingDelete';
 import { COMMENT_TAG_PARAM } from './tags';
 import { CommentFilter, type TagFilter } from './CommentFilter';
 
@@ -108,8 +109,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const [failed, setFailed] = useState(false);
   /** The revision each read last answered, so stale results never count. */
   const [answered, setAnswered] = useState<Partial<Record<Read, string>>>({});
-  /** A thread whose delete waits on its passage being opened. */
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = usePendingDelete(workUuid);
   /** Each read passage's type, which decides the tab it opens in. */
   const passageTypeRef = useRef(new Map<string, string>());
   const [currentUserId, setCurrentUserId] = useState<string>();
@@ -351,6 +351,22 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     );
   }, [settled, threads, all, filter, showResolved]);
 
+  const hasCard = useCallback(
+    (uuid: string) =>
+      [...all.anchored, ...all.unanchored].some(
+        ({ thread }) => thread.uuid === uuid,
+      ),
+    [all],
+  );
+
+  // Back from the passage a blocked delete opened (on a phone, that closed
+  // the panel): point at the thread again so its card is in view.
+  useEffect(() => {
+    if (notice) setFocusedComment(notice);
+    // Only on mount: later focus changes are the reader's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Hover wins over selection: it is the more recent intent, and it returns to
   // the selected thread on leave.
   useCommentAnchorStyles({
@@ -474,7 +490,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         setGlossary((prev) => prev.map((p) => graftBranch(p, branch)));
       },
     }),
-    [client, reload, unsetAnchors, setFocusedComment, updatePanel],
+    [client, reload, unsetAnchors, setFocusedComment, updatePanel, setNotice],
   );
 
   const select = useCallback(
@@ -560,7 +576,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         </p>
       )}
 
-      {notice && (
+      {notice && hasCard(notice) && (
         <p
           role="status"
           className="my-2 border-s-2 border-primary ps-2 text-xs text-foreground"
