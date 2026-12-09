@@ -105,6 +105,25 @@ describe('bold and italic on inline code', () => {
     });
   });
 
+  it.each([
+    ['a tab', ' \t ', '`a`**`  \t  `**`c`'],
+    ['a nonbreaking space', ' \u00a0 ', '`a`**`  \u00a0  `**`c`'],
+    ['only spaces', '  ', '`a`**`  `**`c`'],
+  ])(
+    'pads a split run around %s only as markdown strips',
+    (_, run, markdown) => {
+      const content = [
+        t('a', ['code']),
+        t(run, ['bold', 'code']),
+        t('c', ['code']),
+      ];
+      expect(serializeMarkdown(doc(p(...content)))).toEqual({
+        markdown,
+        exact: true,
+      });
+    },
+  );
+
   it('leaves the padding to upstream when the code ends in a backtick', () => {
     const content = [
       t('a', ['code']),

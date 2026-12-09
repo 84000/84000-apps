@@ -198,7 +198,7 @@ const guardedRunText = (
     end &&
     text.startsWith(' ') &&
     text.endsWith(' ') &&
-    text.trim() !== '' &&
+    /[^ ]/.test(text) &&
     !span.startsWith('`') &&
     !span.endsWith('`');
   const run = padded ? ` ${text} ` : text;
