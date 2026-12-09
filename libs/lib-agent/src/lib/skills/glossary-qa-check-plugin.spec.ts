@@ -93,13 +93,14 @@ describe('glossary-qa-check workflow', () => {
     expect(show).toBeGreaterThan(dry);
     expect(write).toBeGreaterThan(show);
     expect(skillText).toMatch(/Nothing is written until the editor has seen/);
+    expect(skillText).toMatch(/wait for a clear yes/);
   });
 
   it('handles a stale entry: record, remove, dry run again, repeat', () => {
     expect(skillText).toMatch(/record that entry as \*\*stale\*\*/);
     expect(skillText).toMatch(/remove its decision from pending/);
     expect(skillText).toMatch(/Repeat while further entries are refused/);
-    expect(skillText).toMatch(/names only the first it finds/);
+    expect(skillText).toMatch(/names only the first\s+it finds/);
   });
 
   it('reports stray values apart from the gaps, and never writes them', () => {

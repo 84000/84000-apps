@@ -83,9 +83,11 @@ Reuse an unpacked `snapshot-<12 hex>/` folder that already exists only if the
 library copy less than a day old. The URLs are credentials: do not log or share
 them.
 
-`<tree>` below is `84000/cache/bundles/snapshot-<hex>/<toh>/` (it holds
-`manifest.json` and `raw/glossary.jsonl`) and `<library>` is
-`84000/cache/bundles/snapshot-<hex>/glossary-library/`. Note the draft's
+`<tree>` below is the folder the `work.draft` call reports for the layer
+(`→ snapshot-<hex>/<dir>/`), under `84000/cache/bundles/`; it holds
+`manifest.json` and `raw/glossary.jsonl`. Its name is the work's first Toh,
+which for a work with several may not be the one you resolved, so use the
+reported one. `<library>` is `84000/cache/bundles/snapshot-<hex>/glossary-library/`. Note the draft's
 `generatedAt` and `draftTouchedAt` from `<tree>/manifest.json`; the report
 gives them.
 
@@ -117,13 +119,15 @@ candidate means a work without a Toh number shows it.
 
 An `invalid-value` finding carries the entry, the `field` and the `value`.
 
-If there are no findings, say so, save the short report (step 5) and stop.
+If there are no findings, say so, write the short report and go to step 9: its
+Result says nothing was found and nothing was written.
 
 ### 3. Read how this work uses each term
 
 The contexts in each finding are usually enough. For an entry whose contexts
-are empty or too thin to tell the sense, find more with `work-grep` on the
-English in `<tree>/text/`, or `work-read`. A finding with no contexts means the
+are empty or too thin to tell the sense, find more by searching the English in
+`<tree>/text/` (with `grep`, or `work-grep` and `work-read` on a path under
+`text/`). A finding with no contexts means the
 entry has no glossary instances yet; say so in the report.
 
 ### 4. Propose a definition for each gap
@@ -193,19 +197,26 @@ A round writes the pending applies to ops files and tries them:
 3. **Dry run each file**: call `apply-work-edits` with the file's `workUuid`,
    its `ops` and `dryRun: true`, one file at a time. Keep the files small; a
    dry run reports every entry's names.
-4. **A refusal means an entry changed in the studio after the download.** The
-   call is refused as a whole and writes none of its glossary ops. Its error
-   names one entry, as `entry <uuid>: expected <field> to be … but found …`, and
-   names only the first it finds. Then:
-   1. record that entry as **stale**, with the field, the value expected and the
-      value found, and write nothing for it;
+4. **A refusal that names an entry means it changed in the studio after the
+   download.** The call is refused as a whole and writes none of its glossary
+   ops. Its error names one entry, usually as
+   `entry <uuid>: expected <field> to be … but found …` (an entry deleted since
+   reads `<uuid> is not an entry of the work`, and one changed while the call
+   was saving `… of entry <uuid> has changed`), and names only the first it
+   finds. Also treat an entry as stale when the dry run's `before.authorityUuid`
+   is not the finding's `authority`: the entry was relinked, and the definition
+   approved for the old authority no longer applies (`expect` does not guard
+   it). Then:
+   1. record that entry as **stale**, with what the error said (the field, the
+      value expected and the value found, or that it was deleted or relinked),
+      and write nothing for it;
    2. remove its decision from pending (leave it in `decisions.json`);
    3. start the next round at step 2 with what remains.
 
    Repeat while further entries are refused. Do not retry a stale entry with
    the value now stored: the editor reviews it again in a later run. If a refusal
-   names no entry (an invalid value, a permission), stop and tell the editor;
-   do not loop on it.
+   names no entry by uuid (an invalid value, a permission), stop and tell the
+   editor; do not loop on it.
 
 5. **Show the editor** the dry run that passed, for every file: for each entry
    the definition and setting before and after, in full, and the list of stale
@@ -218,10 +229,13 @@ A round writes the pending applies to ops files and tries them:
    one from pending, and start the next round, with a new dry run and a new
    show before anything more is written.
 7. If a group comes back `applied: "unknown"`, do not send it again. Read each
-   of its entries with `get-glossary-term`, `source: "draft"`: one whose
-   definition is the approved one is applied, and one that is not is still
-   pending. A patch whose write landed is refused on a retry, which looks like a
-   stale entry and is not.
+   of its entries with `get-glossary-term`, `source: "draft"` and compare its
+   stored `definition` and `definitionRend` with the dry run's `after` (the
+   studio may sanitize the HTML, so not with what you sent): an entry where both
+   match is applied, and one where they do not is still pending. A patch whose
+   write landed is refused on a retry, which looks like a stale entry and is
+   not. Run pending entries through a new round, with a new dry run and a new
+   go-ahead from the editor.
 
 ### 8. Verify
 
@@ -230,7 +244,11 @@ from before the writes, the snapshot has not caught up with the studio: wait two
 minutes and download again, three tries at most. Then run `check` on the new
 draft into a new run folder (`run2/`), with the same library.
 
-Every applied entry should be gone from `empty-definition`. The entries the
+Every applied entry should be gone from `empty-definition`, and should be in
+the new `<tree>/raw/glossary.jsonl` with a `readerDefinition` that has text:
+the check only looks at the three settings that combine with the standard
+definition, so an entry whose definition became empty after the write would not
+be listed. The entries the
 editor skipped, the stale ones and any not reviewed should still be listed.
 If an applied entry is still listed, or the snapshot never caught up, read it
 with `get-glossary-term` (`source: "draft"`) and say what is stored. Do not
@@ -248,7 +266,9 @@ Add a **Result** section to the report, and nothing in it that was not seen:
 - the verification in step 8: what the second check listed, and, if the snapshot
   lagged, how each applied entry was confirmed.
 
-If the editor stops before any write, the Result says so. Save the report with
+If the editor stops before any write, the Result says so. If a report for this
+work is already in `84000/deliverables/<toh>/`, say that saving replaces it
+before you write. Save the report with
 `write-session-documents` as `reference/session-documents/saving.md` says: `toh`
 `<toh>`, stage `glossary-instances`, the file `<toh>_glossary-qa.md` with role
 `supporting`. (The session stages are a fixed list with no glossary-QA stage
