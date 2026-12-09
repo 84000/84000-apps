@@ -103,7 +103,7 @@ const EditorSession = ({
       (await saveHandlerRef.current?.removeCommentAnchors?.(
         comment,
         passageUuids,
-      )) ?? true,
+      )) ?? [],
     [],
   );
 

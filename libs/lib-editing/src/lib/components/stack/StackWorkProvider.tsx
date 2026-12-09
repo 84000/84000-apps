@@ -139,15 +139,18 @@ export const StackWorkProvider = ({
       removeCommentAnchors: async (comment, passageUuids = []) => {
         // The work holding passages goes first: if it cannot reach every
         // anchor, nothing is touched and the thread stays.
-        if (!(await removeStackCommentAnchors(work, comment, passageUuids))) {
-          return false;
-        }
+        const unreachable = await removeStackCommentAnchors(
+          work,
+          comment,
+          passageUuids,
+        );
+        if (unreachable.length) return unreachable;
         await Promise.all(
           works
             .filter((each) => each !== work)
             .map((each) => removeStackCommentAnchors(each, comment)),
         );
-        return true;
+        return [];
       },
     });
     // Offer the save as soon as there is something to save. Clearing it is

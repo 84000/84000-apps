@@ -89,6 +89,7 @@ const place = (
   entityType: 'passage',
   entityUuid: 'p1',
   passageUuids: ['p1'],
+  anchored: false,
   tags: [],
   ...overrides,
 });
@@ -164,7 +165,7 @@ beforeEach(() => {
   mockRequestEditorFor.mockResolvedValue(null);
   mockSetCommentTags.mockResolvedValue({ success: true });
   mockGetWorkCommentThreads.mockResolvedValue([place('t0')]);
-  mockRemoveCommentAnchors.mockResolvedValue(true);
+  mockRemoveCommentAnchors.mockResolvedValue([]);
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
 });
@@ -974,7 +975,11 @@ describe('CommentsPanel', () => {
 
     it('loads the passages anchoring a thread before taking its marks off', async () => {
       mockGetWorkCommentThreads.mockResolvedValue([
-        place('far', { entityUuid: 'p9', passageUuids: ['p9'] }),
+        place('far', {
+          entityUuid: 'p1',
+          passageUuids: ['p9'],
+          anchored: true,
+        }),
       ]);
       mockGetPassageComments.mockResolvedValue([
         {
@@ -998,9 +1003,13 @@ describe('CommentsPanel', () => {
     });
 
     it('keeps a thread whose mark it cannot reach, and opens its passage instead', async () => {
-      mockRemoveCommentAnchors.mockResolvedValue(false);
+      mockRemoveCommentAnchors.mockResolvedValue(['p9']);
       mockGetWorkCommentThreads.mockResolvedValue([
-        place('far', { entityUuid: 'p9', passageUuids: ['p9'] }),
+        place('far', {
+          entityUuid: 'p1',
+          passageUuids: ['p9'],
+          anchored: true,
+        }),
       ]);
       mockGetPassageComments.mockResolvedValue([
         {

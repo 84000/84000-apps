@@ -62,13 +62,13 @@ export type SaveHandler = {
   deleteEndnote?: (uuid: string) => Promise<boolean>;
   /**
    * Take a comment thread's anchors off every passage the handler holds,
-   * loading `passageUuids` first so anchors outside the window go too. False
-   * when one of them could not be loaded, and nothing was removed.
+   * loading `passageUuids` first so anchors outside the window go too.
+   * Returns those that could not be loaded, in which case nothing was removed.
    */
   removeCommentAnchors?: (
     comment: string,
     passageUuids?: string[],
-  ) => boolean | Promise<boolean>;
+  ) => string[] | Promise<string[]>;
 };
 
 /** Endnote labels as the editor holds them, unsaved and renumbered ones too. */
@@ -109,13 +109,13 @@ export interface EditorContextState {
   deleteEndnote: (uuid: string) => Promise<boolean>;
   /**
    * Take a comment thread's anchors off the passages the stack holds,
-   * including those not drawn, after loading `passageUuids`. False when one
-   * of them could not be loaded, and nothing was removed.
+   * including those not drawn, after loading `passageUuids`. Returns those
+   * that could not be loaded, in which case nothing was removed.
    */
   removeCommentAnchors: (
     comment: string,
     passageUuids?: string[],
-  ) => Promise<boolean>;
+  ) => Promise<string[]>;
   /** The stack's endnote labels, or null when no stack holds them. */
   endnoteLabels: EndnoteLabels | null;
   /**
@@ -179,7 +179,7 @@ export const EditorContext = createContext<EditorContextState>({
     // No-op when outside provider
   },
   deleteEndnote: async () => false,
-  removeCommentAnchors: async () => true,
+  removeCommentAnchors: async () => [],
   endnoteLabels: null,
   registerEndnoteLabels: () => {
     // No-op when outside provider (reader mode)

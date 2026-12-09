@@ -79,6 +79,7 @@ describe('getWorkCommentThreads', () => {
         entityType: 'passage',
         entityUuid: 'p1',
         passageUuids: ['p2', 'p3'],
+        anchored: true,
         tags: ['pending', 'query'],
       },
     ]);
@@ -96,6 +97,7 @@ describe('getWorkCommentThreads', () => {
     ).toEqual([
       expect.objectContaining({
         passageUuids: ['p1'],
+        anchored: false,
         resolvedAt: '2026-12-09T01:00:00Z',
       }),
     ]);

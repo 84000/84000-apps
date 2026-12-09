@@ -109,7 +109,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const [glossaryRead, setGlossaryRead] = useState(false);
   /** A thread whose delete waits on its passage being opened. */
   const [notice, setNotice] = useState<string>();
-  const selectRef = useRef<(uuid: string) => void>(undefined);
+  /** Each read passage's type, which decides the tab it opens in. */
+  const passageTypeRef = useRef(new Map<string, string>());
   const [currentUserId, setCurrentUserId] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
@@ -357,24 +358,19 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
    * document at once.
    */
   const unsetAnchors = useCallback(
-    async (commentUuid: string): Promise<boolean> => {
+    async (commentUuid: string): Promise<string[]> => {
       // The stack's passages outside the window hold anchors too, and those
-      // not loaded at all are loaded first. A bibliography or glossary row is
-      // not a passage, and its work holds every row.
-      const entry = all.anchored.find(
-        ({ thread }) => thread.uuid === commentUuid,
+      // not loaded at all are loaded first. Where the marks are comes from
+      // the work-wide read, which counts passage marks only: a card knows
+      // just the passages that loaded, and may carry bibliography marks.
+      const place = threads?.find(
+        ({ threadUuid }) => threadUuid === commentUuid,
       );
-      const onPassages =
-        entry &&
-        entry.passageType !== BIBLIOGRAPHY_COMMENTS_TYPE &&
-        entry.passageType !== GLOSSARY_COMMENTS_TYPE;
-      const removed = await removeCommentAnchors(
+      const unreachable = await removeCommentAnchors(
         commentUuid,
-        onPassages
-          ? [...new Set(entry.anchors.map(({ passageUuid }) => passageUuid))]
-          : [],
+        place?.anchored ? place.passageUuids : [],
       );
-      if (!removed) return false;
+      if (unreachable.length) return unreachable;
       const anchors = [
         ...document.querySelectorAll<HTMLElement>(anchorSelector(commentUuid)),
       ];
@@ -391,9 +387,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       editors.forEach((editor) =>
         editor.commands.unsetComment({ comment: commentUuid }),
       );
-      return true;
+      return [];
     },
-    [requestEditorFor, removeCommentAnchors, all],
+    [requestEditorFor, removeCommentAnchors, threads],
   );
 
   const actions: CommentActions = useMemo(
@@ -411,11 +407,19 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         // nothing, and no read returns the thread that would prompt a cleanup.
         // Failing the other way round only leaves the thread unanchored, which
         // the panel already shows.
-        if (!(await unsetAnchors(uuid))) {
-          // The mark sits where the editor cannot reach yet. Going there
-          // loads it, and a second delete then succeeds.
+        const [unreachable] = await unsetAnchors(uuid);
+        if (unreachable) {
+          // A mark sits where the editor cannot reach yet. Going there loads
+          // it, and a second delete then succeeds.
           setNotice(uuid);
-          selectRef.current?.(uuid);
+          setFocusedComment(uuid);
+          const { panel, tab } = locationForPassageType(
+            passageTypeRef.current.get(unreachable),
+          );
+          updatePanel({
+            name: panel,
+            state: { open: true, tab, hash: unreachable },
+          });
           return;
         }
         setNotice(undefined);
@@ -438,7 +442,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         setGlossary((prev) => prev.map((p) => graftBranch(p, branch)));
       },
     }),
-    [client, reload, unsetAnchors],
+    [client, reload, unsetAnchors, setFocusedComment, updatePanel],
   );
 
   const select = useCallback(
@@ -471,8 +475,10 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [anchored, setFocusedComment, updatePanel],
   );
   useEffect(() => {
-    selectRef.current = select;
-  }, [select]);
+    passageTypeRef.current = new Map(
+      passages.map(({ passageUuid, type }) => [passageUuid, type]),
+    );
+  }, [passages]);
 
   const filterSuggestions = [
     ...new Set([

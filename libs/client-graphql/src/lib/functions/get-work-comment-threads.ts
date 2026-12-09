@@ -8,6 +8,7 @@ const GET_WORK_COMMENT_THREADS = graphql(`
       entityType
       entityUuid
       passageUuids
+      anchored
       tags
       resolvedAt
     }
@@ -22,6 +23,8 @@ export type WorkCommentThreadEntry = {
   entityUuid: string;
   /** The passages placing the thread. Empty off the text. */
   passageUuids: string[];
+  /** Whether passage marks place it; `passageUuids` are then the marks'. */
+  anchored: boolean;
   /** Every tag on the thread, replies included. */
   tags: string[];
   resolvedAt?: string;

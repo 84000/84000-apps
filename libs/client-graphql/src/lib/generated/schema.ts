@@ -1877,6 +1877,11 @@ export type WorkSearchGlossaryTermsArgs = {
 /** One comment thread in a work, placed but not read. */
 export type WorkCommentThread = {
   __typename?: 'WorkCommentThread';
+  /**
+   * Whether comment marks on passages place the thread, so that `passageUuids`
+   * are where its marks are rather than where it was written
+   */
+  anchored: Scalars['Boolean']['output'];
   /** What the thread was written on: `passage`, `bibliography` or `glossary` */
   entityType: Scalars['String']['output'];
   /** The passage, bibliography row or glossary entry it was written on */

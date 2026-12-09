@@ -172,6 +172,12 @@ type WorkCommentThread {
   passageUuids: [ID!]!
 
   """
+  Whether comment marks on passages place the thread, so that `passageUuids`
+  are where its marks are rather than where it was written
+  """
+  anchored: Boolean!
+
+  """
   Every tag on the thread, root and replies, sorted
   """
   tags: [String!]!

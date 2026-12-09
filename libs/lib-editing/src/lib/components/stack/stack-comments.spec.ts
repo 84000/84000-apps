@@ -88,7 +88,9 @@ describe('removeStackCommentAnchors', () => {
     work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
     work.store.create('p1', [commented('a', 't1')]);
 
-    expect(await removeStackCommentAnchors(work, 't1', ['gone'])).toBe(false);
+    expect(await removeStackCommentAnchors(work, 't1', ['gone'])).toEqual([
+      'gone',
+    ]);
     expect(commentsIn(work, 'p1')).toEqual(['t1']);
   });
 });

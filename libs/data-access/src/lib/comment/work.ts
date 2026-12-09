@@ -30,6 +30,8 @@ export type WorkCommentThread = {
    * nothing anchors it. Empty for a bibliography or glossary thread.
    */
   passageUuids: string[];
+  /** Whether comment marks on passages place it, as `passageUuids` then says. */
+  anchored: boolean;
   /** Every tag on the thread, root and replies, sorted. */
   tags: string[];
   /** When the thread was resolved, ISO 8601. */
@@ -105,6 +107,7 @@ export const getWorkCommentThreads = async ({
       entityType: row.entity_type,
       entityUuid: row.entity_uuid,
       passageUuids,
+      anchored: !!anchored?.length,
       tags: [...(tagsByRoot.get(row.uuid) ?? [])].sort(),
       ...(row.resolved_at ? { resolvedAt: row.resolved_at } : {}),
     };
