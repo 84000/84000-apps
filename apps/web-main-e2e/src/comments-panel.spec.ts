@@ -12,7 +12,7 @@ import {
   seedBibliographyThread,
   seedGlossaryThread,
   seedPassageThread,
-} from './support/comments';
+} from './support/comments.fixture';
 import { save, saveButton } from './support/editor';
 import { expect, test as base } from './support/fixtures';
 
