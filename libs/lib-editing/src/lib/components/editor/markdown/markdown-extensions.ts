@@ -7,6 +7,7 @@ import {
 import { DOMParser, type ParseOptions } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
+import Code from '@tiptap/extension-code';
 import {
   renderTableToMarkdown,
   Table,
@@ -144,6 +145,13 @@ const policyListItem: Partial<NodeConfig> = {
   },
 };
 
+/**
+ * Inline code that can also be bold or italic, which markdown writes as
+ * emphasis around the backticks. Upstream's code excludes every other mark;
+ * this one still excludes the rest.
+ */
+const MarkdownCode = Code.extend({ excludes: 'code link strike' });
+
 /** StarterKit with the policy editor's ordered list and list item. */
 const PolicyStarterKit = extendStarterKitNodes(StarterKit, {
   orderedList: policyOrderedList,
@@ -170,8 +178,10 @@ export const createMarkdownExtensions = (): Extensions => [
   PolicyStarterKit.configure({
     underline: false,
     trailingNode: false,
+    code: false,
     link: { openOnClick: false, autolink: false },
   }),
+  MarkdownCode,
   MarkdownTable.configure({ resizable: false }),
   TableRow,
   TableHeader,

@@ -142,6 +142,42 @@ export type MarkdownFormat = {
   lineEnding?: '\n' | '\r\n';
 };
 
+/** A text node's marks other than code, as a comparable key. */
+const otherMarks = (node: JSONContent) =>
+  JSON.stringify((node.marks ?? []).filter((mark) => mark.type !== 'code'));
+
+/**
+ * Numbers each run of inline code whose other marks stay the same. Upstream
+ * keeps one code span open across a bold or italic boundary, writing the
+ * delimiters inside the backticks; a distinct `run` on each code mark makes
+ * it close the span and open another instead. Serialization only.
+ */
+const withCodeRuns = (node: JSONContent): JSONContent => {
+  if (!node.content) {
+    return node;
+  }
+  let run = 0;
+  let previous: JSONContent | undefined;
+  const content = node.content.map((child) => {
+    const code = child.marks?.find((mark) => mark.type === 'code');
+    if (!code) {
+      previous = undefined;
+      return withCodeRuns(child);
+    }
+    if (previous && otherMarks(previous) !== otherMarks(child)) {
+      run += 1;
+    }
+    previous = child;
+    return {
+      ...child,
+      marks: child.marks?.map((mark) =>
+        mark === code ? { ...mark, attrs: { ...mark.attrs, run } } : mark,
+      ),
+    };
+  });
+  return { ...node, content };
+};
+
 const render = (
   doc: JSONContent,
   escaping: Escaping,
@@ -151,7 +187,7 @@ const render = (
   state.escaping = escaping;
   state.letters = letters;
   try {
-    return state.manager.serialize(doc).replace(/\n+$/, '');
+    return state.manager.serialize(withCodeRuns(doc)).replace(/\n+$/, '');
   } finally {
     state.escaping = null;
     state.letters = null;
