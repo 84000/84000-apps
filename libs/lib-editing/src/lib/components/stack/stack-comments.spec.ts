@@ -77,4 +77,18 @@ describe('removeStackCommentAnchors', () => {
     expect(commentsIn(work, 'far')).toEqual([]);
     expect(work.store.ensure('far').isDirty).toBe(true);
   });
+
+  it('changes nothing when a passage it is told about cannot be loaded', async () => {
+    const work = createStackWorkDocument({
+      workUuid: 'w1',
+      loader: new PassageLoader({
+        sources: [{ name: 'test', loadPassages: async () => [] }],
+      }),
+    });
+    work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
+    work.store.create('p1', [commented('a', 't1')]);
+
+    expect(await removeStackCommentAnchors(work, 't1', ['gone'])).toBe(false);
+    expect(commentsIn(work, 'p1')).toEqual(['t1']);
+  });
 });

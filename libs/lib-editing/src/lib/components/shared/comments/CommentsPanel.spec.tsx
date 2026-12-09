@@ -164,6 +164,7 @@ beforeEach(() => {
   mockRequestEditorFor.mockResolvedValue(null);
   mockSetCommentTags.mockResolvedValue({ success: true });
   mockGetWorkCommentThreads.mockResolvedValue([place('t0')]);
+  mockRemoveCommentAnchors.mockResolvedValue(true);
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
 });
@@ -994,6 +995,66 @@ describe('CommentsPanel', () => {
       await waitFor(() =>
         expect(mockRemoveCommentAnchors).toHaveBeenCalledWith('far', ['p9']),
       );
+    });
+
+    it('keeps a thread whose mark it cannot reach, and opens its passage instead', async () => {
+      mockRemoveCommentAnchors.mockResolvedValue(false);
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('far', { entityUuid: 'p9', passageUuids: ['p9'] }),
+      ]);
+      mockGetPassageComments.mockResolvedValue([
+        {
+          passageUuid: 'p9',
+          label: '9.1',
+          type: 'translation',
+          sort: 9,
+          anchored: [anchoredAt('far', 'p9')],
+          unanchored: [],
+        },
+      ]);
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of far');
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      expect(await screen.findByText(/Delete it again to finish/)).toBeTruthy();
+      expect(mockDeleteComment).not.toHaveBeenCalled();
+      expect(mockUpdatePanel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: expect.objectContaining({ hash: 'p9' }),
+        }),
+      );
+    });
+
+    it('says there are no open comments when only resolved ones exist', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('done', { resolvedAt: '2026-09-02T00:00:00Z' }),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({
+          anchored: [
+            anchoredAt('done', 'p1', { resolvedAt: '2026-09-02T00:00:00Z' }),
+          ],
+        }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(
+        await screen.findByText('No open comments in this work.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('No comments in this work.')).toBeNull();
+    });
+
+    it('says so when the threads it counts do not load', async () => {
+      mockGetPassageComments.mockResolvedValue([]);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(
+        await screen.findByText('Could not load these comments.'),
+      ).toBeTruthy();
     });
 
     it('does not call a work empty while its threads are still being read', async () => {

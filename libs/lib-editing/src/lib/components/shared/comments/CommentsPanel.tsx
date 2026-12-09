@@ -60,12 +60,15 @@ const passes = (filter: TagFilter | undefined, tags: readonly string[] = []) =>
     ? tags.includes(filter.tag)
     : !tags.includes(filter.tag));
 
-const emptyMessage = (filter?: TagFilter) =>
-  !filter
-    ? 'No comments in this work.'
+/** What the panel says when it lists nothing; `open` when resolved ones exist. */
+const emptyMessage = (filter: TagFilter | undefined, open: boolean) => {
+  const comments = open ? 'open comments' : 'comments';
+  return !filter
+    ? `No ${comments} in this work.`
     : filter.mode === 'only'
-      ? `No comments tagged “${filter.tag}” in this work.`
-      : `No comments without “${filter.tag}” in this work.`;
+      ? `No ${comments} tagged “${filter.tag}” in this work.`
+      : `No ${comments} without “${filter.tag}” in this work.`;
+};
 
 /** How a thread's heading names where it sits. */
 const placeLabel = (label?: string, type?: string) => {
@@ -102,6 +105,11 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const [filter, setFilter] = useState(initialFilter);
   const [threads, setThreads] = useState<WorkCommentThreadEntry[]>();
   const [failed, setFailed] = useState(false);
+  const [bibliographyRead, setBibliographyRead] = useState(false);
+  const [glossaryRead, setGlossaryRead] = useState(false);
+  /** A thread whose delete waits on its passage being opened. */
+  const [notice, setNotice] = useState<string>();
+  const selectRef = useRef<(uuid: string) => void>(undefined);
   const [currentUserId, setCurrentUserId] = useState<string>();
   const [hovered, setHovered] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
@@ -187,7 +195,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
     (async () => {
       const read = await getBibliographyComments({ client, workUuid });
-      if (current) setBibliography(read);
+      if (!current) return;
+      setBibliography(read);
+      setBibliographyRead(true);
     })();
 
     return () => {
@@ -201,7 +211,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
     (async () => {
       const read = await getGlossaryComments({ client, workUuid });
-      if (current) setGlossary(read);
+      if (!current) return;
+      setGlossary(read);
+      setGlossaryRead(true);
     })();
 
     return () => {
@@ -283,24 +295,45 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [visible, unanchored],
   );
 
+  const listedUuids = useMemo(
+    () =>
+      new Set(
+        [...anchoredVisible, ...unanchoredVisible].map(
+          ({ thread }) => thread.uuid,
+        ),
+      ),
+    [anchoredVisible, unanchoredVisible],
+  );
+
   // A resolved thread the panel is not listing, whether hidden as resolved or
   // by the filter, leaves no mark on the text either, so the marking in the
   // text and the list in the panel say the same thing.
-  const suppressed = useMemo(() => {
-    const listed = new Set(
-      [...anchoredVisible, ...unanchoredVisible].map(
-        ({ thread }) => thread.uuid,
-      ),
-    );
-    return [...all.anchored, ...all.unanchored]
-      .filter(({ thread }) => thread.resolvedAt && !listed.has(thread.uuid))
-      .map(({ thread }) => thread.uuid);
-  }, [all, anchoredVisible, unanchoredVisible]);
+  const suppressed = useMemo(
+    () =>
+      [...all.anchored, ...all.unanchored]
+        .filter(
+          ({ thread }) => thread.resolvedAt && !listedUuids.has(thread.uuid),
+        )
+        .map(({ thread }) => thread.uuid),
+    [all, listedUuids],
+  );
+
+  /** How many cards the work-wide read says the panel should be listing. */
+  const expected =
+    summary && summary.open + (showResolved ? summary.resolved : 0);
+  // Every read has answered, yet threads the work-wide read counts are absent.
+  const cardsMissing =
+    !loading &&
+    bibliographyRead &&
+    glossaryRead &&
+    !!expected &&
+    listedUuids.size === 0;
 
   // Hover wins over selection: it is the more recent intent, and it returns to
   // the selected thread on leave.
   useCommentAnchorStyles({
-    highlighted: hovered ?? focusedComment,
+    // A hovered card the list has since dropped no longer speaks for its mark.
+    highlighted: hovered && listedUuids.has(hovered) ? hovered : focusedComment,
     suppressed,
   });
 
@@ -324,14 +357,24 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
    * document at once.
    */
   const unsetAnchors = useCallback(
-    async (commentUuid: string) => {
+    async (commentUuid: string): Promise<boolean> => {
       // The stack's passages outside the window hold anchors too, and those
-      // not loaded at all are loaded first.
-      await removeCommentAnchors(
-        commentUuid,
-        threads?.find(({ threadUuid }) => threadUuid === commentUuid)
-          ?.passageUuids,
+      // not loaded at all are loaded first. A bibliography or glossary row is
+      // not a passage, and its work holds every row.
+      const entry = all.anchored.find(
+        ({ thread }) => thread.uuid === commentUuid,
       );
+      const onPassages =
+        entry &&
+        entry.passageType !== BIBLIOGRAPHY_COMMENTS_TYPE &&
+        entry.passageType !== GLOSSARY_COMMENTS_TYPE;
+      const removed = await removeCommentAnchors(
+        commentUuid,
+        onPassages
+          ? [...new Set(entry.anchors.map(({ passageUuid }) => passageUuid))]
+          : [],
+      );
+      if (!removed) return false;
       const anchors = [
         ...document.querySelectorAll<HTMLElement>(anchorSelector(commentUuid)),
       ];
@@ -348,8 +391,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
       editors.forEach((editor) =>
         editor.commands.unsetComment({ comment: commentUuid }),
       );
+      return true;
     },
-    [requestEditorFor, removeCommentAnchors, threads],
+    [requestEditorFor, removeCommentAnchors, all],
   );
 
   const actions: CommentActions = useMemo(
@@ -367,7 +411,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         // nothing, and no read returns the thread that would prompt a cleanup.
         // Failing the other way round only leaves the thread unanchored, which
         // the panel already shows.
-        await unsetAnchors(uuid);
+        if (!(await unsetAnchors(uuid))) {
+          // The mark sits where the editor cannot reach yet. Going there
+          // loads it, and a second delete then succeeds.
+          setNotice(uuid);
+          selectRef.current?.(uuid);
+          return;
+        }
+        setNotice(undefined);
         await deleteComment({ client, uuid });
         reload();
       },
@@ -419,6 +470,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     },
     [anchored, setFocusedComment, updatePanel],
   );
+  selectRef.current = select;
 
   const filterSuggestions = [
     ...new Set([
@@ -489,6 +541,19 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         <p className="text-xs text-muted-foreground py-4">Loading comments…</p>
       )}
 
+      {!failed && cardsMissing && (
+        <p className="text-xs text-destructive py-4">
+          Could not load these comments.
+        </p>
+      )}
+
+      {notice && (
+        <p className="text-xs text-muted-foreground py-2">
+          Opened this comment’s passage so its mark can be removed. Delete it
+          again to finish.
+        </p>
+      )}
+
       {failed && (
         <p className="text-xs text-destructive py-4">
           Could not load this work’s comments.
@@ -497,14 +562,11 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
       {/* Judged by the work-wide read, not the cards: a card read that failed
           or is still running must not pass for an empty work. */}
-      {summary &&
-        summary.open + (showResolved ? summary.resolved : 0) === 0 &&
-        anchoredVisible.length === 0 &&
-        unanchoredVisible.length === 0 && (
-          <p className="text-xs text-muted-foreground py-4">
-            {emptyMessage(filter)}
-          </p>
-        )}
+      {!failed && expected === 0 && listedUuids.size === 0 && (
+        <p className="text-xs text-muted-foreground py-4">
+          {emptyMessage(filter, !!summary?.resolved)}
+        </p>
+      )}
 
       <div className="flex flex-col gap-2">
         {anchoredVisible.map(

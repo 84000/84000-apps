@@ -137,15 +137,17 @@ export const StackWorkProvider = ({
       applyReplaced: (passages) => applyServerPassages(work, passages),
       deleteEndnote: (endNote) => deleteStackEndnote({ stack, endNote }),
       removeCommentAnchors: async (comment, passageUuids = []) => {
+        // The work holding passages goes first: if it cannot reach every
+        // anchor, nothing is touched and the thread stays.
+        if (!(await removeStackCommentAnchors(work, comment, passageUuids))) {
+          return false;
+        }
         await Promise.all(
-          works.map((each) =>
-            removeStackCommentAnchors(
-              each,
-              comment,
-              each === work ? passageUuids : [],
-            ),
-          ),
+          works
+            .filter((each) => each !== work)
+            .map((each) => removeStackCommentAnchors(each, comment)),
         );
+        return true;
       },
     });
     // Offer the save as soon as there is something to save. Clearing it is

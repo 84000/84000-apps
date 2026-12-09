@@ -50,6 +50,8 @@ describe('scrollParent', () => {
   // auto height and no overflow, so `height: 100%` resolved to auto.
   it('falls back to the document when nothing above scrolls', () => {
     const { inner } = nest({});
-    expect(scrollParent(inner)).toBe(document.scrollingElement ?? document.body);
+    expect(scrollParent(inner)).toBe(
+      document.scrollingElement ?? document.body,
+    );
   });
 });
