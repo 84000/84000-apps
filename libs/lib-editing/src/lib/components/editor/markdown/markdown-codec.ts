@@ -183,15 +183,24 @@ type Guard = (space: string) => string;
 /**
  * A code run's text, with the whitespace at a split guarded. A run that would
  * then start and end with a space is padded with one more on each side,
- * which markdown strips.
+ * which markdown strips, unless upstream pads it: it pads every run of a
+ * code span that starts or ends with a backtick.
  */
 const guardedRunText = (
   text: string,
   start: boolean,
   end: boolean,
+  span: string,
   guard: Guard,
 ) => {
-  const padded = start && end && /^ [\s\S]*[^ ][\s\S]* $/.test(text);
+  const padded =
+    start &&
+    end &&
+    text.startsWith(' ') &&
+    text.endsWith(' ') &&
+    text.trim() !== '' &&
+    !span.startsWith('`') &&
+    !span.endsWith('`');
   const run = padded ? ` ${text} ` : text;
   return run
     .replace(start ? /^\s/ : /(?!)/, guard)
@@ -216,6 +225,20 @@ const withCodeRuns = (node: JSONContent, guard: Guard): JSONContent => {
       isCode(children[i - 1]) &&
       otherMarks(child) !== otherMarks(children[i - 1]),
   );
+  // Each code node's whole span: the code text of its consecutive siblings.
+  const spans = children.map((child) =>
+    isCode(child) ? (child.text ?? '') : null,
+  );
+  for (let i = 1; i < spans.length; i += 1) {
+    if (spans[i] !== null && spans[i - 1] !== null) {
+      spans[i] = `${spans[i - 1]}${spans[i]}`;
+    }
+  }
+  for (let i = spans.length - 2; i >= 0; i -= 1) {
+    if (spans[i] !== null && spans[i + 1] !== null) {
+      spans[i] = spans[i + 1];
+    }
+  }
   let run = 0;
   const content = children.map((child, i) => {
     if (!isCode(child)) {
@@ -224,7 +247,13 @@ const withCodeRuns = (node: JSONContent, guard: Guard): JSONContent => {
     run += splits[i] ? 1 : 0;
     return {
       ...child,
-      text: guardedRunText(child.text ?? '', splits[i], splits[i + 1], guard),
+      text: guardedRunText(
+        child.text ?? '',
+        splits[i],
+        splits[i + 1],
+        spans[i] ?? '',
+        guard,
+      ),
       marks: child.marks?.map((mark) =>
         mark.type === 'code'
           ? { ...mark, attrs: { ...mark.attrs, run } }

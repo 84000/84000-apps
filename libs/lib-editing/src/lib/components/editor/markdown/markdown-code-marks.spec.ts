@@ -105,6 +105,18 @@ describe('bold and italic on inline code', () => {
     });
   });
 
+  it('leaves the padding to upstream when the code ends in a backtick', () => {
+    const content = [
+      t('a', ['code']),
+      t(' b ', ['bold', 'code']),
+      t('c`', ['code']),
+    ];
+    expect(serializeMarkdown(doc(p(...content)))).toEqual({
+      markdown: '`` a ``**``  b  ``**`` c` ``',
+      exact: true,
+    });
+  });
+
   it('excludes every mark but bold and italic', () => {
     const { marks } = getSchema(createMarkdownExtensions());
     const code = marks['code'];
