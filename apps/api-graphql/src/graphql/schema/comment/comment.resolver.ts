@@ -4,8 +4,8 @@ import {
   getCommentsByEntityUuids,
   getCommentThreadByUuid,
   getGlossaryCommentEntries,
-  getTaggedComments,
   getTaggedCommentWorks,
+  getWorkCommentThreads,
   type AnnotationDTO,
   type Comment,
   type HtmlCommentAnchor,
@@ -303,24 +303,8 @@ export const commentQueryResolver = async (
   });
 
 /**
- * Query resolver for `taggedComments`. Gated by the comments RLS, like
- * `comment`.
- */
-export const taggedCommentsQueryResolver = async (
-  _parent: unknown,
-  args: { tag: string; workUuid: string },
-  ctx: GraphQLContext,
-) =>
-  getTaggedComments({
-    client: ctx.supabase,
-    tag: args.tag,
-    workUuid: args.workUuid,
-    source: ctx.source,
-  });
-
-/**
  * Query resolver for `taggedCommentWorks`. Gated by the comments RLS, like
- * `taggedComments`.
+ * `comment`.
  */
 export const taggedCommentWorksQueryResolver = async (
   _parent: unknown,
@@ -330,5 +314,20 @@ export const taggedCommentWorksQueryResolver = async (
   getTaggedCommentWorks({
     client: ctx.supabase,
     tag: args.tag,
+    source: ctx.source,
+  });
+
+/**
+ * Query resolver for `workCommentThreads`. Gated by the comments RLS, like
+ * `comment`.
+ */
+export const workCommentThreadsQueryResolver = async (
+  _parent: unknown,
+  args: { workUuid: string },
+  ctx: GraphQLContext,
+) =>
+  getWorkCommentThreads({
+    client: ctx.supabase,
+    workUuid: args.workUuid,
     source: ctx.source,
   });

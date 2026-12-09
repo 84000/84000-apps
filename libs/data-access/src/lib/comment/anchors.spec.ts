@@ -18,10 +18,15 @@ const clientWith = ({
   ({
     rpc: (name: string, args: Record<string, unknown>) => {
       calls.push({ name, args });
-      return Promise.resolve({
-        data: error ? null : rows,
-        error: error ?? null,
-      });
+      const query = {
+        order: () => query,
+        range: (from: number, to: number) =>
+          Promise.resolve({
+            data: error ? null : rows.slice(from, to + 1),
+            error: error ?? null,
+          }),
+      };
+      return query;
     },
   }) as unknown as DataClient;
 
@@ -125,6 +130,23 @@ describe('getCommentAnchorPassageUuids', () => {
       a: ['p1', 'p2'],
       b: ['p3'],
     });
+  });
+
+  it('reads past the first page of rows', async () => {
+    const calls: RpcCall[] = [];
+    const rows = Array.from({ length: 1001 }, (_, i) => ({
+      passage_uuid: `p${i}`,
+      target_uuid: 'a',
+    }));
+
+    const passages = await getCommentAnchorPassageUuids({
+      client: clientWith({ rows, calls }),
+      commentUuids: ['a'],
+      source: 'draft',
+    });
+
+    expect(passages?.get('a')).toHaveLength(1001);
+    expect(calls).toHaveLength(2);
   });
 
   it('returns null when the read fails', async () => {

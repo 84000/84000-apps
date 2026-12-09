@@ -3,7 +3,9 @@ import { resolveStackLink } from './stack-links';
 /** Build an element from the attributes an `*.ssr` renderer emits. */
 const anchor = (tag: string, attrs: Record<string, string>, html = 'x') => {
   const el = document.createElement(tag);
-  Object.entries(attrs).forEach(([name, value]) => el.setAttribute(name, value));
+  Object.entries(attrs).forEach(([name, value]) =>
+    el.setAttribute(name, value),
+  );
   el.innerHTML = html;
   document.body.appendChild(el);
   return el;

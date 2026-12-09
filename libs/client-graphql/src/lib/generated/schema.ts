@@ -1174,12 +1174,6 @@ export type Query = {
    * content source.
    */
   taggedCommentWorks: Array<TaggedCommentWork>;
-  /**
-   * Comments carrying `tag` in one work, oldest first, each placed in its
-   * thread. Empty for a `published` content source. For the whole library, use
-   * `taggedCommentWorks`, which counts rather than places.
-   */
-  taggedComments: Array<TaggedComment>;
   /** Get the current API version */
   version: Scalars['String']['output'];
   /**
@@ -1188,6 +1182,14 @@ export type Query = {
    * and will be used as the default for nested resolvers (like imprint).
    */
   work?: Maybe<Work>;
+  /**
+   * Every comment thread in one work, oldest first: where each sits, its tags
+   * and whether it is resolved. Reads no bodies; a client reads those through the
+   * passage, bibliography and glossary comment reads. Empty for a `published`
+   * content source; null when the read fails, so a failure is not mistaken for a
+   * work with no comments.
+   */
+  workCommentThreads?: Maybe<Array<WorkCommentThread>>;
   /** Get paginated published translation works */
   works: WorkConnection;
 };
@@ -1315,16 +1317,15 @@ export type QueryTaggedCommentWorksArgs = {
 
 
 /** Root Query type - extend this in other schema files */
-export type QueryTaggedCommentsArgs = {
-  tag: Scalars['String']['input'];
-  workUuid: Scalars['ID']['input'];
+export type QueryWorkArgs = {
+  toh?: InputMaybe<Scalars['String']['input']>;
+  uuid?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
 /** Root Query type - extend this in other schema files */
-export type QueryWorkArgs = {
-  toh?: InputMaybe<Scalars['String']['input']>;
-  uuid?: InputMaybe<Scalars['ID']['input']>;
+export type QueryWorkCommentThreadsArgs = {
+  workUuid: Scalars['ID']['input'];
 };
 
 
@@ -1562,21 +1563,6 @@ export type SnapshotPreset = {
   /** Layer requests; a "{param}" value is filled from the call's field of that name. */
   layers: Array<Scalars['JSON']['output']>;
   name: Scalars['String']['output'];
-};
-
-/** A tagged comment, placed in its work and thread. */
-export type TaggedComment = {
-  __typename?: 'TaggedComment';
-  comment: Comment;
-  /**
-   * Where the thread sits: the passages anchoring it, or the passage it was
-   * written on when nothing anchors it. Empty for a thread on a bibliography
-   * entry, which `Work.bibliographyComments` places.
-   */
-  passageUuids: Array<Scalars['ID']['output']>;
-  /** The root of the comment's thread. Null when its parent chain is broken. */
-  threadUuid?: Maybe<Scalars['ID']['output']>;
-  workUuid: Scalars['ID']['output'];
 };
 
 /** One work's comments carrying a tag. */
@@ -1858,6 +1844,31 @@ export type WorkSearchGlossaryTermsArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   query: Scalars['String']['input'];
   withAttestations?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+/** One comment thread in a work, placed but not read. */
+export type WorkCommentThread = {
+  __typename?: 'WorkCommentThread';
+  /**
+   * Whether comment marks on passages place the thread, so that `passageUuids`
+   * are where its marks are rather than where it was written
+   */
+  anchored: Scalars['Boolean']['output'];
+  /** What the thread was written on: `passage`, `bibliography` or `glossary` */
+  entityType: Scalars['String']['output'];
+  /** The passage, bibliography row or glossary entry it was written on */
+  entityUuid: Scalars['ID']['output'];
+  /**
+   * The passages anchoring the thread, or the one it was written on when nothing
+   * anchors it. Empty for a bibliography or glossary thread.
+   */
+  passageUuids: Array<Scalars['ID']['output']>;
+  /** When the thread was resolved, ISO 8601 */
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+  /** Every tag on the thread, root and replies, sorted */
+  tags: Array<Scalars['String']['output']>;
+  /** The thread's root comment */
+  threadUuid: Scalars['ID']['output'];
 };
 
 /** Connection type for paginated works */

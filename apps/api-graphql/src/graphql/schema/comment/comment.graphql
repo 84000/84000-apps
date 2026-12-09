@@ -89,21 +89,18 @@ extend type Query {
   ): Comment
 
   """
-  Comments carrying `tag` in one work, oldest first, each placed in its
-  thread. Empty for a `published` content source. For the whole library, use
-  `taggedCommentWorks`, which counts rather than places.
+  Every comment thread in one work, oldest first: where each sits, its tags
+  and whether it is resolved. Reads no bodies; a client reads those through the
+  passage, bibliography and glossary comment reads. Empty for a `published`
+  content source; null when the read fails, so a failure is not mistaken for a
+  work with no comments.
   """
-  taggedComments(
-    """
-    The tag to list, such as `pending`. Normalized like a written tag.
-    """
-    tag: String!
-
+  workCommentThreads(
     """
     The work to list.
     """
     workUuid: ID!
-  ): [TaggedComment!]!
+  ): [WorkCommentThread!]
 
   """
   How many comments carry `tag` in each work, newest activity first, across
@@ -133,24 +130,45 @@ type TaggedCommentWork {
 }
 
 """
-A tagged comment, placed in its work and thread.
+One comment thread in a work, placed but not read.
 """
-type TaggedComment {
-  comment: Comment!
-
-  workUuid: ID!
-
+type WorkCommentThread {
   """
-  The root of the comment's thread. Null when its parent chain is broken.
+  The thread's root comment
   """
-  threadUuid: ID
+  threadUuid: ID!
 
   """
-  Where the thread sits: the passages anchoring it, or the passage it was
-  written on when nothing anchors it. Empty for a thread on a bibliography
-  entry, which `Work.bibliographyComments` places.
+  What the thread was written on: `passage`, `bibliography` or `glossary`
+  """
+  entityType: String!
+
+  """
+  The passage, bibliography row or glossary entry it was written on
+  """
+  entityUuid: ID!
+
+  """
+  The passages anchoring the thread, or the one it was written on when nothing
+  anchors it. Empty for a bibliography or glossary thread.
   """
   passageUuids: [ID!]!
+
+  """
+  Whether comment marks on passages place the thread, so that `passageUuids`
+  are where its marks are rather than where it was written
+  """
+  anchored: Boolean!
+
+  """
+  Every tag on the thread, root and replies, sorted
+  """
+  tags: [String!]!
+
+  """
+  When the thread was resolved, ISO 8601
+  """
+  resolvedAt: String
 }
 
 extend type Passage {

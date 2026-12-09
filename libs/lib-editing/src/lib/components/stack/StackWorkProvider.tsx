@@ -136,8 +136,22 @@ export const StackWorkProvider = ({
       revision: edits.revision,
       applyReplaced: (passages) => applyServerPassages(work, passages),
       deleteEndnote: (endNote) => deleteStackEndnote({ stack, endNote }),
-      removeCommentAnchors: (comment) =>
-        works.forEach((each) => removeStackCommentAnchors(each, comment)),
+      removeCommentAnchors: async (comment, passageUuids = []) => {
+        // The work holding passages goes first: if it cannot reach every
+        // anchor, nothing is touched and the thread stays.
+        const unreachable = await removeStackCommentAnchors(
+          work,
+          comment,
+          passageUuids,
+        );
+        if (unreachable.length) return unreachable;
+        await Promise.all(
+          works
+            .filter((each) => each !== work)
+            .map((each) => removeStackCommentAnchors(each, comment)),
+        );
+        return [];
+      },
     });
     // Offer the save as soon as there is something to save. Clearing it is
     // the save's job, which knows about the paginated editors too.

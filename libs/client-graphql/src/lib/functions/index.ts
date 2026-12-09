@@ -97,13 +97,13 @@ export { deleteComment, type DeleteCommentResult } from './delete-comment';
 export type { CommentMutationResult } from './comment-fields';
 export { getCommentThread } from './get-comment-thread';
 export {
-  getTaggedComments,
-  type TaggedCommentEntry,
-} from './get-tagged-comments';
-export {
   getTaggedCommentWorks,
   type TaggedCommentWorkEntry,
 } from './get-tagged-comment-works';
+export {
+  getWorkCommentThreads,
+  type WorkCommentThreadEntry,
+} from './get-work-comment-threads';
 export {
   getPassageComments,
   type AnchoredCommentThread,

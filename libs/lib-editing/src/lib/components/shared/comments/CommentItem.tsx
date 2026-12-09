@@ -120,7 +120,17 @@ export const CommentItem = ({
         )}
 
         {!editing && (
-          <div className="flex gap-1 -ms-2.5">
+          // The card around a thread opens its passage on click, which on a
+          // phone closes the panel before an action here can finish. Only the
+          // controls: a click beside them still opens the passage.
+          <div
+            className="flex gap-1 -ms-2.5"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('button, input')) {
+                e.stopPropagation();
+              }
+            }}
+          >
             <CommentTagInput
               tags={comment.tags}
               onAdd={(tag) => onSetTags([...comment.tags, tag])}
