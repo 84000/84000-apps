@@ -470,7 +470,9 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     },
     [anchored, setFocusedComment, updatePanel],
   );
-  selectRef.current = select;
+  useEffect(() => {
+    selectRef.current = select;
+  }, [select]);
 
   const filterSuggestions = [
     ...new Set([
