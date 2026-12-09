@@ -149,24 +149,62 @@ const otherMarks = (node: JSONContent) =>
 const isCode = (node?: JSONContent) =>
   node?.marks?.some((mark) => mark.type === 'code') ?? false;
 
-/** A private-use character that does not occur in `doc`. */
-const guardFor = (doc: JSONContent) => {
+/**
+ * Stand-ins for whitespace at the edge of a code run, one private-use
+ * character for each whitespace character, none of them in `doc`. Upstream
+ * moves edge whitespace out of a code span; a stand-in keeps it inside, at
+ * the same width, and `restore` puts the whitespace back.
+ */
+const whitespaceGuards = (doc: JSONContent) => {
   const json = JSON.stringify(doc);
-  let code = 0xe000;
-  while (json.includes(String.fromCharCode(code))) {
-    code += 1;
-  }
-  return String.fromCharCode(code);
+  const guards = new Map<string, string>();
+  let next = 0xe000;
+  const guard = (space: string) => {
+    let stand = guards.get(space);
+    if (!stand) {
+      while (json.includes(String.fromCharCode(next))) {
+        next += 1;
+      }
+      stand = String.fromCharCode(next++);
+      guards.set(space, stand);
+    }
+    return stand;
+  };
+  const restore = (markdown: string) =>
+    [...guards].reduce(
+      (text, [space, stand]) => text.split(stand).join(space),
+      markdown,
+    );
+  return { guard, restore };
+};
+
+type Guard = (space: string) => string;
+
+/**
+ * A code run's text, with the whitespace at a split guarded. A run that would
+ * then start and end with a space is padded with one more on each side,
+ * which markdown strips.
+ */
+const guardedRunText = (
+  text: string,
+  start: boolean,
+  end: boolean,
+  guard: Guard,
+) => {
+  const padded = start && end && /^ [\s\S]*[^ ][\s\S]* $/.test(text);
+  const run = padded ? ` ${text} ` : text;
+  return run
+    .replace(start ? /^\s/ : /(?!)/, guard)
+    .replace(end ? /\s$/ : /(?!)/, guard);
 };
 
 /**
  * Splits inline code into one run per set of other marks: upstream keeps a
  * code span open across a bold or italic boundary, writing the delimiters
  * inside the backticks, and a distinct `run` on each code mark makes it
- * close the span and open another instead. Whitespace at a split, which
- * upstream would move out of the backticks, is wrapped in `guard`.
+ * close the span and open another instead.
  */
-const withCodeRuns = (node: JSONContent, guard: string): JSONContent => {
+const withCodeRuns = (node: JSONContent, guard: Guard): JSONContent => {
   const children = node.content;
   if (!children) {
     return node;
@@ -184,12 +222,9 @@ const withCodeRuns = (node: JSONContent, guard: string): JSONContent => {
       return withCodeRuns(child, guard);
     }
     run += splits[i] ? 1 : 0;
-    const text = (child.text ?? '')
-      .replace(splits[i] ? /^\s/ : /(?!)/, `${guard}$&${guard}`)
-      .replace(splits[i + 1] ? /\s$/ : /(?!)/, `${guard}$&${guard}`);
     return {
       ...child,
-      text,
+      text: guardedRunText(child.text ?? '', splits[i], splits[i + 1], guard),
       marks: child.marks?.map((mark) =>
         mark.type === 'code'
           ? { ...mark, attrs: { ...mark.attrs, run } }
@@ -208,12 +243,12 @@ const render = (
   const state = getCodec();
   state.escaping = escaping;
   state.letters = letters;
-  const guard = guardFor(doc);
+  const { guard, restore } = whitespaceGuards(doc);
   try {
-    return state.manager
-      .serialize(withCodeRuns(doc, guard))
-      .replace(new RegExp(`${guard}(\\s)${guard}`, 'g'), '$1')
-      .replace(/\n+$/, '');
+    return restore(state.manager.serialize(withCodeRuns(doc, guard))).replace(
+      /\n+$/,
+      '',
+    );
   } finally {
     state.escaping = null;
     state.letters = null;

@@ -93,6 +93,18 @@ describe('bold and italic on inline code', () => {
     });
   });
 
+  it('pads a split run that starts and ends with a space', () => {
+    const content = [
+      t('a', ['code']),
+      t(' b ', ['bold', 'code']),
+      t('c', ['code']),
+    ];
+    expect(serializeMarkdown(doc(p(...content)))).toEqual({
+      markdown: '`a`**`  b  `**`c`',
+      exact: true,
+    });
+  });
+
   it('excludes every mark but bold and italic', () => {
     const { marks } = getSchema(createMarkdownExtensions());
     const code = marks['code'];
@@ -132,6 +144,26 @@ describe('formatting inline code in the rich editor', () => {
     expect(written(editor).markdown).toBe('a **`x`** b\n');
     editor.commands.toggleCode();
     expect(written(editor).markdown).toBe('a **x** b\n');
+    editor.destroy();
+  });
+
+  it('keeps a table aligned when a split code span is its widest cell', () => {
+    const editor = mountMarkdown(
+      '| Name | Note |\n| --- | --- |\n| `a b` | x |\n',
+    );
+    let at = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.text === 'a b') at = pos;
+    });
+    // "b" in the code span "a b".
+    editor.commands.setTextSelection({ from: at + 2, to: at + 3 });
+    editor.commands.toggleBold();
+    const { markdown, exact } = written(editor);
+    expect(markdown).toBe(
+      '| Name        | Note |\n| ----------- | ---- |\n| `a `**`b`** | x    |\n',
+    );
+    expect(exact).toBe(true);
+    expect(checkMarkdownRoundTrip(markdown).ok).toBe(true);
     editor.destroy();
   });
 
