@@ -842,6 +842,14 @@ describe('CommentsPanel', () => {
       await hideTag(user, 'pending');
 
       expect(await screen.findByText('Hidden: pending')).toBeTruthy();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Clear pending filter' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Filter by tag' }));
+      expect(
+        screen.getByRole('combobox', { name: 'Filter mode' }).textContent,
+      ).toBe('Only');
       expect(screen.queryByText('body of t1')).toBeNull();
       expect(screen.getByText('body of t2')).toBeTruthy();
 

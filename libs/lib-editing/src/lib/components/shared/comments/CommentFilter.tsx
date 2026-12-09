@@ -46,6 +46,7 @@ export const CommentFilter = ({
 
   const close = () => {
     setOpen(false);
+    setMode('only');
     setValue('');
   };
 
