@@ -119,7 +119,7 @@ export type SearchResultsDTO = {
   alignment_matches: AlignmentSearchMatchDTO[];
   bibliography_matches: BibliographySearchMatchDTO[];
   glossary_matches: GlossarySearchMatchDTO[];
-  /** Every matching entry; the draft search returns only the first few hundred. */
+  /** Every matching entry; the draft search returns only the first 100. */
   glossary_total?: number;
 };
 
