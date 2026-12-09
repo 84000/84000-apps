@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StoredEntry } from './import/entry-diff';
@@ -8,6 +9,8 @@ export interface DraftSnapshot {
   tohs: string[];
   formatVersion: number;
   entries: StoredEntry[];
+  /** sha256 of raw/glossary.jsonl, so a later command can tell it changed. */
+  glossaryHash: string;
 }
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'));
@@ -40,7 +43,8 @@ export function readDraftSnapshot(
       `${tree} is a ${manifest.source ?? 'unknown'} snapshot in format ${manifest.formatVersion ?? '?'}: ${command} needs the work's draft snapshot in format 3 or later. Download it again.`,
     );
   if (!manifest.workUuid) throw new Error(`${manifestPath} names no work.`);
-  const entries = readFileSync(path, 'utf8')
+  const text = readFileSync(path, 'utf8');
+  const entries = text
     .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l) as StoredEntry);
@@ -51,5 +55,6 @@ export function readDraftSnapshot(
     tohs: manifest.tohs ?? [],
     formatVersion,
     entries,
+    glossaryHash: createHash('sha256').update(text).digest('hex'),
   };
 }

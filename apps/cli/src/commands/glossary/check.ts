@@ -27,8 +27,9 @@ read annotations/glossary-instances.tsv and raw/passages.jsonl. --library is
 an unpacked glossary.library layer (entries.tsv and authorities.tsv).
 
 Writes <out-dir>/findings.jsonl, one finding per line, and <out-dir>/run.json,
-which \`eft glossary ops\` reads to find the snapshot again, and prints a
-summary with the out-dir.`;
+which \`eft glossary ops\` reads to find the snapshot again (with a hash of its
+glossary, so ops refuses a snapshot that changed since), and prints a summary
+with the out-dir.`;
 
 function run(args: string[], flags: Flags, io: Io): number {
   need(args, 2, 'glossary check', USAGE);
@@ -78,6 +79,7 @@ function run(args: string[], flags: Flags, io: Io): number {
         toh: snapshot.tohs[0] ?? null,
         tohs: snapshot.tohs,
         formatVersion: snapshot.formatVersion,
+        glossaryHash: snapshot.glossaryHash,
         candidatesIncluded: Boolean(library),
         library: libraryDir ? resolve(libraryDir) : null,
         notes,

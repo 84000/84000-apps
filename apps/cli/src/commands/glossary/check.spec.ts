@@ -89,6 +89,7 @@ describe('eft glossary check', () => {
       toh: 'toh1',
       tohs: ['toh1'],
       formatVersion: 3,
+      glossaryHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       candidatesIncluded: false,
       library: null,
       notes: [
@@ -160,6 +161,7 @@ describe('eft glossary ops', () => {
       at('snap', 'raw', 'glossary.jsonl'),
       entries.map((e) => `${JSON.stringify(e)}\n`).join(''),
     );
+    call(['glossary', 'check', at('snap'), at('out')]);
     writeFileSync(
       at('decisions.json'),
       JSON.stringify(
@@ -182,6 +184,14 @@ describe('eft glossary ops', () => {
     expect(r.status).toBe(0);
     expect(JSON.parse(r.stdout)).toMatchObject({ oversized: [] });
     expect(JSON.parse(r.stdout).batches).toHaveLength(2);
+  });
+
+  it('refuses a snapshot whose glossary changed since the check', () => {
+    writeFileSync(at('snap', 'raw', 'glossary.jsonl'), '');
+    const r = decide([{ uuid: ENTRY, action: 'skip' }]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/snapshot changed since the check/);
+    expect(existsSync(at('ops'))).toBe(false);
   });
 
   it('writes nothing when a decision is unusable', () => {

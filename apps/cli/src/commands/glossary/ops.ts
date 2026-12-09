@@ -22,7 +22,8 @@ Turns an editor's decisions on \`eft glossary check\` findings into batches of
 apply-work-edits ops, offline.
 
 <run-dir> is check's out-dir: its run.json names the snapshot the entries are
-read from. <decisions.json> is a JSON array of
+read from, and the command refuses if the snapshot's glossary changed since
+the check. <decisions.json> is a JSON array of
 { "uuid": "<entry uuid>", "action": "apply" | "skip", "definition"?: string,
 "definitionRend"?: string | null }. Each apply becomes a patch-glossary-entry
 that sets only the fields it gives and expects the values the snapshot
@@ -56,12 +57,21 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'));
 function run(args: string[], flags: Flags, io: Io): number {
   need(args, 3, 'glossary ops', USAGE);
   const [runDir, decisionsPath, out] = args;
-  const runInfo = readJson<{ snapshot?: string }>(join(runDir, 'run.json'));
-  if (!runInfo.snapshot)
+  const runPath = join(runDir, 'run.json');
+  const runInfo = readJson<{ snapshot?: string; glossaryHash?: string }>(
+    runPath,
+  );
+  if (!runInfo.snapshot || !runInfo.glossaryHash)
     throw new Error(
-      `${join(runDir, 'run.json')} names no snapshot: run eft glossary check again.`,
+      `${runPath} names no snapshot or glossary hash: run eft glossary check again.`,
     );
   const snapshot = readDraftSnapshot(runInfo.snapshot, 'ops');
+  // The decisions were made on the findings of the snapshot check read; a
+  // newer one unpacked in its place would put its values in expect.
+  if (snapshot.glossaryHash !== runInfo.glossaryHash)
+    throw new Error(
+      `The snapshot changed since the check: ${join(runInfo.snapshot, 'raw', 'glossary.jsonl')} is not the file eft glossary check read. Run the check again and review its findings. No operations written.`,
+    );
   const { ops, skipped } = decisionOps(
     readJson<unknown>(decisionsPath),
     snapshot.entries,
