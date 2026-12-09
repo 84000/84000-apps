@@ -30,6 +30,7 @@
     "@tanstack/react-virtual": "^3.14.6",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-bold": "^3.35.1",
+    "@tiptap/extension-code": "^3.35.1",
     "@tiptap/extension-collaboration": "^3.35.1",
     "@tiptap/extension-document": "^3.35.1",
     "@tiptap/extension-heading": "^3.35.1",

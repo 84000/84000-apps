@@ -142,6 +142,128 @@ export type MarkdownFormat = {
   lineEnding?: '\n' | '\r\n';
 };
 
+/** A text node's marks other than code, as a comparable key. */
+const otherMarks = (node: JSONContent) =>
+  JSON.stringify((node.marks ?? []).filter((mark) => mark.type !== 'code'));
+
+const isCode = (node?: JSONContent) =>
+  node?.marks?.some((mark) => mark.type === 'code') ?? false;
+
+/**
+ * Stand-ins for whitespace at the edge of a code run, one private-use
+ * character for each whitespace character, none of them in `doc`. Upstream
+ * moves edge whitespace out of a code span; a stand-in keeps it inside, at
+ * the same width, and `restore` puts the whitespace back.
+ */
+const whitespaceGuards = (doc: JSONContent) => {
+  const json = JSON.stringify(doc);
+  const guards = new Map<string, string>();
+  let next = 0xe000;
+  const guard = (space: string) => {
+    let stand = guards.get(space);
+    if (!stand) {
+      while (json.includes(String.fromCharCode(next))) {
+        next += 1;
+      }
+      stand = String.fromCharCode(next++);
+      guards.set(space, stand);
+    }
+    return stand;
+  };
+  const restore = (markdown: string) =>
+    [...guards].reduce(
+      (text, [space, stand]) => text.split(stand).join(space),
+      markdown,
+    );
+  return { guard, restore };
+};
+
+type Guard = (space: string) => string;
+
+/**
+ * A code run's text, with the whitespace at a split guarded. A run that would
+ * then start and end with a space is padded with one more on each side,
+ * which markdown strips, unless upstream pads it: it pads every run of a
+ * code span that starts or ends with a backtick.
+ */
+const guardedRunText = (
+  text: string,
+  start: boolean,
+  end: boolean,
+  span: string,
+  guard: Guard,
+) => {
+  const padded =
+    start &&
+    end &&
+    text.startsWith(' ') &&
+    text.endsWith(' ') &&
+    /[^ ]/.test(text) &&
+    !span.startsWith('`') &&
+    !span.endsWith('`');
+  const run = padded ? ` ${text} ` : text;
+  return run
+    .replace(start ? /^\s/ : /(?!)/, guard)
+    .replace(end ? /\s$/ : /(?!)/, guard);
+};
+
+/**
+ * Splits inline code into one run per set of other marks: upstream keeps a
+ * code span open across a bold or italic boundary, writing the delimiters
+ * inside the backticks, and a distinct `run` on each code mark makes it
+ * close the span and open another instead.
+ */
+const withCodeRuns = (node: JSONContent, guard: Guard): JSONContent => {
+  const children = node.content;
+  if (!children) {
+    return node;
+  }
+  const splits = children.map(
+    (child, i) =>
+      i > 0 &&
+      isCode(child) &&
+      isCode(children[i - 1]) &&
+      otherMarks(child) !== otherMarks(children[i - 1]),
+  );
+  // Each code node's whole span: the code text of its consecutive siblings.
+  const spans = children.map((child) =>
+    isCode(child) ? (child.text ?? '') : null,
+  );
+  for (let i = 1; i < spans.length; i += 1) {
+    if (spans[i] !== null && spans[i - 1] !== null) {
+      spans[i] = `${spans[i - 1]}${spans[i]}`;
+    }
+  }
+  for (let i = spans.length - 2; i >= 0; i -= 1) {
+    if (spans[i] !== null && spans[i + 1] !== null) {
+      spans[i] = spans[i + 1];
+    }
+  }
+  let run = 0;
+  const content = children.map((child, i) => {
+    if (!isCode(child)) {
+      return withCodeRuns(child, guard);
+    }
+    run += splits[i] ? 1 : 0;
+    return {
+      ...child,
+      text: guardedRunText(
+        child.text ?? '',
+        splits[i],
+        splits[i + 1],
+        spans[i] ?? '',
+        guard,
+      ),
+      marks: child.marks?.map((mark) =>
+        mark.type === 'code'
+          ? { ...mark, attrs: { ...mark.attrs, run } }
+          : mark,
+      ),
+    };
+  });
+  return { ...node, content };
+};
+
 const render = (
   doc: JSONContent,
   escaping: Escaping,
@@ -150,8 +272,12 @@ const render = (
   const state = getCodec();
   state.escaping = escaping;
   state.letters = letters;
+  const { guard, restore } = whitespaceGuards(doc);
   try {
-    return state.manager.serialize(doc).replace(/\n+$/, '');
+    return restore(state.manager.serialize(withCodeRuns(doc, guard))).replace(
+      /\n+$/,
+      '',
+    );
   } finally {
     state.escaping = null;
     state.letters = null;

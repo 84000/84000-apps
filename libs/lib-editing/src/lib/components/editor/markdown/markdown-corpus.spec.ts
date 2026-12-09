@@ -35,6 +35,7 @@ const EXPECTED: Record<string, Outcome> = {
   'synthetic/soft-wraps.md': 'round-trips',
   'synthetic/nested-ordered.md': 'round-trips',
   'synthetic/task-list.md': 'round-trips',
+  'synthetic/code-emphasis.md': 'round-trips',
   // Brackets that are not a task marker stay text in a bullet.
   'synthetic/bracket-bullets.md': 'round-trips',
   // Re-padded to the widest cell.
