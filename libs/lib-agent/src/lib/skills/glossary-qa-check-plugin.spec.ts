@@ -100,7 +100,7 @@ describe('glossary-qa-check workflow', () => {
     expect(skillText).toMatch(/record that entry as \*\*stale\*\*/);
     expect(skillText).toMatch(/remove its decision from pending/);
     expect(skillText).toMatch(/Repeat while further entries are refused/);
-    expect(skillText).toMatch(/names only the first\s+it finds/);
+    expect(skillText).toMatch(/names only the first\s+it\s+finds/);
   });
 
   it('reports stray values apart from the gaps, and never writes them', () => {
