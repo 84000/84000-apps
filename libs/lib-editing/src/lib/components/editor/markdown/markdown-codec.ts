@@ -116,7 +116,7 @@ const encodeText = (text: string) =>
     .replace(/&(?=#?\w+;)/g, '&amp;')
     // Backslashes rather than entities, as sources Prettier formats keep
     // them; a `<` before whitespace opens nothing.
-    .replace(/<([^<>\n]*)>/g, '\\<$1\\>')
+    .replace(/<([^<>\n]*?)\\?>/g, '\\<$1\\>')
     .replace(/(?<!\\)<(?=\S)/g, '\\<')
     .replace(/-->/g, '--\\>')
     .replace(/(^|\n)>/g, '$1&gt;');
@@ -333,8 +333,9 @@ const asReloaded = (node: JSONContent): JSONContent => {
       })),
     }));
   }
-  if (LISTS.has(node.type ?? '') && content.length) {
-    const last = content[content.length - 1];
+  // Only a last item of one block: a blank within an item is its own.
+  const last = content[content.length - 1];
+  if (LISTS.has(node.type ?? '') && last?.content?.length === 1) {
     content[content.length - 1] = {
       ...last,
       attrs: { ...last.attrs, spaced: false },
@@ -463,19 +464,22 @@ export const saveMarkdown = async (
   doc: JSONContent,
 ): Promise<SerializedMarkdown> => {
   const written = withoutTrailingEmpty(doc);
+  // Written as it reloads, so no paragraph starts with spaces that could
+  // read as code.
+  const shown = asReloaded(written);
   const save = async (serialized: string) => {
     // Upstream indents the blank lines within a nested list, which
     // Prettier's reader then does not take for blank.
     const markdown = await formatMarkdown(serialized.replace(/^[ \t]+$/gm, ''));
     return { markdown, exact: parsesBackTo(markdown, written) };
   };
-  const saved = await save(serializeMarkdown(written).markdown);
+  const saved = await save(serializeMarkdown(shown).markdown);
   if (saved.exact) {
     return saved;
   }
   // Prettier reads emphasis in text the serializer could leave unescaped
   // (`2 * 3 * 4`), so try it escaped throughout.
-  const escaped = await save(`${render(written, 'all', 'all')}\n`);
+  const escaped = await save(`${render(shown, 'all', 'all')}\n`);
   return escaped.exact ? escaped : saved;
 };
 

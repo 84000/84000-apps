@@ -325,4 +325,51 @@ describe('markdown in Prettier form', () => {
       expect(await expectPrettierForm()).toBe('Sum: 2 \\* 3 \\* 4\n');
     });
   });
+
+  describe('saves only what reads back the same in CommonMark', () => {
+    const para = (text: string) => ({
+      type: 'paragraph',
+      content: [{ type: 'text', text }],
+    });
+    const item = (...content: object[]) => ({ type: 'listItem', content });
+    const docOf = (...content: object[]) => ({ type: 'doc', content });
+
+    it('drops leading spaces that would make an item code', async () => {
+      const doc = docOf({
+        type: 'orderedList',
+        content: [item(para('    a'))],
+      });
+      expect(await saveMarkdown(doc)).toEqual({
+        markdown: '1. a\n',
+        exact: true,
+      });
+    });
+
+    it('opens raw a wrapped code span whose next line starts a block', async () => {
+      const source = '1. a `b\n   <b>\n   y` z\n';
+      expect((await checkMarkdownRoundTrip(source)).ok).toBe(false);
+    });
+
+    it('saves angle-bracketed text that other markup forces escaping', async () => {
+      expect(await saveMarkdown(docOf(para('2 * 3 * 4 <b>')))).toEqual({
+        markdown: '2 \\* 3 \\* 4 \\<b\\>\n',
+        exact: true,
+      });
+    });
+
+    it('keeps a blank in a nested list from counting as the outer one', async () => {
+      const inner = {
+        type: 'bulletList',
+        content: [
+          item(para('b')),
+          { ...item(para('c')), attrs: { spaced: true } },
+        ],
+      };
+      const doc = docOf({
+        type: 'bulletList',
+        content: [item(para('a'), inner), item(para('d'))],
+      });
+      expect((await saveMarkdown(doc)).exact).toBe(true);
+    });
+  });
 });

@@ -151,7 +151,12 @@ const MarkdownCode = Code.extend({
     const fence = /^`*/.exec(token.raw ?? '')?.[0].length ?? 0;
     const text = (token.raw ?? '')
       .slice(fence, -fence || undefined)
-      .replace(/\n[ \t]*/g, '\n');
+      // A line that could start a block would end the span's paragraph
+      // for CommonMark but not upstream: read it as upstream does.
+      .replace(
+        /\n[ \t]*(?=([<#>|=]|[-*+] |\d{1,9}[.)] |```|~~~)?)/g,
+        (_, block?: string) => (block === undefined ? '\n' : ' '),
+      );
     const padded = /^[ \n]/.test(text) && /[ \n]$/.test(text);
     return helpers.applyMark('code', [
       {
