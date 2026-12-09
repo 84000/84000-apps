@@ -30,8 +30,8 @@ export const glossaryLocationLabel = (location: GlossaryMatchLocation) => {
 const isMainName = (location: GlossaryMatchLocation) =>
   location.field === 'name' && location.termType === 'translationMain';
 
-/** A trailing tsheg, shad or space in a Tibetan query does not count. */
-const trimTibetan = (query: string) => query.replace(/[་-༔\s]+$/u, '');
+/** Trailing tshegs, shads and spaces do not count, as for lib-tibetan's `finalShad: 'drop'`. */
+const trimTibetan = (query: string) => query.replace(/[་-༒༔\s]+$/u, '');
 
 export const GlossaryResult = ({
   match,
