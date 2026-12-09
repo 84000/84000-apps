@@ -58,8 +58,17 @@ function run(args: string[], flags: Flags, io: Io): number {
     );
     return 0;
   }
+  const stored = new Map(snapshot.entries.map((e) => [e.uuid, e]));
   const { batches, oversized } = packBatches(
-    ops.map((op) => ({ row: op.uuid, op })),
+    // The dry run reports the whole entry before and after, however little
+    // the op sets.
+    ops.map((op) => ({
+      row: op.uuid,
+      op,
+      chars:
+        JSON.stringify(op).length +
+        2 * JSON.stringify(stored.get(op.uuid)).length,
+    })),
     {
       maxOps: numberFlag(flags, 'max-ops', 50) || 50,
       maxChars: numberFlag(flags, 'max-chars', 40_000),

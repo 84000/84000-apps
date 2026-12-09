@@ -150,28 +150,32 @@ const codePoint = (entity: string, n: number) =>
 const BREAKING_TAG =
   /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
 
+/** Numeric entities decoded; `htmlToText` decodes the named ones. */
+const decodeNumeric = (s: string) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d)));
+
+/** Visible text of tag-free HTML: entities decoded, no soft hyphens, whitespace collapsed. */
+const visible = (s: string) => htmlToText(removeSoftHyphens(decodeNumeric(s)));
+
 /**
  * Display text of stored HTML: block tags become spaces, so adjacent
  * paragraphs stay apart, other tags go, and whitespace is collapsed.
  */
 export const textOf = (html: string) =>
-  htmlToText(
-    html
-      .replace(BREAKING_TAG, ' ')
-      .replace(/<[^>]*>/g, '')
-      .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
-      .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d))),
-  );
+  visible(html.replace(BREAKING_TAG, ' ').replace(/<[^>]*>/g, ''));
 
 /** A library cell's display text. */
 export const plain = (cell: string) => textOf(unescape(cell));
 
 /**
- * Stored HTML as a key for telling definitions apart: markup removed (not
- * spaced, so markup inside a word changes nothing), entities decoded,
- * whitespace collapsed.
+ * Stored HTML as a key for telling definitions apart: its visible text with
+ * markup removed (not spaced, so markup inside a word changes nothing) and
+ * whitespace collapsed. Empty when nothing would show.
  */
-export const definitionKey = (html: string) => htmlToText(html);
+export const definitionKey = (html: string) =>
+  visible(html.replace(/<[^>]*>/g, ''));
 
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;

@@ -172,6 +172,27 @@ describe('definitionCandidates', () => {
     expect(definitionCandidates(lib, AUTH, ['toh9'])).toEqual([]);
   });
 
+  it('reads entities as the characters they show', () => {
+    const lib = library([
+      ['w1', 'toh1', '<p>The Buddha’s mind.</p>'],
+      ['w2', 'toh2', '<p>The Buddha&#8217;s mind.</p>'],
+      ['w3', 'toh3', '<p>&#160;</p>'],
+    ]);
+    expect(definitionCandidates(lib, AUTH, [])).toEqual([
+      expect.objectContaining({
+        text: 'The Buddha’s mind.',
+        tohs: ['toh1', 'toh2'],
+      }),
+    ]);
+  });
+
+  it('keeps a definition from a work without a Toh', () => {
+    const lib = library([['w1', '', '<p>Untitled.</p>']]);
+    expect(definitionCandidates(lib, AUTH, ['toh9'])).toEqual([
+      { definition: '<p>Untitled.</p>', text: 'Untitled.', tohs: [] },
+    ]);
+  });
+
   it('gives an empty list for an authority other works never define', () => {
     expect(definitionCandidates(library([]), AUTH, [])).toEqual([]);
   });

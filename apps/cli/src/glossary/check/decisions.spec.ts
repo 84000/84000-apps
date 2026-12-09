@@ -3,6 +3,7 @@ import { decisionOps } from './decisions';
 
 const A = 'e0000000-0000-4000-8000-000000000001';
 const B = 'e0000000-0000-4000-8000-000000000002';
+const C = 'e0000000-0000-4000-8000-000000000003';
 
 const stored = [
   {
@@ -13,6 +14,13 @@ const stored = [
     names: [],
   },
   { uuid: B, authorityUuid: 'x', definition: null, names: [] },
+  {
+    uuid: C,
+    authorityUuid: 'x',
+    definition: '<p>Both.</p>',
+    definitionRend: 'bothWithStandard',
+    names: [],
+  },
 ] as StoredEntry[];
 
 describe('decisionOps', () => {
@@ -75,6 +83,21 @@ describe('decisionOps', () => {
         ].join('[^]*'),
       ),
     );
+  });
+
+  it('refuses to change a stored rend apply-work-edits cannot expect', () => {
+    expect(() =>
+      decisionOps(
+        [{ uuid: C, action: 'apply', definitionRend: 'appendWithStandard' }],
+        stored,
+      ),
+    ).toThrow(`${C} stores definitionRend "bothWithStandard"`);
+    expect(
+      decisionOps(
+        [{ uuid: C, action: 'apply', definition: '<p>B.</p>' }],
+        stored,
+      ).ops,
+    ).toHaveLength(1);
   });
 
   it('refuses a file that is not an array', () => {

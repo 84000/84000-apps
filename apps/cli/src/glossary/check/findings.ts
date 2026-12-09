@@ -62,14 +62,16 @@ export function definitionCandidates(
   authority: string,
   ownTohs: readonly string[],
 ): DefinitionCandidate[] {
-  const definitions = library.usage.get(authority)?.definitions;
-  return [...(definitions?.values() ?? [])]
-    .map((d) => ({
-      definition: d.html,
-      text: d.text,
-      tohs: d.tohs.filter((t) => !ownTohs.includes(t)),
-    }))
-    .filter((c) => c.tohs.length)
+  const definitions = library.usage.get(authority)?.definitions.values();
+  return [...(definitions ?? [])]
+    .flatMap((d) => {
+      const tohs = d.tohs.filter((t) => !ownTohs.includes(t));
+      // One only the work's own Tohs show is the work's own; one from a
+      // work without a Toh stays, with none listed.
+      return tohs.length || !d.tohs.length
+        ? [{ definition: d.html, text: d.text, tohs }]
+        : [];
+    })
     .sort((a, b) => b.tohs.length - a.tohs.length);
 }
 

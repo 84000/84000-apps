@@ -49,6 +49,11 @@ function problem(
     !RENDS.includes(d.definitionRend)
   )
     return `has definitionRend ${JSON.stringify(d.definitionRend)}: give null or one of ${GLOSSARY_DEFINITION_RENDS.join(', ')}`;
+  const stored = entries.get(uuid)?.definitionRend ?? null;
+  // apply-work-edits takes only allowed values in expect, so it would refuse
+  // the op's whole batch.
+  if (has(d, 'definitionRend') && stored !== null && !RENDS.includes(stored))
+    return `stores definitionRend ${JSON.stringify(stored)}, which apply-work-edits can't expect: change it in the editor`;
   return null;
 }
 

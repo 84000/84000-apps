@@ -35,16 +35,19 @@ export interface Batch<K = number> {
 /**
  * `planned` ops in input order, in batches: one closes at `maxOps` ops or
  * when its dry run would pass `maxChars`. A batch whose one op is past
- * `maxChars` stays alone; `oversized` lists them, counted from 1.
+ * `maxChars` stays alone; `oversized` lists them, counted from 1. An op's
+ * `chars` stands for its own length where the dry run reports more than the
+ * op holds.
  */
 export function packBatches<K>(
-  planned: readonly { row: K; op: unknown }[],
+  planned: readonly { row: K; op: unknown; chars?: number }[],
   limits: BatchLimits,
 ): { batches: Batch<K>[]; oversized: number[] } {
   const batches: Batch<K>[] = [];
   let current: Batch<K> = { ops: [], rows: [], estimate: RESULT_PER_CALL };
-  for (const { row, op } of planned) {
-    const size = RESULT_PER_OP + JSON.stringify(op).length * RESULT_PER_OP_CHAR;
+  for (const { row, op, chars } of planned) {
+    const size =
+      RESULT_PER_OP + (chars ?? JSON.stringify(op).length) * RESULT_PER_OP_CHAR;
     if (
       current.ops.length > 0 &&
       (current.ops.length >= limits.maxOps ||

@@ -65,19 +65,23 @@ export function readContexts(tree: string): ContextIndex {
         passages.set(p.anchor, { order, content: p.content ?? '' });
       });
   const rows = existsSync(tsv) ? readTsv(tsv) : [];
-  // The file is written in reading order; passage order makes sure of it.
+  // The file is written in reading order; passage order, when the
+  // passages are there, makes sure of it.
   const order = (r: Record<string, string>) =>
     passages.get(r.passage)?.order ?? Number.MAX_SAFE_INTEGER;
-  const sorted = rows
-    .map((r, i) => ({ r, i }))
-    .sort(
-      (a, b) =>
-        order(a.r) - order(b.r) ||
-        Number(a.r.start) - Number(b.r.start) ||
-        a.i - b.i,
-    );
+  const sorted = passages.size
+    ? rows
+        .map((r, i) => ({ r, i }))
+        .sort(
+          (a, b) =>
+            order(a.r) - order(b.r) ||
+            Number(a.r.start) - Number(b.r.start) ||
+            a.i - b.i,
+        )
+        .map(({ r }) => r)
+    : rows;
   const byAnchor = new Map<string, Context[]>();
-  for (const { r } of sorted) {
+  for (const r of sorted) {
     const list = byAnchor.get(r.term) ?? [];
     byAnchor.set(r.term, list);
     if (list.length >= MAX_CONTEXTS) continue;

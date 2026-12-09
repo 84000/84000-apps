@@ -143,6 +143,44 @@ describe('eft glossary ops', () => {
     expect(readdirSync(at('ops'))).toEqual([]);
   });
 
+  it('sizes batches by the entry the dry run reports, not the op alone', () => {
+    const entries = [1, 2].map((n) => ({
+      uuid: `e0000000-0000-4000-8000-00000000000${n}`,
+      workUuid: WORK,
+      authorityUuid: AUTH,
+      definition: `<p>${'long '.repeat(400)}</p>`,
+      definitionRend: 'overrideWithStandard',
+      glossMode: 'match',
+      names: [],
+      readerDefinition: '',
+    }));
+    writeFileSync(
+      at('snap', 'raw', 'glossary.jsonl'),
+      entries.map((e) => `${JSON.stringify(e)}\n`).join(''),
+    );
+    writeFileSync(
+      at('decisions.json'),
+      JSON.stringify(
+        entries.map((e) => ({
+          uuid: e.uuid,
+          action: 'apply',
+          definitionRend: 'incompatibleWithStandard',
+        })),
+      ),
+    );
+    const r = call([
+      'glossary',
+      'ops',
+      at('out'),
+      at('decisions.json'),
+      at('ops'),
+      '--max-chars',
+      '20000',
+    ]);
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout).batches).toHaveLength(2);
+  });
+
   it('writes nothing when a decision is unusable', () => {
     const r = decide([{ uuid: ENTRY, action: 'apply' }]);
     expect(r.status).not.toBe(0);
