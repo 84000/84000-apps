@@ -1174,12 +1174,6 @@ export type Query = {
    * content source.
    */
   taggedCommentWorks: Array<TaggedCommentWork>;
-  /**
-   * Comments carrying `tag` in one work, oldest first, each placed in its
-   * thread. Empty for a `published` content source. For the whole library, use
-   * `taggedCommentWorks`, which counts rather than places.
-   */
-  taggedComments: Array<TaggedComment>;
   /** Get the current API version */
   version: Scalars['String']['output'];
   /**
@@ -1319,13 +1313,6 @@ export type QuerySearchArgs = {
 /** Root Query type - extend this in other schema files */
 export type QueryTaggedCommentWorksArgs = {
   tag: Scalars['String']['input'];
-};
-
-
-/** Root Query type - extend this in other schema files */
-export type QueryTaggedCommentsArgs = {
-  tag: Scalars['String']['input'];
-  workUuid: Scalars['ID']['input'];
 };
 
 
@@ -1576,21 +1563,6 @@ export type SnapshotPreset = {
   /** Layer requests; a "{param}" value is filled from the call's field of that name. */
   layers: Array<Scalars['JSON']['output']>;
   name: Scalars['String']['output'];
-};
-
-/** A tagged comment, placed in its work and thread. */
-export type TaggedComment = {
-  __typename?: 'TaggedComment';
-  comment: Comment;
-  /**
-   * Where the thread sits: the passages anchoring it, or the passage it was
-   * written on when nothing anchors it. Empty for a thread on a bibliography
-   * entry, which `Work.bibliographyComments` places.
-   */
-  passageUuids: Array<Scalars['ID']['output']>;
-  /** The root of the comment's thread. Null when its parent chain is broken. */
-  threadUuid?: Maybe<Scalars['ID']['output']>;
-  workUuid: Scalars['ID']['output'];
 };
 
 /** One work's comments carrying a tag. */

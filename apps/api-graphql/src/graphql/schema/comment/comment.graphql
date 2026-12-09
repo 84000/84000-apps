@@ -89,23 +89,6 @@ extend type Query {
   ): Comment
 
   """
-  Comments carrying `tag` in one work, oldest first, each placed in its
-  thread. Empty for a `published` content source. For the whole library, use
-  `taggedCommentWorks`, which counts rather than places.
-  """
-  taggedComments(
-    """
-    The tag to list, such as `pending`. Normalized like a written tag.
-    """
-    tag: String!
-
-    """
-    The work to list.
-    """
-    workUuid: ID!
-  ): [TaggedComment!]!
-
-  """
   Every comment thread in one work, oldest first: where each sits, its tags
   and whether it is resolved. Reads no bodies; a client reads those through the
   passage, bibliography and glossary comment reads. Empty for a `published`
@@ -186,27 +169,6 @@ type WorkCommentThread {
   When the thread was resolved, ISO 8601
   """
   resolvedAt: String
-}
-
-"""
-A tagged comment, placed in its work and thread.
-"""
-type TaggedComment {
-  comment: Comment!
-
-  workUuid: ID!
-
-  """
-  The root of the comment's thread. Null when its parent chain is broken.
-  """
-  threadUuid: ID
-
-  """
-  Where the thread sits: the passages anchoring it, or the passage it was
-  written on when nothing anchors it. Empty for a thread on a bibliography
-  entry, which `Work.bibliographyComments` places.
-  """
-  passageUuids: [ID!]!
 }
 
 extend type Passage {
