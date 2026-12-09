@@ -51,6 +51,12 @@ describe('entryFindings', () => {
     },
   );
 
+  it('counts an encoded soft hyphen or space as empty', () => {
+    expect(
+      findings(entry({ readerDefinition: '<p>&#173;&nbsp;</p>' })),
+    ).toHaveLength(1);
+  });
+
   it('counts a reader definition of markup alone as empty', () => {
     expect(findings(entry({ readerDefinition: '<p> <br/></p>' }))).toHaveLength(
       1,
@@ -193,6 +199,19 @@ describe('definitionCandidates', () => {
     ]);
     expect(definitionCandidates(lib, AUTH, ['toh9'])).toEqual([
       { definition: '<p>Untitled.</p>', text: 'Untitled.', tohs: [] },
+    ]);
+  });
+
+  it('decodes entities once, and drops encoded soft hyphens', () => {
+    const lib = library([
+      ['w1', 'toh1', '<p>bodhi&#xAD;sattva</p>'],
+      ['w2', 'toh2', '<p>bodhisattva</p>'],
+      ['w3', 'toh3', '<p>&#173;</p>'],
+      ['w4', 'toh4', '<p>&amp;#160;</p>'],
+    ]);
+    expect(definitionCandidates(lib, AUTH, [])).toEqual([
+      expect.objectContaining({ text: 'bodhisattva', tohs: ['toh1', 'toh2'] }),
+      expect.objectContaining({ text: '&#160;', tohs: ['toh4'] }),
     ]);
   });
 

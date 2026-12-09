@@ -8,7 +8,6 @@
 import { join } from 'node:path';
 import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import {
-  htmlToText,
   removeDiacritics,
   removeSoftHyphens,
 } from '@eightyfourthousand/lib-utils/string';
@@ -152,16 +151,38 @@ const codePoint = (entity: string, n: number) =>
 const BREAKING_TAG =
   /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
 
-/** Numeric entities decoded; `htmlToText` decodes the named ones. */
-const decodeNumeric = (s: string) =>
-  s
-    .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d)));
+const NAMED: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: '\u00a0',
+};
 
-/** Visible text of HTML whose tags are handled: entities decoded, no soft hyphens, whitespace collapsed. */
+/**
+ * Entities decoded in one pass, so `&amp;#160;` stays the text `&#160;`.
+ * lib-utils' `decodeHtmlEntities` decodes one name after another and knows
+ * no numeric entities.
+ */
+const decodeEntities = (s: string) =>
+  s.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi,
+    (e, hex?: string, dec?: string, name?: string) =>
+      hex
+        ? codePoint(e, parseInt(hex, 16))
+        : dec
+          ? codePoint(e, Number(dec))
+          : (NAMED[(name ?? '').toLowerCase()] ?? e),
+  );
+
+/**
+ * Visible text of HTML whose tags are handled: entities decoded after tags
+ * are stripped (so an encoded < stays text), no soft hyphens, whitespace
+ * collapsed.
+ */
 const visible = (s: string) =>
-  // Decoded after tags are stripped, so an encoded < stays text.
-  decodeNumeric(htmlToText(removeSoftHyphens(s)))
+  removeSoftHyphens(decodeEntities(s.replace(/<[^>]*>/g, '')))
     .replace(/\s+/g, ' ')
     .trim();
 
