@@ -18,10 +18,8 @@ type TaggedCommentWorkRow = {
 };
 
 /**
- * How many comments carry `tag` in each work, newest activity first.
- *
- * Library-wide, unlike `getTaggedComments`: it reads three columns and none of
- * the threads, anchors or bodies placing a comment needs.
+ * How many comments carry `tag` in each work, newest activity first, across
+ * the library. Reads no threads, anchors or bodies.
  */
 export const getTaggedCommentWorks = async ({
   client,
