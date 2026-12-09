@@ -64,3 +64,20 @@ describe.each([
     editor.destroy();
   });
 });
+
+describe.each([
+  ['the stack editor', () => buildStackSchemaExtensions()],
+  ['the tab editor', () => useTranslationExtensions().extensions as Extensions],
+])('task lists in %s', (_name, extensions) => {
+  it('are not in the schema', () => {
+    const editor = new Editor({ extensions: extensions() });
+    expect(Object.keys(editor.schema.nodes)).not.toEqual(
+      expect.arrayContaining(['taskList']),
+    );
+    expect(Object.keys(editor.schema.nodes)).not.toEqual(
+      expect.arrayContaining(['taskItem']),
+    );
+    expect(editor.commands).not.toHaveProperty('toggleTaskList');
+    editor.destroy();
+  });
+});

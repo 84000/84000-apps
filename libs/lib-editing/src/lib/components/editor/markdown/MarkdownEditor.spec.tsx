@@ -365,7 +365,7 @@ describe('MarkdownEditor', () => {
     });
 
     it('names an unsupported construct instead of crashing', () => {
-      const { onModeChange } = setup('- [ ] task\n');
+      const { onModeChange } = setup('![img](x)\n');
       expect(onModeChange).toHaveBeenCalledWith('raw', 'unsupported');
       expect(screen.getByRole('textbox')).toBeTruthy();
     });
@@ -373,7 +373,7 @@ describe('MarkdownEditor', () => {
     it.each([
       ['mixed endings', 'one\r\ntwo\n'],
       ['a lone CR', 'one\rtwo\n'],
-      ['mixed endings, unsupported', '- [ ] task\r\n\r\nplain line\n'],
+      ['mixed endings, unsupported', '![img](x)\r\n\r\nplain line\n'],
       ['mixed endings and an image', '![i](x)\n\nfoo\r\n'],
     ])('opens %s read-only with a line-ending warning', (_, source) => {
       const { onModeChange, onChange } = setup(source);

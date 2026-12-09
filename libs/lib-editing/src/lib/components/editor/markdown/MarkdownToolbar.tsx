@@ -22,6 +22,7 @@ import {
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
+  ListTodoIcon,
   type LucideIcon,
   MinusIcon,
   QuoteIcon,
@@ -100,6 +101,13 @@ const GROUPS: Command[][] = [
       keys: 'Mod-Shift-7',
       active: (editor) => editor.isActive('orderedList'),
       apply: (chain) => chain.toggleOrderedList(),
+    },
+    {
+      label: 'Task list',
+      icon: ListTodoIcon,
+      keys: 'Mod-Shift-9',
+      active: (editor) => editor.isActive('taskList'),
+      apply: (chain) => chain.toggleTaskList(),
     },
     {
       label: 'Quote',

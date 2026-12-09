@@ -97,6 +97,20 @@ describe('MarkdownToolbar', () => {
     expect(onChange).toHaveBeenLastCalledWith(SOURCE, false, true);
   });
 
+  it('makes a task list', async () => {
+    const { editor, onChange } = setup();
+    await screen.findByRole('toolbar');
+    selectFirstWord(editor() as Editor);
+
+    fireEvent.click(button('Task list'));
+    expect(onChange).toHaveBeenLastCalledWith(
+      '- [ ] Plain text here.\n',
+      true,
+      true,
+    );
+    expect(button('Task list').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('offers undo only once there is something to undo', async () => {
     const { editor } = setup();
     await screen.findByRole('toolbar');
