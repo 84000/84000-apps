@@ -13,6 +13,17 @@ graphql(`
 `);
 
 graphql(`
+  fragment CommentMentionFields on CommentMention {
+    uuid
+    entity
+    linkType
+    workUuid
+    toh
+    label
+  }
+`);
+
+graphql(`
   fragment CommentFields on Comment {
     uuid
     content
@@ -26,6 +37,9 @@ graphql(`
     }
     resolvedBy {
       ...UserInfoFields
+    }
+    mentions {
+      ...CommentMentionFields
     }
   }
 `);

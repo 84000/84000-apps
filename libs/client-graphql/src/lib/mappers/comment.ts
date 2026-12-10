@@ -1,4 +1,5 @@
 import type {
+  CommentMention,
   CommentThread,
   CommentThreads,
 } from '@eightyfourthousand/data-access';
@@ -18,7 +19,33 @@ export type GraphQLComment = {
   author: GraphQLUserInfo;
   resolvedBy?: GraphQLUserInfo | null;
   replies?: GraphQLComment[] | null;
+  mentions?: GraphQLCommentMention[] | null;
 };
+
+/**
+ * GraphQL CommentMention type
+ */
+export type GraphQLCommentMention = {
+  uuid: string;
+  entity: string;
+  linkType: string;
+  workUuid?: string | null;
+  toh?: string | null;
+  label: string;
+};
+
+/** A mention with absent fields left out, as the domain layer has them. */
+export function commentMentionFromGraphQL({
+  workUuid,
+  toh,
+  ...mention
+}: GraphQLCommentMention): CommentMention {
+  return {
+    ...mention,
+    ...(workUuid ? { workUuid } : {}),
+    ...(toh ? { toh } : {}),
+  };
+}
 
 /**
  * Convert a GraphQL comment to the internal CommentThread type.
@@ -41,6 +68,9 @@ export function commentFromGraphQL(comment: GraphQLComment): CommentThread {
     replyCount: comment.replyCount ?? comment.replies?.length ?? 0,
   };
 
+  if (comment.mentions) {
+    thread.mentions = comment.mentions.map(commentMentionFromGraphQL);
+  }
   if (comment.resolvedAt) thread.resolvedAt = comment.resolvedAt;
   if (comment.resolvedBy) {
     thread.resolvedBy = userInfoFromGraphQL(comment.resolvedBy);
