@@ -33,6 +33,8 @@ type MockCalls = {
   download: string[];
   /** The fetch `cache` mode each download asked for. */
   downloadCache: (string | undefined)[];
+  /** The `cacheNonce` each download carried. */
+  downloadNonce: (string | undefined)[];
   copy: [string, string][];
   upload: { path: string; upsert?: boolean }[];
   remove: string[][];
@@ -77,6 +79,7 @@ const createMockClient = ({
     list: [],
     download: [],
     downloadCache: [],
+    downloadNonce: [],
     copy: [],
     upload: [],
     remove: [],
@@ -102,10 +105,11 @@ const createMockClient = ({
         },
         download: async (
           path: string,
-          _options?: unknown,
+          options?: { cacheNonce?: string },
           parameters?: { cache?: string },
         ) => {
           calls.download.push(path);
+          calls.downloadNonce.push(options?.cacheNonce);
           calls.downloadCache.push(parameters?.cache);
           if (downloadError) return { data: null, error: downloadError };
           if (downloadErrors[path]) {
@@ -526,6 +530,24 @@ describe('writePolicy', () => {
       expect(calls.download.length).toBeGreaterThan(0);
       expect(calls.downloadCache.every((mode) => mode === 'no-store')).toBe(
         true,
+      );
+    });
+
+    it('gives every download its own nonce, so the CDN cannot answer it', async () => {
+      const { client, calls } = createMockClient(liveOld);
+
+      await readPolicy({ client, name: 'a/b' });
+      await writePolicy({
+        client,
+        name: 'a/b',
+        content: 'new',
+        expectedVersion: await policyVersion('old'),
+      });
+
+      expect(calls.downloadNonce.length).toBeGreaterThan(1);
+      expect(calls.downloadNonce.every(Boolean)).toBe(true);
+      expect(new Set(calls.downloadNonce).size).toBe(
+        calls.downloadNonce.length,
       );
     });
 

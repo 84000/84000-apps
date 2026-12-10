@@ -186,11 +186,12 @@ const downloadText = async ({
   | { content: string; error?: undefined }
   | { content?: undefined; error: { message?: string; status?: number } | null }
 > => {
-  // Never from an HTTP cache: a browser would otherwise hand a version check
-  // the content it downloaded before, and a stale write would go through.
+  // Never from a cache: the browser's or the storage CDN's (which serves the
+  // old content for up to a minute after a write) would hand a version check
+  // stale content, and a stale write would go through.
   const { data, error } = await client.storage
     .from(HARNESS_BUCKET)
-    .download(path, {}, { cache: 'no-store' });
+    .download(path, { cacheNonce: crypto.randomUUID() }, { cache: 'no-store' });
   if (error || !data) return { error };
   return { content: await data.text() };
 };
