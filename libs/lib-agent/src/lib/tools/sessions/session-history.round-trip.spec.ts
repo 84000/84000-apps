@@ -1,6 +1,6 @@
 /**
- * Acceptance: saves made before this shipped, saves a second apart,
- * empty and unreadable histories, and a history longer than one storage page.
+ * Save history round trips: saves made before summaries existed, saves a
+ * second apart, and a history longer than one storage page.
  * Real data-access storage code over an in-memory storage client; only the
  * database-backed helpers are stubbed.
  */
