@@ -452,12 +452,12 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
   const actions: CommentActions = useMemo(
     () => ({
-      reply: async (parentUuid, content) => {
-        await replyToComment({ client, parentUuid, content });
+      reply: async (parentUuid, content, mentions) => {
+        await replyToComment({ client, parentUuid, content, mentions });
         reload();
       },
-      edit: async (uuid, content) => {
-        await updateComment({ client, uuid, content });
+      edit: async (uuid, content, mentions) => {
+        await updateComment({ client, uuid, content, mentions });
         reload();
       },
       remove: async (uuid) => {

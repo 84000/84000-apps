@@ -15,7 +15,10 @@ import {
   createGraphQLClient,
   createComment,
 } from '@eightyfourthousand/client-graphql';
-import type { CommentEntityType } from '@eightyfourthousand/data-access';
+import type {
+  CommentEntityType,
+  CommentMentionInput,
+} from '@eightyfourthousand/data-access';
 import {
   MessageSquarePlusIcon,
   Trash2Icon,
@@ -88,7 +91,7 @@ export const CommentSelector = ({
    * leaves a thread with no anchor, which the panel lists and the user can
    * delete.
    */
-  const submit = async (content: string) => {
+  const submit = async (content: string, mentions: CommentMentionInput[]) => {
     const entityUuid = passageUuidForSelection(editor);
     if (!entityUuid) {
       fail(
@@ -112,6 +115,7 @@ export const CommentSelector = ({
         entityUuid,
         entityType,
         content,
+        mentions,
       });
     } catch (error) {
       console.error('Error creating comment:', error);

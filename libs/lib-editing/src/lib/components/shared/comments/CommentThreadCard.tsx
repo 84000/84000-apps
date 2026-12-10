@@ -6,7 +6,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@eightyfourthousand/design-system';
-import type { CommentThread } from '@eightyfourthousand/data-access';
+import type {
+  CommentMentionInput,
+  CommentThread,
+} from '@eightyfourthousand/data-access';
 import { cn } from '@eightyfourthousand/lib-utils';
 import { ChevronRightIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -22,8 +25,16 @@ const replyLabel = (count: number, open: boolean) => {
 
 /** What a thread card needs to do to a comment. Resolved by the panel. */
 export interface CommentActions {
-  reply: (parentUuid: string, content: string) => Promise<void>;
-  edit: (uuid: string, content: string) => Promise<void>;
+  reply: (
+    parentUuid: string,
+    content: string,
+    mentions: CommentMentionInput[],
+  ) => Promise<void>;
+  edit: (
+    uuid: string,
+    content: string,
+    mentions: CommentMentionInput[],
+  ) => Promise<void>;
   remove: (uuid: string) => Promise<void>;
   resolve: (uuid: string, resolved: boolean) => Promise<void>;
   setTags: (uuid: string, tags: string[]) => Promise<void>;
@@ -107,7 +118,9 @@ export const CommentThreadCard = ({
       <CommentItem
         comment={opening}
         currentUserId={currentUserId}
-        onEdit={(content) => actions.edit(opening.uuid, content)}
+        onEdit={(content, mentions) =>
+          actions.edit(opening.uuid, content, mentions)
+        }
         onDelete={() => actions.remove(opening.uuid)}
         onSetTags={(tags) => actions.setTags(opening.uuid, tags)}
       />
@@ -139,7 +152,9 @@ export const CommentThreadCard = ({
                   key={comment.uuid}
                   comment={comment}
                   currentUserId={currentUserId}
-                  onEdit={(content) => actions.edit(comment.uuid, content)}
+                  onEdit={(content, mentions) =>
+                    actions.edit(comment.uuid, content, mentions)
+                  }
                   onDelete={() => actions.remove(comment.uuid)}
                   onSetTags={(tags) => actions.setTags(comment.uuid, tags)}
                 />
@@ -174,8 +189,8 @@ export const CommentThreadCard = ({
               <CommentComposer
                 autoFocus
                 onCancel={() => setReplying(false)}
-                onSubmit={async (content) => {
-                  await actions.reply(replyTo.uuid, content);
+                onSubmit={async (content, mentions) => {
+                  await actions.reply(replyTo.uuid, content, mentions);
                   setReplying(false);
                 }}
               />

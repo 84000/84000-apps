@@ -1,8 +1,21 @@
 'use client';
 
 import { Button } from '@eightyfourthousand/design-system';
+import type {
+  CommentMention,
+  CommentMentionInput,
+} from '@eightyfourthousand/data-access';
+import { AtSignIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { commentHtmlFromText, commentTextFromHtml } from './comment-html';
+import {
+  mentionDrafts,
+  mentionInput,
+  sameMentions,
+  type CommentMentionDraft,
+} from './comment-mentions';
+import { CommentMentionList } from './CommentMentionList';
+import { MentionWorkDialog } from './MentionWorkDialog';
 
 /**
  * The box every comment write goes through — a reply, an edit, and the first
@@ -11,9 +24,11 @@ import { commentHtmlFromText, commentTextFromHtml } from './comment-html';
  * HTML in, HTML out. A textarea cannot show markup, so it works in text and
  * converts at the edges; keeping the contract in HTML is what lets a richer
  * editing surface replace the inside of this without touching its callers.
+ * Mentions of works sit beside the text, and a comment may be only mentions.
  */
 export const CommentComposer = ({
   initialValue = '',
+  initialMentions,
   placeholder = 'Reply…',
   submitLabel = 'Reply',
   autoFocus = false,
@@ -22,33 +37,50 @@ export const CommentComposer = ({
 }: {
   /** The comment as stored: an HTML fragment. */
   initialValue?: string;
+  /** The comment's mentions, when editing one. */
+  initialMentions?: readonly CommentMention[];
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
-  /** Called with an HTML fragment. */
-  onSubmit: (content: string) => Promise<void> | void;
+  /** Called with an HTML fragment and the mentions, in order. */
+  onSubmit: (
+    content: string,
+    mentions: CommentMentionInput[],
+  ) => Promise<void> | void;
   onCancel?: () => void;
 }) => {
   const initialText = useMemo(
     () => commentTextFromHtml(initialValue),
     [initialValue],
   );
+  const initialDrafts = useMemo(
+    () => mentionDrafts(initialMentions),
+    [initialMentions],
+  );
   const [value, setValue] = useState(initialText);
+  const [mentions, setMentions] = useState(initialDrafts);
+  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const trimmed = value.trim();
-  const unchanged = trimmed === initialText;
+  const empty = !trimmed && mentions.length === 0;
+  const unchanged =
+    trimmed === initialText && sameMentions(mentions, initialDrafts);
 
   const submit = async () => {
-    if (!trimmed || unchanged || saving) return;
+    if (empty || unchanged || saving) return;
     setSaving(true);
     try {
-      await onSubmit(commentHtmlFromText(trimmed));
+      await onSubmit(commentHtmlFromText(trimmed), mentions.map(mentionInput));
       setValue(initialText);
+      setMentions(initialDrafts);
     } finally {
       setSaving(false);
     }
   };
+
+  const addMention = (mention: CommentMentionDraft) =>
+    setMentions((current) => [...current, mention]);
 
   return (
     <div className="mt-2">
@@ -72,25 +104,47 @@ export const CommentComposer = ({
           }
         }}
       />
-      <div className="flex justify-end gap-1 mt-1">
-        {onCancel && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={onCancel}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-        )}
+      <CommentMentionList
+        mentions={mentions}
+        onRemove={(index) =>
+          setMentions((current) => current.filter((_, i) => i !== index))
+        }
+      />
+      <div className="flex justify-between gap-1 mt-1">
         <Button
           size="sm"
-          onClick={submit}
-          disabled={!trimmed || unchanged || saving}
+          variant="ghost"
+          aria-label="Mention a work"
+          title="Mention a work"
+          disabled={saving}
+          onClick={() => setPicking(true)}
         >
-          {submitLabel}
+          <AtSignIcon />
         </Button>
+        <div className="flex gap-1">
+          {onCancel && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onCancel}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+          )}
+          <Button
+            size="sm"
+            onClick={submit}
+            disabled={empty || unchanged || saving}
+          >
+            {submitLabel}
+          </Button>
+        </div>
       </div>
+      {/* Mounted only while open, so each opening starts blank. */}
+      {picking && (
+        <MentionWorkDialog open onOpenChange={setPicking} onAdd={addMention} />
+      )}
     </div>
   );
 };

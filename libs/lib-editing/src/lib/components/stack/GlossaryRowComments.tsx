@@ -6,7 +6,10 @@ import {
   createGraphQLClient,
   getGlossaryComments,
 } from '@eightyfourthousand/client-graphql';
-import { englishNameOf } from '@eightyfourthousand/data-access';
+import {
+  englishNameOf,
+  type CommentMentionInput,
+} from '@eightyfourthousand/data-access';
 import {
   Dialog,
   DialogContent,
@@ -146,7 +149,7 @@ export const GlossaryCommentDialog = ({
 }) => {
   const { adding, stopAdding, show, refreshComments } = comments;
 
-  const submit = async (content: string) => {
+  const submit = async (content: string, mentions: CommentMentionInput[]) => {
     if (!adding) return;
     let result;
     try {
@@ -155,6 +158,7 @@ export const GlossaryCommentDialog = ({
         entityUuid: adding.uuid,
         entityType: 'glossary',
         content,
+        mentions,
       });
     } catch (error) {
       console.error('Error creating comment:', error);

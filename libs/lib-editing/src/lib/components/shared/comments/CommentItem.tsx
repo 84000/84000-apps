@@ -7,10 +7,14 @@ import {
   Badge,
   Button,
 } from '@eightyfourthousand/design-system';
-import type { CommentThread } from '@eightyfourthousand/data-access';
+import type {
+  CommentMentionInput,
+  CommentThread,
+} from '@eightyfourthousand/data-access';
 import { XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { CommentComposer } from './CommentComposer';
+import { CommentMentionList } from './CommentMentionList';
 import { linkifyCommentHtml } from './comment-html';
 import { relativeTime } from './relative-time';
 import { CommentTagInput } from './CommentTagInput';
@@ -36,7 +40,7 @@ export const CommentItem = ({
   comment: CommentThread;
   /** Undefined until the session resolves, which hides the author actions. */
   currentUserId?: string;
-  onEdit: (content: string) => Promise<void>;
+  onEdit: (content: string, mentions: CommentMentionInput[]) => Promise<void>;
   onDelete: () => Promise<void>;
   onSetTags: (tags: string[]) => Promise<void>;
 }) => {
@@ -93,30 +97,34 @@ export const CommentItem = ({
           <div onClick={(e) => e.stopPropagation()}>
             <CommentComposer
               initialValue={comment.content}
+              initialMentions={comment.mentions}
               submitLabel="Save"
               autoFocus
               onCancel={() => setEditing(false)}
-              onSubmit={async (content) => {
-                await onEdit(content);
+              onSubmit={async (content, mentions) => {
+                await onEdit(content, mentions);
                 setEditing(false);
               }}
             />
           </div>
         ) : (
-          // Rendered as markup: the body is a fragment sanitized on write.
-          // `whitespace-pre-line` is for the bodies that are not — sanitizing
-          // only ever removes, so a caller that sent bare text stored bare
-          // text, and its newlines are all the paragraphs it has.
-          <div
-            className="text-xs break-words whitespace-pre-line mt-0.5 cursor-text [&>p]:mb-1.5 [&>p:last-child]:mb-0 [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_a]:cursor-pointer"
-            dangerouslySetInnerHTML={{
-              __html: linkifyCommentHtml(comment.content),
-            }}
-            // A link opens itself; it is not a click on the thread.
-            onClick={(e) => {
-              if ((e.target as HTMLElement).closest('a')) e.stopPropagation();
-            }}
-          />
+          <>
+            {/* Rendered as markup: the body is a fragment sanitized on write.
+            `whitespace-pre-line` is for the bodies that are not — sanitizing
+            only ever removes, so a caller that sent bare text stored bare
+            text, and its newlines are all the paragraphs it has. */}
+            <div
+              className="text-xs break-words whitespace-pre-line mt-0.5 cursor-text [&>p]:mb-1.5 [&>p:last-child]:mb-0 [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_a]:cursor-pointer"
+              dangerouslySetInnerHTML={{
+                __html: linkifyCommentHtml(comment.content),
+              }}
+              // A link opens itself; it is not a click on the thread.
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('a')) e.stopPropagation();
+              }}
+            />
+            <CommentMentionList mentions={comment.mentions ?? []} />
+          </>
         )}
 
         {!editing && (
