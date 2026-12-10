@@ -17,7 +17,7 @@ import {
   describeLive,
   serviceClient,
   signedInClient,
-} from '../../../../../../libs/data-access/src/live.fixture';
+} from '@eightyfourthousand/data-access/live-fixture';
 import type { GraphQLContext } from '../../context';
 import { createLoaders } from '../../loaders';
 import { resolvers } from '../../resolvers';
