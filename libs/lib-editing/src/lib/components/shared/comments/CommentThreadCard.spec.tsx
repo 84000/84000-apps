@@ -25,11 +25,11 @@ const thread: CommentThread = {
 
 const actions = {} as CommentActions;
 
-const renderCard = () => {
+const renderCard = (content = thread.content) => {
   const onSelect = jest.fn();
   render(
     <CommentThreadCard
-      thread={thread}
+      thread={{ ...thread, content }}
       actions={actions}
       onHover={jest.fn()}
       onSelect={onSelect}
@@ -89,6 +89,26 @@ describe('CommentThreadCard', () => {
   it('does not select the thread when a link is clicked', () => {
     const onSelect = renderCard();
     fireEvent.click(screen.getByRole('link', { name: LINK }));
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('shows a stored mention inline by its label and never a legacy block', () => {
+    const items =
+      '[{&quot;uuid&quot;: &quot;m9&quot;, &quot;entity&quot;: &quot;f1&quot;, &quot;linkToh&quot;: &quot;toh3067&quot;, ' +
+      '&quot;linkType&quot;: &quot;folio&quot;, &quot;displayText&quot;: &quot;Toh 3067, F.138.b&quot;}]';
+    const onSelect = renderCard(
+      '<p>F.138.b</p><p>' +
+        `<span class="mention-container" data-type="mention" data-items="${items}">` +
+        '<a class="mention-link" type="mention" uuid="m9" entity="f1" entity-type="folio" ' +
+        'href="/entity/folio/f1" target="_blank" rel="noreferrer noopener">Toh 3067, F.138.b</a></span></p>' +
+        '<div hidden data-legacy-annotation-uuid="u1" data-legacy-content="&lt;ref&gt;x&lt;/ref&gt;"></div>',
+    );
+    const link = screen.getByRole('link', { name: 'Toh 3067, F.138.b' });
+    expect(link.getAttribute('href')).toBe('/entity/folio/f1');
+    expect(link.getAttribute('entity-type')).toBe('folio');
+    expect(document.body.textContent).not.toContain('ref');
+
+    fireEvent.click(link);
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
