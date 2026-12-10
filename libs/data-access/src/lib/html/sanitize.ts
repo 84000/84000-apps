@@ -47,35 +47,56 @@ export interface ElementFilter {
   open(tag: string, attributes: Record<string, string>): ElementDecision;
   /** The element opened most recently, and not yet closed, closes. */
   close(): void;
+  /**
+   * A first pass over the same elements in the same order, before any
+   * decision, for a rule that depends on what an element holds.
+   */
+  survey?: Pick<ElementFilter, 'close'> & {
+    open(tag: string, attributes: Record<string, string>): void;
+  };
 }
 
 /** Elements whose content is code rather than prose, so goes with them. */
 const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
 
-/** A tag name no allowlist holds: what an unwrapped element is renamed to. */
-const UNWRAPPED = 'x-unwrapped';
-
 /**
  * Runs an `ElementFilter` through sanitize-html's hooks.
  *
  * The open and close hooks see every element, so the filter's view of nesting
- * follows the parser's; `transformTags` applies the decision for the element
- * just opened, and `textFilter` mutes text inside an element kept empty. An
- * unwrapped element is renamed to a tag nothing allows. A code element
- * (`script`, ...) is never renamed, so it still goes with its content.
+ * follows the parser's. `transformTags` applies a kept element's attributes,
+ * `exclusiveFilter` unwraps, and `textFilter` mutes text inside an element kept
+ * empty. Elements are never renamed: sanitize-html keeps a renamed tag's name
+ * by depth and does not forget it when the tag is discarded, so a later
+ * element at that depth would close under the wrong name.
  */
 const elementFilterOptions = (
   factory: (() => ElementFilter) | undefined,
+  html: string,
+  options: sanitize.IOptions,
 ): sanitize.IOptions => {
   if (!factory) return {};
 
   const filter = factory();
+  if (filter.survey) {
+    // The same options parse the same events; only the hooks differ.
+    sanitize(html, {
+      ...options,
+      onOpenTag: filter.survey.open,
+      onCloseTag: filter.survey.close,
+    });
+  }
+
+  type Entry = { decision: ElementDecision; inEmpty: boolean };
   // Per open element, innermost last. `inEmpty`: inside an element kept empty.
-  const open: { decision: ElementDecision; inEmpty: boolean }[] = [];
+  const open: Entry[] = [];
+  // The element closing now: `onCloseTag` runs just before `exclusiveFilter`.
+  let closing: Entry | undefined;
   const muted = (entry = open[open.length - 1]) =>
     !!entry &&
     (entry.inEmpty ||
       (entry.decision.action === 'keep' && !!entry.decision.empty));
+  const dropped = (entry: Entry) =>
+    entry.inEmpty || entry.decision.action === 'unwrap';
 
   return {
     onOpenTag: (tag, attributes) => {
@@ -83,22 +104,25 @@ const elementFilterOptions = (
       open.push({ decision: filter.open(tag, attributes), inEmpty });
     },
     onCloseTag: () => {
-      if (open.pop()) filter.close();
+      closing = open.pop();
+      if (closing) filter.close();
     },
     textFilter: (text) => (muted() ? '' : text),
     transformTags: {
       '*': (tag, attributes) => {
         const current = open[open.length - 1];
-        if (!current || NON_TEXT_TAGS.includes(tag)) {
-          return { tagName: tag, attribs: attributes };
+        if (!current || current.decision.action !== 'keep') {
+          return { tagName: tag, attribs: current ? {} : attributes };
         }
-        const { decision } = current;
-        if (current.inEmpty || decision.action === 'unwrap') {
-          return { tagName: UNWRAPPED, attribs: {} };
-        }
-        return { tagName: tag, attribs: decision.attributes ?? attributes };
+        return {
+          tagName: tag,
+          attribs: dropped(current)
+            ? {}
+            : (current.decision.attributes ?? attributes),
+        };
       },
     },
+    exclusiveFilter: () => (closing && dropped(closing) ? 'excludeTag' : false),
   };
 };
 
@@ -248,7 +272,7 @@ export const sanitizeHtml = ({
   allowlist: HtmlAllowlist;
   trim?: boolean;
 }): string => {
-  const clean = sanitize(html, {
+  const options: sanitize.IOptions = {
     allowedTags: allowlist.tags,
     allowedAttributes: allowlist.attributes,
     // The default drops these entirely, which is what we want: their content
@@ -267,7 +291,10 @@ export const sanitizeHtml = ({
           ),
         }
       : {}),
-    ...elementFilterOptions(allowlist.elements),
+  };
+  const clean = sanitize(html, {
+    ...options,
+    ...elementFilterOptions(allowlist.elements, html, options),
   });
   return trim ? clean.trim() : clean;
 };

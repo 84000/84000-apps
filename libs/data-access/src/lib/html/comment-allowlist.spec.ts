@@ -177,6 +177,58 @@ describe('COMMENT_ALLOWLIST', () => {
     );
   });
 
+  it('counts only the mention items it stores towards the cap', () => {
+    const many = Array.from({ length: MAX_COMMENT_MENTIONS - 1 }, () =>
+      mention(),
+    );
+    // Neither of these is stored, so neither takes a place under the cap.
+    const legacy = `<div hidden data-legacy-annotation-uuid="${WORK}">${mention()}</div>`;
+    const invalid = mention([item({ entity: 'x' })]);
+    const html = `${legacy}<p>${invalid}${many.join(' ')} ${mention()}</p>`;
+    expect(clean(html)).toBe(
+      `<div hidden data-legacy-annotation-uuid="${WORK}"></div>` +
+        `<p>toh3887${many.join(' ')} ${mention()}</p>`,
+    );
+  });
+
+  it('closes each element under its own name after unwrapping others at its depth', () => {
+    const legacy = `<div hidden data-legacy-annotation-uuid="${WORK}"><p><em>x</em></p></div>`;
+    const html = `${legacy}<p>${mention()}</p><p><span>plain</span> ${mention()}</p>`;
+    expect(clean(html)).toBe(
+      `<div hidden data-legacy-annotation-uuid="${WORK}"></div>` +
+        `<p>${mention()}</p><p>plain ${mention()}</p>`,
+    );
+  });
+
+  it('keeps one item per link, dropping items no link shows', () => {
+    const second = item({ uuid: OTHER, entity: OTHER, displayText: 'toh1' });
+    const third = item({ uuid: WORK, entity: OTHER, displayText: 'toh2' });
+    expect(
+      clean(`<p>${mention([item(), second, third], link(item()))}</p>`),
+    ).toBe(`<p>${mention([item()])}</p>`);
+    expect(
+      clean(`<p>${mention([item(), second], link(item()) + link(second))}</p>`),
+    ).toBe(`<p>${mention([item(), second])}</p>`);
+  });
+
+  it('keeps only the text of a mention with no link', () => {
+    expect(clean(`<p>a ${mention([item()], 'toh3887')} b</p>`)).toBe(
+      '<p>a toh3887 b</p>',
+    );
+    expect(
+      clean(`<p>a ${mention([item()], '<span>toh3887</span>')} b</p>`),
+    ).toBe('<p>a toh3887 b</p>');
+  });
+
+  it('pairs links with their own mention when mentions are dropped around them', () => {
+    // A dropped mention before a kept one must not shift the link counts.
+    const kept = item({ uuid: OTHER, displayText: 'toh1' });
+    const html =
+      `<p>${mention([item({ linkType: 'chapter' })], link(item()) + link(item()))}` +
+      ` ${mention([kept, item()], link(kept))}</p>`;
+    expect(clean(html)).toBe(`<p>toh3887toh3887 ${mention([kept])}</p>`);
+  });
+
   it('treats a body holding only a mention as not empty', () => {
     const stored = clean(`<p>${mention()}</p>`);
     expect(htmlHasText(stored) || commentHasMention(stored)).toBe(true);

@@ -79,14 +79,13 @@ const storedItem = (value: unknown): StoredMentionItem | null => {
 /**
  * The items of a mention's `data-items` (already decoded from the attribute),
  * or null when it is not a mention a comment may store: not a JSON array, an
- * empty one, more than `max` items, or any item that `storedItem` refuses.
+ * empty one, or any item that `storedItem` refuses.
  *
  * All or nothing: a mention whose items do not all hold is not stored as a
  * mention, so what it shows cannot disagree with what it claims to point at.
  */
 export const storedMentionItems = (
   dataItems: string | undefined,
-  max: number,
 ): StoredMentionItem[] | null => {
   if (!dataItems) return null;
 
@@ -96,7 +95,7 @@ export const storedMentionItems = (
   } catch {
     return null;
   }
-  if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > max) {
+  if (!Array.isArray(parsed) || parsed.length === 0) {
     return null;
   }
 

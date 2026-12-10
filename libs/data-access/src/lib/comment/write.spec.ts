@@ -281,7 +281,11 @@ describe('createComment', () => {
         linkType: 'work',
       },
     ]).replace(/"/g, '&quot;');
-    const body = `<p><span class="mention-container" data-type="mention" data-items="${items}"></span></p>`;
+    const link =
+      '<a class="mention-link" type="mention" uuid="0b0e6a6e-6a4b-4f0b-9a52-3f5f2b6c1d01" ' +
+      'entity="5c1f0d2e-8a3b-4c7d-9e6f-1a2b3c4d5e6f" entity-type="work" ' +
+      'href="/entity/work/5c1f0d2e-8a3b-4c7d-9e6f-1a2b3c4d5e6f" target="_blank" rel="noreferrer noopener"></a>';
+    const body = `<p><span class="mention-container" data-type="mention" data-items="${items}">${link}</span></p>`;
 
     const result = await createComment({
       client,

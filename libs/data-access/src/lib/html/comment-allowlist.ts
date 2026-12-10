@@ -28,62 +28,100 @@ const legacyBlock = (attributes: Record<string, string>): ElementDecision => {
   };
 };
 
+const isMention = (tag: string, attributes: Record<string, string>) =>
+  tag === 'span' && attributes['data-type'] === 'mention';
+
+/** What an open element is to the filter: a mention, the legacy block, or neither. */
+type Frame = { links: StoredMentionItem[] } | { legacy: true } | null;
+
 /**
  * The structure a comment body may hold, beyond its tags: a `span` only as a
  * mention, an `a` only as a mention's link, a `div` only as the legacy block.
  *
  * A mention is kept when its `data-items` hold (see `storedMentionItems`) and
- * the comment's mention count stays within `MAX_COMMENT_MENTIONS`. Its
- * `data-items` are rewritten from the checked items, and its links are rebuilt
- * from them in order, one item per link, so a link always goes where its item
- * points. Anything else inside a mention is unwrapped.
+ * it has a link. It keeps one item per link it has, in order, dropping items
+ * beyond that, so every stored item shows; its `data-items` are rewritten from
+ * those, and each link is rebuilt from its item, so it goes where the item
+ * points. Links beyond the items, and anything else inside a mention, are
+ * unwrapped. Only stored items count towards `MAX_COMMENT_MENTIONS`; a mention
+ * that would pass it is not stored.
  */
 const commentElements = (): ElementFilter => {
+  // From the survey: how many links sit directly in each mention, in order.
+  const linkCounts: number[] = [];
+  const surveyed: (number | null)[] = [];
+  let mentionIndex = 0;
   let mentionCount = 0;
-  // Per open element: the mention it is, with its links' items still to place.
-  const open: ({ items: StoredMentionItem[] } | null)[] = [];
+  const open: Frame[] = [];
+
+  const mention = (
+    attributes: Record<string, string>,
+    links: number,
+  ): [ElementDecision, Frame] => {
+    const items = storedMentionItems(attributes['data-items'])?.slice(0, links);
+    if (!items?.length || mentionCount + items.length > MAX_COMMENT_MENTIONS) {
+      return [UNWRAP, null];
+    }
+
+    mentionCount += items.length;
+    const decision: ElementDecision = {
+      action: 'keep',
+      attributes: {
+        class: 'mention-container',
+        'data-type': 'mention',
+        'data-items': JSON.stringify(items),
+      },
+    };
+    return [decision, { links: items }];
+  };
 
   const decide = (
     tag: string,
     attributes: Record<string, string>,
-  ): [ElementDecision, { items: StoredMentionItem[] } | null] => {
-    const parent = open[open.length - 1];
-    const insideMention = open.some((frame) => frame !== null);
+  ): [ElementDecision, Frame] => {
+    // Counted for every mention span, kept or not, as the survey counted them.
+    const links = isMention(tag, attributes)
+      ? (linkCounts[mentionIndex++] ?? 0)
+      : 0;
 
-    if (insideMention) {
-      const item = tag === 'a' && parent ? parent.items.shift() : undefined;
+    if (open.some((frame) => frame !== null)) {
+      const parent = open[open.length - 1];
+      const item =
+        tag === 'a' && parent && 'links' in parent
+          ? parent.links.shift()
+          : undefined;
       return item
         ? [{ action: 'keep', attributes: mentionLinkAttributes(item) }, null]
         : [UNWRAP, null];
     }
 
-    if (tag === 'span' && attributes['data-type'] === 'mention') {
-      const items = storedMentionItems(
-        attributes['data-items'],
-        MAX_COMMENT_MENTIONS - mentionCount,
-      );
-      if (!items) return [UNWRAP, null];
-
-      mentionCount += items.length;
-      return [
-        {
-          action: 'keep',
-          attributes: {
-            class: 'mention-container',
-            'data-type': 'mention',
-            'data-items': JSON.stringify(items),
-          },
-        },
-        { items: [...items] },
-      ];
-    }
-
+    if (isMention(tag, attributes)) return mention(attributes, links);
     if (tag === 'span' || tag === 'a') return [UNWRAP, null];
-    if (tag === 'div') return [legacyBlock(attributes), null];
+    if (tag === 'div') {
+      const decision = legacyBlock(attributes);
+      return [decision, decision.action === 'keep' ? { legacy: true } : null];
+    }
     return [KEEP, null];
   };
 
   return {
+    survey: {
+      open: (tag, attributes) => {
+        const parent = surveyed[surveyed.length - 1];
+        if (tag === 'a' && parent !== null && parent !== undefined) {
+          linkCounts[parent] += 1;
+        }
+        if (isMention(tag, attributes)) {
+          surveyed.push(linkCounts.length);
+          linkCounts.push(0);
+        } else {
+          surveyed.push(null);
+        }
+      },
+      close: () => {
+        surveyed.pop();
+      },
+    },
     open: (tag, attributes) => {
       const [decision, frame] = decide(tag, attributes);
       open.push(frame);
