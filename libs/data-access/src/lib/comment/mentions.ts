@@ -12,10 +12,15 @@ import {
   type CommentMentionInput,
   type DataClient,
 } from '../types';
+import { isUuid } from '@eightyfourthousand/lib-utils';
 import type { ContentSource } from '../content-source';
+import { resolveToh } from '../publications';
 
 const UUID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
+
+/** The most mentions one comment may carry. */
+export const MAX_COMMENT_MENTIONS = 20;
 
 /** A comment that mentions a work, with the work and passage it sits on. */
 export type MentioningComment = {
@@ -39,9 +44,21 @@ type MentioningCommentRow = CommentDTO & {
 export const commentMentionsPayload = (
   mentions: readonly CommentMentionInput[],
 ): { payload: Record<string, string>[] } | { error: string } => {
+  if (mentions.length > MAX_COMMENT_MENTIONS) {
+    return {
+      error: `A comment can mention at most ${MAX_COMMENT_MENTIONS} works`,
+    };
+  }
+
   const payload: Record<string, string>[] = [];
 
   for (const mention of mentions) {
+    if (!isUuid(mention.workUuid)) {
+      return { error: `Not a work: ${mention.workUuid}` };
+    }
+    if (mention.passageUuid && !isUuid(mention.passageUuid)) {
+      return { error: `Not a passage: ${mention.passageUuid}` };
+    }
     const item: Record<string, string> = { work_uuid: mention.workUuid };
 
     if (mention.toh) {
@@ -116,36 +133,12 @@ export const getCommentMentions = async ({
 };
 
 /**
- * The one work a Toh names, through `work_toh`: undefined when it names none
- * (or several), null when the read fails.
- */
-const workUuidOfToh = async (
-  client: DataClient,
-  toh: string,
-): Promise<string | null | undefined> => {
-  const normalized = normalizeToh(toh);
-  if (!normalized) return undefined;
-
-  const { data, error } = await client
-    .from('work_toh')
-    .select('work_uuid')
-    .eq('toh_clean', normalized);
-
-  if (error) {
-    console.error('Error resolving Toh for comment mentions:', error);
-    return null;
-  }
-
-  const works = new Set((data ?? []).map(({ work_uuid }) => work_uuid));
-  return works.size === 1 ? [...works][0] : undefined;
-};
-
-/**
  * Every comment, across the library, that mentions a work, oldest first,
  * each with its mentions and the work and passage it sits on.
  *
  * The work is given by uuid or by any of its Tohs (`toh3887`, `Toh 3887`,
- * `3887`); a Toh that names no work finds nothing. `tag` keeps comments
+ * `3887`, or an alias); a Toh that names no work, or several, finds
+ * nothing. `tag` keeps comments
  * carrying it; `resolved` keeps comments whose thread is (or is not)
  * resolved. Comments are draft-only, so the source defaults to `draft` and a
  * `published` source finds nothing. Null when a read fails.
@@ -169,9 +162,10 @@ export const getCommentsMentioning = async ({
 
   let target = workUuid;
   if (!target && toh) {
-    const resolvedWork = await workUuidOfToh(client, toh);
-    if (resolvedWork === null) return null;
-    target = resolvedWork;
+    // An alias resolves as everywhere else; a Toh naming several works is
+    // too vague to answer for.
+    const works = await resolveToh({ client, toh });
+    target = works.length === 1 ? works[0].workUuid : undefined;
   }
   if (!target) return [];
 

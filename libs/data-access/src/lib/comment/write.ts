@@ -324,7 +324,8 @@ export const updateComment = async ({
   }
 
   let hasMentions = !!mentions?.length;
-  if (!mentions) {
+  // Kept mentions matter only to a body that is empty without them.
+  if (!mentions && commentBody(content, false) === null) {
     const kept = await getCommentMentions({ client, commentUuids: [uuid] });
     if (!kept) return failure('Failed to read comment mentions');
     hasMentions = kept.has(uuid);

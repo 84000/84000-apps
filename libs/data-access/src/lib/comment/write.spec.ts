@@ -819,7 +819,8 @@ describe('resolveComment and tags', () => {
 });
 
 describe('mentions', () => {
-  const WORK = 'work-1';
+  const WORK = '0b9f2b3e-5c1a-4e8f-9d2a-7c6b5a4f3e21';
+  const MENTIONED = '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a';
 
   it('writes a comment and its mentions in one call, Toh and folio normalized', async () => {
     const { client, state } = fakeClient();
@@ -832,7 +833,7 @@ describe('mentions', () => {
       userUuid: AUTHOR,
       mentions: [
         { workUuid: WORK, toh: 'Toh 3887', folio: 'f.111.B' },
-        { workUuid: WORK, passageUuid: 'passage-9' },
+        { workUuid: WORK, passageUuid: MENTIONED },
       ],
     });
 
@@ -842,7 +843,7 @@ describe('mentions', () => {
     ]);
     expect(state.mentions.get(result.comment?.uuid as string)).toEqual([
       { work_uuid: WORK, toh: 'toh3887', folio: 'F.111.b' },
-      { work_uuid: WORK, passage_uuid: 'passage-9' },
+      { work_uuid: WORK, passage_uuid: MENTIONED },
     ]);
     expect(result.comment?.mentions).toHaveLength(2);
   });
@@ -871,10 +872,32 @@ describe('mentions', () => {
       parentUuid: 'root-1',
       content: 'See',
       userUuid: AUTHOR,
-      mentions: [{ workUuid: WORK, folio: 'F.1.a', passageUuid: 'passage-9' }],
+      mentions: [{ workUuid: WORK, folio: 'F.1.a', passageUuid: MENTIONED }],
     });
 
     expect(result.success).toBe(false);
+    expect(state.ops).toEqual([]);
+  });
+
+  it('refuses a mention naming no work or too many mentions, without writing', async () => {
+    const { client, state } = fakeClient();
+    const write = (mentions: { workUuid: string }[]) =>
+      createComment({
+        client,
+        entityUuid: PASSAGE,
+        entityType: 'passage',
+        content: 'See',
+        userUuid: AUTHOR,
+        mentions,
+      });
+
+    expect((await write([{ workUuid: 'toh3887' }])).error).toContain(
+      'Not a work',
+    );
+    expect(
+      (await write(Array.from({ length: 21 }, () => ({ workUuid: WORK }))))
+        .error,
+    ).toContain('at most 20');
     expect(state.ops).toEqual([]);
   });
 

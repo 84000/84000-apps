@@ -1,3 +1,4 @@
+import { parseToh } from '@eightyfourthousand/lib-utils';
 /**
  * A comment's structured reference to a work, optionally narrowed to a folio
  * or a passage of it. Stored in `comment_mentions`, apart from the comment
@@ -50,7 +51,7 @@ export const commentMentionLabel = ({
   folio,
   passageLabel,
 }: Pick<CommentMention, 'toh' | 'folio' | 'passageLabel'>): string => {
-  const work = `Toh ${toh.replace(/^toh/i, '')}`;
+  const work = parseToh(toh);
   const narrowing = folio ?? passageLabel;
   return narrowing ? `${work}, ${narrowing}` : work;
 };
