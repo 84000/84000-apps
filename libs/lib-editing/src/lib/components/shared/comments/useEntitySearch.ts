@@ -10,28 +10,26 @@ import { useEffect, useState } from 'react';
 
 const DEBOUNCE_MS = 300;
 
+type Answer = { key: string; results: EntitySearchResult[] };
+
 /**
  * Debounced entity search of one kind: works across the library, or a work's
- * passages when `workUuid` is given. Empty until there is a query.
+ * passages when `workUuid` is given. Empty until there is a query; while a
+ * new query runs, the last answer stays.
  */
 export const useEntitySearch = (
   query: string,
   type: EntitySearchResultType,
   workUuid?: string,
 ) => {
-  const [results, setResults] = useState<EntitySearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
+  const text = query.trim();
+  const key = `${type}\u0000${workUuid ?? ''}\u0000${text}`;
+  const [answer, setAnswer] = useState<Answer>({ key: '', results: [] });
 
   useEffect(() => {
-    const text = query.trim();
-    if (!text) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
+    if (!text) return;
 
     let current = true;
-    setLoading(true);
     const timer = setTimeout(async () => {
       const matches = await searchEntities({
         client: createGraphQLClient(),
@@ -41,16 +39,20 @@ export const useEntitySearch = (
         limit: 8,
       });
       // A later query has replaced this one.
-      if (!current) return;
-      setResults(matches.filter((match) => match.type === type));
-      setLoading(false);
+      if (current) {
+        setAnswer({
+          key,
+          results: matches.filter((match) => match.type === type),
+        });
+      }
     }, DEBOUNCE_MS);
 
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [query, type, workUuid]);
+  }, [key, text, type, workUuid]);
 
-  return { results, loading };
+  if (!text) return { results: [], loading: false };
+  return { results: answer.results, loading: answer.key !== key };
 };
