@@ -236,14 +236,12 @@ test.describe('comment mentions', () => {
       .select('work_uuid')
       .eq('toh_clean', 'toh251')
       .single();
-    const { error } = await db()
-      .from('comment_mentions')
-      .insert({
-        comment_uuid: tagged,
-        position: 0,
-        work_uuid: work?.work_uuid,
-        toh: 'toh251',
-      });
+    const { error } = await db().from('comment_mentions').insert({
+      comment_uuid: tagged,
+      position: 0,
+      work_uuid: work?.work_uuid,
+      toh: 'toh251',
+    });
     expect(error).toBeNull();
 
     await openComments(page);
