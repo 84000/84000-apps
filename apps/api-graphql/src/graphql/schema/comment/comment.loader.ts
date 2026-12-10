@@ -1,9 +1,11 @@
 import DataLoader from 'dataloader';
 import {
   getAnchoredCommentUuids,
+  getCommentMentions,
   getCommentsByEntityUuids,
   getCommentThreadsByAnchorUuids,
   type Comment,
+  type CommentMention,
   type ContentSource,
   type DataClient,
 } from '@eightyfourthousand/data-access';
@@ -74,5 +76,23 @@ export function createCommentAnchorLoader(
       source,
     });
     return commentUuids.map((uuid) => anchored.has(uuid));
+  });
+}
+
+/**
+ * Creates a DataLoader for each comment's mentions, keyed by comment uuid.
+ * Batched across the request, so a page of threads costs one read. A failed
+ * read yields an error per key rather than an empty list.
+ */
+export function createCommentMentionLoader(supabase: DataClient) {
+  return new DataLoader<string, CommentMention[]>(async (commentUuids) => {
+    const mentions = await getCommentMentions({
+      client: supabase,
+      commentUuids,
+    });
+    return commentUuids.map(
+      (uuid) =>
+        mentions?.get(uuid) ?? (mentions ? [] : new Error('Mentions failed')),
+    );
   });
 }

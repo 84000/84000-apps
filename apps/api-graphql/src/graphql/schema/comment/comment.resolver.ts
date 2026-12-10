@@ -3,6 +3,7 @@ import {
   englishNameOf,
   getBibliographyCommentAnchors,
   getCommentsByEntityUuids,
+  getCommentsMentioning,
   getCommentThreadByUuid,
   getGlossaryCommentEntries,
   getTaggedCommentWorks,
@@ -289,6 +290,18 @@ export const commentReplyCountResolver = (parent: Comment) =>
   parent.replyCount ?? parent.replies?.length ?? 0;
 
 /**
+ * Field resolver for `Comment.mentions`. A read that already carries them
+ * (such as `commentsMentioning`) is used as is; otherwise they are batched
+ * across every comment in the request.
+ */
+export const commentMentionsResolver = (
+  parent: Comment,
+  _args: unknown,
+  ctx: GraphQLContext,
+) =>
+  parent.mentions ?? ctx.loaders.commentMentionsByCommentUuid.load(parent.uuid);
+
+/**
  * Resolver for `Query.comment` — the rest of a branch a shallower read cut off.
  *
  * Not batched behind a loader: this answers a person expanding one thread,
@@ -333,5 +346,28 @@ export const workCommentThreadsQueryResolver = async (
   getWorkCommentThreads({
     client: ctx.supabase,
     workUuid: args.workUuid,
+    source: ctx.source,
+  });
+
+/**
+ * Query resolver for `commentsMentioning`. Gated by the comments RLS, like
+ * `comment`.
+ */
+export const commentsMentioningQueryResolver = async (
+  _parent: unknown,
+  args: {
+    workUuid?: string | null;
+    toh?: string | null;
+    tag?: string | null;
+    resolved?: boolean | null;
+  },
+  ctx: GraphQLContext,
+) =>
+  getCommentsMentioning({
+    client: ctx.supabase,
+    workUuid: args.workUuid ?? undefined,
+    toh: args.toh ?? undefined,
+    tag: args.tag ?? undefined,
+    resolved: args.resolved ?? undefined,
     source: ctx.source,
   });

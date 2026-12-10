@@ -129,6 +129,12 @@ export type Comment = {
   /** When it was written, ISO 8601 */
   createdAt: Scalars['String']['output'];
   /**
+   * The works this comment refers to, in order, each optionally narrowed to a
+   * folio or a passage. Empty when it mentions none. Independent of `content`,
+   * which a mention never changes.
+   */
+  mentions: Array<CommentMention>;
+  /**
    * Replies to this comment, oldest first, nested as deep as the read went.
    * Empty when this comment has no replies — and also when the read stopped
    * here, which `replyCount` distinguishes.
@@ -159,6 +165,53 @@ export type Comment = {
 };
 
 /**
+ * A comment's structured reference to a work, and optionally to a folio or a
+ * passage of it.
+ */
+export type CommentMention = {
+  __typename?: 'CommentMention';
+  /**
+   * A folio such as `F.111.b`, or a range `F.12.a–F.13.b`. Null when the mention
+   * is to the whole work or to a passage.
+   */
+  folio?: Maybe<Scalars['String']['output']>;
+  /**
+   * The mention as a reader sees it: `Toh 3887`, `Toh 3887, F.111.b` or
+   * `Toh 3887, 2.7.12`. Readable whether or not the work is published.
+   */
+  label: Scalars['String']['output'];
+  /** The passage's label when the mention was written, such as `2.7.12` */
+  passageLabel?: Maybe<Scalars['String']['output']>;
+  /**
+   * The passage mentioned. Null for a whole work or a folio, and once the passage
+   * is deleted; `passageLabel` stays.
+   */
+  passageUuid?: Maybe<Scalars['ID']['output']>;
+  /**
+   * The Toh it was mentioned by, as catalogued, such as `toh3887`. A work with
+   * several Tohs keeps the one the writer chose.
+   */
+  toh: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+  /** The work mentioned */
+  workUuid: Scalars['ID']['output'];
+};
+
+/** A mention as a client writes it. */
+export type CommentMentionInput = {
+  /** A folio such as `F.111.b` or a range `F.12.a–F.13.b`. Not with `passageUuid`. */
+  folio?: InputMaybe<Scalars['String']['input']>;
+  /** A passage of the work. Not with `folio`. */
+  passageUuid?: InputMaybe<Scalars['ID']['input']>;
+  /**
+   * One of the work's Tohs (`toh3887`, `Toh 3887` or `3887`). Defaults to the
+   * work's own.
+   */
+  toh?: InputMaybe<Scalars['String']['input']>;
+  workUuid: Scalars['ID']['input'];
+};
+
+/**
  * The outcome of a comment write. `comment` carries the saved row so a client can
  * update a thread without refetching it. Null on failure — and, rarely, on a
  * success whose read-back failed, which a client answers by refetching.
@@ -180,7 +233,8 @@ export type CreateCommentInput = {
    * The comment body, as an HTML fragment.
    *
    * Anything outside what a comment may hold is stripped on write rather than
-   * rejected, so a body that is nothing but such markup is refused as empty.
+   * rejected, so a body that is nothing but such markup is refused as empty,
+   * unless the comment has a mention.
    */
   content: Scalars['String']['input'];
   /** What kind of entity that is: `passage`, `bibliography` or `glossary`. */
@@ -190,6 +244,8 @@ export type CreateCommentInput = {
    * entry uuid
    */
   entityUuid: Scalars['ID']['input'];
+  /** Works the comment refers to, in order */
+  mentions?: InputMaybe<Array<CommentMentionInput>>;
 };
 
 /** Currently authenticated user */
@@ -609,6 +665,23 @@ export type LookupResult = {
   uuid: Scalars['ID']['output'];
 };
 
+/** A comment that mentions a work, placed where it sits. */
+export type MentioningComment = {
+  __typename?: 'MentioningComment';
+  /** The comment, with its mentions. Its replies are not read. */
+  comment: Comment;
+  /**
+   * The passage the comment sits on: where its thread's comment mark is, else
+   * the passage it was written on. Null for a bibliography or glossary comment.
+   */
+  passageUuid?: Maybe<Scalars['ID']['output']>;
+  /**
+   * The work the comment sits on. Null only when its passage is gone and no
+   * comment mark places it.
+   */
+  workUuid?: Maybe<Scalars['ID']['output']>;
+};
+
 /** Root Mutation type - extend this in other schema files */
 export type Mutation = {
   __typename?: 'Mutation';
@@ -695,7 +768,8 @@ export type Mutation = {
    */
   snapshotBundle: SnapshotBundle;
   /**
-   * Edit a comment's body. The author only.
+   * Edit a comment's body and, when `mentions` is given, replace its mentions
+   * (`[]` clears them). The author only.
    * Requires editor.edit permission.
    */
   updateComment: CommentResult;
@@ -758,6 +832,7 @@ export type MutationReplaceArgs = {
 /** Root Mutation type - extend this in other schema files */
 export type MutationReplyToCommentArgs = {
   content: Scalars['String']['input'];
+  mentions?: InputMaybe<Array<CommentMentionInput>>;
   parentUuid: Scalars['ID']['input'];
 };
 
@@ -792,6 +867,7 @@ export type MutationSnapshotBundleArgs = {
 /** Root Mutation type - extend this in other schema files */
 export type MutationUpdateCommentArgs = {
   content: Scalars['String']['input'];
+  mentions?: InputMaybe<Array<CommentMentionInput>>;
   uuid: Scalars['ID']['input'];
 };
 
@@ -1085,6 +1161,14 @@ export type Query = {
    */
   comment?: Maybe<Comment>;
   /**
+   * Every comment across the library, root or reply, that mentions a work,
+   * oldest first, with the work and passage each sits on. Give the work by
+   * `workUuid` or by any of its Tohs (`toh3887`, `Toh 3887` or `3887`); a Toh
+   * that names no work finds nothing. Empty for a `published` content source;
+   * null when the read fails.
+   */
+  commentsMentioning?: Maybe<Array<MentioningComment>>;
+  /**
    * A signed download for one archive of the published eText build. `collection` is
    * required for TEXT. Requires editor.read.
    */
@@ -1218,6 +1302,15 @@ export type QueryBibliographyEntryArgs = {
 export type QueryCommentArgs = {
   depth?: InputMaybe<Scalars['Int']['input']>;
   uuid: Scalars['ID']['input'];
+};
+
+
+/** Root Query type - extend this in other schema files */
+export type QueryCommentsMentioningArgs = {
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
+  tag?: InputMaybe<Scalars['String']['input']>;
+  toh?: InputMaybe<Scalars['String']['input']>;
+  workUuid?: InputMaybe<Scalars['ID']['input']>;
 };
 
 

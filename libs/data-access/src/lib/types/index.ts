@@ -4,6 +4,7 @@ export * from './bibliography';
 export * from './catalog';
 export * from './client';
 export * from './comment';
+export * from './comment-mention';
 export * from './editor-content';
 export * from './toh';
 export * from './folio';

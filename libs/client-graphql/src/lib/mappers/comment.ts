@@ -1,4 +1,5 @@
 import type {
+  CommentMention,
   CommentThread,
   CommentThreads,
 } from '@eightyfourthousand/data-access';
@@ -18,6 +19,34 @@ export type GraphQLComment = {
   author: GraphQLUserInfo;
   resolvedBy?: GraphQLUserInfo | null;
   replies?: GraphQLComment[] | null;
+  mentions?: GraphQLCommentMention[] | null;
+};
+
+/** GraphQL CommentMention type */
+export type GraphQLCommentMention = {
+  uuid: string;
+  workUuid: string;
+  toh: string;
+  folio?: string | null;
+  passageUuid?: string | null;
+  passageLabel?: string | null;
+  label: string;
+};
+
+/** Nullable fields become absent, as in the domain layer. */
+export const commentMentionFromGraphQL = (
+  mention: GraphQLCommentMention,
+): CommentMention => {
+  const result: CommentMention = {
+    uuid: mention.uuid,
+    workUuid: mention.workUuid,
+    toh: mention.toh,
+    label: mention.label,
+  };
+  if (mention.folio) result.folio = mention.folio;
+  if (mention.passageUuid) result.passageUuid = mention.passageUuid;
+  if (mention.passageLabel) result.passageLabel = mention.passageLabel;
+  return result;
 };
 
 /**
@@ -41,6 +70,9 @@ export function commentFromGraphQL(comment: GraphQLComment): CommentThread {
     replyCount: comment.replyCount ?? comment.replies?.length ?? 0,
   };
 
+  if (comment.mentions?.length) {
+    thread.mentions = comment.mentions.map(commentMentionFromGraphQL);
+  }
   if (comment.resolvedAt) thread.resolvedAt = comment.resolvedAt;
   if (comment.resolvedBy) {
     thread.resolvedBy = userInfoFromGraphQL(comment.resolvedBy);

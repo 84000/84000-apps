@@ -21,6 +21,15 @@ graphql(`
     resolvedAt
     tags
     replyCount
+    mentions {
+      uuid
+      workUuid
+      toh
+      folio
+      passageUuid
+      passageLabel
+      label
+    }
     author {
       ...UserInfoFields
     }

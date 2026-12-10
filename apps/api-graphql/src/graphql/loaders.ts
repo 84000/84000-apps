@@ -13,6 +13,7 @@ import { createImprintLoader } from './schema/imprint/imprint.loader';
 import { createPublishedVersionLoader } from './schema/work/published-version.loader';
 import {
   createCommentAnchorLoader,
+  createCommentMentionLoader,
   createCommentScopeLoader,
   createCommentThreadLoader,
 } from './schema/comment/comment.loader';
@@ -120,6 +121,9 @@ export interface Loaders {
    */
   anchoredCommentUuid: ReturnType<typeof createCommentAnchorLoader>;
 
+  /** Load each comment's mentions, keyed by comment uuid. */
+  commentMentionsByCommentUuid: ReturnType<typeof createCommentMentionLoader>;
+
   /**
    * Load user identities by auth user id.
    * Whatever names a user resolves through here, so a page naming the same few
@@ -155,6 +159,7 @@ export function createLoaders(
     commentThreadsByAnchorUuid: createCommentThreadLoader(supabase, source),
     commentsByEntityUuid: createCommentScopeLoader(supabase, source),
     anchoredCommentUuid: createCommentAnchorLoader(supabase, source),
+    commentMentionsByCommentUuid: createCommentMentionLoader(supabase),
     userInfoById: createUserInfoLoader(supabase),
   };
 }

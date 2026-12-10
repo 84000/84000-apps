@@ -1,3 +1,4 @@
+import type { CommentMentionInput } from '@eightyfourthousand/data-access';
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import {
@@ -6,8 +7,16 @@ import {
 } from './comment-fields';
 
 const REPLY_TO_COMMENT_MUTATION = graphql(`
-  mutation ReplyToComment($parentUuid: ID!, $content: String!) {
-    replyToComment(parentUuid: $parentUuid, content: $content) {
+  mutation ReplyToComment(
+    $parentUuid: ID!
+    $content: String!
+    $mentions: [CommentMentionInput!]
+  ) {
+    replyToComment(
+      parentUuid: $parentUuid
+      content: $content
+      mentions: $mentions
+    ) {
       success
       error
       comment {
@@ -25,14 +34,18 @@ export const replyToComment = async ({
   client,
   parentUuid,
   content,
+  mentions,
 }: {
   client: GraphQLClient;
   parentUuid: string;
   content: string;
+  /** Works the reply refers to, in order. */
+  mentions?: CommentMentionInput[];
 }): Promise<CommentMutationResult> => {
   const response = await client.request(REPLY_TO_COMMENT_MUTATION, {
     parentUuid,
     content,
+    mentions,
   });
 
   return commentResultFromGraphQL(response.replyToComment);

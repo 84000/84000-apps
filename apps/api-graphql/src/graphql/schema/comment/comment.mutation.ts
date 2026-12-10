@@ -6,6 +6,7 @@ import {
   setCommentTags,
   updateComment,
   type CommentDeleteResult,
+  type CommentMentionInput,
   type CommentWriteResult,
 } from '@eightyfourthousand/data-access';
 import {
@@ -17,7 +18,12 @@ interface CreateCommentInput {
   entityUuid: string;
   entityType: string;
   content: string;
+  mentions?: CommentMentionInput[] | null;
 }
+
+/** GraphQL passes an omitted list as undefined and an explicit null as null. */
+const mentionsArg = (mentions?: CommentMentionInput[] | null) =>
+  mentions ?? undefined;
 
 const failed = (error: string): CommentWriteResult => ({
   success: false,
@@ -53,6 +59,7 @@ export const commentMutations = {
         entityType: args.input.entityType,
         content: args.input.content,
         userUuid: permission.session.userId,
+        mentions: mentionsArg(args.input.mentions),
       });
     } catch (error) {
       console.error('Unexpected error creating comment:', error);
@@ -62,7 +69,11 @@ export const commentMutations = {
 
   replyToComment: async (
     _parent: unknown,
-    args: { parentUuid: string; content: string },
+    args: {
+      parentUuid: string;
+      content: string;
+      mentions?: CommentMentionInput[] | null;
+    },
     ctx: GraphQLContext,
   ): Promise<CommentWriteResult> => {
     const permission = await requireEditorEditPermission(ctx);
@@ -74,6 +85,7 @@ export const commentMutations = {
         parentUuid: args.parentUuid,
         content: args.content,
         userUuid: permission.session.userId,
+        mentions: mentionsArg(args.mentions),
       });
     } catch (error) {
       console.error('Unexpected error replying to comment:', error);
@@ -83,7 +95,11 @@ export const commentMutations = {
 
   updateComment: async (
     _parent: unknown,
-    args: { uuid: string; content: string },
+    args: {
+      uuid: string;
+      content: string;
+      mentions?: CommentMentionInput[] | null;
+    },
     ctx: GraphQLContext,
   ): Promise<CommentWriteResult> => {
     const permission = await requireEditorEditPermission(ctx);
@@ -95,6 +111,7 @@ export const commentMutations = {
         uuid: args.uuid,
         content: args.content,
         userUuid: permission.session.userId,
+        mentions: mentionsArg(args.mentions),
       });
     } catch (error) {
       console.error('Unexpected error updating comment:', error);

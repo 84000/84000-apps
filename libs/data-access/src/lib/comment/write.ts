@@ -1,5 +1,4 @@
 import {
-  COMMENT_COLUMNS,
   isCommentEntityType,
   MAX_COMMENT_TAG_LENGTH,
   normalizeCommentTag,
@@ -7,9 +6,11 @@ import {
   type Comment,
   type CommentDTO,
   type CommentEntityType,
+  type CommentMentionInput,
   type DataClient,
 } from '../types';
 import { COMMENT_ALLOWLIST, htmlHasText, sanitizeHtml } from '../html';
+import { commentMentionsPayload, getCommentMentions } from './mentions';
 import { readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
@@ -58,11 +59,67 @@ const EMPTY = 'Comment cannot be empty';
  * Applied here rather than in a resolver because this is the narrowest point
  * every writer passes through — the GraphQL mutations and the MCP server,
  * which does not go through GraphQL at all. A body that is nothing but markup
- * we refuse sanitizes to nothing, which is empty, which is refused.
+ * we refuse sanitizes to nothing, which is empty: refused unless the comment
+ * has a mention, which is then the whole of it.
  */
-const commentBody = (content: string): string | null => {
+const commentBody = (content: string, hasMentions: boolean): string | null => {
   const html = sanitizeHtml({ html: content, allowlist: COMMENT_ALLOWLIST });
-  return htmlHasText(html) ? html : null;
+  if (htmlHasText(html)) return html;
+  return hasMentions ? '' : null;
+};
+
+/** The body and mentions of a write, validated, or why they cannot be stored. */
+const commentWrite = (
+  content: string,
+  mentions: readonly CommentMentionInput[] | undefined,
+  hasMentions: boolean,
+):
+  | { body: string; mentions: Record<string, string>[] | null }
+  | { error: string } => {
+  const payload = mentions ? commentMentionsPayload(mentions) : null;
+  if (payload && 'error' in payload) return payload;
+
+  const body = commentBody(content, hasMentions);
+  if (body === null) return { error: EMPTY };
+
+  return { body, mentions: payload?.payload ?? null };
+};
+
+/**
+ * The error a comment write function raised, as a client should read it. An
+ * RLS refusal raises `42501`.
+ */
+const rpcFailure = (
+  error: { code?: string; message: string },
+  action: string,
+): CommentWriteResult => {
+  console.error(`Error ${action}:`, error);
+  return failure(error.code === '42501' ? REFUSED : error.message);
+};
+
+/** A comment just inserted, which has no replies yet, with its mentions. */
+const readInserted = async (
+  client: DataClient,
+  uuid: string,
+): Promise<CommentWriteResult> => {
+  const [{ row }, mentions] = await Promise.all([
+    readComment(client, uuid),
+    getCommentMentions({ client, commentUuids: [uuid] }),
+  ]);
+
+  if (!row) {
+    console.error(`Saved comment ${uuid} could not be read back`);
+    return { success: true };
+  }
+
+  return {
+    success: true,
+    comment: {
+      ...commentFromDTO(row),
+      replyCount: 0,
+      mentions: mentions?.get(uuid) ?? [],
+    },
+  };
 };
 
 const failure = (error: string): CommentWriteResult => ({
@@ -120,19 +177,22 @@ export const createComment = async ({
   entityType,
   content,
   userUuid,
+  mentions,
 }: {
   client: DataClient;
   entityUuid: string;
   entityType: string;
   content: string;
   userUuid: string;
+  /** Works the comment refers to, in order. */
+  mentions?: readonly CommentMentionInput[];
 }): Promise<CommentWriteResult> => {
   if (!isCommentEntityType(entityType)) {
     return failure(`Unknown comment entity type: ${entityType}`);
   }
 
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
+  const write = commentWrite(content, mentions, !!mentions?.length);
+  if ('error' in write) return failure(write.error);
 
   const { data: entity, error: entityError } = await client
     .from(ENTITY_TABLES[entityType])
@@ -148,29 +208,22 @@ export const createComment = async ({
     return failure(`No ${entityType} found for ${entityUuid}`);
   }
 
-  const { data, error } = await client
-    .from('comments')
-    .insert({
-      entity_uuid: entityUuid,
-      entity_type: entityType,
-      content: body,
-      user_uuid: userUuid,
-    })
-    .select(COMMENT_COLUMNS)
-    .single();
+  const { data, error } = await client.rpc('create_comment', {
+    p_entity_uuid: entityUuid,
+    p_entity_type: entityType,
+    p_content: write.body,
+    p_user_uuid: userUuid,
+    p_mentions: write.mentions ?? [],
+  });
 
   if (error || !data) {
-    console.error('Error creating comment:', error);
-    return failure(error?.message ?? 'Failed to create comment');
+    return rpcFailure(
+      error ?? { message: 'Failed to create comment' },
+      'creating comment',
+    );
   }
 
-  return {
-    success: true,
-    comment: {
-      ...commentFromDTO(data as unknown as CommentDTO),
-      replyCount: 0,
-    },
-  };
+  return readInserted(client, data as string);
 };
 
 /**
@@ -185,14 +238,17 @@ export const replyToComment = async ({
   parentUuid,
   content,
   userUuid,
+  mentions,
 }: {
   client: DataClient;
   parentUuid: string;
   content: string;
   userUuid: string;
+  /** Works the reply refers to, in order. */
+  mentions?: readonly CommentMentionInput[];
 }): Promise<CommentWriteResult> => {
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
+  const write = commentWrite(content, mentions, !!mentions?.length);
+  if ('error' in write) return failure(write.error);
 
   const parent = await readComment(client, parentUuid);
   if (parent.error) return failure(parent.error);
@@ -209,50 +265,45 @@ export const replyToComment = async ({
     );
   }
 
-  const { data, error } = await client
-    .from('comments')
-    .insert({
-      parent_uuid: parentUuid,
-      entity_uuid: parent.row.entity_uuid,
-      entity_type: parent.row.entity_type,
-      content: body,
-      user_uuid: userUuid,
-    })
-    .select(COMMENT_COLUMNS)
-    .single();
+  const { data, error } = await client.rpc('create_comment', {
+    p_entity_uuid: parent.row.entity_uuid,
+    p_entity_type: parent.row.entity_type,
+    p_content: write.body,
+    p_user_uuid: userUuid,
+    p_parent_uuid: parentUuid,
+    p_mentions: write.mentions ?? [],
+  });
 
   if (error || !data) {
-    console.error('Error replying to comment:', error);
-    return failure(error?.message ?? 'Failed to reply to comment');
+    return rpcFailure(
+      error ?? { message: 'Failed to reply to comment' },
+      'replying to comment',
+    );
   }
 
-  return {
-    success: true,
-    comment: {
-      ...commentFromDTO(data as unknown as CommentDTO),
-      replyCount: 0,
-    },
-  };
+  return readInserted(client, data as string);
 };
 
 /**
- * Edits a comment's body. Author-only, which RLS cannot express — the same
- * UPDATE policy has to admit any editor so that anyone can resolve a thread.
+ * Edits a comment's body and, when `mentions` is given, replaces its
+ * mentions (`[]` clears them). Author-only, which RLS cannot express — the
+ * same UPDATE policy has to admit any editor so that anyone can resolve a
+ * thread.
  */
 export const updateComment = async ({
   client,
   uuid,
   content,
   userUuid,
+  mentions,
 }: {
   client: DataClient;
   uuid: string;
   content: string;
   userUuid: string;
+  /** Replaces the comment's mentions; absent leaves them as they are. */
+  mentions?: readonly CommentMentionInput[];
 }): Promise<CommentWriteResult> => {
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
-
   const existing = await readComment(client, uuid);
   if (existing.error) return failure(existing.error);
   if (!existing.row) return failure(`No comment found for ${uuid}`);
@@ -261,17 +312,23 @@ export const updateComment = async ({
     return failure('Permission denied: only the author can edit a comment');
   }
 
-  const { data, error } = await client
-    .from('comments')
-    .update({ content: body })
-    .eq('uuid', uuid)
-    .select('uuid');
-
-  if (error) {
-    console.error('Error updating comment:', error);
-    return failure(error.message);
+  let hasMentions = !!mentions?.length;
+  if (!mentions) {
+    const kept = await getCommentMentions({ client, commentUuids: [uuid] });
+    if (!kept) return failure('Failed to read comment mentions');
+    hasMentions = kept.has(uuid);
   }
-  if (!data?.length) return failure(REFUSED);
+
+  const write = commentWrite(content, mentions, hasMentions);
+  if ('error' in write) return failure(write.error);
+
+  const { error } = await client.rpc('update_comment', {
+    p_uuid: uuid,
+    p_content: write.body,
+    p_mentions: write.mentions,
+  });
+
+  if (error) return rpcFailure(error, 'updating comment');
 
   return readWritten(client, uuid);
 };

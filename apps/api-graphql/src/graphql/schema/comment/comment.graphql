@@ -67,6 +67,77 @@ type Comment {
   depth-limited in the database, only in any one response.
   """
   replyCount: Int!
+
+  """
+  The works this comment refers to, in order, each optionally narrowed to a
+  folio or a passage. Empty when it mentions none. Independent of `content`,
+  which a mention never changes.
+  """
+  mentions: [CommentMention!]!
+}
+
+"""
+A comment's structured reference to a work, and optionally to a folio or a
+passage of it.
+"""
+type CommentMention {
+  uuid: ID!
+
+  """
+  The work mentioned
+  """
+  workUuid: ID!
+
+  """
+  The Toh it was mentioned by, as catalogued, such as `toh3887`. A work with
+  several Tohs keeps the one the writer chose.
+  """
+  toh: String!
+
+  """
+  A folio such as `F.111.b`, or a range `F.12.a–F.13.b`. Null when the mention
+  is to the whole work or to a passage.
+  """
+  folio: String
+
+  """
+  The passage mentioned. Null for a whole work or a folio, and once the passage
+  is deleted; `passageLabel` stays.
+  """
+  passageUuid: ID
+
+  """
+  The passage's label when the mention was written, such as `2.7.12`
+  """
+  passageLabel: String
+
+  """
+  The mention as a reader sees it: `Toh 3887`, `Toh 3887, F.111.b` or
+  `Toh 3887, 2.7.12`. Readable whether or not the work is published.
+  """
+  label: String!
+}
+
+"""
+A comment that mentions a work, placed where it sits.
+"""
+type MentioningComment {
+  """
+  The comment, with its mentions. Its replies are not read.
+  """
+  comment: Comment!
+
+  """
+  The work the comment sits on. Null only when its passage is gone and no
+  comment mark places it.
+  """
+  workUuid: ID
+
+  """
+  The passage the comment sits on: where its thread's comment mark is, else
+  the passage it was written on. Null for a bibliography or glossary comment.
+  """
+  passageUuid: ID
 }
 
 extend type Query {
@@ -113,6 +184,30 @@ extend type Query {
     """
     tag: String!
   ): [TaggedCommentWork!]!
+
+  """
+  Every comment across the library, root or reply, that mentions a work,
+  oldest first, with the work and passage each sits on. Give the work by
+  `workUuid` or by any of its Tohs (`toh3887`, `Toh 3887` or `3887`); a Toh
+  that names no work finds nothing. Empty for a `published` content source;
+  null when the read fails.
+  """
+  commentsMentioning(
+    workUuid: ID
+
+    toh: String
+
+    """
+    Keep only comments carrying this tag, such as `pending`
+    """
+    tag: String
+
+    """
+    Keep only comments whose thread is resolved (true) or open (false). A reply
+    follows its thread root.
+    """
+    resolved: Boolean
+  ): [MentioningComment!]
 }
 
 """
@@ -333,9 +428,38 @@ input CreateCommentInput {
   The comment body, as an HTML fragment.
 
   Anything outside what a comment may hold is stripped on write rather than
-  rejected, so a body that is nothing but such markup is refused as empty.
+  rejected, so a body that is nothing but such markup is refused as empty,
+  unless the comment has a mention.
   """
   content: String!
+
+  """
+  Works the comment refers to, in order
+  """
+  mentions: [CommentMentionInput!]
+}
+
+"""
+A mention as a client writes it.
+"""
+input CommentMentionInput {
+  workUuid: ID!
+
+  """
+  One of the work's Tohs (`toh3887`, `Toh 3887` or `3887`). Defaults to the
+  work's own.
+  """
+  toh: String
+
+  """
+  A folio such as `F.111.b` or a range `F.12.a–F.13.b`. Not with `passageUuid`.
+  """
+  folio: String
+
+  """
+  A passage of the work. Not with `folio`.
+  """
+  passageUuid: ID
 }
 
 """
@@ -370,13 +494,28 @@ extend type Mutation {
   Reply to a comment. Scope is inherited from the parent.
   Requires editor.edit permission.
   """
-  replyToComment(parentUuid: ID!, content: String!): CommentResult!
+  replyToComment(
+    parentUuid: ID!
+    content: String!
+    """
+    Works the reply refers to, in order
+    """
+    mentions: [CommentMentionInput!]
+  ): CommentResult!
 
   """
-  Edit a comment's body. The author only.
+  Edit a comment's body and, when `mentions` is given, replace its mentions
+  (`[]` clears them). The author only.
   Requires editor.edit permission.
   """
-  updateComment(uuid: ID!, content: String!): CommentResult!
+  updateComment(
+    uuid: ID!
+    content: String!
+    """
+    Replaces the comment's mentions; omitted leaves them as they are
+    """
+    mentions: [CommentMentionInput!]
+  ): CommentResult!
 
   """
   Resolve or un-resolve a thread, addressed by its root. Any editor may.

@@ -1,3 +1,4 @@
+import type { CommentMentionInput } from '@eightyfourthousand/data-access';
 import type { GraphQLClient } from '../graphql-client';
 import { graphql } from '../generated';
 import {
@@ -26,14 +27,17 @@ export const createComment = async ({
   entityUuid,
   entityType,
   content,
+  mentions,
 }: {
   client: GraphQLClient;
   entityUuid: string;
   entityType: string;
   content: string;
+  /** Works the comment refers to, in order. */
+  mentions?: CommentMentionInput[];
 }): Promise<CommentMutationResult> => {
   const response = await client.request(CREATE_COMMENT_MUTATION, {
-    input: { entityUuid, entityType, content },
+    input: { entityUuid, entityType, content, mentions },
   });
 
   return commentResultFromGraphQL(response.createComment);

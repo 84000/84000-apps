@@ -1,3 +1,4 @@
+import type { CommentMention } from './comment-mention';
 import type { UserInfo } from './user';
 
 /**
@@ -91,6 +92,8 @@ export type Comment = {
    * to know whether to offer "show more".
    */
   replyCount?: number;
+  /** Structured references to works, when the read included them. */
+  mentions?: CommentMention[];
 };
 
 export type Comments = Comment[];
@@ -270,6 +273,8 @@ export type CommentThread = {
    * read stopped short. A client offers "show more" on the difference.
    */
   replyCount: number;
+  /** Structured references to works, in order. Absent when there are none. */
+  mentions?: CommentMention[];
 };
 
 export type CommentThreads = CommentThread[];

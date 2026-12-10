@@ -15,6 +15,8 @@ const PASSAGE = 'passage-1';
 type FakeState = {
   comments: CommentDTO[];
   passages: { uuid: string }[];
+  /** Mention payloads the write functions were given, by comment uuid. */
+  mentions: Map<string, unknown[]>;
   /** One entry per statement, as `<action>:<table>`. */
   ops: string[];
   /** An RLS-filtered UPDATE or DELETE: succeeds, affects nothing, no error. */
@@ -76,6 +78,17 @@ class FakeQueryBuilder {
   }
 
   private rows(): Row[] {
+    if (this.table === 'comment_mentions') {
+      return [...this.state.mentions].flatMap(([comment_uuid, items]) =>
+        items.map((item, position) => ({
+          uuid: `${comment_uuid}-mention-${position}`,
+          comment_uuid,
+          position,
+          toh: 'toh1',
+          ...(item as Row),
+        })),
+      );
+    }
     return this.table === 'comments'
       ? (this.state.comments as unknown as Row[])
       : (this.state.passages as unknown as Row[]);
@@ -182,10 +195,58 @@ const comment = (overrides: Partial<CommentDTO> = {}): CommentDTO => ({
   ...overrides,
 });
 
+/**
+ * The comment write functions: `create_comment` inserts a row and
+ * `update_comment` sets its body, each recording the mentions it was given.
+ * An RLS refusal of the update raises 42501, as the function does.
+ */
+const fakeRpc = (state: FakeState, name: string, args: Row) => {
+  state.ops.push(`rpc:${name}`);
+  if (state.error) return { data: null, error: state.error };
+
+  if (name === 'create_comment') {
+    const uuid = `comment-${state.comments.length + 1}`;
+    state.comments.push({
+      uuid,
+      parent_uuid: (args['p_parent_uuid'] as string) ?? null,
+      entity_uuid: args['p_entity_uuid'] as string,
+      entity_type: args['p_entity_type'] as CommentDTO['entity_type'],
+      content: args['p_content'] as string,
+      user_uuid: args['p_user_uuid'] as string,
+      resolved_at: null,
+      resolved_by: null,
+      created_at: '2026-09-16T00:00:00Z',
+      updated_at: '2026-09-16T00:00:00Z',
+      tags: [],
+    });
+    const mentions = args['p_mentions'] as unknown[];
+    if (mentions.length > 0) state.mentions.set(uuid, mentions);
+    return { data: uuid, error: null };
+  }
+
+  if (name === 'update_comment') {
+    if (state.refuseWrites) {
+      return { data: null, error: { code: '42501', message: 'refused' } };
+    }
+    const uuid = args['p_uuid'] as string;
+    const row = state.comments.find((comment) => comment.uuid === uuid);
+    if (row) row.content = args['p_content'] as string;
+    const mentions = args['p_mentions'] as unknown[] | null;
+    if (mentions) {
+      if (mentions.length > 0) state.mentions.set(uuid, mentions);
+      else state.mentions.delete(uuid);
+    }
+    return { data: uuid, error: null };
+  }
+
+  throw new Error(`Unexpected rpc ${name}`);
+};
+
 const fakeClient = (overrides: Partial<FakeState> = {}) => {
   const state: FakeState = {
     comments: [],
     passages: [{ uuid: PASSAGE }],
+    mentions: new Map(),
     ops: [],
     refuseWrites: false,
     ...overrides,
@@ -193,6 +254,8 @@ const fakeClient = (overrides: Partial<FakeState> = {}) => {
 
   const client = {
     from: (table: string) => new FakeQueryBuilder(state, table),
+    rpc: (name: string, args: Row) =>
+      Promise.resolve(fakeRpc(state, name, args)),
   } as unknown as DataClient;
 
   return { client, state };
@@ -284,7 +347,8 @@ describe('createComment', () => {
     });
 
     expect(result.comment).toMatchObject({ entityType: 'bibliography' });
-    expect(state.ops).toEqual(['select:bibliographies', 'insert:comments']);
+    expect(state.ops).toContain('rpc:create_comment');
+    expect(state.ops[0]).toBe('select:bibliographies');
   });
 
   it('checks a glossary entry against the glossaries table', async () => {
@@ -299,7 +363,8 @@ describe('createComment', () => {
     });
 
     expect(result.comment).toMatchObject({ entityType: 'glossary' });
-    expect(state.ops).toEqual(['select:glossaries', 'insert:comments']);
+    expect(state.ops).toContain('rpc:create_comment');
+    expect(state.ops[0]).toBe('select:glossaries');
   });
 
   it('rejects an entity type this build does not know', async () => {
@@ -465,7 +530,7 @@ describe('updateComment', () => {
       success: false,
       error: 'Permission denied: only the author can edit a comment',
     });
-    expect(state.ops).not.toContain('update:comments');
+    expect(state.ops).not.toContain('rpc:update_comment');
     expect(state.comments[0].content).toBe('A note');
   });
 
@@ -750,5 +815,129 @@ describe('resolveComment and tags', () => {
     });
 
     expect(state.comments[0].tags).toEqual(['pending']);
+  });
+});
+
+describe('mentions', () => {
+  const WORK = 'work-1';
+
+  it('writes a comment and its mentions in one call, Toh and folio normalized', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: 'See',
+      userUuid: AUTHOR,
+      mentions: [
+        { workUuid: WORK, toh: 'Toh 3887', folio: 'f.111.B' },
+        { workUuid: WORK, passageUuid: 'passage-9' },
+      ],
+    });
+
+    expect(result.success).toBe(true);
+    expect(state.ops.filter((op) => op.startsWith('rpc:'))).toEqual([
+      'rpc:create_comment',
+    ]);
+    expect(state.mentions.get(result.comment?.uuid as string)).toEqual([
+      { work_uuid: WORK, toh: 'toh3887', folio: 'F.111.b' },
+      { work_uuid: WORK, passage_uuid: 'passage-9' },
+    ]);
+    expect(result.comment?.mentions).toHaveLength(2);
+  });
+
+  it('accepts a comment that is only a mention', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: '',
+      userUuid: AUTHOR,
+      mentions: [{ workUuid: WORK }],
+    });
+
+    expect(result.success).toBe(true);
+    expect(state.comments[0].content).toBe('');
+  });
+
+  it('refuses a mention narrowed to both a folio and a passage, without writing', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await replyToComment({
+      client,
+      parentUuid: 'root-1',
+      content: 'See',
+      userUuid: AUTHOR,
+      mentions: [{ workUuid: WORK, folio: 'F.1.a', passageUuid: 'passage-9' }],
+    });
+
+    expect(result.success).toBe(false);
+    expect(state.ops).toEqual([]);
+  });
+
+  it('refuses a folio it cannot read, without writing', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: 'See',
+      userUuid: AUTHOR,
+      mentions: [{ workUuid: WORK, folio: 'folio 3' }],
+    });
+
+    expect(result.error).toContain('Not a folio');
+    expect(state.ops).toEqual([]);
+  });
+
+  it('keeps mentions on an edit that does not name them, and clears them with []', async () => {
+    const { client, state } = fakeClient({
+      comments: [comment({ uuid: 'root-1' })],
+      mentions: new Map([['root-1', [{ work_uuid: WORK }]]]),
+    });
+
+    await updateComment({
+      client,
+      uuid: 'root-1',
+      content: 'Revised',
+      userUuid: AUTHOR,
+    });
+    expect(state.mentions.has('root-1')).toBe(true);
+
+    await updateComment({
+      client,
+      uuid: 'root-1',
+      content: 'Revised',
+      userUuid: AUTHOR,
+      mentions: [],
+    });
+    expect(state.mentions.has('root-1')).toBe(false);
+  });
+
+  it('lets an edit empty the body while a mention stays, but not otherwise', async () => {
+    const { client } = fakeClient({
+      comments: [comment({ uuid: 'root-1' }), comment({ uuid: 'root-2' })],
+      mentions: new Map([['root-1', [{ work_uuid: WORK }]]]),
+    });
+
+    const kept = await updateComment({
+      client,
+      uuid: 'root-1',
+      content: '',
+      userUuid: AUTHOR,
+    });
+    const bare = await updateComment({
+      client,
+      uuid: 'root-2',
+      content: '',
+      userUuid: AUTHOR,
+    });
+
+    expect(kept.success).toBe(true);
+    expect(bare.success).toBe(false);
   });
 });
