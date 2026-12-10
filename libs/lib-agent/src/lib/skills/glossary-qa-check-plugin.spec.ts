@@ -114,6 +114,14 @@ describe('glossary-qa-check workflow', () => {
     expect(skillText).toMatch(/needs a newer\s+eft release/);
   });
 
+  it('saves its report as the primary document of the glossary-qa stage', () => {
+    expect(skillText).toMatch(/stage\s+`glossary-qa`/);
+    expect(skillText).toMatch(
+      /`<toh>_glossary-qa\.md`\s+with\s+role\s+`primary`/,
+    );
+    expect(skillText).not.toMatch(/stage\s+`glossary-instances`/);
+  });
+
   it('needs no credentials and carries none', () => {
     expect(skillText).not.toMatch(/service[-_ ]role/i);
     expect(skillText).toMatch(/needs no Supabase credentials/);

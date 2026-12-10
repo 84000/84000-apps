@@ -6,6 +6,7 @@ import {
   readSessionDocument,
   readSessionDocuments,
   reservedWriteNames,
+  SESSION_STAGES,
   sessionPath,
   sessionToh,
   writeSessionManifest,
@@ -130,6 +131,17 @@ const folder = (name: string) => ({ id: null, name });
 const file = (name: string) => ({ id: name, name });
 
 describe('session paths', () => {
+  it('has a stage for the glossary QA report', () => {
+    expect(SESSION_STAGES).toContain('glossary-qa');
+    expect(
+      sessionPath({
+        toh: 'toh204',
+        stage: 'glossary-qa',
+        filename: 'toh204_glossary-qa.md',
+      }),
+    ).toBe('toh204/glossary-qa/toh204_glossary-qa.md');
+  });
+
   it('keys a document by work, then stage, then the filename the skill made', () => {
     expect(
       sessionPath({

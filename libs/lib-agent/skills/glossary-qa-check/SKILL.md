@@ -270,10 +270,8 @@ If the editor stops before any write, the Result says so. If a report for this
 work is already in `84000/deliverables/<toh>/`, say that saving replaces it
 before you write. Save the report with
 `write-session-documents` as `reference/session-documents/saving.md` says: `toh`
-`<toh>`, stage `glossary-instances`, the file `<toh>_glossary-qa.md` with role
-`supporting`. (The session stages are a fixed list with no glossary-QA stage
-yet, and `supporting` keeps this report from displacing the primary one of
-resolve-glossary-instances.) The new definitions reach readers when the work
+`<toh>`, stage `glossary-qa`, the file `<toh>_glossary-qa.md` with role
+`primary`. The new definitions reach readers when the work
 is next published.
 
 Tell the editor what landed, what did not, and what is theirs to do: stale
