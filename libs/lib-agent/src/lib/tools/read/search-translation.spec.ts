@@ -204,6 +204,20 @@ describe('capSearchResults', () => {
     );
   });
 
+  it('counts the glossary entries the search itself left out', () => {
+    const capped = capSearchResults(
+      {
+        ...empty(),
+        glossaries: [{ type: 'glossary', uuid: 'g1', content: 'om' }],
+        glossaryTotal: 600,
+      },
+      { text: 'om' },
+    );
+    expect(capped.glossaries).toHaveLength(1);
+    expect(capped.truncated?.totals.glossaries).toBe(600);
+    expect(capped.truncated?.omitted).toBe(599);
+  });
+
   it('notes trimmed snippets even when nothing is omitted', () => {
     const capped = capSearchResults(
       { ...empty(), alignments: [alignment(1, `${'a'.repeat(1000)} om`)] },

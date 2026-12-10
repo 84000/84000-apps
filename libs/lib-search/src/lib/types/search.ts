@@ -25,11 +25,31 @@ export type BibliographySearchMatchDTO = {
   content: string;
 };
 
+/** Where a glossary entry matched: one of its names, or its definition. */
+export type GlossaryMatchLocationDTO =
+  | {
+      field: 'name';
+      /** The glossaries row holding the name. */
+      glossary_uuid: string;
+      language: string;
+      term_type?: string;
+      content: string;
+      /** The name in Tibetan script, for a Wylie (`Bo-Ltn`) name. */
+      tibetan?: string;
+    }
+  | {
+      field: 'definition';
+      /** The entry whose own definition matched. */
+      glossary_uuid: string;
+    };
+
 export type GlossarySearchMatchDTO = {
   authority_uuid: string;
   glossary_uuid: string;
   content: string;
   entry: GlossaryTermInstanceDTO;
+  /** Absent from the published search, which matches the main English name only. */
+  matches?: GlossaryMatchLocationDTO[];
 };
 
 export type PassageSearchMatchDTO = {
@@ -73,9 +93,25 @@ export type BibliographyMatch = SearchMatch & {
   type: 'bibliography';
 };
 
+export type GlossaryMatchLocation =
+  | {
+      field: 'name';
+      glossaryUuid: string;
+      language: string;
+      termType?: string;
+      content: string;
+      tibetan?: string;
+    }
+  | {
+      field: 'definition';
+      glossaryUuid: string;
+    };
+
 export type GlossaryMatch = SearchMatch & {
   type: 'glossary';
   entry: GlossaryTermInstance;
+  /** Where the entry matched, best first; empty when the search does not say. */
+  matches: GlossaryMatchLocation[];
 };
 
 export type SearchResultsDTO = {
@@ -83,6 +119,8 @@ export type SearchResultsDTO = {
   alignment_matches: AlignmentSearchMatchDTO[];
   bibliography_matches: BibliographySearchMatchDTO[];
   glossary_matches: GlossarySearchMatchDTO[];
+  /** Every matching entry; the draft search returns only the first 100. */
+  glossary_total?: number;
 };
 
 export type SearchResult =
@@ -97,6 +135,8 @@ export type SearchResults = {
   alignments: AlignmentMatch[];
   bibliographies: SearchMatch[];
   glossaries: SearchMatch[];
+  /** How many glossary entries matched, when more than `glossaries` holds. */
+  glossaryTotal?: number;
 };
 
 export const bibliographyMatchFromDTO = (
@@ -109,6 +149,20 @@ export const bibliographyMatchFromDTO = (
   };
 };
 
+export const glossaryMatchLocationFromDTO = (
+  dto: GlossaryMatchLocationDTO,
+): GlossaryMatchLocation =>
+  dto.field === 'definition'
+    ? { field: 'definition', glossaryUuid: dto.glossary_uuid }
+    : {
+        field: 'name',
+        glossaryUuid: dto.glossary_uuid,
+        language: dto.language,
+        termType: dto.term_type,
+        content: dto.content,
+        tibetan: dto.tibetan,
+      };
+
 export const glossaryMatchFromDTO = (
   dto: GlossarySearchMatchDTO,
 ): GlossaryMatch => {
@@ -117,6 +171,7 @@ export const glossaryMatchFromDTO = (
     uuid: dto.glossary_uuid,
     content: dto.content,
     entry: glossaryTermInstanceFromDTO(dto.entry),
+    matches: (dto.matches ?? []).map(glossaryMatchLocationFromDTO),
   };
 };
 
@@ -153,5 +208,9 @@ export const searchResultsFromDTO = (dto: SearchResultsDTO): SearchResults => {
     alignments: dto.alignment_matches.map(alignmentMatchFromDTO),
     bibliographies: dto.bibliography_matches.map(bibliographyMatchFromDTO),
     glossaries: dto.glossary_matches.map(glossaryMatchFromDTO),
+    ...(dto.glossary_total != null &&
+    dto.glossary_total > dto.glossary_matches.length
+      ? { glossaryTotal: dto.glossary_total }
+      : {}),
   };
 };

@@ -2,6 +2,7 @@
 
 import { createServerClient } from '@eightyfourthousand/data-access/ssr';
 import { searchResultsFromDTO } from '../types';
+import { wylieSearchTerm } from './wylie-term';
 import {
   DEFAULT_CONTENT_SOURCE,
   contentSourceFromEnv,
@@ -47,12 +48,20 @@ export const searchWithClient = async ({
   useRegex?: boolean;
   source?: ContentSource;
 }) => {
-  const { data, error } = await client.rpc(rpcFor('translationSearch', source), {
-    search_term: text,
-    work_uuid: uuid,
-    toh: toh,
-    use_regex: useRegex,
-  });
+  // Only the draft search takes wylie_term; the published one has no such
+  // argument, so sending it there would match no function.
+  const wylie =
+    source === 'draft' ? wylieSearchTerm(text, useRegex) : undefined;
+  const { data, error } = await client.rpc(
+    rpcFor('translationSearch', source),
+    {
+      search_term: text,
+      work_uuid: uuid,
+      toh: toh,
+      use_regex: useRegex,
+      ...(wylie ? { wylie_term: wylie } : {}),
+    },
+  );
 
   if (error) {
     console.error('Search error:', error);
