@@ -40,7 +40,7 @@ export const CommentItem = ({
   comment: CommentThread;
   /** Undefined until the session resolves, which hides the author actions. */
   currentUserId?: string;
-  onEdit: (content: string, mentions: CommentMentionInput[]) => Promise<void>;
+  onEdit: (content: string, mentions?: CommentMentionInput[]) => Promise<void>;
   onDelete: () => Promise<void>;
   onSetTags: (tags: string[]) => Promise<void>;
 }) => {

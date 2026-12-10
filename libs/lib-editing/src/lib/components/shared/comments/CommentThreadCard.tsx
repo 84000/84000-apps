@@ -28,12 +28,13 @@ export interface CommentActions {
   reply: (
     parentUuid: string,
     content: string,
-    mentions: CommentMentionInput[],
+    mentions?: CommentMentionInput[],
   ) => Promise<void>;
+  /** Absent mentions are left as they are. */
   edit: (
     uuid: string,
     content: string,
-    mentions: CommentMentionInput[],
+    mentions?: CommentMentionInput[],
   ) => Promise<void>;
   remove: (uuid: string) => Promise<void>;
   resolve: (uuid: string, resolved: boolean) => Promise<void>;

@@ -91,7 +91,7 @@ export const CommentSelector = ({
    * leaves a thread with no anchor, which the panel lists and the user can
    * delete.
    */
-  const submit = async (content: string, mentions: CommentMentionInput[]) => {
+  const submit = async (content: string, mentions?: CommentMentionInput[]) => {
     const entityUuid = passageUuidForSelection(editor);
     if (!entityUuid) {
       fail(

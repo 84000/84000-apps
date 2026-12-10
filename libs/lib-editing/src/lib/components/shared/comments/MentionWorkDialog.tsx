@@ -66,6 +66,12 @@ export const MentionWorkDialog = ({
     : undefined;
   const folioInvalid = !!folio.trim() && !folioValue;
 
+  // A work is mentioned by Toh, so one without any is not offered.
+  const workOptions = works.results.flatMap((result) => {
+    const toh = chosenToh(result.toh ?? '', query);
+    return toh ? [{ uuid: result.uuid, toh, title: result.text }] : [];
+  });
+
   const changeWork = () => {
     setWork(undefined);
     setFolio('');
@@ -79,7 +85,8 @@ export const MentionWorkDialog = ({
       mentionDraft({
         workUuid: work.uuid,
         toh: work.toh,
-        folio: folioValue,
+        // The inputs keep these exclusive; a passage wins if both slip by.
+        folio: passage ? undefined : folioValue,
         passageUuid: passage?.uuid,
         passageLabel: passage?.label,
       }),
@@ -125,10 +132,17 @@ export const MentionWorkDialog = ({
                 placeholder="F.111.b"
                 value={folio}
                 disabled={!!passage}
+                aria-invalid={folioInvalid}
+                aria-describedby={
+                  folioInvalid ? 'mention-folio-error' : undefined
+                }
                 onChange={(e) => setFolio(e.target.value)}
               />
               {folioInvalid && (
-                <span className="text-xs text-destructive">
+                <span
+                  id="mention-folio-error"
+                  className="text-xs text-destructive"
+                >
                   A folio looks like F.111.b, or F.12.a–F.13.b for a range.
                 </span>
               )}
@@ -155,19 +169,24 @@ export const MentionWorkDialog = ({
                   disabled={!!folio.trim()}
                   onChange={(e) => setPassageQuery(e.target.value)}
                 />
-                {passages.results.map((result) => (
-                  <button
-                    key={result.uuid}
-                    type="button"
-                    className={resultClass}
-                    onClick={() =>
-                      setPassage({ uuid: result.uuid, label: result.label })
-                    }
-                  >
-                    <span className="font-medium">{result.label}</span>{' '}
-                    <span className="text-muted-foreground">{result.text}</span>
-                  </button>
-                ))}
+                {/* A folio and a passage are exclusive: typing a folio
+                withdraws the passage results. */}
+                {!folio.trim() &&
+                  passages.results.map((result) => (
+                    <button
+                      key={result.uuid}
+                      type="button"
+                      className={resultClass}
+                      onClick={() =>
+                        setPassage({ uuid: result.uuid, label: result.label })
+                      }
+                    >
+                      <span className="font-medium">{result.label}</span>{' '}
+                      <span className="text-muted-foreground">
+                        {result.text}
+                      </span>
+                    </button>
+                  ))}
               </div>
             )}
           </div>
@@ -180,25 +199,20 @@ export const MentionWorkDialog = ({
               autoFocus
               onChange={(e) => setQuery(e.target.value)}
             />
-            {works.results.map((result) => {
-              const toh = chosenToh(result.toh ?? '', query);
-              return toh ? (
-                <button
-                  key={result.uuid}
-                  type="button"
-                  className={resultClass}
-                  onClick={() =>
-                    setWork({ uuid: result.uuid, toh, title: result.text })
-                  }
-                >
-                  <span className="font-medium">
-                    {commentMentionLabel({ toh })}
-                  </span>{' '}
-                  <span className="text-muted-foreground">{result.text}</span>
-                </button>
-              ) : null;
-            })}
-            {!works.loading && query.trim() && !works.results.length && (
+            {workOptions.map((option) => (
+              <button
+                key={option.uuid}
+                type="button"
+                className={resultClass}
+                onClick={() => setWork(option)}
+              >
+                <span className="font-medium">
+                  {commentMentionLabel({ toh: option.toh })}
+                </span>{' '}
+                <span className="text-muted-foreground">{option.title}</span>
+              </button>
+            ))}
+            {!works.loading && query.trim() && !workOptions.length && (
               <span className="px-2 text-xs text-muted-foreground">
                 No works found
               </span>

@@ -452,12 +452,24 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
 
   const actions: CommentActions = useMemo(
     () => ({
+      // A failed write throws, so the composer keeps the draft and says why.
       reply: async (parentUuid, content, mentions) => {
-        await replyToComment({ client, parentUuid, content, mentions });
+        const result = await replyToComment({
+          client,
+          parentUuid,
+          content,
+          mentions,
+        });
+        if (!result?.success) {
+          throw new Error(result?.error ?? 'Could not save the reply.');
+        }
         reload();
       },
       edit: async (uuid, content, mentions) => {
-        await updateComment({ client, uuid, content, mentions });
+        const result = await updateComment({ client, uuid, content, mentions });
+        if (!result?.success) {
+          throw new Error(result?.error ?? 'Could not save the edit.');
+        }
         reload();
       },
       remove: async (uuid) => {

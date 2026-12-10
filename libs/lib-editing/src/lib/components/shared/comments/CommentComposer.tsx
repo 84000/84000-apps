@@ -42,10 +42,13 @@ export const CommentComposer = ({
   placeholder?: string;
   submitLabel?: string;
   autoFocus?: boolean;
-  /** Called with an HTML fragment and the mentions, in order. */
+  /**
+   * Called with an HTML fragment and, when they changed, the mentions in
+   * order. A rejection keeps the draft and shows its message.
+   */
   onSubmit: (
     content: string,
-    mentions: CommentMentionInput[],
+    mentions?: CommentMentionInput[],
   ) => Promise<void> | void;
   onCancel?: () => void;
 }) => {
@@ -61,19 +64,28 @@ export const CommentComposer = ({
   const [mentions, setMentions] = useState(initialDrafts);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
 
   const trimmed = value.trim();
   const empty = !trimmed && mentions.length === 0;
-  const unchanged =
-    trimmed === initialText && sameMentions(mentions, initialDrafts);
+  const mentionsChanged = !sameMentions(mentions, initialDrafts);
+  const unchanged = trimmed === initialText && !mentionsChanged;
 
   const submit = async () => {
     if (empty || unchanged || saving) return;
     setSaving(true);
+    setError(undefined);
     try {
-      await onSubmit(commentHtmlFromText(trimmed), mentions.map(mentionInput));
+      // Unchanged mentions are not sent, so an edit of the text alone leaves
+      // the stored ones exactly as they are.
+      await onSubmit(
+        commentHtmlFromText(trimmed),
+        mentionsChanged ? mentions.map(mentionInput) : undefined,
+      );
       setValue(initialText);
       setMentions(initialDrafts);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the comment.');
     } finally {
       setSaving(false);
     }
@@ -110,9 +122,14 @@ export const CommentComposer = ({
           setMentions((current) => current.filter((_, i) => i !== index))
         }
       />
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <div className="flex justify-between gap-1 mt-1">
         <Button
-          size="sm"
+          size="icon"
           variant="ghost"
           aria-label="Mention a work"
           title="Mention a work"

@@ -149,7 +149,7 @@ export const GlossaryCommentDialog = ({
 }) => {
   const { adding, stopAdding, show, refreshComments } = comments;
 
-  const submit = async (content: string, mentions: CommentMentionInput[]) => {
+  const submit = async (content: string, mentions?: CommentMentionInput[]) => {
     if (!adding) return;
     let result;
     try {
