@@ -1,7 +1,11 @@
 'use client';
 
 import React from 'react';
-import { highlightText, removeDiacritics, removeHtmlTags, useIsMobile } from '@eightyfourthousand/lib-utils';
+import {
+  highlightText,
+  removeHtmlTags,
+  useIsMobile,
+} from '@eightyfourthousand/lib-utils';
 import {
   AlignmentMatch,
   BibliographyMatch,
@@ -9,7 +13,9 @@ import {
   PassageMatch,
   SearchResult,
 } from '../types';
-import { findHighlightRanges, markClassName } from './highlight';
+import { GlossaryResult } from './GlossaryResult';
+import { findHighlightRanges } from './highlight';
+import { renderRanges } from './render-ranges';
 import { Separator } from '@eightyfourthousand/design-system';
 
 const renderPassageHighlight = ({
@@ -22,31 +28,12 @@ const renderPassageHighlight = ({
   query: string;
   text: string;
   useRegex?: boolean;
-}) => {
-  const ranges = findHighlightRanges(text, query, useRegex);
-  if (ranges.length === 0) {
-    return text;
-  }
-
-  const nodes: React.ReactNode[] = [];
-  let lastIndex = 0;
-  ranges.forEach(({ start, end }) => {
-    if (start > lastIndex) {
-      nodes.push(text.slice(lastIndex, start));
-    }
-    nodes.push(
-      <mark key={start} className={markClassName(start === activeOccurrenceStart)}>
-        {text.slice(start, end)}
-      </mark>,
-    );
-    lastIndex = end;
-  });
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
-
-  return nodes;
-};
+}) =>
+  renderRanges(
+    text,
+    findHighlightRanges(text, query, useRegex),
+    activeOccurrenceStart,
+  );
 
 export const PassageResult = ({
   activeOccurrenceStart,
@@ -97,8 +84,7 @@ const useSeen = (id: string, enabled: boolean) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const [seenId, setSeenId] = React.useState<string>();
   // Without an observer, everything counts as in view.
-  const seen =
-    seenId === id || typeof IntersectionObserver === 'undefined';
+  const seen = seenId === id || typeof IntersectionObserver === 'undefined';
 
   React.useEffect(() => {
     const element = ref.current;
@@ -169,29 +155,6 @@ export const BibliographyResult = ({
   return <div>{highlightText(removeHtmlTags(match.content), query)}</div>;
 };
 
-export const GlossaryResult = ({
-  match,
-  query,
-}: {
-  match: GlossaryMatch;
-  query: string;
-}) => {
-  return (
-    <div className="flex flex-col gap-2">
-      <div className='text-primary font-bold'>{
-        highlightText(
-          removeDiacritics(match.content),
-          removeDiacritics(query)
-        )
-      }</div>
-      {match.entry.definition && <div
-        className="glossary-instance-definition"
-        dangerouslySetInnerHTML={{ __html: match.entry.definition }}
-      />}
-    </div>
-  );
-};
-
 export const SearchResultCard = ({
   isActive = false,
   activeOccurrenceStart,
@@ -243,7 +206,13 @@ export const SearchResultCard = ({
           />
         );
       case 'glossary':
-        return <GlossaryResult match={match as GlossaryMatch} query={query} />;
+        return (
+          <GlossaryResult
+            match={match as GlossaryMatch}
+            query={query}
+            useRegex={useRegex}
+          />
+        );
       default:
         return null;
     }
@@ -253,10 +222,11 @@ export const SearchResultCard = ({
     <div
       onClick={onClick}
       data-search-result-active={isActive ? 'true' : undefined}
-      className={`flex flex-col md:flex-row gap-4 py-6 px-4 md:px-6 font-serif text-sm text-foreground rounded-lg bg-background cursor-pointer border transition-colors ${isActive
-        ? 'border-accent border-2 scroll-mt-4'
-        : 'border-transparent hover:border-secondary border-2'
-        }`}
+      className={`flex flex-col md:flex-row gap-4 py-6 px-4 md:px-6 font-serif text-sm text-foreground rounded-lg bg-background cursor-pointer border transition-colors ${
+        isActive
+          ? 'border-accent border-2 scroll-mt-4'
+          : 'border-transparent hover:border-secondary border-2'
+      }`}
     >
       <div className="md:w-28 shrink-0 flex md:flex-col gap-1 md:gap-2 md:text-right text-xs md:text-sm">
         <div className="flex flex-col gap-1">

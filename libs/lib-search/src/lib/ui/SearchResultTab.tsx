@@ -1,5 +1,9 @@
 import { TabsList, TabsTrigger } from '@eightyfourthousand/design-system';
-import { RESULTS_ENTITIES, RESULTS_ENTITY_LABELS, SearchResults } from '../types';
+import {
+  RESULTS_ENTITIES,
+  RESULTS_ENTITY_LABELS,
+  SearchResults,
+} from '../types';
 
 export const SearchResultTabs = ({ results }: { results: SearchResults }) => {
   return (
@@ -17,7 +21,10 @@ export const SearchResultTabs = ({ results }: { results: SearchResults }) => {
                   {RESULTS_ENTITY_LABELS[tab]}
                 </span>
                 <span className="text-primary font-bold">
-                  {results[tab].length} matches
+                  {tab === 'glossaries'
+                    ? (results.glossaryTotal ?? results[tab].length)
+                    : results[tab].length}{' '}
+                  matches
                 </span>
               </div>
             </TabsTrigger>

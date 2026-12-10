@@ -1,7 +1,12 @@
 /**
  * @jest-environment jsdom
  */
-import { findHighlightRanges, highlightHTML, markClassName } from './highlight';
+import {
+  findFoldedHighlightRanges,
+  findHighlightRanges,
+  highlightHTML,
+  markClassName,
+} from './highlight';
 
 const marks = (html: string) => {
   const div = document.createElement('div');
@@ -94,5 +99,40 @@ describe('highlightHTML', () => {
   it('returns the HTML unchanged when nothing matches', () => {
     const html = '<p>nothing here</p>';
     expect(highlightHTML({ content: 'x', html, query: 'zzz' })).toBe(html);
+  });
+});
+
+describe('findFoldedHighlightRanges', () => {
+  const marked = (text: string, query: string, useRegex = false) =>
+    findFoldedHighlightRanges(text, query, useRegex).map(({ start, end }) =>
+      text.slice(start, end),
+    );
+
+  it('ignores accents, keeping them in what it marks', () => {
+    expect(marked('Śāriputra and śāriputra', 'sariputra')).toEqual([
+      'Śāriputra',
+      'śāriputra',
+    ]);
+  });
+
+  it('ignores soft hyphens and curly apostrophes', () => {
+    expect(marked('para\u00ADnirmita', 'paranir')).toEqual(['para\u00ADnir']);
+    expect(marked('sems dpa’', "dpa'")).toEqual(['dpa’']);
+  });
+
+  it('folds a regex too', () => {
+    expect(marked('Śāriputra', '^sar', true)).toEqual(['Śār']);
+  });
+});
+
+describe('highlightHTML with fold', () => {
+  it('marks a match that differs only in accents', () => {
+    const html = highlightHTML({
+      content: '',
+      html: '<p>The elder <i>Śāriputra</i>.</p>',
+      query: 'sariputra',
+      fold: true,
+    });
+    expect(marks(html)).toEqual([{ text: 'Śāriputra', active: false }]);
   });
 });

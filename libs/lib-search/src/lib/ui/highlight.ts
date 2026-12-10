@@ -1,3 +1,5 @@
+import { removeDiacritics } from '@eightyfourthousand/lib-utils';
+
 /** Classes for a query match; the active one also carries the ring. */
 export const markClassName = (isActive: boolean) =>
   isActive
@@ -43,6 +45,44 @@ export const findHighlightRanges = (
   return ranges;
 };
 
+/** A character as the search compares it: unaccented, apostrophes straight, soft hyphens dropped. */
+const foldChar = (ch: string) =>
+  removeDiacritics(ch)
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\u00AD/g, '');
+
+/** `text` as the search compares it. */
+export const foldText = (text: string) => Array.from(text, foldChar).join('');
+
+/**
+ * Like `findHighlightRanges`, but ignoring accents, soft hyphens and curly
+ * apostrophes in both the text and the query, as the search does. The ranges
+ * index `text` itself.
+ */
+export const findFoldedHighlightRanges = (
+  text: string,
+  query: string,
+  useRegex = false,
+): HighlightRange[] => {
+  let folded = '';
+  // The span of `text` each folded character came from.
+  const from: number[] = [];
+  const to: number[] = [];
+  let index = 0;
+  for (const ch of text) {
+    const f = foldChar(ch);
+    for (let k = 0; k < f.length; k++) {
+      from.push(index);
+      to.push(index + ch.length);
+    }
+    folded += f;
+    index += ch.length;
+  }
+  return findHighlightRanges(folded, foldText(query), useRegex).map(
+    ({ start, end }) => ({ start: from[start], end: to[end - 1] }),
+  );
+};
+
 /**
  * Elements a passage's HTML draws that are not part of its text: folio and
  * other mentions, and endnote markers. A search match is in the text, so
@@ -68,12 +108,15 @@ export const highlightHTML = ({
   html,
   query,
   useRegex,
+  fold = false,
 }: {
   activeOccurrenceStart?: number;
   content: string;
   html: string;
   query: string;
   useRegex?: boolean;
+  /** Match as `findFoldedHighlightRanges` does. */
+  fold?: boolean;
 }): string => {
   if (!query.trim() || typeof document === 'undefined') return html;
 
@@ -96,13 +139,14 @@ export const highlightHTML = ({
     text += data;
   }
 
-  const ranges = findHighlightRanges(text, query, useRegex);
+  const find = fold ? findFoldedHighlightRanges : findHighlightRanges;
+  const ranges = find(text, query, useRegex);
   if (ranges.length === 0) return html;
 
   const activeIndex =
     activeOccurrenceStart == null
       ? -1
-      : findHighlightRanges(content, query, useRegex).findIndex(
+      : find(content, query, useRegex).findIndex(
           (range) => range.start === activeOccurrenceStart,
         );
 
