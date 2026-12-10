@@ -151,18 +151,29 @@ const readWritten = async (
   client: DataClient,
   uuid: string,
 ): Promise<CommentWriteResult> => {
-  const comment = await getCommentThreadByUuid({
-    client,
-    uuid,
-    // Comments are draft-only, and the read defaults to the published snapshot.
-    source: 'draft',
-  });
+  const [comment, mentions] = await Promise.all([
+    getCommentThreadByUuid({
+      client,
+      uuid,
+      // Comments are draft-only, and the read defaults to the published snapshot.
+      source: 'draft',
+    }),
+    // Read with the write, so a reader caching mentions per request never
+    // answers with the ones this write replaced.
+    getCommentMentions({ client, commentUuids: [uuid] }),
+  ]);
 
   if (!comment) {
     console.error(`Saved comment ${uuid} could not be read back`);
+    return { success: true };
   }
 
-  return comment ? { success: true, comment } : { success: true };
+  return {
+    success: true,
+    comment: mentions
+      ? { ...comment, mentions: mentions.get(uuid) ?? [] }
+      : comment,
+  };
 };
 
 /**
