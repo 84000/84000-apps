@@ -26,6 +26,7 @@ export * from './lib/publications';
 export * from './lib/replace';
 export * from './lib/search';
 export * from './lib/sessions';
+export * from './lib/session-history';
 export * from './lib/storage';
 export * from './lib/titles';
 export * from './lib/types';

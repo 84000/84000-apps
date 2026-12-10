@@ -6,6 +6,7 @@ import type {
 } from '@eightyfourthousand/data-access';
 import {
   SESSION_STAGES,
+  SESSION_SUMMARY_LIMIT,
   hasPermission,
   invalidSessionFilenames,
   prepareSessionUploads,
@@ -53,6 +54,12 @@ const inputSchema = {
     .describe(
       'The model producing this run. Record what you know; do not guess a version, and do not withhold the save over it.',
     ),
+  summary: z
+    .string()
+    .optional()
+    .describe(
+      `What this save changed and what prompted it, in one or two sentences, at most ${SESSION_SUMMARY_LIMIT} characters. Shown in the work's save history.`,
+    ),
 };
 
 /**
@@ -64,7 +71,8 @@ const inputSchema = {
  *
  * The manifest is written here rather than uploaded, so that the identity,
  * timestamp and work on it come from the verified token, the server clock and
- * the catalogue instead of from the agent.
+ * the catalogue instead of from the agent. The agent's `summary` is recorded on
+ * it as display text only.
  */
 export function createWriteSessionDocumentsTool(
   client: DataClient,
@@ -73,7 +81,7 @@ export function createWriteSessionDocumentsTool(
   return {
     name: 'write-session-documents',
     description:
-      'Save a translation session\'s working documents to storage. This authorizes the writes and returns one upload URL per file, each valid for two hours — PUT the file\'s bytes to its url with the content type given, e.g. `curl -X PUT -H "Content-Type: <contentType>" --data-binary @<file> "<uploadUrl>"`. Any revision being replaced is archived first. A manifest recording the work, who saved the set, when, and with what model is written for you.',
+      'Save a translation session\'s working documents to storage. This authorizes the writes and returns one upload URL per file, each valid for two hours — PUT the file\'s bytes to its url with the content type given, e.g. `curl -X PUT -H "Content-Type: <contentType>" --data-binary @<file> "<uploadUrl>"`. Any revision being replaced is archived first. A manifest recording the work, who saved the set, when, and with what model is written for you, along with your summary of what changed and why.',
     inputSchema,
     annotations: {
       title: 'Write Session Documents',
@@ -87,10 +95,12 @@ export function createWriteSessionDocumentsTool(
         toh: requestedToh,
         stage,
         model,
+        summary: requestedSummary,
       } = args as {
         toh: string;
         stage: SessionStage;
         model?: { name: string; version?: string };
+        summary?: string;
       };
       const files = args.files as WriteFileInput[];
 
@@ -101,6 +111,16 @@ export function createWriteSessionDocumentsTool(
       if (!allowed) {
         return errorResult(
           'This tool requires the harness.edit permission on the current account.',
+        );
+      }
+
+      // A missing or blank summary never costs a save; an overlong one is
+      // refused before anything is archived or authorized.
+      const summary = requestedSummary?.trim() || undefined;
+      const summaryLength = [...(summary ?? '')].length;
+      if (summaryLength > SESSION_SUMMARY_LIMIT) {
+        return errorResult(
+          `The summary is ${summaryLength} characters; the limit is ${SESSION_SUMMARY_LIMIT} characters. Shorten it and save again.`,
         );
       }
 
@@ -135,8 +155,12 @@ export function createWriteSessionDocumentsTool(
         );
       }
 
+      // One clock reading stamps both the archived revisions and the manifest,
+      // which is how the history ties each archived file to the save.
+      const at = new Date();
       const uploaded = await prepareSessionUploads({
         client,
+        at,
         paths: filenames.map((filename) =>
           sessionPath({ toh, stage, filename }),
         ),
@@ -178,7 +202,9 @@ export function createWriteSessionDocumentsTool(
         stage,
         files: manifestFiles,
         model,
+        summary,
         userUuid: userId,
+        at,
       });
       if (!manifest.path) {
         return errorResult(manifest.error ?? 'Could not write the manifest.');

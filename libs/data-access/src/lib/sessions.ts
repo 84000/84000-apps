@@ -91,6 +91,31 @@ export const invalidSessionFilenames = (filenames: string[]) =>
 export const reservedWriteNames = (filenames: string[]) =>
   filenames.filter((filename) => filename === MANIFEST_FILENAME);
 
+/** The longest `summary` a save may carry, in characters. */
+export const SESSION_SUMMARY_LIMIT = 500;
+
+/**
+ * Archived revisions a caller asks for by path that are not this work's: a path
+ * outside `archive/<toh>/`, or one with an empty, `.` or `..` segment that could
+ * walk out of it. Reads are gated by RLS either way; this keeps a read of one
+ * work from reaching another's.
+ */
+export const invalidArchivePaths = ({
+  toh,
+  paths,
+}: {
+  toh: TohokuCatalogEntry;
+  paths: string[];
+}) =>
+  paths.filter((path) => {
+    const segments = path.split('/');
+    return (
+      !path.startsWith(`${SESSIONS_ARCHIVE_PREFIX}/${toh}/`) ||
+      path.includes('\\') ||
+      segments.some((s) => !s || s === '.' || s === '..')
+    );
+  });
+
 /** Lists the live document paths for a work, or for one stage of it. */
 export const listSessionDocuments = async ({
   client,
@@ -279,6 +304,8 @@ export type SessionManifest = {
   stage: SessionStage;
   files: ManifestFile[];
   model?: { name: string; version?: string };
+  /** The agent's reason for the save. Display text only; present when given. */
+  summary?: string;
   userUuid: string;
   timestamp: string;
 };
@@ -310,7 +337,8 @@ const previousManifestFiles = async ({
  * Writes the manifest describing a stage. It is small text, so it goes straight
  * in rather than through a signed URL — which is also what keeps `userUuid` and
  * `timestamp` honest: they are stamped here from the verified token and the
- * server clock, never taken from the agent.
+ * server clock, never taken from the agent. `summary` is the one field the
+ * agent states, and it is stored only as text to show.
  *
  * There is one manifest per work and stage, and a stage's files can be saved
  * across more than one call, so files already recorded are carried forward and
@@ -324,6 +352,7 @@ export const writeSessionManifest = async ({
   stage,
   files,
   model,
+  summary,
   userUuid,
   at = new Date(),
 }: {
@@ -333,6 +362,7 @@ export const writeSessionManifest = async ({
   stage: SessionStage;
   files: ManifestFile[];
   model?: { name: string; version?: string };
+  summary?: string;
   userUuid: string;
   at?: Date;
 }): Promise<{ path?: string; manifest?: SessionManifest; error?: string }> => {
@@ -361,6 +391,7 @@ export const writeSessionManifest = async ({
       a.filename.localeCompare(b.filename),
     ),
     ...(model ? { model } : {}),
+    ...(summary ? { summary } : {}),
     userUuid,
     timestamp: at.toISOString(),
   };

@@ -1,4 +1,5 @@
 import {
+  invalidArchivePaths,
   invalidSessionFilenames,
   listSessionDocuments,
   prepareSessionUploads,
@@ -177,6 +178,27 @@ describe('session paths', () => {
     // Normalizing is what keeps the folder out of the append-only prefix.
     expect(sessionToh('archive')).toBeUndefined();
     expect(sessionToh('../etc')).toBeUndefined();
+  });
+
+  it('accepts only archive paths of the same work', () => {
+    const own = 'archive/toh345/stage1/toh345_stage1.md/20261210T120000Z.md';
+    expect(
+      invalidArchivePaths({
+        toh: TOH,
+        paths: [
+          own,
+          'archive/toh3456/stage1/x.md/20261210T120000Z.md',
+          'toh345/stage1/toh345_stage1.md',
+          'archive/toh345/../toh346/stage1/x.md',
+          'archive/toh345//x.md',
+        ],
+      }),
+    ).toEqual([
+      'archive/toh3456/stage1/x.md/20261210T120000Z.md',
+      'toh345/stage1/toh345_stage1.md',
+      'archive/toh345/../toh346/stage1/x.md',
+      'archive/toh345//x.md',
+    ]);
   });
 
   it('reserves the manifest, which the server writes, from being uploaded', () => {
@@ -439,6 +461,20 @@ describe('writeSessionManifest', () => {
       userUuid: 'user-uuid',
       timestamp: '2026-09-08T19:30:00.000Z',
     });
+  });
+
+  it('records a summary only when one is given', async () => {
+    const { client } = createMockClient({});
+
+    const result = await writeSessionManifest({
+      client,
+      ...args,
+      summary: 'Re-drafted F.12a after a Stage 2 finding.',
+    });
+
+    expect(result.manifest?.summary).toBe(
+      'Re-drafted F.12a after a Stage 2 finding.',
+    );
   });
 
   it('archives the manifest of the previous run', async () => {

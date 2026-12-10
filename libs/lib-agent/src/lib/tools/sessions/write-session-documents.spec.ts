@@ -9,6 +9,7 @@ import {
 
 jest.mock('@eightyfourthousand/data-access', () => ({
   SESSION_STAGES: ['stage0', 'stage1'],
+  SESSION_SUMMARY_LIMIT: 500,
   hasPermission: jest.fn(),
   prepareSessionUploads: jest.fn(),
   writeSessionManifest: jest.fn(),
@@ -219,6 +220,46 @@ describe('write-session-documents tool', () => {
     expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain(
       'row-level security',
+    );
+  });
+
+  it('records a summary, trimmed, on the manifest', async () => {
+    await call({ summary: '  Re-drafted F.12a after a Stage 2 finding. ' });
+
+    expect(mockedManifest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: 'Re-drafted F.12a after a Stage 2 finding.',
+      }),
+    );
+  });
+
+  it('saves without a summary when the one given is blank', async () => {
+    const result = await call({ summary: '   ' });
+
+    expect(result.isError).toBeFalsy();
+    expect(mockedManifest).toHaveBeenCalledWith(
+      expect.objectContaining({ summary: undefined }),
+    );
+  });
+
+  it('refuses an overlong summary before authorizing anything', async () => {
+    const result = await call({ summary: 'x'.repeat(501) });
+
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toContain(
+      '500 characters',
+    );
+    expect(mockedPrepare).not.toHaveBeenCalled();
+    expect(mockedManifest).not.toHaveBeenCalled();
+  });
+
+  it('stamps the archived revisions and the manifest with one clock reading', async () => {
+    await call();
+
+    const { at } = mockedPrepare.mock.calls[0][0] as { at: Date };
+    expect(at).toBeInstanceOf(Date);
+    expect(mockedManifest).toHaveBeenCalledWith(
+      expect.objectContaining({ at }),
     );
   });
 });

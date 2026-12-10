@@ -11,7 +11,7 @@ const MAX_REQUEST_BODY_BYTES = 4_500_000;
 export function createMcpHandler(options: McpHandlerOptions) {
   const {
     name = '84000-mcp',
-    version = '2026.12.8',
+    version = '2026.12.9',
     description,
     instructions,
     tools,

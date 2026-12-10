@@ -3,14 +3,17 @@ import type { DataClient, SessionStage } from '@eightyfourthousand/data-access';
 import {
   SESSION_STAGES,
   hasPermission,
+  invalidArchivePaths,
   invalidSessionFilenames,
   listSessionDocuments,
   readSessionDocuments,
+  readSessionHistory,
   sessionPath,
   sessionToh,
 } from '@eightyfourthousand/data-access';
 import type { McpToolDefinition } from '../../types';
 import { jsonResult, errorResult } from '../read/util';
+import { renderSessionHistory } from './session-history-markdown';
 
 const inputSchema = {
   toh: z.string().describe('Tohoku number of the work, e.g. "toh345".'),
@@ -23,6 +26,18 @@ const inputSchema = {
     .optional()
     .describe(
       'Filenames to read, e.g. ["toh345_stage0.md"]. Requires `stage`. Omit to list what the work has without reading it.',
+    ),
+  archivePaths: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Earlier versions to read, by the archive path a history entry gives, e.g. "archive/toh345/stage1/toh345_stage1.md/20261210T120000Z.md".',
+    ),
+  history: z
+    .boolean()
+    .optional()
+    .describe(
+      "Return the work's save history instead: every save, newest first, with who saved it, when, with what model, why, and which files it replaced. Add `stage` to limit it to one stage.",
     ),
 };
 
@@ -39,7 +54,7 @@ export function createReadSessionDocumentsTool(
   return {
     name: 'read-session-documents',
     description:
-      'Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.',
+      'Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Pass `history: true` for a dated history of every save to the work, with the reason each was made, and read an earlier version by its archive path. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.',
     inputSchema,
     annotations: {
       title: 'Read Session Documents',
@@ -52,10 +67,14 @@ export function createReadSessionDocumentsTool(
         toh: requestedToh,
         stage,
         names,
+        archivePaths,
+        history,
       } = args as {
         toh: string;
         stage?: SessionStage;
         names?: string[];
+        archivePaths?: string[];
+        history?: boolean;
       };
 
       const allowed = await hasPermission({
@@ -82,7 +101,38 @@ export function createReadSessionDocumentsTool(
         );
       }
 
-      if (!names?.length) {
+      if (history) {
+        if (names?.length || archivePaths?.length) {
+          return errorResult(
+            'A history call reads no documents; call again with names or archivePaths to read them.',
+          );
+        }
+        const { entries, error } = await readSessionHistory({
+          client,
+          toh,
+          stage,
+        });
+        if (!entries) {
+          return errorResult(
+            `${error ?? `Could not read the history of ${toh}.`} It may well have saves; do not treat it as empty.`,
+          );
+        }
+        return jsonResult({
+          toh,
+          ...(stage ? { stage } : {}),
+          entries,
+          markdown: renderSessionHistory({ toh, entries }),
+        });
+      }
+
+      const outside = invalidArchivePaths({ toh, paths: archivePaths ?? [] });
+      if (outside.length) {
+        return errorResult(
+          `These are not archive paths of ${toh}: ${outside.join(', ')}. Use a path a history entry gives.`,
+        );
+      }
+
+      if (!names?.length && !archivePaths?.length) {
         const paths = await listSessionDocuments({ client, toh, stage });
         if (!paths) {
           return errorResult(`Could not list the documents for ${toh}.`);
@@ -94,7 +144,7 @@ export function createReadSessionDocumentsTool(
         });
       }
 
-      if (!stage) {
+      if (names?.length && !stage) {
         return errorResult(
           'Reading documents by name needs a stage, because the same filename can exist in more than one.',
         );
@@ -102,7 +152,12 @@ export function createReadSessionDocumentsTool(
 
       const { documents, missing, failed } = await readSessionDocuments({
         client,
-        paths: names.map((filename) => sessionPath({ toh, stage, filename })),
+        paths: [
+          ...(names ?? []).map((filename) =>
+            sessionPath({ toh, stage: stage as SessionStage, filename }),
+          ),
+          ...(archivePaths ?? []),
+        ],
       });
 
       // A document that could not be read is not a document that was never
@@ -122,7 +177,7 @@ export function createReadSessionDocumentsTool(
 
       return jsonResult({
         toh,
-        stage,
+        ...(stage ? { stage } : {}),
         documents,
         ...(missing.length ? { missing } : {}),
       });

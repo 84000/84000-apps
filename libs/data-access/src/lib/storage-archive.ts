@@ -101,9 +101,11 @@ export const isAlreadyExists = (error: StorageFailure) =>
 type StorageEntry = { id: string | null; name: string };
 
 // Storage's `list` defaults to 100 rows and reports no truncation, so a folder
-// with more objects would silently list short. These trees are far smaller than
-// this, but the limit is stated rather than inherited.
+// with more objects would silently list short. Listings page through at this
+// size instead, up to a ceiling past which they fail rather than come back cut
+// short.
 const LIST_LIMIT = 1000;
+const MAX_LIST_PAGES = 100;
 
 const listEntries = async ({
   client,
@@ -116,15 +118,30 @@ const listEntries = async ({
   prefix: string;
   search?: string;
 }) => {
-  const { data, error } = await client.storage
-    .from(bucket)
-    .list(prefix, { limit: LIST_LIMIT, ...(search ? { search } : {}) });
+  const entries: StorageEntry[] = [];
 
-  if (error) {
-    return { entries: undefined, error: error.message };
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const { data, error } = await client.storage.from(bucket).list(prefix, {
+      limit: LIST_LIMIT,
+      offset: page * LIST_LIMIT,
+      ...(search ? { search } : {}),
+    });
+
+    if (error) {
+      return { entries: undefined, error: error.message };
+    }
+
+    const rows = (data ?? []) as StorageEntry[];
+    entries.push(...rows);
+    if (rows.length < LIST_LIMIT) {
+      return { entries, error: undefined };
+    }
   }
 
-  return { entries: (data ?? []) as StorageEntry[], error: undefined };
+  return {
+    entries: undefined,
+    error: `${prefix} holds more than ${LIST_LIMIT * MAX_LIST_PAGES} entries`,
+  };
 };
 
 /**
