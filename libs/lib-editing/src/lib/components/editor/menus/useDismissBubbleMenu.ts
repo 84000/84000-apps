@@ -32,6 +32,15 @@ export const useDismissBubbleMenu = (
         return;
       }
 
+      // A popup or dialog opened from the menu, such as a comment's mention
+      // list, belongs to the menu.
+      if (
+        target instanceof Element &&
+        target.closest('[data-tippy-root], [role="dialog"]')
+      ) {
+        return;
+      }
+
       if (editor.state.selection.empty) {
         return;
       }

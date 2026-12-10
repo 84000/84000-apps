@@ -2,6 +2,14 @@ import type { CommentThread } from '@eightyfourthousand/data-access';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { type CommentActions, CommentThreadCard } from './CommentThreadCard';
 
+// See PassageStackController.spec.ts — the composer's mention list reaches
+// `data-access/ssr` through the shared barrel, which leaks these.
+jest.mock('next/server', () => ({
+  NextRequest: class {},
+  NextResponse: class {},
+}));
+jest.mock('resend', () => ({ Resend: class {} }));
+
 const LINK = 'https://studio.test/e/1?toh=toh60&left=open%3Atoc';
 
 const thread: CommentThread = {

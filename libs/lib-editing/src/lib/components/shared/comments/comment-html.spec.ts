@@ -1,83 +1,73 @@
 import {
-  commentHtmlFromText,
-  commentTextFromHtml,
+  editableCommentHtml,
+  joinLegacyBlocks,
   linkifyCommentHtml,
+  splitLegacyBlocks,
 } from './comment-html';
 
-describe('commentHtmlFromText', () => {
-  it('makes a paragraph of a block of text', () => {
-    expect(commentHtmlFromText('A note')).toBe('<p>A note</p>');
+const LEGACY =
+  '<div hidden="" data-legacy-annotation-uuid="9d7a1c52-6c1e-4f43-9a55-0a4f1d1f3b21" ' +
+  'data-legacy-content="&lt;ref target=&quot;/translation/toh3067.html&quot;&gt;F.138.b&lt;/ref&gt;"></div>';
+
+describe('splitLegacyBlocks', () => {
+  it('takes the hidden legacy block out of the body, verbatim', () => {
+    expect(splitLegacyBlocks(`<p>F.138.b</p>${LEGACY}`)).toEqual({
+      body: '<p>F.138.b</p>',
+      legacy: LEGACY,
+    });
   });
 
-  it('starts a paragraph at a blank line and breaks at a single newline', () => {
-    expect(commentHtmlFromText('One\ntwo\n\nThree')).toBe(
+  it('finds a block whose attribute value holds a bare `>`', () => {
+    const block =
+      '<div hidden data-legacy-annotation-uuid="u" data-legacy-content="<ref>x</ref>"></div>';
+    expect(splitLegacyBlocks(`<p>a</p>${block}`)).toEqual({
+      body: '<p>a</p>',
+      legacy: block,
+    });
+  });
+
+  it('leaves a body without one alone', () => {
+    expect(splitLegacyBlocks('<p>a</p><div>b</div>')).toEqual({
+      body: '<p>a</p><div>b</div>',
+      legacy: '',
+    });
+  });
+});
+
+describe('joinLegacyBlocks', () => {
+  it('puts the blocks back last', () => {
+    expect(joinLegacyBlocks('<p>a</p>', LEGACY)).toBe(`<p>a</p>${LEGACY}`);
+  });
+
+  it('sends nothing for an empty body, block or no block', () => {
+    expect(joinLegacyBlocks('', LEGACY)).toBe('');
+  });
+});
+
+describe('editableCommentHtml', () => {
+  it('passes a body of paragraphs through', () => {
+    expect(editableCommentHtml('<p>One<br />two</p><p>Three</p>')).toBe(
       '<p>One<br />two</p><p>Three</p>',
     );
   });
 
-  it('escapes what someone typed rather than reading it as markup', () => {
-    expect(commentHtmlFromText('Compare a < b & "c"')).toBe(
-      '<p>Compare a &lt; b &amp; &quot;c&quot;</p>',
+  it('reads a bare body: a blank line is a paragraph, a newline a break', () => {
+    expect(editableCommentHtml('One\ntwo\r\n\r\nThree')).toBe(
+      '<p>One<br>two</p><p>Three</p>',
     );
-    expect(commentHtmlFromText('<script>steal()</script>')).toBe(
-      '<p>&lt;script&gt;steal()&lt;/script&gt;</p>',
-    );
+    expect(editableCommentHtml('Just text')).toBe('<p>Just text</p>');
   });
 
-  it('drops blank blocks rather than making empty paragraphs', () => {
-    expect(commentHtmlFromText('One\n\n\n\nTwo')).toBe('<p>One</p><p>Two</p>');
-    expect(commentHtmlFromText('   ')).toBe('');
-  });
-
-  it('treats a windows line ending as a line ending', () => {
-    expect(commentHtmlFromText('One\r\n\r\nTwo')).toBe('<p>One</p><p>Two</p>');
-  });
-});
-
-describe('commentTextFromHtml', () => {
-  it('reads a fragment back as the text that made it', () => {
-    expect(commentTextFromHtml('<p>One<br />two</p><p>Three</p>')).toBe(
-      'One\ntwo\n\nThree',
-    );
-  });
-
-  it('unescapes, so editing shows what was typed', () => {
-    expect(commentTextFromHtml('<p>Compare a &lt; b</p>')).toBe(
-      'Compare a < b',
-    );
-  });
-
-  it('round-trips, which is what stops an edit corrupting a comment', () => {
-    const typed = 'First line\nsecond line\n\nA new paragraph with a < in it';
-
-    expect(commentTextFromHtml(commentHtmlFromText(typed))).toBe(typed);
-  });
-
-  it('reads a bare body, which is what a client that sent no markup stored', () => {
-    expect(commentTextFromHtml('Just text')).toBe('Just text');
-  });
-
-  it('needs no document, so the server cannot get a different answer', () => {
-    // A fallback here would put markup in the textarea, and the next save would
-    // escape it into the body for good.
+  it('needs no document, so a server render gets the same answer', () => {
     const doc = global.document;
     try {
       // @ts-expect-error -- standing in for a server render
       delete global.document;
-      expect(commentTextFromHtml('<p>One<br />two</p>')).toBe('One\ntwo');
+      expect(editableCommentHtml('a\nb')).toBe('<p>a<br>b</p>');
+      expect(splitLegacyBlocks(LEGACY).legacy).toBe(LEGACY);
     } finally {
       global.document = doc;
     }
-  });
-
-  it('unescapes last, so an escaped tag someone typed stays text', () => {
-    expect(commentTextFromHtml('<p>&lt;br /&gt; is a tag</p>')).toBe(
-      '<br /> is a tag',
-    );
-  });
-
-  it('is empty for an empty fragment', () => {
-    expect(commentTextFromHtml('')).toBe('');
   });
 });
 
@@ -138,5 +128,17 @@ describe('linkifyCommentHtml', () => {
     ]) {
       expect(linkifyCommentHtml(`<p>${text}</p>`)).toBe(`<p>${text}</p>`);
     }
+  });
+
+  it('leaves mention markup and attribute values alone', () => {
+    const items =
+      '[{&quot;uuid&quot;:&quot;m1&quot;,&quot;entity&quot;:&quot;w1&quot;,&quot;linkType&quot;:&quot;work&quot;,&quot;displayText&quot;:&quot;https://x.test&quot;}]';
+    const mention =
+      `<span class="mention-container" data-type="mention" data-items="${items}">` +
+      '<a class="mention-link" type="mention" entity="w1" entity-type="work" href="/entity/work/w1">https://x.test</a></span>';
+    const html = `<p>See ${mention} and https://y.test</p>${LEGACY}`;
+    expect(linkifyCommentHtml(html)).toBe(
+      `<p>See ${mention} and ${link('https://y.test')}</p>${LEGACY}`,
+    );
   });
 });

@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Editor, Node } from '@tiptap/core';
 import { AnnotationToh } from '../../extensions/AnnotationToh';
 import { CommentMark } from '../../extensions/Comment/CommentMark';
+import {
+  stubComposerLayout,
+  writeInComposer,
+} from '../../../shared/comments/comment-composer.fixture';
 import { CommentSelector } from './CommentSelector';
 
 const mockCreateComment = jest.fn();
@@ -88,13 +92,11 @@ const comment = async (body: string) => {
   await userEvent.click(
     screen.getByRole('button', { name: 'Comment on selection' }),
   );
-  // Set rather than typed: a per-keystroke type is slow enough to time the
-  // test out on a loaded machine, and the composer reads the value either way.
-  fireEvent.change(await screen.findByPlaceholderText('Add a comment…'), {
-    target: { value: body },
-  });
+  await writeInComposer(body, 'Add a comment…');
   await userEvent.click(screen.getByRole('button', { name: 'Comment' }));
 };
+
+beforeAll(stubComposerLayout);
 
 beforeEach(() => {
   jest.clearAllMocks();

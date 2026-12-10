@@ -22,7 +22,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { CommentComposer } from '../../../shared/comments';
+import { CommentComposer, isInCommentComposer } from '../../../shared/comments';
 import { useNavigation } from '../../../shared';
 import { passageUuidForSelection } from '../../util';
 
@@ -203,6 +203,10 @@ export const CommentSelector = ({
         className="w-72 shadow-xl rounded-md border p-2"
         align="end"
         noPortal
+        // The composer owns Escape: it closes its mention list first.
+        onEscapeKeyDown={(e) => {
+          if (isInCommentComposer(e)) e.preventDefault();
+        }}
       >
         <CommentComposer
           placeholder="Add a comment…"

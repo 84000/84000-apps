@@ -1,16 +1,30 @@
 'use client';
 
 import { Button } from '@eightyfourthousand/design-system';
-import { useMemo, useState } from 'react';
-import { commentHtmlFromText, commentTextFromHtml } from './comment-html';
+import { EditorContent, useEditor } from '@tiptap/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+import { MentionAdvancedOverlay } from '../../editor/extensions/Mention/MentionAdvancedOverlay';
+import { commentHtmlFromDoc } from './comment-codec';
+import {
+  buildCommentEditorExtensions,
+  type CommentKeyHandlers,
+} from './comment-editor-extensions';
+import {
+  editableCommentHtml,
+  joinLegacyBlocks,
+  splitLegacyBlocks,
+} from './comment-html';
+import { COMMENT_COMPOSER_ATTRIBUTE } from './selectors';
 
 /**
  * The box every comment write goes through — a reply, an edit, and the first
  * comment of a thread.
  *
- * HTML in, HTML out. A textarea cannot show markup, so it works in text and
- * converts at the edges; keeping the contract in HTML is what lets a richer
- * editing surface replace the inside of this without touching its callers.
+ * HTML in, HTML out: a small editor holding paragraphs, line breaks and the
+ * editor's own mentions, authored with `@`. Enter starts a paragraph,
+ * Shift+Enter breaks a line, Cmd/Ctrl+Enter sends and Escape cancels. A hidden
+ * legacy block in the body is kept out of the editor and written back last.
  */
 export const CommentComposer = ({
   initialValue = '',
@@ -29,49 +43,87 @@ export const CommentComposer = ({
   onSubmit: (content: string) => Promise<void> | void;
   onCancel?: () => void;
 }) => {
-  const initialText = useMemo(
-    () => commentTextFromHtml(initialValue),
+  const { body, legacy } = useMemo(
+    () => splitLegacyBlocks(initialValue),
     [initialValue],
   );
-  const [value, setValue] = useState(initialText);
+  const initialContent = useMemo(() => editableCommentHtml(body), [body]);
+
+  /** The body as it would be sent, and as it was when the editor opened. */
+  const [html, setHtml] = useState('');
+  const [initialHtml, setInitialHtml] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const trimmed = value.trim();
-  const unchanged = trimmed === initialText;
+  const handlers = useRef<CommentKeyHandlers>({ submit: () => undefined });
+  const extensions = useMemo(
+    () =>
+      buildCommentEditorExtensions({
+        placeholder,
+        handlers: () => handlers.current,
+      }),
+    [placeholder],
+  );
+
+  const editor = useEditor(
+    {
+      extensions,
+      content: initialContent,
+      immediatelyRender: false,
+      autofocus: autoFocus ? 'end' : false,
+      editorProps: {
+        attributes: {
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': placeholder,
+          class:
+            'min-h-14 outline-none [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_a]:break-all',
+        },
+      },
+      onCreate: ({ editor: created }) => {
+        const opened = commentHtmlFromDoc(created.state.doc);
+        setInitialHtml(opened);
+        setHtml(opened);
+      },
+      onUpdate: ({ editor: updated }) =>
+        setHtml(commentHtmlFromDoc(updated.state.doc)),
+    },
+    [extensions],
+  );
+
+  const sendable = (current: string) => !!current && current !== initialHtml;
 
   const submit = async () => {
-    if (!trimmed || unchanged || saving) return;
+    if (!editor || editor.isDestroyed || saving) return;
+    const current = commentHtmlFromDoc(editor.state.doc);
+    if (!sendable(current)) return;
     setSaving(true);
+    editor.setEditable(false);
     try {
-      await onSubmit(commentHtmlFromText(trimmed));
-      setValue(initialText);
+      await onSubmit(joinLegacyBlocks(current, legacy));
+      if (!editor.isDestroyed) editor.commands.setContent(initialContent);
     } finally {
       setSaving(false);
+      if (!editor.isDestroyed) editor.setEditable(true);
     }
   };
 
+  // The keymap reads these when a key is pressed, so they stay current.
+  useEffect(() => {
+    handlers.current = { submit, cancel: onCancel };
+  });
+
   return (
-    <div className="mt-2">
-      <textarea
-        className="border-input bg-background placeholder:text-muted-foreground w-full rounded-md border px-2 py-1.5 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring min-h-16 resize-y"
-        placeholder={placeholder}
-        value={value}
-        autoFocus={autoFocus}
-        disabled={saving}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          // Enter alone inserts a newline: a comment is prose, and losing a
-          // paragraph break is worse than one extra key for sending.
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submit();
-          }
-          if (e.key === 'Escape' && onCancel) {
-            e.preventDefault();
-            onCancel();
-          }
+    <div className="mt-2" {...{ [COMMENT_COMPOSER_ATTRIBUTE]: '' }}>
+      <div
+        className="border-input bg-background w-full rounded-md border px-2 py-1.5 text-xs shadow-xs focus-within:ring-1 focus-within:ring-ring cursor-text"
+        onClick={(e) => {
+          // The padding around the text is part of the box.
+          if (e.target === e.currentTarget) editor?.commands.focus('end');
         }}
-      />
+      >
+        <EditorContent editor={editor} />
+      </div>
+      {editor && <MentionAdvancedOverlay editor={editor} />}
       <div className="flex justify-end gap-1 mt-1">
         {onCancel && (
           <Button
@@ -83,11 +135,7 @@ export const CommentComposer = ({
             Cancel
           </Button>
         )}
-        <Button
-          size="sm"
-          onClick={submit}
-          disabled={!trimmed || unchanged || saving}
-        >
+        <Button size="sm" onClick={submit} disabled={!sendable(html) || saving}>
           {submitLabel}
         </Button>
       </div>

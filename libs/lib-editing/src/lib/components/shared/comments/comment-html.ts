@@ -1,60 +1,60 @@
-const ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-};
+/** A tag's attributes, quoted values included, so a `>` in a value cannot end it. */
+const ATTRIBUTES = `(?:[^>"']|"[^"]*"|'[^']*')*`;
 
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ESCAPES[c]);
+/** One tag, opening or closing. */
+const TAG = new RegExp(`(<${ATTRIBUTES}>)`);
 
-const UNESCAPES: Record<string, string> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
+/**
+ * The hidden block a comment imported from the legacy annotations ends with:
+ * `<div hidden data-legacy-annotation-uuid="…" data-legacy-content="…"></div>`.
+ */
+const LEGACY_BLOCK = new RegExp(
+  `<div\\b${ATTRIBUTES}\\bdata-legacy-annotation-uuid\\b${ATTRIBUTES}>\\s*</div>`,
+  'gi',
+);
+
+/**
+ * A stored comment split into what a person edits and the hidden legacy
+ * blocks it carries, verbatim, in order.
+ *
+ * The blocks never reach the composer: it cannot show what it does not hold,
+ * nor let anyone delete it. `joinLegacyBlocks` puts them back, last.
+ */
+export const splitLegacyBlocks = (
+  html: string,
+): { body: string; legacy: string } => {
+  const blocks = html.match(LEGACY_BLOCK) ?? [];
+  return {
+    body: blocks.length ? html.replace(LEGACY_BLOCK, '') : html,
+    legacy: blocks.join(''),
+  };
 };
 
 /**
- * What a person typed, as the fragment a comment is stored as.
- *
- * A blank line starts a paragraph and a single newline is a break, which is
- * what a textarea can express. Everything else is escaped: the composer sends
- * no markup it was not asked for, and a `<` someone typed stays a `<`.
- *
- * The write path sanitizes this again. That is not redundant — this is one
- * client, and the stored value has to be safe whoever wrote it.
+ * A body with its legacy blocks after it. Nothing to send stays nothing, so
+ * an emptied comment cannot be saved as a hidden block alone.
  */
-export const commentHtmlFromText = (text: string): string =>
-  text
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block) => `<p>${escape(block).replace(/\n/g, '<br />')}</p>`)
-    .join('');
+export const joinLegacyBlocks = (body: string, legacy: string): string =>
+  body ? `${body}${legacy}` : '';
 
 /**
- * The fragment back as text, for editing it.
+ * A stored body as markup the composer can read.
  *
- * Reverses `commentHtmlFromText` exactly, and knows the whole of what a comment
- * may hold: paragraphs, breaks, and the escapes written above. Widen the
- * allowlist and this widens with it.
- *
- * Deliberately not `innerHTML` on a scratch element. That needs a document,
- * which leaves the server with a fallback to pick, and every fallback is bad:
- * returning the fragment puts markup in the textarea, and the next save escapes
- * it into the body for good.
- *
- * Unescaping comes last, so an escaped `&lt;br /&gt;` someone typed stays text
- * rather than becoming a line break.
+ * A body sanitized on write is paragraphs already. One a client sent as bare
+ * text kept only its newlines, so a blank line starts a paragraph and a
+ * single newline is a break, as the old composer wrote them. String work
+ * only: it runs before the editor exists, server render included.
  */
-export const commentTextFromHtml = (html: string): string =>
-  html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
-    .replace(/<\/?p[^>]*>/gi, '')
-    .replace(/&(amp|lt|gt|quot);/g, (entity) => UNESCAPES[entity])
-    .trim();
+export const editableCommentHtml = (body: string): string =>
+  /<(p|br)\b/i.test(body)
+    ? body
+    : body
+        .replace(/\r\n/g, '\n')
+        .split(/\n{2,}/)
+        .map((block) => block.trim())
+        .filter(Boolean)
+        .map((block) => `<p>${block.replace(/\n/g, '<br>')}</p>`)
+        .join('');
 
 /**
  * An http(s) URL in escaped text. Whitespace, markup and any escape but
@@ -94,19 +94,28 @@ const trimUrl = (url: string): string => {
  * For display only: what is stored stays text, so the composer and every
  * other reader see the URL as it was typed. Works on the escaped text between
  * tags, so a URL is already safe to put in a quoted attribute and markup typed
- * as text stays text.
+ * as text stays text. Attribute values (a mention's `data-items`, a legacy
+ * block's content) are inside tags and text inside a link is left alone, so
+ * mention markup passes through untouched.
  */
-export const linkifyCommentHtml = (html: string): string =>
-  html
-    .split(/(<[^>]*>)/)
-    .map((part) =>
-      part.startsWith('<')
-        ? part
-        : part.replace(URL_IN_ESCAPED_TEXT, (match) => {
-            const url = trimUrl(match);
-            if (/:\/\/$/.test(url)) return match;
-            const rest = match.slice(url.length);
-            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${rest}`;
-          }),
-    )
+export const linkifyCommentHtml = (html: string): string => {
+  // Text inside a link, such as a mention's label, is the link's already.
+  let inLink = 0;
+  return html
+    .split(TAG)
+    .map((part) => {
+      if (part.startsWith('<')) {
+        if (/^<a\b/i.test(part)) inLink += 1;
+        else if (/^<\/a\s*>/i.test(part)) inLink = Math.max(0, inLink - 1);
+        return part;
+      }
+      if (inLink) return part;
+      return part.replace(URL_IN_ESCAPED_TEXT, (match) => {
+        const url = trimUrl(match);
+        if (/:\/\/$/.test(url)) return match;
+        const rest = match.slice(url.length);
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${rest}`;
+      });
+    })
     .join('');
+};

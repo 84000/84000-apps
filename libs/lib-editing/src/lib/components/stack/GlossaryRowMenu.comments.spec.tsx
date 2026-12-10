@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { GlossaryEntry } from '@eightyfourthousand/data-access';
 
 import { GlossaryRowMenu } from './GlossaryRowMenu';
+import {
+  stubComposerLayout,
+  writeInComposer,
+} from '../shared/comments/comment-composer.fixture';
 import type { StackController } from './StackController';
 
 // See PassageStackController.spec.ts — the stack's barrels reach
@@ -11,6 +15,8 @@ jest.mock('next/server', () => ({
   NextResponse: class {},
 }));
 jest.mock('resend', () => ({ Resend: class {} }));
+
+beforeAll(stubComposerLayout);
 
 const mockGetComments = jest.fn();
 const mockCreateComment = jest.fn();
@@ -173,9 +179,7 @@ describe('GlossaryRowMenu comment entry', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Add comment'));
     });
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'Is this the right term?' },
-    });
+    await writeInComposer('Is this the right term?', 'Add a comment…');
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
     });
@@ -212,6 +216,8 @@ describe('GlossaryRowMenu comment entry', () => {
     expect(mockToast).toHaveBeenCalledWith('Nope', expect.anything());
     expect(mockUpdatePanel).not.toHaveBeenCalled();
     expect(mockRefreshComments).not.toHaveBeenCalled();
-    expect(screen.getByRole('textbox')).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'Add a comment…' }),
+    ).toBeTruthy();
   });
 });

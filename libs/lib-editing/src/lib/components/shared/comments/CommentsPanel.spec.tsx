@@ -6,6 +6,10 @@ import type {
 } from '@eightyfourthousand/client-graphql';
 import type { CommentThread } from '@eightyfourthousand/data-access';
 import { CommentsPanel } from './CommentsPanel';
+import {
+  stubComposerLayout,
+  writeInComposer,
+} from './comment-composer.fixture';
 
 const mockGetPassageComments = jest.fn<Promise<PassageComments[]>, unknown[]>();
 const mockGetBibliographyComments = jest.fn<
@@ -174,6 +178,7 @@ afterEach(() => jest.useRealTimers());
 
 // Radix's Select needs pointer capture, which jsdom lacks.
 beforeAll(() => {
+  stubComposerLayout();
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.setPointerCapture = () => undefined;
   Element.prototype.releasePointerCapture = () => undefined;
@@ -395,7 +400,7 @@ describe('CommentsPanel', () => {
     await screen.findByText('body of root');
 
     await user.click(screen.getByRole('button', { name: 'Reply' }));
-    await user.type(screen.getByRole('textbox'), 'Noted.');
+    await writeInComposer('Noted.', 'Reply…');
     await user.click(screen.getByRole('button', { name: 'Reply' }));
 
     // The composer emits a fragment: a comment is stored as HTML.
