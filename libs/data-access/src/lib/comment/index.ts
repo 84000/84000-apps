@@ -6,3 +6,4 @@ export * from './tagged';
 export * from './bibliography';
 export * from './glossary';
 export * from './work';
+export * from './mentions';
