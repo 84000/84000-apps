@@ -67,6 +67,64 @@ type Comment {
   depth-limited in the database, only in any one response.
   """
   replyCount: Int!
+
+  """
+  What the body mentions, in document order. Read from the body as stored, so
+  it always agrees with `content`.
+  """
+  mentions: [CommentMention!]!
+}
+
+"""
+One mention in a comment's body: the editor's mention node, stored inline.
+"""
+type CommentMention {
+  """
+  The mention's own id
+  """
+  uuid: ID!
+
+  """
+  The mentioned entity
+  """
+  entity: ID!
+
+  """
+  work, passage, folio, glossary or bibliography
+  """
+  linkType: String!
+
+  """
+  The work the entity is, or belongs to; null when the target is gone
+  """
+  workUuid: ID
+
+  """
+  That work's Toh, as catalogued
+  """
+  toh: String
+
+  """
+  The label the comment shows for it
+  """
+  label: String!
+}
+
+"""
+A comment that mentions a work, with where it sits.
+"""
+type MentioningComment {
+  comment: Comment!
+
+  """
+  The work the comment sits on
+  """
+  workUuid: ID
+
+  """
+  The passage the comment sits on; null for bibliography and glossary comments
+  """
+  passageUuid: ID
 }
 
 extend type Query {
@@ -113,6 +171,26 @@ extend type Query {
     """
     tag: String!
   ): [TaggedCommentWork!]!
+
+  """
+  Every comment, root or reply, whose body mentions a work or anything in it (a
+  passage, folio, glossary entry or bibliography entry), oldest first, across
+  the library. Name the work by `workUuid` or `toh` (`toh3887`, `Toh 3887` or
+  `3887`). Empty for a Toh no work has and for a `published` content source;
+  null when the read fails.
+  """
+  commentsMentioning(
+    workUuid: ID
+    toh: String
+    """
+    Only comments carrying this tag themselves
+    """
+    tag: String
+    """
+    Only comments whose thread is resolved (true) or open (false)
+    """
+    resolved: Boolean
+  ): [MentioningComment!]
 }
 
 """
