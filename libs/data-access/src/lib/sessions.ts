@@ -12,8 +12,9 @@ import {
 /**
  * The working documents of an agentic translation session — Stage 0 records,
  * Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports,
- * alignment records. Private bucket, gated on `harness.read` /
- * `harness.edit`; RLS is the authority, nothing here.
+ * alignment records, glossary-instance and glossary QA reports. Private
+ * bucket, gated on `harness.read` / `harness.edit`; RLS is the authority,
+ * nothing here.
  */
 export const SESSIONS_BUCKET = 'translation-sessions';
 
@@ -25,6 +26,7 @@ export const SESSION_STAGES = [
   'stage2',
   'copyedit',
   'glossary-instances',
+  'glossary-qa',
 ] as const;
 export type SessionStage = (typeof SESSION_STAGES)[number];
 
