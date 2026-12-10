@@ -74,10 +74,14 @@ describeLive('comment mentions (DEV-978 acceptance)', () => {
     return uuid;
   };
 
-  const mentionsOf = async (uuid: string) =>
-    (await getCommentMentions({ client: editor, commentUuids: [uuid] })).get(
-      uuid,
-    ) ?? [];
+  const mentionsOf = async (uuid: string) => {
+    const map = await getCommentMentions({
+      client: editor,
+      commentUuids: [uuid],
+    });
+    expect(map).not.toBeNull();
+    return map?.get(uuid) ?? [];
+  };
 
   beforeAll(async () => {
     w251 = await workByToh('toh251');
@@ -259,7 +263,8 @@ describeLive('comment mentions (DEV-978 acceptance)', () => {
       client: editor,
       commentUuids: [uuid],
     });
-    expect(map.get(uuid) ?? []).toEqual([]);
+    expect(map).not.toBeNull();
+    expect(map?.get(uuid) ?? []).toEqual([]);
   });
 
   // criterion 7: every comment that mentions a work, by Toh or uuid, filtered by
