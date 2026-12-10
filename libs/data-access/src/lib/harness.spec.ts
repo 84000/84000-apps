@@ -33,8 +33,10 @@ type MockCalls = {
   download: string[];
   /** The fetch `cache` mode each download asked for. */
   downloadCache: (string | undefined)[];
-  /** The `cacheNonce` each download carried. */
-  downloadNonce: (string | undefined)[];
+  /** The URL each download fetched; every one must be freshly signed. */
+  downloadUrl: string[];
+  /** The lifetime each download's URL was signed for. */
+  downloadTtl: number[];
   copy: [string, string][];
   upload: { path: string; upsert?: boolean }[];
   remove: string[][];
@@ -54,6 +56,7 @@ const createMockClient = ({
   downloads = {},
   downloadError = null,
   downloadErrors = {},
+  fetchError,
   copyError = null,
   uploadError = null,
   remove = (paths) => ({
@@ -67,6 +70,8 @@ const createMockClient = ({
   downloadError?: { message: string; status?: number } | null;
   /** Fails the download of one key, leaving the rest to `downloads`. */
   downloadErrors?: Record<string, { message: string; status?: number }>;
+  /** Fails the fetch of every signed URL. */
+  fetchError?: { message?: string; status: number; body?: unknown } | Error;
   copyError?:
     | StorageError
     | null
@@ -79,13 +84,32 @@ const createMockClient = ({
     list: [],
     download: [],
     downloadCache: [],
-    downloadNonce: [],
+    downloadUrl: [],
+    downloadTtl: [],
     copy: [],
     upload: [],
     remove: [],
     rpc: [],
     writes: [],
   };
+
+  // A download is a freshly signed URL fetched at once; there is no plain
+  // `download` here, so a read that skipped signing would throw.
+  let signed = 0;
+  globalThis.fetch = (async (url: string, init?: { cache?: string }) => {
+    calls.downloadUrl.push(url);
+    calls.downloadCache.push(init?.cache);
+    const path = new URL(url).pathname.slice(1);
+    if (fetchError instanceof Error) throw fetchError;
+    return fetchError
+      ? {
+          ok: false,
+          status: fetchError.status,
+          statusText: fetchError.message ?? '',
+          json: async () => fetchError.body,
+        }
+      : { ok: true, text: async () => downloads[path] };
+  }) as unknown as typeof fetch;
 
   const client = {
     rpc: async (fn: string, args: { requested_permission: string }) => {
@@ -103,26 +127,22 @@ const createMockClient = ({
           );
           return { ...result, data };
         },
-        download: async (
-          path: string,
-          options?: { cacheNonce?: string },
-          parameters?: { cache?: string },
-        ) => {
+        createSignedUrl: async (path: string, expiresIn: number) => {
           calls.download.push(path);
-          calls.downloadNonce.push(options?.cacheNonce);
-          calls.downloadCache.push(parameters?.cache);
-          if (downloadError) return { data: null, error: downloadError };
-          if (downloadErrors[path]) {
-            return { data: null, error: downloadErrors[path] };
+          calls.downloadTtl.push(expiresIn);
+          const error = downloadError ?? downloadErrors[path];
+          if (error) return { data: null, error };
+          if (downloads[path] == null) {
+            return {
+              data: null,
+              error: { message: 'Object not found', status: 400 },
+            };
           }
-          const content = downloads[path];
-          // Only `.text()` is consumed, and jsdom's Blob does not implement it.
-          return content == null
-            ? {
-                data: null,
-                error: { message: 'Object not found', status: 404 },
-              }
-            : { data: { text: async () => content }, error: null };
+          signed += 1;
+          return {
+            data: { signedUrl: `https://storage.test/${path}?token=${signed}` },
+            error: null,
+          };
         },
         copy: async (from: string, to: string) => {
           calls.copy.push([from, to]);
@@ -299,11 +319,57 @@ describe('readPolicy', () => {
     logged.mockRestore();
   });
 
+  it.each([
+    ['its status text', { message: 'Bad Gateway', status: 502 }, 'Bad Gateway'],
+    ['its status when there is no text', { status: 502 }, 'HTTP 502'],
+    [
+      "the body's message",
+      { status: 500, body: { message: 'Internal error' } },
+      'Internal error',
+    ],
+    [
+      'a thrown failure',
+      new TypeError('Failed to fetch'),
+      'TypeError: Failed to fetch',
+    ],
+  ])(
+    'reports a signed URL that cannot be fetched as an error, with %s',
+    async (_, fetchError, message) => {
+      const logged = silenceLog();
+      const { client } = createMockClient({
+        downloads: { 'a/b.md': 'text' },
+        fetchError,
+      });
+
+      expect(await readPolicy({ client, name: 'a/b' })).toEqual({
+        ok: false,
+        reason: 'error',
+        message: `Could not read a/b (${message}).`,
+      });
+
+      logged.mockRestore();
+    },
+  );
+
+  it('reports a policy removed between signing and fetching as not-found', async () => {
+    const { client } = createMockClient({
+      downloads: { 'a/b.md': 'text' },
+      fetchError: { status: 400, body: { message: 'Object not found' } },
+    });
+
+    expect(await readPolicy({ client, name: 'a/b' })).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+  });
+
   it('reports a download that returns neither data nor an error as an error', async () => {
     const logged = silenceLog();
     const client = {
       storage: {
-        from: () => ({ download: async () => ({ data: null, error: null }) }),
+        from: () => ({
+          createSignedUrl: async () => ({ data: null, error: null }),
+        }),
       },
     } as unknown as DataClient;
 
@@ -533,7 +599,7 @@ describe('writePolicy', () => {
       );
     });
 
-    it('gives every download its own nonce, so the CDN cannot answer it', async () => {
+    it('signs a fresh URL for every download, so the CDN cannot answer it', async () => {
       const { client, calls } = createMockClient(liveOld);
 
       await readPolicy({ client, name: 'a/b' });
@@ -544,11 +610,11 @@ describe('writePolicy', () => {
         expectedVersion: await policyVersion('old'),
       });
 
-      expect(calls.downloadNonce.length).toBeGreaterThan(1);
-      expect(calls.downloadNonce.every(Boolean)).toBe(true);
-      expect(new Set(calls.downloadNonce).size).toBe(
-        calls.downloadNonce.length,
-      );
+      expect(calls.downloadUrl.length).toBeGreaterThan(1);
+      expect(calls.downloadUrl).toHaveLength(calls.download.length);
+      expect(new Set(calls.downloadUrl).size).toBe(calls.downloadUrl.length);
+      // Equal lifetimes signed in one second would give one URL, not two.
+      expect(new Set(calls.downloadTtl).size).toBe(calls.downloadTtl.length);
     });
 
     it('reports not-found when the policy has gone', async () => {

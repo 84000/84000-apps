@@ -176,6 +176,17 @@ export const policyVersion = async (
   ).join('');
 };
 
+/**
+ * Seconds a signed read URL stays valid; it is fetched at once. Each call gets
+ * a different lifetime, because two URLs signed for one path in the same
+ * second with the same lifetime are identical and would share a cache entry.
+ */
+const SIGNED_READ_TTL = 60;
+const SIGNED_READ_SPREAD = 3600;
+let signedReads = Math.floor(Math.random() * SIGNED_READ_SPREAD);
+const signedReadTtl = () =>
+  SIGNED_READ_TTL + (signedReads++ % SIGNED_READ_SPREAD);
+
 const downloadText = async ({
   client,
   path,
@@ -186,14 +197,25 @@ const downloadText = async ({
   | { content: string; error?: undefined }
   | { content?: undefined; error: { message?: string; status?: number } | null }
 > => {
-  // Never from a cache: the browser's or the storage CDN's (which serves the
-  // old content for up to a minute after a write) would hand a version check
-  // stale content, and a stale write would go through.
-  const { data, error } = await client.storage
-    .from(HARNESS_BUCKET)
-    .download(path, { cacheNonce: crypto.randomUUID() }, { cache: 'no-store' });
+  // Never from a cache, or a version check would compare stale content and a
+  // stale write would go through. The storage CDN answers a plain download
+  // from its cache for up to a minute after a write, whatever the query
+  // string; a freshly signed URL is the read it passes to the origin.
+  const bucket = client.storage.from(HARNESS_BUCKET);
+  const { data, error } = await bucket.createSignedUrl(path, signedReadTtl());
   if (error || !data) return { error };
-  return { content: await data.text() };
+  try {
+    const response = await fetch(data.signedUrl, { cache: 'no-store' });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const message =
+        body?.message || response.statusText || `HTTP ${response.status}`;
+      return { error: { message, status: response.status } };
+    }
+    return { content: await response.text() };
+  } catch (cause) {
+    return { error: { message: String(cause) } };
+  }
 };
 
 /**
