@@ -33,8 +33,8 @@ type MockCalls = {
   download: string[];
   /** The fetch `cache` mode each download asked for. */
   downloadCache: (string | undefined)[];
-  /** The `cacheNonce` each download carried. */
-  downloadNonce: (string | undefined)[];
+  /** The URL each download fetched; every one must be freshly signed. */
+  downloadUrl: string[];
   copy: [string, string][];
   upload: { path: string; upsert?: boolean }[];
   remove: string[][];
@@ -54,6 +54,7 @@ const createMockClient = ({
   downloads = {},
   downloadError = null,
   downloadErrors = {},
+  fetchError,
   copyError = null,
   uploadError = null,
   remove = (paths) => ({
@@ -67,6 +68,8 @@ const createMockClient = ({
   downloadError?: { message: string; status?: number } | null;
   /** Fails the download of one key, leaving the rest to `downloads`. */
   downloadErrors?: Record<string, { message: string; status?: number }>;
+  /** Fails the fetch of every signed URL. */
+  fetchError?: { message: string; status: number };
   copyError?:
     | StorageError
     | null
@@ -79,13 +82,25 @@ const createMockClient = ({
     list: [],
     download: [],
     downloadCache: [],
-    downloadNonce: [],
+    downloadUrl: [],
     copy: [],
     upload: [],
     remove: [],
     rpc: [],
     writes: [],
   };
+
+  // A download is a freshly signed URL fetched at once; there is no plain
+  // `download` here, so a read that skipped signing would throw.
+  let signed = 0;
+  globalThis.fetch = (async (url: string, init?: { cache?: string }) => {
+    calls.downloadUrl.push(url);
+    calls.downloadCache.push(init?.cache);
+    const path = new URL(url).pathname.slice(1);
+    return fetchError
+      ? { ok: false, status: fetchError.status, statusText: fetchError.message }
+      : { ok: true, text: async () => downloads[path] };
+  }) as unknown as typeof fetch;
 
   const client = {
     rpc: async (fn: string, args: { requested_permission: string }) => {
@@ -103,26 +118,21 @@ const createMockClient = ({
           );
           return { ...result, data };
         },
-        download: async (
-          path: string,
-          options?: { cacheNonce?: string },
-          parameters?: { cache?: string },
-        ) => {
+        createSignedUrl: async (path: string) => {
           calls.download.push(path);
-          calls.downloadNonce.push(options?.cacheNonce);
-          calls.downloadCache.push(parameters?.cache);
-          if (downloadError) return { data: null, error: downloadError };
-          if (downloadErrors[path]) {
-            return { data: null, error: downloadErrors[path] };
+          const error = downloadError ?? downloadErrors[path];
+          if (error) return { data: null, error };
+          if (downloads[path] == null) {
+            return {
+              data: null,
+              error: { message: 'Object not found', status: 400 },
+            };
           }
-          const content = downloads[path];
-          // Only `.text()` is consumed, and jsdom's Blob does not implement it.
-          return content == null
-            ? {
-                data: null,
-                error: { message: 'Object not found', status: 404 },
-              }
-            : { data: { text: async () => content }, error: null };
+          signed += 1;
+          return {
+            data: { signedUrl: `https://storage.test/${path}?token=${signed}` },
+            error: null,
+          };
         },
         copy: async (from: string, to: string) => {
           calls.copy.push([from, to]);
@@ -299,11 +309,29 @@ describe('readPolicy', () => {
     logged.mockRestore();
   });
 
+  it('reports a signed URL that cannot be fetched as an error, not as not-found', async () => {
+    const logged = silenceLog();
+    const { client } = createMockClient({
+      downloads: { 'a/b.md': 'text' },
+      fetchError: { message: 'Bad Gateway', status: 502 },
+    });
+
+    expect(await readPolicy({ client, name: 'a/b' })).toEqual({
+      ok: false,
+      reason: 'error',
+      message: 'Could not read a/b (Bad Gateway).',
+    });
+
+    logged.mockRestore();
+  });
+
   it('reports a download that returns neither data nor an error as an error', async () => {
     const logged = silenceLog();
     const client = {
       storage: {
-        from: () => ({ download: async () => ({ data: null, error: null }) }),
+        from: () => ({
+          createSignedUrl: async () => ({ data: null, error: null }),
+        }),
       },
     } as unknown as DataClient;
 
@@ -533,7 +561,7 @@ describe('writePolicy', () => {
       );
     });
 
-    it('gives every download its own nonce, so the CDN cannot answer it', async () => {
+    it('signs a fresh URL for every download, so the CDN cannot answer it', async () => {
       const { client, calls } = createMockClient(liveOld);
 
       await readPolicy({ client, name: 'a/b' });
@@ -544,11 +572,9 @@ describe('writePolicy', () => {
         expectedVersion: await policyVersion('old'),
       });
 
-      expect(calls.downloadNonce.length).toBeGreaterThan(1);
-      expect(calls.downloadNonce.every(Boolean)).toBe(true);
-      expect(new Set(calls.downloadNonce).size).toBe(
-        calls.downloadNonce.length,
-      );
+      expect(calls.downloadUrl.length).toBeGreaterThan(1);
+      expect(calls.downloadUrl).toHaveLength(calls.download.length);
+      expect(new Set(calls.downloadUrl).size).toBe(calls.downloadUrl.length);
     });
 
     it('reports not-found when the policy has gone', async () => {

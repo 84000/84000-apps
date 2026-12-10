@@ -176,6 +176,9 @@ export const policyVersion = async (
   ).join('');
 };
 
+/** Seconds a signed read URL stays valid; it is fetched at once. */
+const SIGNED_READ_TTL = 60;
+
 const downloadText = async ({
   client,
   path,
@@ -186,14 +189,24 @@ const downloadText = async ({
   | { content: string; error?: undefined }
   | { content?: undefined; error: { message?: string; status?: number } | null }
 > => {
-  // Never from a cache: the browser's or the storage CDN's (which serves the
-  // old content for up to a minute after a write) would hand a version check
-  // stale content, and a stale write would go through.
-  const { data, error } = await client.storage
-    .from(HARNESS_BUCKET)
-    .download(path, { cacheNonce: crypto.randomUUID() }, { cache: 'no-store' });
+  // Never from a cache, or a version check would compare stale content and a
+  // stale write would go through. The storage CDN answers a plain download
+  // from its cache for up to a minute after a write, whatever the query
+  // string; a freshly signed URL is the read it passes to the origin.
+  const bucket = client.storage.from(HARNESS_BUCKET);
+  const { data, error } = await bucket.createSignedUrl(path, SIGNED_READ_TTL);
   if (error || !data) return { error };
-  return { content: await data.text() };
+  try {
+    const response = await fetch(data.signedUrl, { cache: 'no-store' });
+    if (!response.ok) {
+      return {
+        error: { message: response.statusText, status: response.status },
+      };
+    }
+    return { content: await response.text() };
+  } catch (cause) {
+    return { error: { message: cause instanceof Error ? cause.message : '' } };
+  }
 };
 
 /**
