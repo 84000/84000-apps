@@ -12,11 +12,13 @@ when it is not there, is in that stage's skill and policies.
 
 Call `read-session-documents` with:
 
-| | |
-|---|---|
-| `toh` | the work's Toh number, e.g. `toh345` |
-| `stage` | the stage whose documents you want. Omit it to cover every stage of the work |
-| `names` | the filenames to read, e.g. `["toh345_stage0.md"]`. Requires `stage`. Omit to list what is saved without reading it |
+|                |                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `toh`          | the work's Toh number, e.g. `toh345`                                                                                |
+| `stage`        | the stage whose documents you want. Omit it to cover every stage of the work                                        |
+| `names`        | the filenames to read, e.g. `["toh345_stage0.md"]`. Requires `stage`. Omit to list what is saved without reading it |
+| `history`      | `true` for the work's save history instead of its documents — see below                                             |
+| `archivePaths` | earlier versions to read, by the archive path a history entry gives. Needs no `stage`                               |
 
 Markdown and JSON come back inline as text. A `.docx` comes back as a signed
 download URL for you to fetch — an editor's Word document is of no use to a
@@ -27,6 +29,21 @@ That is how to discover what an earlier stage actually produced, rather than
 assuming it produced the minimum: a collation report, a supplementary record.
 Each stage's `manifest.json` is readable the same way and says who saved that
 stage's files, when, and with what model.
+
+## The save history
+
+Call `read-session-documents` with the `toh` and `history: true` for a dated
+history of every save to the work, newest first; add `stage` to limit it to one
+stage. Each entry gives when the save was made, who made it, with what model,
+the summary the saving agent gave, and the files it saved with their roles. A
+file whose save replaced an earlier version carries `previousVersionPath`, the
+archive path of that earlier version: pass it in `archivePaths` (with the `toh`)
+to read it, inline for markdown and JSON or as a download URL for a `.docx`. The
+result also has the history as `markdown`, ready to show a translator.
+
+An entry is recorded when the save was authorized, before the files are
+uploaded, so it does not on its own confirm that every upload finished. A
+history that cannot be read comes back as an error, never as an empty one.
 
 ## Absent is not unreadable
 

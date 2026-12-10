@@ -4,6 +4,7 @@ import {
   hasPermission,
   listSessionDocuments,
   readSessionDocuments,
+  readSessionHistory,
 } from '@eightyfourthousand/data-access';
 
 jest.mock('@eightyfourthousand/data-access', () => ({
@@ -11,6 +12,9 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   hasPermission: jest.fn(),
   listSessionDocuments: jest.fn(),
   readSessionDocuments: jest.fn(),
+  readSessionHistory: jest.fn(),
+  invalidArchivePaths: ({ toh, paths }: { toh: string; paths: string[] }) =>
+    paths.filter((p) => !p.startsWith(`archive/${toh}/`) || p.includes('..')),
   invalidSessionFilenames: (filenames: string[]) =>
     filenames.filter((n) => !n || n.includes('/') || n === '..'),
   sessionToh: (input: string) =>
@@ -31,6 +35,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
 const mockedHasPermission = jest.mocked(hasPermission);
 const mockedList = jest.mocked(listSessionDocuments);
 const mockedRead = jest.mocked(readSessionDocuments);
+const mockedHistory = jest.mocked(readSessionHistory);
 
 describe('read-session-documents tool', () => {
   const client = {} as DataClient;
@@ -147,6 +152,94 @@ describe('read-session-documents tool', () => {
       toh: 'toh345',
       stage: 'stage0',
       names: ['../archive/x.md'],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(mockedRead).not.toHaveBeenCalled();
+  });
+
+  describe('history', () => {
+    const entry = {
+      timestamp: '2026-12-10T12:00:00.000Z',
+      stage: 'stage1' as const,
+      userUuid: 'user-uuid',
+      model: { name: 'claude-opus', version: '5' },
+      summary: 'Re-drafted F.12a after a Stage 2 finding.\n## Fake heading',
+      files: [
+        {
+          filename: 'toh345_stage1.md',
+          contentType: 'text/markdown',
+          role: 'primary' as const,
+          previousVersionPath:
+            'archive/toh345/stage1/toh345_stage1.md/20261210T120000Z.md',
+        },
+      ],
+    };
+
+    it('returns the entries and a markdown rendering of them', async () => {
+      mockedHistory.mockResolvedValue({ entries: [entry] });
+
+      const result = await call({ toh: 'toh345', history: true });
+      const body = JSON.parse(text(result));
+
+      expect(mockedHistory).toHaveBeenCalledWith({
+        client,
+        toh: 'toh345',
+        stage: undefined,
+      });
+      expect(body.entries).toEqual([entry]);
+      expect(body.markdown).toContain('## 2026-12-10T12:00:00.000Z · stage1');
+      expect(body.markdown).toContain('claude-opus (5)');
+      expect(body.markdown).toContain(entry.files[0].previousVersionPath);
+      expect(body.markdown).toContain('recorded when the save was authorized');
+      // An agent's summary cannot open a section of its own.
+      expect(body.markdown).not.toContain('\n## Fake heading');
+    });
+
+    it('reports an unreadable history as an error, never as empty', async () => {
+      mockedHistory.mockResolvedValue({ error: 'listing failed' });
+
+      const result = await call({ toh: 'toh345', history: true });
+
+      expect(result.isError).toBe(true);
+      expect(text(result)).toContain('do not treat it as empty');
+    });
+
+    it('needs harness.read', async () => {
+      mockedHasPermission.mockResolvedValue(false);
+
+      const result = await call({ toh: 'toh345', history: true });
+
+      expect(result.isError).toBe(true);
+      expect(mockedHistory).not.toHaveBeenCalled();
+    });
+  });
+
+  it('reads an earlier version by its archive path, without a stage', async () => {
+    const path = 'archive/toh345/stage1/toh345_stage1.md/20261210T120000Z.md';
+    mockedRead.mockResolvedValue({
+      documents: [
+        {
+          path,
+          filename: '20261210T120000Z.md',
+          contentType: 'text/markdown',
+          content: 'earlier',
+        },
+      ],
+      missing: [],
+      failed: [],
+    });
+
+    const result = await call({ toh: 'toh345', archivePaths: [path] });
+
+    expect(result.isError).toBeFalsy();
+    expect(mockedRead).toHaveBeenCalledWith({ client, paths: [path] });
+  });
+
+  it('refuses an archive path outside the work', async () => {
+    const result = await call({
+      toh: 'toh345',
+      archivePaths: ['archive/toh346/stage1/x.md/20261210T120000Z.md'],
     });
 
     expect(result.isError).toBe(true);
