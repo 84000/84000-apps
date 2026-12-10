@@ -184,6 +184,8 @@ test.describe('comment mentions', () => {
     await c.getByRole('button', { name: 'Remove mention Toh 251' }).click();
     await expect(c.getByText('Toh 251', { exact: true })).toHaveCount(0);
     await submitReply(c).click();
+    // The draft is in the card until the save lands; the composer closes then.
+    await expect(c.getByPlaceholder('Reply…')).toBeHidden();
     await expect(c).toContainText('changed my mind');
     expect((await newestReplyMentions(thread)).mentions).toEqual([]);
     await expect(mentionsList(c)).toHaveCount(0);
@@ -216,6 +218,8 @@ test.describe('comment mentions', () => {
     await openComments(page);
     const c = await startReply(page, thread, 'just a plain reply');
     await submitReply(c).click();
+    // The draft is in the card until the save lands; the composer closes then.
+    await expect(c.getByPlaceholder('Reply…')).toBeHidden();
     await expect(c).toContainText('just a plain reply');
     await expect(mentionsList(c)).toHaveCount(0);
     expect((await newestReplyMentions(thread)).mentions).toEqual([]);
