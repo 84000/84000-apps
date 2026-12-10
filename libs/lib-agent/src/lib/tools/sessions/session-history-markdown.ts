@@ -12,7 +12,7 @@ const fileLine = (file: SessionHistoryEntry['files'][number]) =>
   `- \`${file.filename}\` (${file.role}): ${
     file.previousVersionPath
       ? `replaced the version archived at \`${file.previousVersionPath}\``
-      : 'first saved here'
+      : 'no earlier version archived'
   }`;
 
 const section = (entry: SessionHistoryEntry) =>

@@ -10,6 +10,13 @@ import {
 import type { ManifestFile, SessionManifest, SessionStage } from './sessions';
 import { archiveStamp, listObjects } from './storage-archive';
 
+/**
+ * How long before its manifest an older save could have archived its files,
+ * when the two took separate clock readings. An archive further back belongs to
+ * no recorded save (one that failed before writing its manifest).
+ */
+const LEGACY_ARCHIVE_WINDOW_MS = 5000;
+
 /** What a history entry says when the save carried no reason. */
 export const NO_SUMMARY = 'No summary recorded';
 
@@ -86,9 +93,9 @@ const readManifest = async ({
  *
  * A manifest carries earlier files forward, so which files a save actually
  * named is recovered from the archive: a file it replaced was archived at the
- * save's own stamp (or, for saves made before the stamps were shared, during
- * the second or so before its manifest), and a file it added is one the
- * previous manifest did not list.
+ * save's own stamp (or, for saves made before the stamps were shared, in the
+ * few seconds before its manifest), and a file it added is one the previous
+ * manifest did not list.
  */
 const stageHistory = async ({
   client,
@@ -136,21 +143,36 @@ const stageHistory = async ({
   const failed = reads.find((read) => read.error);
   if (failed) return { error: failed.error };
 
+  // A manifest whose replacement failed to upload is archived again by the
+  // next save; it is still one save.
+  const seen = new Set<string>();
   const manifests = reads
     .flatMap((read) => (read.manifest ? [read.manifest] : []))
+    .filter((manifest) => {
+      const key = `${manifest.timestamp} ${manifest.userUuid}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
     .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
 
   let previousStamp = '';
   let previousFiles = new Map<string, ManifestFile['role']>();
 
   const entries = manifests.map((manifest) => {
-    const stamp = archiveStamp(new Date(manifest.timestamp));
+    const at = Date.parse(manifest.timestamp);
+    const stamp = archiveStamp(new Date(at));
+    const earliest = archiveStamp(new Date(at - LEGACY_ARCHIVE_WINDOW_MS));
 
     const files = manifest.files.flatMap((file): SessionHistoryFile[] => {
       const previousVersionPath = (revisionsByFile.get(file.filename) ?? [])
         .filter((revision) => {
-          const at = stampOf(revision);
-          return at > previousStamp && at <= stamp;
+          const archivedAt = stampOf(revision);
+          return (
+            archivedAt > previousStamp &&
+            archivedAt >= earliest &&
+            archivedAt <= stamp
+          );
         })
         .pop();
       const named =

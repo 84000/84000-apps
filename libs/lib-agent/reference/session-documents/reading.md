@@ -12,11 +12,13 @@ when it is not there, is in that stage's skill and policies.
 
 Call `read-session-documents` with:
 
-|         |                                                                                                                     |
-| ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `toh`   | the work's Toh number, e.g. `toh345`                                                                                |
-| `stage` | the stage whose documents you want. Omit it to cover every stage of the work                                        |
-| `names` | the filenames to read, e.g. `["toh345_stage0.md"]`. Requires `stage`. Omit to list what is saved without reading it |
+|                |                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `toh`          | the work's Toh number, e.g. `toh345`                                                                                |
+| `stage`        | the stage whose documents you want. Omit it to cover every stage of the work                                        |
+| `names`        | the filenames to read, e.g. `["toh345_stage0.md"]`. Requires `stage`. Omit to list what is saved without reading it |
+| `history`      | `true` for the work's save history instead of its documents — see below                                             |
+| `archivePaths` | earlier versions to read, by the archive path a history entry gives. Needs no `stage`                               |
 
 Markdown and JSON come back inline as text. A `.docx` comes back as a signed
 download URL for you to fetch — an editor's Word document is of no use to a

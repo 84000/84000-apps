@@ -156,6 +156,63 @@ describe('readSessionHistory', () => {
     expect(entries?.[0].files.map((f) => f.filename)).toEqual(['b.md']);
   });
 
+  it('credits no save with an archive left by a save that never recorded one', async () => {
+    const client = createClient({
+      lists: {
+        [ARCHIVE]: [folder('a.md'), folder('manifest.json')],
+        [`${ARCHIVE}/a.md`]: [file('20261201T100100Z.md')],
+        [`${ARCHIVE}/manifest.json`]: [file('20261201T100500Z.json')],
+      },
+      downloads: {
+        [`${ARCHIVE}/manifest.json/20261201T100500Z.json`]: manifest(
+          '2026-12-01T10:00:00.000Z',
+          [['a.md', 'primary']],
+        ),
+        'toh345/stage1/manifest.json': manifest('2026-12-01T10:05:00.000Z', [
+          ['a.md', 'primary'],
+          ['b.md', 'supporting'],
+        ]),
+      },
+    });
+
+    const { entries } = await readSessionHistory({
+      client,
+      toh: TOH,
+      stage: 'stage1',
+    });
+
+    expect(entries?.[0].files.map((f) => f.filename)).toEqual(['b.md']);
+  });
+
+  it('counts a manifest archived twice as one save', async () => {
+    const first = manifest('2026-12-01T10:00:00.000Z', [['a.md', 'primary']]);
+    const client = createClient({
+      lists: {
+        [ARCHIVE]: [folder('manifest.json')],
+        [`${ARCHIVE}/manifest.json`]: [
+          file('20261201T100500Z.json'),
+          file('20261201T101000Z.json'),
+        ],
+      },
+      downloads: {
+        [`${ARCHIVE}/manifest.json/20261201T100500Z.json`]: first,
+        [`${ARCHIVE}/manifest.json/20261201T101000Z.json`]: first,
+        'toh345/stage1/manifest.json': manifest('2026-12-01T10:10:00.000Z', [
+          ['a.md', 'primary'],
+          ['b.md', 'supporting'],
+        ]),
+      },
+    });
+
+    const { entries } = await readSessionHistory({
+      client,
+      toh: TOH,
+      stage: 'stage1',
+    });
+
+    expect(entries).toHaveLength(2);
+  });
+
   it('gives a work with no saves an empty history', async () => {
     const { entries, error } = await readSessionHistory({
       client: createClient({}),
