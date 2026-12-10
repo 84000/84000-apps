@@ -12,7 +12,7 @@ import {
   type CommentMentionInput,
   type DataClient,
 } from '../types';
-import { DEFAULT_CONTENT_SOURCE, type ContentSource } from '../content-source';
+import type { ContentSource } from '../content-source';
 
 const UUID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
@@ -147,8 +147,8 @@ const workUuidOfToh = async (
  * The work is given by uuid or by any of its Tohs (`toh3887`, `Toh 3887`,
  * `3887`); a Toh that names no work finds nothing. `tag` keeps comments
  * carrying it; `resolved` keeps comments whose thread is (or is not)
- * resolved. Empty for a `published` source, since comments are draft-only;
- * null when a read fails.
+ * resolved. Comments are draft-only, so the source defaults to `draft` and a
+ * `published` source finds nothing. Null when a read fails.
  */
 export const getCommentsMentioning = async ({
   client,
@@ -156,7 +156,7 @@ export const getCommentsMentioning = async ({
   toh,
   tag,
   resolved,
-  source = DEFAULT_CONTENT_SOURCE,
+  source = 'draft',
 }: {
   client: DataClient;
   workUuid?: string;
