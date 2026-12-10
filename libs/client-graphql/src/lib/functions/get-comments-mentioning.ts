@@ -20,6 +20,9 @@ const GET_COMMENTS_MENTIONING = graphql(`
       passageUuid
       comment {
         ...CommentFields
+        mentions {
+          ...CommentMentionFields
+        }
       }
     }
   }
