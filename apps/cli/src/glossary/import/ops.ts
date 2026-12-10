@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { packBatches, type Batch, type BatchLimits } from '../batches';
 import { englishKey, newAuthorityFor } from '../candidates';
 import type { Comparison, EntryRef, RowResult } from './compare';
 
@@ -20,20 +21,8 @@ export interface CandidateItem {
   newAuthority?: { headword: string | null; headwordLanguage: string };
 }
 
-export interface OpsOptions {
+export interface OpsOptions extends BatchLimits {
   workUuid: string;
-  /** Most ops in one call. */
-  maxOps: number;
-  /** Most characters a call's dry run should come to, by estimate. */
-  maxChars: number;
-}
-
-/** A batch of ops for one `apply-work-edits` call, with the rows it writes. */
-export interface Batch {
-  ops: unknown[];
-  rows: number[];
-  /** Estimated characters of the dry run's result. */
-  estimate: number;
 }
 
 export interface OpsResult {
@@ -46,16 +35,6 @@ export interface OpsResult {
   /** Batches whose one op alone is estimated past `maxChars`. */
   oversized: number[];
 }
-
-/**
- * A dry run reports each entry before and after, with the names rows it
- * touches. Measured on the local stack, a call's result came to at most
- * about this overhead, plus a fixed amount per op and a multiple of the
- * ops' own characters; the estimate errs high.
- */
-export const RESULT_PER_CALL = 2_600;
-export const RESULT_PER_OP = 1_200;
-export const RESULT_PER_OP_CHAR = 3;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -221,26 +200,7 @@ export function buildOps(
   }
   // A shared new authority is created by its first op, so later ops naming
   // it go in the same batch or after; keeping input order ensures that.
-  const batches: Batch[] = [];
-  let current: Batch = { ops: [], rows: [], estimate: RESULT_PER_CALL };
-  for (const { row, op } of planned) {
-    const size = RESULT_PER_OP + JSON.stringify(op).length * RESULT_PER_OP_CHAR;
-    if (
-      current.ops.length > 0 &&
-      (current.ops.length >= options.maxOps ||
-        current.estimate + size > options.maxChars)
-    ) {
-      batches.push(current);
-      current = { ops: [], rows: [], estimate: RESULT_PER_CALL };
-    }
-    current.ops.push(op);
-    current.rows.push(row);
-    current.estimate += size;
-  }
-  if (current.ops.length) batches.push(current);
-  const oversized = batches.flatMap((b, i) =>
-    b.estimate > options.maxChars ? [i + 1] : [],
-  );
+  const { batches, oversized } = packBatches(planned, options);
   const written = new Set(batches.flatMap((b) => b.rows));
   const marked = comparison.rows
     .filter(

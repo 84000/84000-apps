@@ -8,7 +8,6 @@
 import { join } from 'node:path';
 import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import {
-  htmlToText,
   removeDiacritics,
   removeSoftHyphens,
 } from '@eightyfourthousand/lib-utils/string';
@@ -98,14 +97,26 @@ export interface CandidateResult {
   warnings: string[];
 }
 
+/** A definition other works show for an authority, as the first of them stores it. */
+export interface LibraryDefinition {
+  html: string;
+  /** Display text, as `plain` gives it. */
+  text: string;
+  /** Every Toh of every work that shows it, primary first, each once. */
+  tohs: string[];
+  /** Whether a work without a Toh shows it too. */
+  untitled: boolean;
+}
+
 interface Usage {
   works: Set<string>;
   tohs: string[];
   names: Record<Kind, Set<string>>;
-  definitions: Map<string, string | null>;
+  /** By `definitionKey`, in library order. */
+  definitions: Map<string, LibraryDefinition>;
 }
 
-interface Library {
+export interface Library {
   authorities: Map<
     string,
     {
@@ -118,7 +129,8 @@ interface Library {
   index: Record<Kind, Map<string, Set<string>>>;
 }
 
-const unescape = (cell: string) =>
+/** A library TSV cell as written: backslash escapes undone. */
+export const unescape = (cell: string) =>
   cell.replace(
     /\\([\\tnr])/g,
     (_, c: string) => ({ '\\': '\\', t: '\t', n: '\n', r: '\r' })[c] ?? c,
@@ -135,14 +147,63 @@ const values = (cell: string) =>
 const codePoint = (entity: string, n: number) =>
   n <= 0x10ffff ? String.fromCodePoint(n) : entity;
 
-/** Display text: tags become spaces, so adjacent paragraphs stay apart. */
-const plain = (html: string) =>
-  htmlToText(
-    unescape(html)
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/&#x([0-9a-f]+);/gi, (e, h) => codePoint(e, parseInt(h, 16)))
-      .replace(/&#(\d+);/g, (e, d) => codePoint(e, Number(d))),
+/** Tags that end a line of text: replaced by a space, so lines stay apart. */
+const BREAKING_TAG =
+  /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
+
+const NAMED = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', '\u00a0'],
+]);
+
+/**
+ * Entities decoded in one pass, so `&amp;#160;` stays the text `&#160;`.
+ * lib-utils' `decodeHtmlEntities` decodes one name after another and knows
+ * no numeric entities. Names are case-sensitive, as browsers read them; an
+ * unknown one stays as written.
+ */
+const decodeEntities = (s: string) =>
+  s.replace(
+    /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-z]+));/g,
+    (e, hex?: string, dec?: string, name?: string) =>
+      hex
+        ? codePoint(e, parseInt(hex, 16))
+        : dec
+          ? codePoint(e, Number(dec))
+          : (NAMED.get(name ?? '') ?? e),
   );
+
+/**
+ * Visible text of HTML whose tags are handled: entities decoded after tags
+ * are stripped (so an encoded < stays text), no soft hyphens, whitespace
+ * collapsed.
+ */
+const visible = (s: string) =>
+  removeSoftHyphens(decodeEntities(s.replace(/<[^>]*>/g, '')))
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Display text of stored HTML: block tags become spaces, so adjacent
+ * paragraphs stay apart, other tags go, and whitespace is collapsed.
+ */
+export const textOf = (html: string) =>
+  visible(html.replace(BREAKING_TAG, ' ').replace(/<[^>]*>/g, ''));
+
+/** A library cell's display text. */
+export const plain = (cell: string) => textOf(unescape(cell));
+
+/**
+ * Stored HTML as a key for telling definitions apart: its visible text with
+ * markup removed (not spaced, so markup inside a word changes nothing) and
+ * whitespace collapsed. Empty when nothing would show.
+ */
+export const definitionKey = (html: string) =>
+  visible(html.replace(/<[^>]*>/g, ''));
 
 const clip = (s: string) =>
   s.length > MAX_DEFINITION_CHARS ? `${s.slice(0, MAX_DEFINITION_CHARS)}…` : s;
@@ -238,7 +299,8 @@ export function loadLibrary(dir: string, work?: string): Library {
     };
     usage.set(e.authority, u);
     u.works.add(e.work);
-    const toh = e.toh.split(',')[0];
+    const tohs = e.toh.split(',').filter(Boolean);
+    const toh = tohs[0];
     if (toh && !u.tohs.includes(toh)) u.tohs.push(toh);
     const names: Names = {
       tibetan: values(e.wylie),
@@ -253,9 +315,19 @@ export function loadLibrary(dir: string, work?: string): Library {
         );
       }
     }
-    const definition = plain(e.definition);
-    if (definition && !u.definitions.has(definition))
-      u.definitions.set(definition, toh || null);
+    const html = unescape(e.definition);
+    const key = definitionKey(html);
+    if (key) {
+      const d = u.definitions.get(key) ?? {
+        html,
+        text: textOf(html),
+        tohs: [],
+        untitled: false,
+      };
+      u.definitions.set(key, d);
+      for (const t of tohs) if (!d.tohs.includes(t)) d.tohs.push(t);
+      if (!tohs.length) d.untitled = true;
+    }
   }
   // An authority's own headword is one of its names, even where no entry gives it.
   for (const [uuid, u] of usage) {
@@ -291,9 +363,9 @@ const describe = (
       tibetan: names('tibetan'),
       sanskrit: names('sanskrit'),
     },
-    definitions: [...u.definitions]
+    definitions: [...u.definitions.values()]
       .slice(0, MAX_DEFINITIONS)
-      .map(([text, toh]) => ({ toh, text: clip(text) })),
+      .map((d) => ({ toh: d.tohs[0] ?? null, text: clip(d.text) })),
   };
 };
 

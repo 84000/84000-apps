@@ -29,6 +29,11 @@ export interface StoredEntry {
   definitionRend?: string | null;
   glossMode?: string | null;
   names: StoredName[];
+  english?: string | null;
+  /** The authority and its standard definition, `''` when it has none. */
+  authority?: { uuid: string; headword: string | null; definition: string };
+  /** The definition the reader shows, `''` when it shows none. */
+  readerDefinition?: string;
 }
 
 /** A name as an op's `names` or `expect.names` takes it. */

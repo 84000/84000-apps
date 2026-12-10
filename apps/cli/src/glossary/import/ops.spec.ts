@@ -1,11 +1,6 @@
 import type { Comparison, RowResult } from './compare';
-import {
-  buildOps,
-  RESULT_PER_CALL,
-  RESULT_PER_OP,
-  RESULT_PER_OP_CHAR,
-  sharedAuthorityUuid,
-} from './ops';
+import { RESULT_PER_CALL, RESULT_PER_OP, RESULT_PER_OP_CHAR } from '../batches';
+import { buildOps, sharedAuthorityUuid } from './ops';
 
 const WORK = 'w0000000-0000-4000-8000-000000000001';
 const AUTH = 'a0000000-0000-4000-8000-00000000000a';
