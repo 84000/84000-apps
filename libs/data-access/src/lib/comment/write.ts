@@ -9,7 +9,12 @@ import {
   type CommentEntityType,
   type DataClient,
 } from '../types';
-import { COMMENT_ALLOWLIST, htmlHasText, sanitizeHtml } from '../html';
+import {
+  COMMENT_ALLOWLIST,
+  commentHasMention,
+  htmlHasText,
+  sanitizeHtml,
+} from '../html';
 import { readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
@@ -58,11 +63,12 @@ const EMPTY = 'Comment cannot be empty';
  * Applied here rather than in a resolver because this is the narrowest point
  * every writer passes through — the GraphQL mutations and the MCP server,
  * which does not go through GraphQL at all. A body that is nothing but markup
- * we refuse sanitizes to nothing, which is empty, which is refused.
+ * we refuse sanitizes to nothing, which is empty, which is refused. A mention
+ * alone is not empty.
  */
 const commentBody = (content: string): string | null => {
   const html = sanitizeHtml({ html: content, allowlist: COMMENT_ALLOWLIST });
-  return htmlHasText(html) ? html : null;
+  return htmlHasText(html) || commentHasMention(html) ? html : null;
 };
 
 const failure = (error: string): CommentWriteResult => ({

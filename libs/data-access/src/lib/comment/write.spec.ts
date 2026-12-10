@@ -272,6 +272,44 @@ describe('createComment', () => {
     expect(state.comments).toEqual([]);
   });
 
+  it('stores a body whose only content is a mention with no label', async () => {
+    const { client, state } = fakeClient();
+    const items = JSON.stringify([
+      {
+        uuid: '0b0e6a6e-6a4b-4f0b-9a52-3f5f2b6c1d01',
+        entity: '5c1f0d2e-8a3b-4c7d-9e6f-1a2b3c4d5e6f',
+        linkType: 'work',
+      },
+    ]).replace(/"/g, '&quot;');
+    const body = `<p><span class="mention-container" data-type="mention" data-items="${items}"></span></p>`;
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: body,
+      userUuid: AUTHOR,
+    });
+
+    expect(result.success).toBe(true);
+    expect(state.comments[0].content).toBe(body);
+  });
+
+  it('rejects a body that is only a hidden legacy block', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: '<div hidden data-legacy-annotation-uuid="x"></div>',
+      userUuid: AUTHOR,
+    });
+
+    expect(result.error).toBe('Comment cannot be empty');
+    expect(state.comments).toEqual([]);
+  });
+
   it('checks a bibliography row against the bibliography table', async () => {
     const { client, state } = fakeClient();
 

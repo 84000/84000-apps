@@ -19,19 +19,87 @@ export interface HtmlAllowlist {
   selfClosing?: boolean;
   /** Attributes beyond the usual (`href`, `src`, ...) that hold a URL, so are scheme-checked. */
   urlAttributes?: string[];
+  /**
+   * Rules a tag and attribute list cannot express: ones that read an element's
+   * attributes together, or what it sits in. Called once per sanitize, so the
+   * filter it returns may keep state across one fragment. What the filter keeps
+   * still passes through `tags` and `attributes`.
+   */
+  elements?: () => ElementFilter;
+  /** Attributes written bare (`<div hidden>`) when kept with no value. */
+  booleanAttributes?: string[];
 }
 
 /**
- * What a comment body may hold.
+ * What to do with one element.
  *
- * Paragraphs and line breaks only, which is exactly what the composer's
- * textarea can express. Emphasis would be dropped silently the first time
- * anyone edited a comment, because the composer shows a comment as text and
- * rebuilds it on save — so widen this and the composer together, not apart.
+ * `keep` writes it, with `attributes` in place of the ones it was written with
+ * when given; `empty` writes it with nothing inside. `unwrap` drops the element
+ * and keeps what it holds, as for a tag the allowlist does not name.
  */
-export const COMMENT_ALLOWLIST: HtmlAllowlist = {
-  tags: ['p', 'br'],
-  attributes: {},
+export type ElementDecision =
+  | { action: 'keep'; attributes?: Record<string, string>; empty?: boolean }
+  | { action: 'unwrap' };
+
+/** Decides per element, in document order, as the fragment is parsed. */
+export interface ElementFilter {
+  /** An element opens. Every element is reported, kept or not. */
+  open(tag: string, attributes: Record<string, string>): ElementDecision;
+  /** The element opened most recently, and not yet closed, closes. */
+  close(): void;
+}
+
+/** Elements whose content is code rather than prose, so goes with them. */
+const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
+
+/** A tag name no allowlist holds: what an unwrapped element is renamed to. */
+const UNWRAPPED = 'x-unwrapped';
+
+/**
+ * Runs an `ElementFilter` through sanitize-html's hooks.
+ *
+ * The open and close hooks see every element, so the filter's view of nesting
+ * follows the parser's; `transformTags` applies the decision for the element
+ * just opened, and `textFilter` mutes text inside an element kept empty. An
+ * unwrapped element is renamed to a tag nothing allows. A code element
+ * (`script`, ...) is never renamed, so it still goes with its content.
+ */
+const elementFilterOptions = (
+  factory: (() => ElementFilter) | undefined,
+): sanitize.IOptions => {
+  if (!factory) return {};
+
+  const filter = factory();
+  // Per open element, innermost last. `inEmpty`: inside an element kept empty.
+  const open: { decision: ElementDecision; inEmpty: boolean }[] = [];
+  const muted = (entry = open[open.length - 1]) =>
+    !!entry &&
+    (entry.inEmpty ||
+      (entry.decision.action === 'keep' && !!entry.decision.empty));
+
+  return {
+    onOpenTag: (tag, attributes) => {
+      const inEmpty = muted();
+      open.push({ decision: filter.open(tag, attributes), inEmpty });
+    },
+    onCloseTag: () => {
+      if (open.pop()) filter.close();
+    },
+    textFilter: (text) => (muted() ? '' : text),
+    transformTags: {
+      '*': (tag, attributes) => {
+        const current = open[open.length - 1];
+        if (!current || NON_TEXT_TAGS.includes(tag)) {
+          return { tagName: tag, attribs: attributes };
+        }
+        const { decision } = current;
+        if (current.inEmpty || decision.action === 'unwrap') {
+          return { tagName: UNWRAPPED, attribs: {} };
+        }
+        return { tagName: tag, attribs: decision.attributes ?? attributes };
+      },
+    },
+  };
 };
 
 /** Attributes the editor's inline marks carry. */
@@ -185,13 +253,21 @@ export const sanitizeHtml = ({
     allowedAttributes: allowlist.attributes,
     // The default drops these entirely, which is what we want: their content
     // is code, not text a person meant to write.
-    nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript'],
+    nonTextTags: NON_TEXT_TAGS,
     disallowedTagsMode: 'discard',
     parser: { recognizeSelfClosing: allowlist.selfClosing ?? false },
     allowedSchemesAppliedToAttributes: [
       ...sanitize.defaults.allowedSchemesAppliedToAttributes,
       ...(allowlist.urlAttributes ?? []),
     ],
+    ...(allowlist.booleanAttributes
+      ? {
+          nonBooleanAttributes: sanitize.defaults.nonBooleanAttributes.filter(
+            (attribute) => !allowlist.booleanAttributes?.includes(attribute),
+          ),
+        }
+      : {}),
+    ...elementFilterOptions(allowlist.elements),
   });
   return trim ? clean.trim() : clean;
 };

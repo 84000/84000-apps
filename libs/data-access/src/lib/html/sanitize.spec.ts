@@ -1,11 +1,11 @@
 import {
   BIBLIOGRAPHY_ALLOWLIST,
   GLOSSARY_DEFINITION_ALLOWLIST,
-  COMMENT_ALLOWLIST,
   htmlHasText,
   sanitizeHtml,
   type HtmlAllowlist,
 } from './sanitize';
+import { COMMENT_ALLOWLIST } from './comment-allowlist';
 
 const clean = (html: string, allowlist: HtmlAllowlist = COMMENT_ALLOWLIST) =>
   sanitizeHtml({ html, allowlist });
