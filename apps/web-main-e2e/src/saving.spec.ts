@@ -392,7 +392,9 @@ test.describe('Saving', () => {
     await reveal(page, p.uuid);
     await selectText(page, p.uuid, 'compassion is their');
     await page.getByRole('button', { name: 'Comment on selection' }).click();
-    await page.getByPlaceholder('Add a comment…').fill('ZZ overlapping');
+    await page
+      .getByRole('textbox', { name: 'Add a comment…' })
+      .fill('ZZ overlapping');
     await page.getByRole('button', { name: 'Comment', exact: true }).click();
     await typeAtEnd(page, p.uuid, 'Q');
     await save(page);

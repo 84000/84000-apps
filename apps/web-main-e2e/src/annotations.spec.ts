@@ -285,7 +285,9 @@ test.describe('Annotations', () => {
     await openAt(page, twelve.uuid);
     await selectText(page, twelve.uuid, 'Mañjuśrī explained');
     await page.getByRole('button', { name: 'Comment on selection' }).click();
-    await page.getByPlaceholder('Add a comment…').fill('Check this.');
+    await page
+      .getByRole('textbox', { name: 'Add a comment…' })
+      .fill('Check this.');
     await page.getByRole('button', { name: 'Comment', exact: true }).click();
     await expect.poll(async () => (await threadsOn()).length).toBe(1);
     const [comment] = await threadsOn();
