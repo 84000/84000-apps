@@ -116,8 +116,11 @@ export const CommentComposer = ({
           }
         }}
       />
+      {/* Named apart from a saved comment's "Mentions", which this draft
+      list must not be mistaken for. */}
       <CommentMentionList
         mentions={mentions}
+        label="Works to mention"
         onRemove={(index) =>
           setMentions((current) => current.filter((_, i) => i !== index))
         }

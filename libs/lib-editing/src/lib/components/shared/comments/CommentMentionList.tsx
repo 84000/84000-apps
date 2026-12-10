@@ -9,13 +9,16 @@ import { XIcon } from 'lucide-react';
  */
 export const CommentMentionList = ({
   mentions,
+  label = 'Mentions',
   onRemove,
 }: {
   mentions: readonly { label: string }[];
+  /** The list's accessible name. */
+  label?: string;
   onRemove?: (index: number) => void;
 }) =>
   mentions.length === 0 ? null : (
-    <ul aria-label="Mentions" className="flex flex-wrap gap-1 mt-1">
+    <ul aria-label={label} className="flex flex-wrap gap-1 mt-1">
       {mentions.map((mention, index) => (
         <li key={`${index}:${mention.label}`}>
           <Badge
