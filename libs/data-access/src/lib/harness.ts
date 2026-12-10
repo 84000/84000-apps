@@ -176,8 +176,16 @@ export const policyVersion = async (
   ).join('');
 };
 
-/** Seconds a signed read URL stays valid; it is fetched at once. */
+/**
+ * Seconds a signed read URL stays valid; it is fetched at once. Each call gets
+ * a different lifetime, because two URLs signed for one path in the same
+ * second with the same lifetime are identical and would share a cache entry.
+ */
 const SIGNED_READ_TTL = 60;
+const SIGNED_READ_SPREAD = 3600;
+let signedReads = Math.floor(Math.random() * SIGNED_READ_SPREAD);
+const signedReadTtl = () =>
+  SIGNED_READ_TTL + (signedReads++ % SIGNED_READ_SPREAD);
 
 const downloadText = async ({
   client,
@@ -194,18 +202,19 @@ const downloadText = async ({
   // from its cache for up to a minute after a write, whatever the query
   // string; a freshly signed URL is the read it passes to the origin.
   const bucket = client.storage.from(HARNESS_BUCKET);
-  const { data, error } = await bucket.createSignedUrl(path, SIGNED_READ_TTL);
+  const { data, error } = await bucket.createSignedUrl(path, signedReadTtl());
   if (error || !data) return { error };
   try {
     const response = await fetch(data.signedUrl, { cache: 'no-store' });
     if (!response.ok) {
-      return {
-        error: { message: response.statusText, status: response.status },
-      };
+      const body = await response.json().catch(() => null);
+      const message =
+        body?.message || response.statusText || `HTTP ${response.status}`;
+      return { error: { message, status: response.status } };
     }
     return { content: await response.text() };
   } catch (cause) {
-    return { error: { message: cause instanceof Error ? cause.message : '' } };
+    return { error: { message: String(cause) } };
   }
 };
 
