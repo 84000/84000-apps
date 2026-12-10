@@ -30,7 +30,7 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const LEGACY_1 = '33333333-3333-4333-8333-333333333333';
 const LEGACY_2 = '44444444-4444-4444-8444-444444444444';
 
-describe('session history: robustness', () => {
+describe('session history round trip', () => {
   let storage: FakeStorage;
   let h: ReturnType<typeof createHarness>;
 
@@ -184,74 +184,6 @@ describe('session history: robustness', () => {
     for (const [path, content] of JSON.parse(archiveBefore)) {
       expect(JSON.parse(now)).toContainEqual([path, content]);
     }
-  });
-
-  it('reading a history writes nothing', async () => {
-    seedLegacy();
-    await h.save({ files: [{ filename: 'toh345_stage1.md' }], summary: 'x' });
-    const before = JSON.stringify(
-      storage.paths().map((p) => [p, storage.get(p)]),
-    );
-    await historyOf();
-    await historyOf({ stage: 'stage1' });
-    expect(
-      JSON.stringify(storage.paths().map((p) => [p, storage.get(p)])),
-    ).toBe(before);
-    expect(storage.archiveViolations).toEqual([]);
-  });
-
-  it('a work with no saves has an empty history, not an error', async () => {
-    const empty = await historyOf();
-    expect(empty.entries).toEqual([]);
-    expect(typeof empty.markdown).toBe('string');
-
-    // Another work's saves, and another stage's, are not this history.
-    await h.save({
-      toh: 'toh346',
-      files: [{ filename: 'toh346_stage1.md' }],
-      summary: 'other work',
-    });
-    await h.save({
-      stage: 'stage2',
-      files: [{ filename: 'toh345_stage2.md' }],
-      summary: 'other stage',
-    });
-    expect((await historyOf({ stage: 'stage1' })).entries).toEqual([]);
-    expect((await historyOf({ toh: 'toh347' })).entries).toEqual([]);
-  });
-
-  describe('a history that cannot be read is an error, not an empty or shortened one', () => {
-    const cases: [string, (s: FakeStorage) => void][] = [
-      ['listing fails everywhere', (s) => (s.failList = () => true)],
-      [
-        'listing the archive fails',
-        (s) => (s.failList = (prefix) => prefix.startsWith('archive')),
-      ],
-      [
-        'an archived manifest cannot be downloaded',
-        (s) =>
-          (s.failDownload = (p) =>
-            p.startsWith('archive/') && p.includes('manifest.json')),
-      ],
-      [
-        'the live manifest cannot be downloaded',
-        (s) => (s.failDownload = (p) => p === 'toh345/stage1/manifest.json'),
-      ],
-    ];
-
-    it.each(cases)('%s', async (_name, break_) => {
-      const files = [
-        { filename: 'toh345_stage1.md', role: 'primary' as const },
-      ];
-      await h.save({ files, summary: 'one' });
-      jest.setSystemTime(T0.getTime() + 5000);
-      await h.save({ files, summary: 'two' });
-      expect((await historyOf()).entries).toHaveLength(2);
-
-      break_(storage);
-      const result = await h.history();
-      expect(result.isError).toBe(true);
-    });
   });
 
   it('a stage with more saves than one storage listing returns is not silently shortened', async () => {

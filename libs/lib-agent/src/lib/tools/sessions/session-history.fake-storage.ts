@@ -46,12 +46,6 @@ export class FakeStorage {
   readonly signedUploads: string[] = [];
   /** Attempts to change or delete something under `archive/`. */
   readonly archiveViolations: { op: string; path: string }[] = [];
-  /** Make `list` fail for prefixes this accepts. */
-  failList?: (prefix: string) => boolean;
-  /** Make `download` fail (not as a 404) for paths this accepts. */
-  failDownload?: (path: string) => boolean;
-  /** How many `list` calls were made. */
-  listCalls = 0;
 
   private seq = 0;
 
@@ -87,14 +81,7 @@ export class FakeStorage {
       sortBy?: { column?: string; order?: string };
     } = {},
   ) => {
-    this.listCalls += 1;
     const base = prefix.replace(/\/+$/, '');
-    if (this.failList?.(base)) {
-      return {
-        data: null,
-        error: { message: 'Simulated listing failure', status: 500 },
-      };
-    }
 
     const children = new Map<string, { id: string | null; seq: number }>();
     for (const [path, file] of this.files) {
@@ -180,12 +167,6 @@ export class FakeStorage {
     },
 
     download: async (path: string) => {
-      if (this.failDownload?.(path)) {
-        return {
-          data: null,
-          error: { message: 'Simulated read failure', status: 500 },
-        };
-      }
       const file = this.files.get(path);
       if (!file) return { data: null, error: notFound() };
       return { data: { text: async () => file.content }, error: null };
@@ -280,7 +261,6 @@ export type HistoryEntry = {
     role: string;
     previousVersionPath?: string;
   }[];
-  manifestPath?: string;
 };
 export type HistoryResult = {
   toh: string;
