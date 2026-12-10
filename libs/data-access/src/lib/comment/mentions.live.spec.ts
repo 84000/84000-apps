@@ -30,8 +30,14 @@ const EDITOR = '33333333-3333-3333-3333-333333333333';
 const TEST_WORK = 'f09e7249-07a1-496e-8662-665e80f5461c';
 
 describeLive('comment mentions (DEV-978 acceptance)', () => {
-  const svc = serviceClient();
-  const editor = signedInClient('editor');
+  // Built before the tests rather than while they are collected, so a run
+  // without the live environment skips them instead of failing.
+  let svc: ReturnType<typeof serviceClient>;
+  let editor: ReturnType<typeof signedInClient>;
+  beforeAll(() => {
+    svc = serviceClient();
+    editor = signedInClient('editor');
+  });
   const written: string[] = [];
   let hostPassage: string;
   let w251: string;

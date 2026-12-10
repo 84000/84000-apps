@@ -42,15 +42,21 @@ const schema = makeExecutableSchema({
 const MENTION = 'uuid workUuid toh folio passageUuid passageLabel label';
 
 describeLive('GraphQL comment mentions (DEV-978 acceptance)', () => {
-  const svc = serviceClient();
-  const supabase = signedInClient('editor');
   const written: string[] = [];
-  const ctx = {
-    supabase,
-    loaders: createLoaders(supabase, 'draft'),
-    source: 'draft',
-    session: { claims: { role: 'editor' }, userId: EDITOR, email: '' },
-  } as unknown as GraphQLContext;
+  // Built before the tests rather than while they are collected, so a run
+  // without the live environment skips them instead of failing.
+  let svc: ReturnType<typeof serviceClient>;
+  let ctx: GraphQLContext;
+  beforeAll(() => {
+    svc = serviceClient();
+    const supabase = signedInClient('editor');
+    ctx = {
+      supabase,
+      loaders: createLoaders(supabase, 'draft'),
+      source: 'draft',
+      session: { claims: { role: 'editor' }, userId: EDITOR, email: '' },
+    } as unknown as GraphQLContext;
+  });
 
   const run = async (
     source: string,
