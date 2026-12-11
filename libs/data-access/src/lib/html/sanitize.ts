@@ -19,123 +19,12 @@ export interface HtmlAllowlist {
   selfClosing?: boolean;
   /** Attributes beyond the usual (`href`, `src`, ...) that hold a URL, so are scheme-checked. */
   urlAttributes?: string[];
-  /**
-   * Rules a tag and attribute list cannot express: ones that read an element's
-   * attributes together, or what it sits in. Called once per sanitize, so the
-   * filter it returns may keep state across one fragment. What the filter keeps
-   * still passes through `tags` and `attributes`.
-   */
-  elements?: () => ElementFilter;
   /** Attributes written bare (`<div hidden>`) when kept with no value. */
   booleanAttributes?: string[];
 }
 
-/**
- * What to do with one element.
- *
- * `keep` writes it, with `attributes` in place of the ones it was written with
- * when given; `empty` writes it with nothing inside. `unwrap` drops the element
- * and keeps what it holds, as for a tag the allowlist does not name.
- */
-export type ElementDecision =
-  | { action: 'keep'; attributes?: Record<string, string>; empty?: boolean }
-  | { action: 'unwrap' };
-
-/** Decides per element, in document order, as the fragment is parsed. */
-export interface ElementFilter {
-  /** An element opens. Every element is reported, kept or not. */
-  open(tag: string, attributes: Record<string, string>): ElementDecision;
-  /** The element opened most recently, and not yet closed, closes. */
-  close(): void;
-  /**
-   * A first pass over the same elements in the same order, before any
-   * decision, for a rule that depends on what an element holds.
-   */
-  survey?: Pick<ElementFilter, 'close'> & {
-    open(tag: string, attributes: Record<string, string>): void;
-  };
-}
-
 /** Elements whose content is code rather than prose, so goes with them. */
 const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
-
-/**
- * Runs an `ElementFilter` through sanitize-html's hooks.
- *
- * The open and close hooks see every element, so the filter's view of nesting
- * follows the parser's. `transformTags` applies a kept element's attributes and
- * `textFilter` mutes text inside an element kept empty.
- *
- * An element is unwrapped by answering no when sanitize-html asks
- * `allowedTags.indexOf(tag)`, which it does just after `onOpenTag` reports that
- * element. It then takes the path of a tag the allowlist does not name, which
- * keeps the content at no cost. `exclusiveFilter` would rewrite the whole output
- * per unwrap, and renaming the tag leaves its name behind for a later element
- * at the same depth.
- */
-const elementFilterOptions = (
-  factory: (() => ElementFilter) | undefined,
-  html: string,
-  options: sanitize.IOptions,
-): sanitize.IOptions => {
-  if (!factory) return {};
-
-  const filter = factory();
-  if (filter.survey) {
-    // The same options parse the same events; only the hooks differ.
-    sanitize(html, {
-      ...options,
-      onOpenTag: filter.survey.open,
-      onCloseTag: filter.survey.close,
-    });
-  }
-
-  const tags = options.allowedTags || [];
-  type Entry = { tag: string; decision: ElementDecision; inEmpty: boolean };
-  // Per open element, innermost last. `inEmpty`: inside an element kept empty.
-  const open: Entry[] = [];
-  const current = () => open[open.length - 1];
-  const muted = (entry = current()) =>
-    !!entry &&
-    (entry.inEmpty ||
-      (entry.decision.action === 'keep' && !!entry.decision.empty));
-  const dropped = (entry: Entry) =>
-    entry.inEmpty || entry.decision.action === 'unwrap';
-  // Read at an element's open for that element, so `current()` is the one asked
-  // about. Asked about another tag, it answers as the plain list would.
-  const allowedTags = {
-    indexOf: (tag: string) => {
-      const index = tags.indexOf(tag);
-      const entry = current();
-      if (index < 0 || entry?.tag !== tag) return index;
-      return dropped(entry) ? -1 : index;
-    },
-  } as unknown as string[];
-
-  return {
-    allowedTags,
-    onOpenTag: (tag, attributes) => {
-      const inEmpty = muted();
-      open.push({ tag, decision: filter.open(tag, attributes), inEmpty });
-    },
-    onCloseTag: () => {
-      if (open.pop()) filter.close();
-    },
-    textFilter: (text) => (muted() ? '' : text),
-    transformTags: {
-      '*': (tag, attributes) => {
-        const entry = current();
-        if (!entry || dropped(entry) || entry.decision.action !== 'keep') {
-          return { tagName: tag, attribs: entry ? {} : attributes };
-        }
-        return {
-          tagName: tag,
-          attribs: entry.decision.attributes ?? attributes,
-        };
-      },
-    },
-  };
-};
 
 /** Attributes the editor's inline marks carry. */
 const MARK_ATTRIBUTES = ['data-type', 'data-text-style', 'data-lang', 'uuid'];
@@ -303,10 +192,7 @@ export const sanitizeHtml = ({
         }
       : {}),
   };
-  const clean = sanitize(html, {
-    ...options,
-    ...elementFilterOptions(allowlist.elements, html, options),
-  });
+  const clean = sanitize(html, options);
   return trim ? clean.trim() : clean;
 };
 

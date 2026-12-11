@@ -72,6 +72,7 @@ const storedItem = (value: unknown): StoredMentionItem | null => {
     if (typeof isSameWork !== 'boolean') return null;
     if (isSameWork) item.isSameWork = true;
   }
+  if (!item.text && !item.displayText) return null;
 
   return item;
 };

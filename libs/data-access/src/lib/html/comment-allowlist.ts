@@ -1,4 +1,4 @@
-import type { ElementDecision, ElementFilter, HtmlAllowlist } from './sanitize';
+import { sanitizeHtml, type HtmlAllowlist } from './sanitize';
 import {
   mentionLinkAttributes,
   storedMentionItems,
@@ -8,143 +8,15 @@ import {
 /** The most mention items one comment may hold, across all its mentions. */
 export const MAX_COMMENT_MENTIONS = 50;
 
-const KEEP: ElementDecision = { action: 'keep' };
-const UNWRAP: ElementDecision = { action: 'unwrap' };
-
-/** The hidden block an imported comment may end with, kept with its data. */
-const legacyBlock = (attributes: Record<string, string>): ElementDecision => {
-  const uuid = attributes['data-legacy-annotation-uuid'];
-  if (!uuid) return UNWRAP;
-
-  const content = attributes['data-legacy-content'];
-  return {
-    action: 'keep',
-    attributes: {
-      hidden: '',
-      'data-legacy-annotation-uuid': uuid,
-      ...(content !== undefined ? { 'data-legacy-content': content } : {}),
-    },
-    empty: true,
-  };
-};
-
-const isMention = (tag: string, attributes: Record<string, string>) =>
-  tag === 'span' && attributes['data-type'] === 'mention';
-
-/** What an open element is to the filter: a mention, the legacy block, or neither. */
-type Frame = { links: StoredMentionItem[] } | { legacy: true } | null;
-
 /**
- * The structure a comment body may hold, beyond its tags: a `span` only as a
- * mention, an `a` only as a mention's link, a `div` only as the legacy block.
+ * First-pass tag and attribute allowlist for comment bodies.
  *
- * A mention is kept when its `data-items` hold (see `storedMentionItems`) and
- * it has a link. It keeps one item per link it has, in order, dropping items
- * beyond that, so every stored item shows; its `data-items` are rewritten from
- * those, and each link is rebuilt from its item, so it goes where the item
- * points. Links beyond the items, and anything else inside a mention, are
- * unwrapped. Only stored items count towards `MAX_COMMENT_MENTIONS`; a mention
- * that would pass it is not stored.
+ * `sanitize-html` strips scripts, event handlers, disallowed tags and
+ * attributes, balances every tag, and escapes `<`, `>`, `&` and `"` in both
+ * text and attribute values. The second pass in `sanitizeCommentHtml` then
+ * restricts `span`, `a` and `div` to validated mentions and legacy blocks.
  */
-const commentElements = (): ElementFilter => {
-  // From the survey: how many links sit directly in each mention, in order.
-  const linkCounts: number[] = [];
-  const surveyed: (number | null)[] = [];
-  let mentionIndex = 0;
-  let mentionCount = 0;
-  const open: Frame[] = [];
-  // How many open elements are a mention or the legacy block, so that "inside
-  // one" is a constant-time check however deep the nesting.
-  let enclosing = 0;
-
-  const mention = (
-    attributes: Record<string, string>,
-    links: number,
-  ): [ElementDecision, Frame] => {
-    const items = storedMentionItems(attributes['data-items'])?.slice(0, links);
-    if (!items?.length || mentionCount + items.length > MAX_COMMENT_MENTIONS) {
-      return [UNWRAP, null];
-    }
-
-    mentionCount += items.length;
-    const decision: ElementDecision = {
-      action: 'keep',
-      attributes: {
-        class: 'mention-container',
-        'data-type': 'mention',
-        'data-items': JSON.stringify(items),
-      },
-    };
-    return [decision, { links: items }];
-  };
-
-  const decide = (
-    tag: string,
-    attributes: Record<string, string>,
-  ): [ElementDecision, Frame] => {
-    // Counted for every mention span, kept or not, as the survey counted them.
-    const links = isMention(tag, attributes)
-      ? (linkCounts[mentionIndex++] ?? 0)
-      : 0;
-
-    if (enclosing > 0) {
-      const parent = open[open.length - 1];
-      const item =
-        tag === 'a' && parent && 'links' in parent
-          ? parent.links.shift()
-          : undefined;
-      return item
-        ? [{ action: 'keep', attributes: mentionLinkAttributes(item) }, null]
-        : [UNWRAP, null];
-    }
-
-    if (isMention(tag, attributes)) return mention(attributes, links);
-    if (tag === 'span' || tag === 'a') return [UNWRAP, null];
-    if (tag === 'div') {
-      const decision = legacyBlock(attributes);
-      return [decision, decision.action === 'keep' ? { legacy: true } : null];
-    }
-    return [KEEP, null];
-  };
-
-  return {
-    survey: {
-      open: (tag, attributes) => {
-        const parent = surveyed[surveyed.length - 1];
-        if (tag === 'a' && parent !== null && parent !== undefined) {
-          linkCounts[parent] += 1;
-        }
-        if (isMention(tag, attributes)) {
-          surveyed.push(linkCounts.length);
-          linkCounts.push(0);
-        } else {
-          surveyed.push(null);
-        }
-      },
-      close: () => {
-        surveyed.pop();
-      },
-    },
-    open: (tag, attributes) => {
-      const [decision, frame] = decide(tag, attributes);
-      open.push(frame);
-      if (frame) enclosing += 1;
-      return decision;
-    },
-    close: () => {
-      if (open.pop()) enclosing -= 1;
-    },
-  };
-};
-
-/**
- * What a comment body may hold: paragraphs, line breaks and the editor's
- * mentions, plus the hidden block some imported comments end with.
- *
- * Widen this and the comment composer together: whatever the composer cannot
- * show is dropped the first time someone edits the comment.
- */
-export const COMMENT_ALLOWLIST: HtmlAllowlist = {
+const COMMENT_TAGS: HtmlAllowlist = {
   tags: ['p', 'br', 'span', 'a', 'div'],
   attributes: {
     span: ['class', 'data-type', 'data-items'],
@@ -160,13 +32,215 @@ export const COMMENT_ALLOWLIST: HtmlAllowlist = {
     ],
     div: ['hidden', 'data-legacy-annotation-uuid', 'data-legacy-content'],
   },
-  elements: commentElements,
   booleanAttributes: ['hidden'],
 };
 
+const ENTITY_MAP: Record<string, string> = {
+  '&quot;': '"',
+  '&#34;': '"',
+  '&#x22;': '"',
+  '&#39;': "'",
+  '&#x27;': "'",
+  '&apos;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+};
+
+const decodeAttr = (value: string) =>
+  value.replace(
+    /&(?:quot|#34|#x22|#39|#x27|apos|lt|gt|amp);/gi,
+    (entity) => ENTITY_MAP[entity.toLowerCase()] ?? entity,
+  );
+
+const escapeAttr = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+const parseAttrs = (raw: string): Record<string, string> => {
+  const attrs: Record<string, string> = {};
+  for (const match of raw.matchAll(/([a-z][a-z0-9-]*)(?:="([^"]*)")?/gi)) {
+    attrs[match[1].toLowerCase()] = match[2] ?? '';
+  }
+  return attrs;
+};
+
+const formatAttrs = (attrs: Record<string, string>): string =>
+  Object.entries(attrs)
+    .map(([key, value]) => `${key}="${escapeAttr(value)}"`)
+    .join(' ');
+
+type ElementNode = {
+  tag: string;
+  attrs: Record<string, string>;
+  children: Node[];
+};
+type Node = string | ElementNode;
+
+const isElement = (node: Node, tag?: string): node is ElementNode =>
+  typeof node !== 'string' && (!tag || node.tag === tag);
+
 /**
- * Whether a sanitized comment body holds a mention. Only a mention survives
- * the comment allowlist as a `span`, and text cannot hold a raw `<`.
+ * Parses `sanitize-html`'s output into a tree iteratively. Safe because
+ * `sanitize-html` guarantees balanced tags and escapes `<` and `>` everywhere
+ * outside tag delimiters.
  */
-export const commentHasMention = (html: string): boolean =>
-  /<span[\s>]/.test(html);
+const parseSanitized = (html: string): Node[] => {
+  const root: ElementNode = { tag: '', attrs: {}, children: [] };
+  const stack: ElementNode[] = [root];
+  let last = 0;
+
+  for (const match of html.matchAll(/<(\/?)([a-z]+)([^>]*?)(\s*\/?)>/g)) {
+    const index = match.index ?? 0;
+    if (index > last) {
+      stack[stack.length - 1].children.push(html.slice(last, index));
+    }
+    last = index + match[0].length;
+
+    const [, closing, tag, rawAttrs, selfClosing] = match;
+    if (closing) {
+      if (stack.length > 1) stack.pop();
+    } else if (selfClosing.includes('/') || tag === 'br') {
+      stack[stack.length - 1].children.push({
+        tag,
+        attrs: rawAttrs ? parseAttrs(rawAttrs) : {},
+        children: [],
+      });
+    } else {
+      const node: ElementNode = {
+        tag,
+        attrs: rawAttrs ? parseAttrs(rawAttrs) : {},
+        children: [],
+      };
+      stack[stack.length - 1].children.push(node);
+      stack.push(node);
+    }
+  }
+
+  if (last < html.length) {
+    stack[stack.length - 1].children.push(html.slice(last));
+  }
+  return root.children;
+};
+
+/** Escaped text inside a node, with all child markup unwrapped (iterative). */
+const textOnly = (root: Node): string => {
+  const out: string[] = [];
+  const stack: Node[] = [root];
+  while (stack.length) {
+    const node = stack.pop() as Node;
+    if (typeof node === 'string') {
+      out.push(node);
+    } else {
+      for (let i = node.children.length - 1; i >= 0; i -= 1) {
+        stack.push(node.children[i]);
+      }
+    }
+  }
+  return out.join('');
+};
+
+const emitMention = (
+  node: ElementNode,
+  items: StoredMentionItem[],
+  out: string[],
+) => {
+  out.push(
+    `<span class="mention-container" data-type="mention" data-items="${escapeAttr(
+      JSON.stringify(items),
+    )}">`,
+  );
+  let itemIndex = 0;
+  for (const child of node.children) {
+    if (typeof child === 'string') {
+      out.push(child);
+    } else if (child.tag === 'a' && itemIndex < items.length) {
+      const attrs = mentionLinkAttributes(items[itemIndex++]);
+      out.push(`<a ${formatAttrs(attrs)}>${textOnly(child)}</a>`);
+    } else {
+      out.push(textOnly(child));
+    }
+  }
+  out.push('</span>');
+};
+
+/**
+ * Reduces a comment body to what comments may hold: `<p>`, `<br />`,
+ * validated mention spans (at most `MAX_COMMENT_MENTIONS` items across the
+ * body, each link rebuilt from its item), and the hidden legacy block some
+ * imported comments end with.
+ *
+ * Widen this and the comment composer together: whatever the composer cannot
+ * show is dropped the first time someone edits the comment.
+ */
+export const sanitizeCommentHtml = (html: string): string => {
+  const cleaned = sanitizeHtml({ html, allowlist: COMMENT_TAGS });
+  // Fast path: plain prose with no span, link or div needs no second pass.
+  if (!/<(?:span|a|div)[\s>]/.test(cleaned)) return cleaned;
+
+  type Task = { kind: 'node'; node: Node } | { kind: 'close'; tag: string };
+  const nodes = parseSanitized(cleaned);
+  const tasks: Task[] = [];
+  const pushChildren = (children: Node[]) => {
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      tasks.push({ kind: 'node', node: children[i] });
+    }
+  };
+  pushChildren(nodes);
+
+  const out: string[] = [];
+  let mentionCount = 0;
+
+  while (tasks.length) {
+    const task = tasks.pop() as Task;
+    if (task.kind === 'close') {
+      out.push(`</${task.tag}>`);
+      continue;
+    }
+
+    const { node } = task;
+    if (typeof node === 'string') {
+      out.push(node);
+      continue;
+    }
+
+    if (node.tag === 'br') {
+      out.push('<br />');
+    } else if (node.tag === 'p') {
+      out.push('<p>');
+      tasks.push({ kind: 'close', tag: 'p' });
+      pushChildren(node.children);
+    } else if (node.tag === 'div') {
+      const uuid = node.attrs['data-legacy-annotation-uuid'];
+      if (uuid) {
+        const content = node.attrs['data-legacy-content'];
+        out.push(
+          `<div hidden data-legacy-annotation-uuid="${uuid}"${
+            content !== undefined ? ` data-legacy-content="${content}"` : ''
+          }></div>`,
+        );
+      } else {
+        pushChildren(node.children);
+      }
+    } else if (node.tag === 'span' && node.attrs['data-type'] === 'mention') {
+      const directLinks = node.children.filter((c) => isElement(c, 'a')).length;
+      const items = storedMentionItems(
+        decodeAttr(node.attrs['data-items'] ?? ''),
+      )?.slice(0, directLinks);
+      if (items?.length && mentionCount + items.length <= MAX_COMMENT_MENTIONS) {
+        mentionCount += items.length;
+        emitMention(node, items, out);
+      } else {
+        pushChildren(node.children);
+      }
+    } else {
+      // Plain `span` or bare `a`: unwrap, keeping content.
+      pushChildren(node.children);
+    }
+  }
+
+  return out.join('').trim();
+};

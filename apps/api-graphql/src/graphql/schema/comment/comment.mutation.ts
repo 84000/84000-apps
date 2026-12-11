@@ -31,19 +31,6 @@ const deleteFailed = (error: string): CommentDeleteResult => ({
 });
 
 /**
- * Drops a written comment's cached mentions, so the comment the write returns
- * reads them from the body just written, not from earlier in the request.
- */
-const forgetMentions = (
-  ctx: GraphQLContext,
-  result: CommentWriteResult,
-  uuid = result.comment?.uuid,
-): CommentWriteResult => {
-  if (uuid) ctx.loaders.commentMentionsByCommentUuid.clear(uuid);
-  return result;
-};
-
-/**
  * Comment mutations.
  *
  * All gate on `editor.edit` and answer a refusal as data rather than
@@ -60,16 +47,13 @@ export const commentMutations = {
     if (!permission.ok) return failed(permission.error);
 
     try {
-      return forgetMentions(
-        ctx,
-        await createComment({
-          client: ctx.supabase,
-          entityUuid: args.input.entityUuid,
-          entityType: args.input.entityType,
-          content: args.input.content,
-          userUuid: permission.session.userId,
-        }),
-      );
+      return await createComment({
+        client: ctx.supabase,
+        entityUuid: args.input.entityUuid,
+        entityType: args.input.entityType,
+        content: args.input.content,
+        userUuid: permission.session.userId,
+      });
     } catch (error) {
       console.error('Unexpected error creating comment:', error);
       return failed(error instanceof Error ? error.message : 'Unknown error');
@@ -85,15 +69,12 @@ export const commentMutations = {
     if (!permission.ok) return failed(permission.error);
 
     try {
-      return forgetMentions(
-        ctx,
-        await replyToComment({
-          client: ctx.supabase,
-          parentUuid: args.parentUuid,
-          content: args.content,
-          userUuid: permission.session.userId,
-        }),
-      );
+      return await replyToComment({
+        client: ctx.supabase,
+        parentUuid: args.parentUuid,
+        content: args.content,
+        userUuid: permission.session.userId,
+      });
     } catch (error) {
       console.error('Unexpected error replying to comment:', error);
       return failed(error instanceof Error ? error.message : 'Unknown error');
@@ -109,16 +90,16 @@ export const commentMutations = {
     if (!permission.ok) return failed(permission.error);
 
     try {
-      return forgetMentions(
-        ctx,
-        await updateComment({
-          client: ctx.supabase,
-          uuid: args.uuid,
-          content: args.content,
-          userUuid: permission.session.userId,
-        }),
-        args.uuid,
-      );
+      const result = await updateComment({
+        client: ctx.supabase,
+        uuid: args.uuid,
+        content: args.content,
+        userUuid: permission.session.userId,
+      });
+      // Drop any cached mentions for this comment so the returned row reads
+      // what was just written rather than an earlier load in the same request.
+      ctx.loaders.commentMentionsByCommentUuid.clear(args.uuid);
+      return result;
     } catch (error) {
       console.error('Unexpected error updating comment:', error);
       return failed(error instanceof Error ? error.message : 'Unknown error');

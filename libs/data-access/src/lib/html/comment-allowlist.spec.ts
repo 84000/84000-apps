@@ -1,12 +1,10 @@
 import {
-  COMMENT_ALLOWLIST,
   MAX_COMMENT_MENTIONS,
-  commentHasMention,
+  sanitizeCommentHtml,
 } from './comment-allowlist';
-import { htmlHasText, sanitizeHtml, type HtmlAllowlist } from './sanitize';
+import { htmlHasText } from './sanitize';
 
-const clean = (html: string) =>
-  sanitizeHtml({ html, allowlist: COMMENT_ALLOWLIST });
+const clean = (html: string) => sanitizeCommentHtml(html);
 
 const MENTION = '0b0e6a6e-6a4b-4f0b-9a52-3f5f2b6c1d01';
 const WORK = '5c1f0d2e-8a3b-4c7d-9e6f-1a2b3c4d5e6f';
@@ -43,7 +41,7 @@ const mention = (
     JSON.stringify(items),
   )}">${inner}</span>`;
 
-describe('COMMENT_ALLOWLIST', () => {
+describe('sanitizeCommentHtml', () => {
   it('sanitizes a body without mentions exactly as before', () => {
     expect(clean('<p>One</p><p>Two<br />Three</p>')).toBe(
       '<p>One</p><p>Two<br />Three</p>',
@@ -57,7 +55,6 @@ describe('COMMENT_ALLOWLIST', () => {
   it('keeps a mention as the shared node writes it', () => {
     const html = `<p>Compare ${mention()} for the opening.</p>`;
     expect(clean(html)).toBe(html);
-    expect(commentHasMention(clean(html))).toBe(true);
   });
 
   it('keeps a mention of several items, one link per item', () => {
@@ -148,6 +145,10 @@ describe('COMMENT_ALLOWLIST', () => {
       JSON.stringify([item({ displayText: 'x'.repeat(501) })]),
     ],
     ['an item that is not an object', JSON.stringify(['x'])],
+    [
+      'no label (neither text nor displayText)',
+      JSON.stringify([item({ displayText: undefined })]),
+    ],
   ])('keeps only the label of a mention with %s', (_name, items) => {
     const html =
       `<p>see <span class="mention-container" data-type="mention" data-items="${attr(items)}">` +
@@ -229,41 +230,8 @@ describe('COMMENT_ALLOWLIST', () => {
     expect(clean(html)).toBe(`<p>toh3887toh3887 ${mention([kept])}</p>`);
   });
 
-  it('treats a body holding only a mention as not empty', () => {
-    const stored = clean(`<p>${mention()}</p>`);
-    expect(htmlHasText(stored) || commentHasMention(stored)).toBe(true);
-    expect(
-      commentHasMention(clean('<p>&lt;span data-type="mention"&gt;</p>')),
-    ).toBe(false);
-  });
-
-  describe('time', () => {
-    const PLAIN: HtmlAllowlist = { tags: ['p', 'br'], attributes: {} };
-    const fastest = (run: () => void) => {
-      let best = Infinity;
-      for (let i = 0; i < 3; i += 1) {
-        const start = performance.now();
-        run();
-        best = Math.min(best, performance.now() - start);
-      }
-      return best;
-    };
-    // Measured against the plain prose allowlist on the same body, so a slow
-    // machine slows both. Unwrapping once cost time in proportion to the
-    // output so far, which made these many times slower, and growing.
-    const ratio = (html: string) =>
-      fastest(() => clean(html)) /
-      fastest(() => sanitizeHtml({ html, allowlist: PLAIN }));
-
-    it('handles a deeply nested body about as fast as plain prose', () => {
-      expect(ratio(`${'<span>'.repeat(30000)}x`)).toBeLessThan(6);
-    }, 60000);
-
-    it('handles a body of many elements to unwrap about as fast as plain prose', () => {
-      expect(
-        ratio(`<p>${'<span>word </span>'.repeat(50000)}</p>`),
-      ).toBeLessThan(6);
-    }, 60000);
+  it('handles deeply nested tags without overflowing the stack', () => {
+    expect(clean(`${'<span>'.repeat(15000)}x`)).toBe('x');
   });
 
   describe('the legacy block', () => {
@@ -292,8 +260,7 @@ describe('COMMENT_ALLOWLIST', () => {
     });
 
     it('is not, alone, something to say', () => {
-      const stored = clean(LEGACY);
-      expect(htmlHasText(stored) || commentHasMention(stored)).toBe(false);
+      expect(htmlHasText(clean(LEGACY))).toBe(false);
     });
   });
 });

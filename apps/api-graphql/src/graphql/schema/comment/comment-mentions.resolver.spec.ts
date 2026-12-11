@@ -1,22 +1,15 @@
 import type { Comment } from '@eightyfourthousand/data-access';
 import type { GraphQLContext } from '../../context';
 import { createCommentMentionLoader } from './comment.loader';
-import {
-  commentMentionsResolver,
-  commentsMentioningQueryResolver,
-} from './comment-mentions.resolver';
+import { commentMentionsResolver } from './comment-mentions.resolver';
 import { commentMutations } from './comment.mutation';
 
 const mockMentions = jest.fn();
-const mockMentioning = jest.fn();
 const mockUpdate = jest.fn();
-const mockCreate = jest.fn();
 jest.mock('@eightyfourthousand/data-access', () => ({
   ...jest.requireActual('@eightyfourthousand/data-access'),
   getCommentMentions: (args: unknown) => mockMentions(args),
-  getCommentsMentioning: (args: unknown) => mockMentioning(args),
   updateComment: (args: unknown) => mockUpdate(args),
-  createComment: (args: unknown) => mockCreate(args),
 }));
 jest.mock('../../context', () => ({
   requireEditorEditPermission: async () => ({
@@ -121,43 +114,5 @@ describe('comment writes', () => {
     await commentMentionsResolver(comment('c1'), {}, context);
 
     expect(mockMentions).toHaveBeenCalledTimes(2);
-  });
-
-  it('read a new comment through the loader', async () => {
-    const context = ctx();
-    mockCreate.mockResolvedValue({ success: true, comment: comment('new') });
-    mockMentions.mockResolvedValue(new Map([['new', [mention('w2')]]]));
-
-    const result = await commentMutations.createComment(
-      {},
-      { input: { entityUuid: 'p1', entityType: 'passage', content: 'x' } },
-      context,
-    );
-
-    expect(
-      await commentMentionsResolver(result.comment as Comment, {}, context),
-    ).toEqual([mention('w2')]);
-  });
-});
-
-describe('commentsMentioningQueryResolver', () => {
-  it('passes the filters and the request source through', async () => {
-    mockMentioning.mockResolvedValue([]);
-    const context = ctx('published');
-
-    await commentsMentioningQueryResolver(
-      {},
-      { toh: 'Toh 3887', workUuid: null, tag: 'pending', resolved: false },
-      context,
-    );
-
-    expect(mockMentioning).toHaveBeenCalledWith({
-      client: context.supabase,
-      workUuid: undefined,
-      toh: 'Toh 3887',
-      tag: 'pending',
-      resolved: false,
-      source: 'published',
-    });
   });
 });

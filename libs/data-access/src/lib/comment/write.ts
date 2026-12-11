@@ -9,12 +9,7 @@ import {
   type CommentEntityType,
   type DataClient,
 } from '../types';
-import {
-  COMMENT_ALLOWLIST,
-  commentHasMention,
-  htmlHasText,
-  sanitizeHtml,
-} from '../html';
+import { htmlHasText, sanitizeCommentHtml } from '../html';
 import { readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
@@ -78,10 +73,8 @@ const TOO_LONG = `Comment is too long. A comment holds at most ${MAX_COMMENT_LEN
 const commentBody = (content: string): { body: string } | { error: string } => {
   if (content.length > MAX_COMMENT_LENGTH) return { error: TOO_LONG };
 
-  const html = sanitizeHtml({ html: content, allowlist: COMMENT_ALLOWLIST });
-  return htmlHasText(html) || commentHasMention(html)
-    ? { body: html }
-    : { error: EMPTY };
+  const html = sanitizeCommentHtml(content);
+  return htmlHasText(html) ? { body: html } : { error: EMPTY };
 };
 
 const failure = (error: string): CommentWriteResult => ({

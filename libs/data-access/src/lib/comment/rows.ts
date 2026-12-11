@@ -11,7 +11,7 @@ const PAGE_SIZE = 1000;
  */
 export const readCommentRows = async (
   client: DataClient,
-  column: 'uuid' | 'entity_uuid' | 'parent_uuid',
+  column: 'uuid' | 'entity_uuid',
   values: readonly string[],
 ): Promise<CommentDTO[] | null> => {
   const rows: CommentDTO[] = [];

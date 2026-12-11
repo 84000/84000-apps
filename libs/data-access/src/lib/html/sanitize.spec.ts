@@ -1,4 +1,3 @@
-import sanitize from 'sanitize-html';
 import {
   BIBLIOGRAPHY_ALLOWLIST,
   GLOSSARY_DEFINITION_ALLOWLIST,
@@ -6,9 +5,10 @@ import {
   sanitizeHtml,
   type HtmlAllowlist,
 } from './sanitize';
-import { COMMENT_ALLOWLIST } from './comment-allowlist';
 
-const clean = (html: string, allowlist: HtmlAllowlist = COMMENT_ALLOWLIST) =>
+const PLAIN_ALLOWLIST: HtmlAllowlist = { tags: ['p', 'br'], attributes: {} };
+
+const clean = (html: string, allowlist: HtmlAllowlist = PLAIN_ALLOWLIST) =>
   sanitizeHtml({ html, allowlist });
 
 describe('sanitizeHtml', () => {
@@ -210,76 +210,5 @@ describe('GLOSSARY_DEFINITION_ALLOWLIST', () => {
         allowlist: BIBLIOGRAPHY_ALLOWLIST,
       }),
     ).toBe('<p>A<br />B</p>');
-  });
-});
-
-describe('sanitize-html, as an element filter relies on it', () => {
-  // `HtmlAllowlist.elements` decides in `onOpenTag` and applies the decision
-  // when sanitize-html next asks `allowedTags` and `transformTags` about the
-  // same element. A version that reorders these, or stops asking, fails here.
-  it('reports each element to the hooks in order, then asks about it', () => {
-    const events: string[] = [];
-    const tags = ['p', 'span'];
-    sanitize(
-      '<p>a<span>b</span><em>c</em></p><iframe><span>d</span></iframe>',
-      {
-        allowedTags: {
-          indexOf: (tag: string) => {
-            events.push(`allowed ${tag}`);
-            return tags.indexOf(tag);
-          },
-        } as unknown as string[],
-        allowedAttributes: {},
-        disallowedTagsMode: 'discard',
-        onOpenTag: (tag) => events.push(`open ${tag}`),
-        onCloseTag: (tag) => events.push(`close ${tag}`),
-        transformTags: {
-          '*': (tag, attribs) => {
-            events.push(`transform ${tag}`);
-            return { tagName: tag, attribs };
-          },
-        },
-        textFilter: (text, tag) => {
-          events.push(`text ${text} in ${tag}`);
-          return text;
-        },
-      },
-    );
-    // Repeat questions about one element, and the up-front check for
-    // vulnerable tags, are left out.
-    const order = events.filter(
-      (event, i) =>
-        event !== events[i - 1] &&
-        event !== 'allowed script' &&
-        event !== 'allowed style',
-    );
-    expect(order).toEqual([
-      'open p',
-      'transform p',
-      'allowed p',
-      'text a in p',
-      'open span',
-      'transform span',
-      'allowed span',
-      'text b in span',
-      'close span',
-      // A disallowed element is reported too, open and close.
-      'open em',
-      'transform em',
-      'allowed em',
-      'text c in em',
-      'close em',
-      'close p',
-      // A discarded iframe's fallback markup goes through the same hooks.
-      'open iframe',
-      'transform iframe',
-      'allowed iframe',
-      'open span',
-      'transform span',
-      'allowed span',
-      'text d in span',
-      'close span',
-      'close iframe',
-    ]);
   });
 });

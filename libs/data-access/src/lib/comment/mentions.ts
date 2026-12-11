@@ -8,7 +8,6 @@ import {
 } from '../types';
 import type { ContentSource } from '../content-source';
 import { resolveToh } from '../publications';
-import { readCommentRows } from './rows';
 
 /** Comment uuids per `get_comment_mentions` call. */
 const UUID_BATCH_SIZE = 200;
@@ -21,7 +20,7 @@ type CommentMentionRow = {
   position: number;
   uuid: string | null;
   entity_uuid: string;
-  link_type: string;
+  link_type: string | null;
   work_uuid: string | null;
   toh: string | null;
   label: string | null;
@@ -45,7 +44,7 @@ const mentionFromRow = (row: CommentMentionRow): CommentMention => {
   const mention: CommentMention = {
     uuid: row.uuid ?? '',
     entity: row.entity_uuid,
-    linkType: row.link_type,
+    linkType: row.link_type ?? '',
     label: row.label ?? '',
   };
   if (row.work_uuid) mention.workUuid = row.work_uuid;
@@ -141,14 +140,33 @@ const replyCounts = async (
   client: DataClient,
   uuids: string[],
 ): Promise<Map<string, number> | null> => {
-  const replies = await readCommentRows(client, 'parent_uuid', uuids);
-  if (!replies) return null;
-
   const counts = new Map<string, number>();
-  for (const { parent_uuid } of replies) {
-    if (parent_uuid)
-      counts.set(parent_uuid, (counts.get(parent_uuid) ?? 0) + 1);
+
+  for (let i = 0; i < uuids.length; i += UUID_BATCH_SIZE) {
+    const batch = uuids.slice(i, i + UUID_BATCH_SIZE);
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await client
+        .from('comments')
+        .select('parent_uuid')
+        .in('parent_uuid', batch)
+        .order('uuid', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) {
+        console.error('Error counting comment replies:', error);
+        return null;
+      }
+
+      const page = (data ?? []) as { parent_uuid: string | null }[];
+      for (const { parent_uuid } of page) {
+        if (parent_uuid) {
+          counts.set(parent_uuid, (counts.get(parent_uuid) ?? 0) + 1);
+        }
+      }
+      if (page.length < PAGE_SIZE) break;
+    }
   }
+
   return counts;
 };
 
