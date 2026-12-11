@@ -60,15 +60,15 @@ export const CommentComposer = ({
   /** False while a mention has no label: it would not survive the save. */
   const [labelled, setLabelled] = useState(true);
   const [saving, setSaving] = useState(false);
-  // Read synchronously, so a second send during the first is refused.
-  const sending = useRef(false);
-
+  // `locked` is set and read synchronously, so a second send during the first
+  // is refused and the text holds still until the first lands.
   const handlers = useRef<CommentKeyHandlers>({ submit: () => undefined });
   const extensions = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs -- the keymap reads the ref only when a key is pressed
       buildCommentEditorExtensions({
         placeholder,
-        handlers: () => ({ ...handlers.current, locked: sending.current }),
+        handlers: () => handlers.current,
       }),
     [placeholder],
   );
@@ -105,22 +105,22 @@ export const CommentComposer = ({
   const sendable = (current: string) => !!current && current !== initialHtml;
 
   const submit = async () => {
-    if (!editor || editor.isDestroyed || sending.current) return;
+    if (!editor || editor.isDestroyed || handlers.current.locked) return;
     const current = commentHtmlFromDoc(editor.state.doc);
     if (!sendable(current) || !mentionsAreLabelled(editor.state.doc)) return;
-    sending.current = true;
+    handlers.current.locked = true;
     setSaving(true);
     try {
       await onSubmit(joinLegacyBlocks(current, legacy));
     } finally {
-      sending.current = false;
+      handlers.current.locked = false;
       setSaving(false);
     }
   };
 
   // The keymap reads these when a key is pressed, so they stay current.
   useEffect(() => {
-    handlers.current = { submit, cancel: onCancel };
+    handlers.current = { ...handlers.current, submit, cancel: onCancel };
   });
 
   return (
