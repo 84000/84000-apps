@@ -17,7 +17,10 @@ export const GLOSSARY_DEFINITION_RENDS = [
   'prependWithStandard',
 ] as const;
 
-/** The classifications a new authority may be given. */
+/**
+ * The classifications a new authority may be given. The database's insert
+ * policy on authority_classifications lists the same types.
+ */
 export const AUTHORITY_CLASSIFICATIONS = [
   'term',
   'person',
