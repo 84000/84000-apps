@@ -33,18 +33,30 @@ export type CommentWorkRef = {
   title: string | null;
 };
 
+type FolioRoute = { work_uuid: string; folio_uuid: string; toh: string };
+
 /** Attributes for a passage mention, excluding the wording at the anchor. */
 export const commentMentionData = (
   { entity, linkType, workUuid, toh }: CommentMention,
   hostWorkUuid: string,
-  location?: PassageLocation,
+  location?: PassageLocation | FolioRoute,
 ) => {
   if (!workUuid) return;
   const isSameWork = linkType !== 'work' && workUuid === hostWorkUuid;
   if (isSameWork && linkType === 'passage') {
-    if (!location) return;
+    if (!location || !('type' in location)) return;
     const [linkToh] = parseTohList(location.toh);
     return { entity, linkType, isSameWork, subtype: location.type, linkToh };
+  }
+  if (linkType === 'folio') {
+    if (
+      !location ||
+      !('work_uuid' in location) ||
+      location.work_uuid !== workUuid ||
+      !location.toh
+    )
+      return;
+    return { entity, linkType, isSameWork, linkToh: location.toh };
   }
   return { entity, linkType, isSameWork, linkToh: toh };
 };
@@ -509,6 +521,53 @@ const resolveHostWorkUuid = async (
   };
 };
 
+// Only single-thread reads need to prepare the conversion.
+const addAnnotationData = async (
+  client: DataClient,
+  thread: CommentThreadDetail,
+  hostWorkUuid: string,
+) => {
+  const mentions = [thread, ...thread.replies].flatMap((row) => row.mentions);
+  const targets = mentions
+    .filter((m) => m.linkType === 'passage' && m.workUuid === hostWorkUuid)
+    .map((m) => m.entity);
+  const locations = new Map<string, PassageLocation>();
+  for (const passageUuids of inBatches([...new Set(targets)])) {
+    const batch = await getPassageLocationsByUuids({
+      client,
+      passageUuids,
+      source: 'draft',
+    });
+    for (const [id, location] of batch) locations.set(id, location);
+  }
+  // The entity route looks up a folio by UUID alone. A shared folio
+  // cannot be converted safely, and works.toh may name another placement.
+  const folios = new Map<string, FolioRoute | undefined>();
+  const ids = mentions
+    .filter((m) => m.linkType === 'folio')
+    .map((m) => m.entity);
+  for (const batch of inBatches([...new Set(ids)])) {
+    const { data, error, count } = await client
+      .from('tibetan_works_folios')
+      .select('work_uuid, folio_uuid, toh', { count: 'exact' })
+      .in('folio_uuid', batch);
+    if (error || !data || count !== data.length) continue;
+    for (const row of data as FolioRoute[]) {
+      const id = row.folio_uuid;
+      folios.set(id, folios.has(id) ? undefined : row);
+    }
+  }
+  for (const mention of mentions) {
+    mention.annotationData = commentMentionData(
+      mention,
+      hostWorkUuid,
+      mention.linkType === 'folio'
+        ? folios.get(mention.entity)
+        : locations.get(mention.entity),
+    );
+  }
+};
+
 export type CommentThreadLookupResult =
   | { status: 'found'; thread: CommentThreadDetail }
   | { status: 'not-found' }
@@ -593,28 +652,7 @@ export const getCommentThreadDetail = async ({
     anchorsByComment,
     work,
   });
-  if (work) {
-    const mentions = [thread, ...thread.replies].flatMap((row) => row.mentions);
-    const targets = mentions
-      .filter((m) => m.linkType === 'passage' && m.workUuid === work.uuid)
-      .map((m) => m.entity);
-    const locations = new Map<string, PassageLocation>();
-    for (const passageUuids of inBatches([...new Set(targets)])) {
-      const batch = await getPassageLocationsByUuids({
-        client,
-        passageUuids,
-        source,
-      });
-      for (const [id, location] of batch) locations.set(id, location);
-    }
-    for (const mention of mentions) {
-      mention.annotationData = commentMentionData(
-        mention,
-        work.uuid,
-        locations.get(mention.entity),
-      );
-    }
-  }
+  if (work) await addAnnotationData(client, thread, work.uuid);
   return { status: 'found', thread };
 };
 

@@ -121,11 +121,12 @@ describe('links converted from pending comments', () => {
     const folio = commentMentionData(
       { ...target, entity: 'f', linkType: 'folio' },
       'w',
+      { work_uuid: 'w', folio_uuid: 'f', toh: 'toh2' },
     );
     expect(resolveStackLink(renderAnchor({ ...folio }))).toMatchObject({
       tab: 'source',
       hash: 'f',
-      toh: 'toh1',
+      toh: 'toh2',
     });
   });
 });

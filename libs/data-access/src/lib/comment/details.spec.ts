@@ -476,6 +476,44 @@ describe('getCommentThreadDetail and resolveCommentWorks', () => {
     }
   });
 
+  it('uses a folio’s own Toh and withholds conversion for shared folios', async () => {
+    const root = makeRow({ entity_type: 'bibliography' });
+    jest.spyOn(rowsMod, 'readCommentRows').mockResolvedValue([root]);
+    const mentions = ['unique', 'shared'].map((entity) => ({
+      entity,
+      linkType: 'folio',
+      uuid: entity,
+      workUuid: 'w',
+      toh: 'toh1',
+      label: entity,
+    }));
+    jest
+      .spyOn(mentionsMod, 'getCommentMentions')
+      .mockResolvedValue(new Map([[root.uuid, mentions]]));
+    const rows = [
+      { work_uuid: 'w', folio_uuid: 'unique', toh: 'toh2' },
+      { work_uuid: 'w', folio_uuid: 'shared', toh: 'toh2' },
+      { work_uuid: 'other', folio_uuid: 'shared', toh: 'toh3' },
+    ];
+    const client = {
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: { work_uuid: 'w' } }),
+          }),
+          in: async () =>
+            table === 'works'
+              ? { data: [{ uuid: 'w', toh: 'toh1' }] }
+              : { data: rows, count: rows.length },
+        }),
+      }),
+    } as unknown as DataClient;
+    const res = await getCommentThreadDetail({ client, uuid: root.uuid });
+    if (res.status !== 'found') throw new Error(res.status);
+    expect(res.thread.mentions[0].annotationData?.linkToh).toBe('toh2');
+    expect(res.thread.mentions[1].annotationData).toBeUndefined();
+  });
+
   it('returns not-found for unknown Toh or invalid UUID', async () => {
     jest.spyOn(publicationsMod, 'resolveToh').mockResolvedValue([]);
     const client = {} as DataClient;

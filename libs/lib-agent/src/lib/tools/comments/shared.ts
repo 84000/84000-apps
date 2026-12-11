@@ -12,7 +12,7 @@ import { errorResult } from '../read/util';
 /** Shared guidance on converting a pending link into a passage mention. */
 export const CONVERT_PENDING_LINK_GUIDANCE =
   'Thread tags include replies. rootTags and mentions belong to the root. Replies have their own tags and mentions. ' +
-  'To convert a pending link, use matchedCommentUuids from the list and `get-comment` to choose the matching root or reply and target. Stop if the anchor or mention.annotationData is missing or ambiguous. ' +
+  'To convert a pending link, use matchedCommentUuids from the list and `get-comment` to choose the matching root or reply and target. Stop if the anchor or mention.annotationData is missing or ambiguous, including folios with multiple catalogue placements. ' +
   'Dry-run `apply-work-edits` (dryRun: true) on the host work with three ops: ' +
   '`delete-text` (passageUuid, start, end, text from the anchor), ' +
   '`remove-annotation` (passageUuid, annotationUuid), and ' +
