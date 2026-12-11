@@ -55,6 +55,7 @@ const sampleThread: CommentThreadDetail = {
   entityType: 'passage',
   entityUuid: 'c415cf83-ae7b-4048-849c-628c616734a2',
   tags: ['pending'],
+  rootTags: ['pending'],
   resolved: false,
   resolvedAt: null,
   body: 'Toh 3887\ntext: "Reference Toh 3887"',
@@ -348,7 +349,11 @@ describe('MCP comment tools', () => {
         dryRun: true,
         applied: false,
         alreadyResolved: false,
-        comment: { uuid: sampleThread.uuid, body: 'Toh 3887', wouldResolve: true },
+        comment: {
+          uuid: sampleThread.uuid,
+          body: 'Toh 3887',
+          wouldResolve: true,
+        },
       });
       expect(mockedResolveComment).not.toHaveBeenCalled();
     });

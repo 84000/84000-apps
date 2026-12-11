@@ -38,7 +38,12 @@ export type CommentThreadDetail = {
   uuid: string;
   entityType: CommentEntityType;
   entityUuid: string;
+  /** All thread tags, including replies. */
   tags: string[];
+  /** Tags on the root body alone. */
+  rootTags: string[];
+  /** On lists, the individual comments that satisfied the filters. */
+  matchedCommentUuids?: string[];
   resolved: boolean;
   resolvedAt: string | null;
   body: string;
@@ -202,23 +207,21 @@ const buildThreadDetail = ({
   replies,
   mentionsByComment,
   anchorsByComment,
+  matches,
   work,
 }: {
   root: CommentDTO;
   replies: CommentDTO[];
   mentionsByComment: Map<string, CommentMention[]>;
   anchorsByComment: Map<string, CommentAnchor[]>;
+  matches?: (row: CommentDTO) => boolean;
   work?: CommentWorkRef;
 }): CommentThreadDetail => {
   const tagSet = new Set<string>(root.tags ?? []);
-  const threadMentions: CommentMention[] = [
-    ...(mentionsByComment.get(root.uuid) ?? []),
-  ];
   const replyDetails: CommentReplyDetail[] = replies.map((reply) => {
     const replyTags = [...new Set(reply.tags ?? [])].sort();
     for (const tag of replyTags) tagSet.add(tag);
     const replyMentions = mentionsByComment.get(reply.uuid) ?? [];
-    threadMentions.push(...replyMentions);
     return {
       uuid: reply.uuid,
       body: commentHtmlToPlainText(reply.content),
@@ -233,10 +236,11 @@ const buildThreadDetail = ({
     entityType: root.entity_type,
     entityUuid: root.entity_uuid,
     tags: [...tagSet].sort(),
+    rootTags: [...new Set(root.tags ?? [])].sort(),
     resolved: Boolean(root.resolved_at),
     resolvedAt: root.resolved_at ?? null,
     body: commentHtmlToPlainText(root.content),
-    mentions: threadMentions,
+    mentions: mentionsByComment.get(root.uuid) ?? [],
     anchors:
       root.entity_type === 'passage'
         ? (anchorsByComment.get(root.uuid) ?? [])
@@ -245,6 +249,11 @@ const buildThreadDetail = ({
     createdAt: root.created_at,
   };
 
+  if (matches) {
+    detail.matchedCommentUuids = [root, ...replies]
+      .filter(matches)
+      .map((comment) => comment.uuid);
+  }
   if (work) {
     detail.work = work;
   }
@@ -318,6 +327,7 @@ export const getWorkCommentDetails = async ({
         replies,
         mentionsByComment,
         anchorsByComment,
+        matches: (row) => !normalizedTag || !!row.tags?.includes(normalizedTag),
       }),
     );
   }
@@ -346,10 +356,8 @@ export const getMentioningCommentDetails = async ({
 }): Promise<CommentThreadDetail[] | null> => {
   if (source === 'published' || workUuids.length === 0) return [];
 
-  const seenHits = new Set<string>();
-  const hitHostWorkByComment = new Map<string, string>();
+  const hitHostWorkByComment = new Map<string, string | undefined>();
   const hitEntityScopes = new Set<string>();
-  const hitOrder: string[] = [];
 
   for (const targetWorkUuid of workUuids) {
     const hits = await getCommentsMentioning({
@@ -361,18 +369,16 @@ export const getMentioningCommentDetails = async ({
     });
     if (!hits) return null;
     for (const hit of hits) {
-      if (!seenHits.has(hit.comment.uuid)) {
-        seenHits.add(hit.comment.uuid);
-        hitOrder.push(hit.comment.uuid);
-      }
-      if (hit.workUuid && !hitHostWorkByComment.has(hit.comment.uuid)) {
-        hitHostWorkByComment.set(hit.comment.uuid, hit.workUuid);
-      }
+      const uuid = hit.comment.uuid;
+      hitHostWorkByComment.set(
+        uuid,
+        hitHostWorkByComment.get(uuid) ?? hit.workUuid,
+      );
       hitEntityScopes.add(hit.comment.entityUuid);
     }
   }
 
-  if (hitOrder.length === 0) return [];
+  if (!hitHostWorkByComment.size) return [];
 
   const scopeRows = await readCommentRows(client, 'entity_uuid', [
     ...hitEntityScopes,
@@ -395,13 +401,12 @@ export const getMentioningCommentDetails = async ({
     string,
     { root: CommentDTO; hostWorkUuid?: string }
   >();
-  for (const hitUuid of hitOrder) {
+  for (const [hitUuid, hostWorkUuid] of hitHostWorkByComment) {
     const rootUuid = rootUuidOf(hitUuid, byUuid);
     if (!rootUuid) continue;
     const root = byUuid.get(rootUuid);
     if (!root) continue;
     const existing = rootsByUuid.get(root.uuid);
-    const hostWorkUuid = hitHostWorkByComment.get(hitUuid);
     if (existing) {
       if (!existing.hostWorkUuid && hostWorkUuid) {
         existing.hostWorkUuid = hostWorkUuid;
@@ -450,6 +455,7 @@ export const getMentioningCommentDetails = async ({
       replies: repliesByRoot.get(root.uuid) ?? [],
       mentionsByComment,
       anchorsByComment,
+      matches: (row) => hitHostWorkByComment.has(row.uuid),
       work: hostWorkUuid ? workRefs.get(hostWorkUuid) : undefined,
     }),
   );

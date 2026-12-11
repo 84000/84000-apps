@@ -245,6 +245,8 @@ describe('getWorkCommentDetails', () => {
     expect(threads).toHaveLength(2);
     expect(threads?.[0]).toMatchObject({
       uuid: root1.uuid,
+      rootTags: [],
+      matchedCommentUuids: [reply1.uuid],
       tags: ['pending'],
       resolved: false,
       body: 'Check Toh 3887',
@@ -320,9 +322,7 @@ describe('getMentioningCommentDetails', () => {
       },
     ]);
     jest.spyOn(rowsMod, 'readCommentRows').mockResolvedValue([root, reply]);
-    jest
-      .spyOn(mentionsMod, 'getCommentMentions')
-      .mockResolvedValue(new Map());
+    jest.spyOn(mentionsMod, 'getCommentMentions').mockResolvedValue(new Map());
     jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
 
     const client = {
@@ -348,6 +348,7 @@ describe('getMentioningCommentDetails', () => {
     expect(results).toHaveLength(1);
     expect(results?.[0]).toMatchObject({
       uuid: root.uuid,
+      matchedCommentUuids: [root.uuid, reply.uuid],
       work: { uuid: 'w-source', toh: 'toh60', title: 'Test Work Sixty' },
     });
     expect(results?.[0].replies).toHaveLength(1);
@@ -402,9 +403,7 @@ describe('getMentioningCommentDetails', () => {
     jest
       .spyOn(rowsMod, 'readCommentRows')
       .mockResolvedValue([cycleA, cycleB, childOfCycle]);
-    jest
-      .spyOn(mentionsMod, 'getCommentMentions')
-      .mockResolvedValue(new Map());
+    jest.spyOn(mentionsMod, 'getCommentMentions').mockResolvedValue(new Map());
     jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
 
     const results = await getMentioningCommentDetails({
@@ -432,9 +431,7 @@ describe('getCommentThreadDetail and resolveCommentWorks', () => {
       .spyOn(rowsMod, 'readCommentRows')
       .mockResolvedValueOnce([reply])
       .mockResolvedValueOnce([root, reply]);
-    jest
-      .spyOn(mentionsMod, 'getCommentMentions')
-      .mockResolvedValue(new Map());
+    jest.spyOn(mentionsMod, 'getCommentMentions').mockResolvedValue(new Map());
     jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
 
     const client = {
@@ -498,9 +495,7 @@ describe('getCommentThreadDetail and resolveCommentWorks', () => {
       .spyOn(rowsMod, 'readCommentRows')
       .mockResolvedValueOnce([root])
       .mockResolvedValueOnce([root]);
-    jest
-      .spyOn(mentionsMod, 'getCommentMentions')
-      .mockResolvedValue(new Map());
+    jest.spyOn(mentionsMod, 'getCommentMentions').mockResolvedValue(new Map());
     jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
 
     const client = {

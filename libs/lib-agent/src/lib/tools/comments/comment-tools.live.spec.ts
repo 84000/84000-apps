@@ -12,6 +12,7 @@ import {
   annotationsFromDTO,
   createComment,
   passageFromDTO,
+  replyToComment,
   setCommentTags,
   type AnnotationDTO,
   type DataClient,
@@ -301,12 +302,9 @@ describeLive('MCP comment tools, live', () => {
   });
 
   it('finds mentioning comments across the library with source work metadata and handles empty/unknown', async () => {
-    const res = await call(
-      editor,
-      EDITOR_USER_ID,
-      'list-comments-mentioning',
-      { toh: targetToh },
-    );
+    const res = await call(editor, EDITOR_USER_ID, 'list-comments-mentioning', {
+      toh: targetToh,
+    });
     expect(res.isError).toBe(false);
     expect(res.body.count).toBe(1);
     expect(res.body.comments[0]).toMatchObject({
@@ -333,6 +331,59 @@ describeLive('MCP comment tools, live', () => {
     );
     expect(unknown.isError).toBe(true);
     expect(unknown.text).toContain('toh999999');
+  });
+
+  it('identifies matching replies separately from other mentions of the same work', async () => {
+    const target = await scratch.work();
+    const [a, b] = [
+      await scratch.passage(target),
+      await scratch.passage(target),
+    ];
+    const body = (entity: string) =>
+      mentionHtml({ entity, linkType: 'passage', label: entity });
+    const root = await createComment({
+      client: editor,
+      entityUuid: passageUuid,
+      entityType: 'passage',
+      content: body(a),
+      userUuid: EDITOR_USER_ID,
+    });
+    if (!root.comment) throw new Error(root.error);
+    const uuid = root.comment.uuid;
+    createdComments.push(uuid);
+    const reply = await replyToComment({
+      client: editor,
+      parentUuid: uuid,
+      content: body(b),
+      userUuid: EDITOR_USER_ID,
+    });
+    if (!reply.comment) throw new Error(reply.error);
+    const tag = (id: string) =>
+      setCommentTags({ client: editor, uuid: id, tags: ['pending'] });
+    const read = async () =>
+      (
+        await call(editor, EDITOR_USER_ID, 'list-comments-mentioning', {
+          workUuid: target,
+        })
+      ).body.comments;
+
+    await tag(reply.comment.uuid);
+    expect(await read()).toMatchObject([
+      {
+        uuid,
+        rootTags: [],
+        matchedCommentUuids: [reply.comment.uuid],
+        mentions: [{ entity: a }],
+        replies: [{ tags: ['pending'], mentions: [{ entity: b }] }],
+      },
+    ]);
+    await tag(uuid);
+    expect(await read()).toMatchObject([
+      {
+        rootTags: ['pending'],
+        matchedCommentUuids: [uuid, reply.comment.uuid],
+      },
+    ]);
   });
 
   it('returns no comments for published source or unauthorized caller', async () => {

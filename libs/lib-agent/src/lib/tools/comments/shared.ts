@@ -11,6 +11,7 @@ import { errorResult } from '../read/util';
 
 /** Shared guidance on converting a pending link into a passage mention. */
 export const CONVERT_PENDING_LINK_GUIDANCE =
+  'Thread tags include replies. rootTags and mentions belong to the root. Each reply has its own tags and mentions. On lists, use matchedCommentUuids to choose the matching comment and its mention. ' +
   'To convert a pending link into a passage mention: ' +
   '(1) dry-run `apply-work-edits` (`dryRun: true`) on the host work with three ops for the anchored span: ' +
   '`delete-text` (`passageUuid`, `start`, `end`, `text` from the anchor — removes the plain text and guards against stale offsets), ' +
