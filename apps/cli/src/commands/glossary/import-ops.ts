@@ -23,13 +23,15 @@ decided, and a patch-glossary-entry for each update, setting only the fields
 that differ and expecting their stored values.
 
 <compare-dir> is \`eft glossary compare\`'s output. --decisions is a JSON
-object by row number: an authority uuid, "new", "new:<label>" (rows with the
-same label share one new authority), "skip", or { "new": { "headword",
-"headwordLanguage" }, "share"?: "<label>" }. "skip" leaves out an update as
-well. New rows need a decision; one without is not written. --candidates is
-\`eft glossary candidates\`' candidates.json, whose newAuthority headwords
-"new" uses; without it, "new" proposes the headword the same way, from the
-row's Sanskrit, else its Wylie, else its English.
+object by row number: an authority uuid, "skip", { "new": { "classification",
+"headword"?, "headwordLanguage"? }, "share"?: "<label>" } for a new authority,
+or "new:<label>" for a row sharing the new authority an earlier row created
+under that label. classification is term, person, place, thing or text.
+"skip" leaves out an update as well. New rows need a decision; one without is
+not written. A new authority without a headword takes the newAuthority
+headword from --candidates (\`eft glossary candidates\`' candidates.json);
+without it, the headword is proposed the same way, from the row's Sanskrit,
+else its Wylie, else its English.
 
 A batch closes at --max-ops ops (50) or when its dry run would come to more
 than --max-chars characters (40000) by estimate; a batch whose one op is

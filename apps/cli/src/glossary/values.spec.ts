@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GLOSSARY_DEFINITION_RENDS, GLOSSARY_MODES } from './values';
+import {
+  AUTHORITY_CLASSIFICATIONS,
+  GLOSSARY_DEFINITION_RENDS,
+  GLOSSARY_MODES,
+} from './values';
 
 /**
  * The CLI can't load data-access (its barrel breaks jest here), so this
@@ -27,5 +31,8 @@ describe('glossary values', () => {
       listIn(source, 'GLOSSARY_DEFINITION_RENDS'),
     );
     expect([...GLOSSARY_MODES]).toEqual(listIn(source, 'GLOSSARY_MODES'));
+    expect([...AUTHORITY_CLASSIFICATIONS]).toEqual(
+      listIn(source, 'AUTHORITY_CLASSIFICATIONS'),
+    );
   });
 });

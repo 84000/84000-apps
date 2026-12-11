@@ -1,19 +1,28 @@
 import { createHash } from 'node:crypto';
 import { packBatches, type Batch, type BatchLimits } from '../batches';
 import { englishKey, newAuthorityFor } from '../candidates';
+import { AUTHORITY_CLASSIFICATIONS } from '../values';
 import type { Comparison, EntryRef, RowResult } from './compare';
 
 /**
- * An editor's decision for a row: an authority uuid, `new`, `new:<label>`
- * (rows with one label share one new authority), `skip`, or a new authority
- * with the headword the editor chose.
+ * An editor's decision for a row: an authority uuid, `skip`, a new authority
+ * with its classification (and the headword, when not the proposed one), or
+ * `new:<label>` for a row sharing the new authority an earlier row created
+ * under that label.
  */
 export type Decision =
   | string
   | {
-      new: { headword: string; headwordLanguage: string };
+      new: {
+        classification: string;
+        headword?: string;
+        headwordLanguage?: string;
+      };
       share?: string;
     };
+
+const CLASSIFICATIONS = new Set<string>(AUTHORITY_CLASSIFICATIONS);
+const NEEDS_CLASSIFICATION = `a new authority needs a classification: give { "new": { "classification": … } }, one of ${AUTHORITY_CLASSIFICATIONS.join(', ')}`;
 
 /** The headword `eft glossary candidates` proposes for a new authority. */
 export interface CandidateItem {
@@ -34,6 +43,13 @@ export interface OpsResult {
   marked: EntryRef[];
   /** Batches whose one op alone is estimated past `maxChars`. */
   oversized: number[];
+}
+
+/** A new authority rows share by label, and the row that created it. */
+interface SharedAuthority {
+  uuid: string;
+  classification: string;
+  row: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,7 +80,7 @@ function authorityFor(
   row: RowResult,
   decision: Decision,
   candidates: Map<string, CandidateItem>,
-  shared: Map<string, string>,
+  shared: Map<string, SharedAuthority>,
   workUuid: string,
 ): { authority: unknown } | { reason: string } {
   if (typeof decision === 'string' && UUID.test(decision))
@@ -73,45 +89,50 @@ function authorityFor(
     typeof decision === 'string' ? /^new(?::(.+))?$/.exec(decision) : null;
   if (typeof decision === 'string' && !match)
     return { reason: `decision "${decision}" is not a uuid, new or skip` };
-  // Without a candidates file, the headword is the one candidates would
-  // propose: Sanskrit, else Wylie, else English.
+  const label = typeof decision === 'string' ? match?.[1] : decision.share;
+  const known = label ? shared.get(label) : undefined;
+  if (typeof decision === 'string') {
+    // Only a row joining a label an earlier row created needs no classification.
+    return known ? { authority: known.uuid } : { reason: NEEDS_CLASSIFICATION };
+  }
+  const { classification } = decision.new;
+  if (!classification) return { reason: NEEDS_CLASSIFICATION };
+  if (!CLASSIFICATIONS.has(classification))
+    return {
+      reason: `classification "${classification}" is not one of ${AUTHORITY_CLASSIFICATIONS.join(', ')}`,
+    };
+  if (known) {
+    return known.classification === classification
+      ? { authority: known.uuid }
+      : {
+          reason: `label "${label}" is classified ${known.classification} by row ${known.row}`,
+        };
+  }
+  // Without a headword in the decision, the one candidates proposes, or
+  // without a candidates file the one it would: Sanskrit, else Wylie, else
+  // English.
   const proposed =
-    typeof decision === 'string'
-      ? (candidates.get(String(row.row))?.newAuthority ??
-        newAuthorityFor({ id: row.row, names: row.create?.names }))
-      : decision.new;
+    decision.new.headword !== undefined
+      ? decision.new
+      : (candidates.get(String(row.row))?.newAuthority ??
+        newAuthorityFor({ id: row.row, names: row.create?.names }));
   if (!proposed?.headword || !proposed.headwordLanguage)
     return { reason: 'no headword for the new authority' };
-  const label = typeof decision === 'string' ? match?.[1] : decision.share;
-  if (!label)
-    return {
-      authority: {
-        new: {
-          headword: proposed.headword,
-          headwordLanguage: proposed.headwordLanguage,
-          definition: null,
-        },
-      },
-    };
-  const known = shared.get(label);
-  if (known) return { authority: known };
+  const created = {
+    headword: proposed.headword,
+    headwordLanguage: proposed.headwordLanguage,
+    definition: null,
+    classification,
+  };
+  if (!label) return { authority: { new: created } };
   const uuid = sharedAuthorityUuid(
     workUuid,
     label,
     proposed.headword,
     proposed.headwordLanguage,
   );
-  shared.set(label, uuid);
-  return {
-    authority: {
-      new: {
-        headword: proposed.headword,
-        headwordLanguage: proposed.headwordLanguage,
-        definition: null,
-        uuid,
-      },
-    },
-  };
+  shared.set(label, { uuid, classification, row: row.row });
+  return { authority: { new: { ...created, uuid } } };
 }
 
 /**
@@ -128,7 +149,7 @@ export function buildOps(
   options: OpsOptions,
 ): OpsResult {
   const candidates = new Map(candidateItems.map((c) => [String(c.id), c]));
-  const shared = new Map<string, string>();
+  const shared = new Map<string, SharedAuthority>();
   const entryKeys = new Map<string, number>();
   const undecided: OpsResult['undecided'] = [];
   const skipped: number[] = [];

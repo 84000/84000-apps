@@ -59,7 +59,7 @@ describe('buildOps', () => {
   it('writes an upsert per decided new row and a patch per update, in row order', () => {
     const { batches, undecided } = buildOps(
       comparisonOf([created(2), updated(3), created(4)]),
-      { '2': AUTH, '4': 'new' },
+      { '2': AUTH, '4': { new: { classification: 'person' } } },
       [
         {
           id: 4,
@@ -90,6 +90,7 @@ describe('buildOps', () => {
               headword: 'rāja',
               headwordLanguage: 'Sa-Ltn',
               definition: null,
+              classification: 'person',
             },
           },
           ...created(4).create,
@@ -106,12 +107,20 @@ describe('buildOps', () => {
         created(4),
         updated(5),
         created(6),
+        created(7),
+        created(8),
+        created(9),
       ]),
       {
         '3': 'maybe',
-        '4': { new: { headword: '', headwordLanguage: 'en' } },
+        '4': {
+          new: { headword: '', headwordLanguage: 'en', classification: 'term' },
+        },
         '5': 'skip',
         '6': 'skip',
+        '7': 'new',
+        '8': 'new:unseen',
+        '9': { new: { classification: 'deity' } },
       },
       [],
       options,
@@ -122,6 +131,21 @@ describe('buildOps', () => {
       { row: 2, reason: 'no decision' },
       { row: 3, reason: 'decision "maybe" is not a uuid, new or skip' },
       { row: 4, reason: 'no headword for the new authority' },
+      {
+        row: 7,
+        reason: expect.stringMatching(
+          /needs a classification.*term, person, place, thing, text/,
+        ),
+      },
+      {
+        row: 8,
+        reason: expect.stringMatching(/needs a classification/),
+      },
+      {
+        row: 9,
+        reason:
+          'classification "deity" is not one of term, person, place, thing, text',
+      },
     ]);
   });
 
@@ -146,7 +170,11 @@ describe('buildOps', () => {
         ]),
         row(4, [{ language: 'en', content: 'field' }]),
       ]),
-      { '2': 'new', '3': 'new', '4': 'new' },
+      {
+        '2': { new: { classification: 'term' } },
+        '3': { new: { classification: 'term' } },
+        '4': { new: { classification: 'term' } },
+      },
       [],
       options,
     );
@@ -155,9 +183,24 @@ describe('buildOps', () => {
         (o) => o.entry.authority.new,
       ),
     ).toEqual([
-      { headword: 'citta', headwordLanguage: 'Sa-Ltn', definition: null },
-      { headword: 'bsam pa', headwordLanguage: 'Bo-Ltn', definition: null },
-      { headword: 'field', headwordLanguage: 'en', definition: null },
+      {
+        headword: 'citta',
+        headwordLanguage: 'Sa-Ltn',
+        definition: null,
+        classification: 'term',
+      },
+      {
+        headword: 'bsam pa',
+        headwordLanguage: 'Bo-Ltn',
+        definition: null,
+        classification: 'term',
+      },
+      {
+        headword: 'field',
+        headwordLanguage: 'en',
+        definition: null,
+        classification: 'term',
+      },
     ]);
   });
 
@@ -168,7 +211,7 @@ describe('buildOps', () => {
         created(3, 'Mind'),
         created(4, 'mind'),
       ]),
-      { '2': AUTH, '3': AUTH, '4': 'new' },
+      { '2': AUTH, '3': AUTH, '4': { new: { classification: 'term' } } },
       [],
       options,
     );
@@ -186,8 +229,20 @@ describe('buildOps', () => {
     const result = buildOps(
       comparisonOf([created(2, 'Blessed One'), created(3, 'Blessed One')]),
       {
-        '2': { new: { headword: 'bhagavat', headwordLanguage: 'Sa-Ltn' } },
-        '3': { new: { headword: 'bhagavat', headwordLanguage: 'Sa-Ltn' } },
+        '2': {
+          new: {
+            headword: 'bhagavat',
+            headwordLanguage: 'Sa-Ltn',
+            classification: 'person',
+          },
+        },
+        '3': {
+          new: {
+            headword: 'bhagavat',
+            headwordLanguage: 'Sa-Ltn',
+            classification: 'person',
+          },
+        },
       },
       [],
       options,
@@ -212,7 +267,11 @@ describe('buildOps', () => {
       comparisonOf([created(2), created(3)]),
       {
         '2': {
-          new: { headword: 'ānanda', headwordLanguage: 'Sa-Ltn' },
+          new: {
+            headword: 'ānanda',
+            headwordLanguage: 'Sa-Ltn',
+            classification: 'person',
+          },
           share: 'a',
         },
         '3': 'new:a',
@@ -232,6 +291,7 @@ describe('buildOps', () => {
         headword: 'ānanda',
         headwordLanguage: 'Sa-Ltn',
         definition: null,
+        classification: 'person',
         uuid,
       },
     });
@@ -240,6 +300,27 @@ describe('buildOps', () => {
     expect(sharedAuthorityUuid(WORK, 'b', 'ānanda', 'Sa-Ltn')).not.toBe(uuid);
     // a label reused later for another term is another authority
     expect(sharedAuthorityUuid(WORK, 'a', 'kleśa', 'Sa-Ltn')).not.toBe(uuid);
+  });
+
+  it('joins a label with the same classification and leaves out one that gives another', () => {
+    const decide = (classification: string) => ({
+      new: { classification },
+      share: 'a',
+    });
+    const { batches, undecided } = buildOps(
+      comparisonOf([created(2), created(3), created(4)]),
+      { '2': decide('person'), '3': decide('person'), '4': decide('place') },
+      [],
+      options,
+    );
+    const ops = batches[0].ops as { entry: { authority: unknown } }[];
+    expect(ops).toHaveLength(2);
+    expect(ops[1].entry.authority).toBe(
+      (ops[0].entry.authority as { new: { uuid: string } }).new.uuid,
+    );
+    expect(undecided).toEqual([
+      { row: 4, reason: 'label "a" is classified person by row 2' },
+    ]);
   });
 
   it('splits 1,000 rows into batches whose estimated dry run stays under the limit', () => {
