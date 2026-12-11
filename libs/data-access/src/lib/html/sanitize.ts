@@ -63,11 +63,15 @@ const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
  * Runs an `ElementFilter` through sanitize-html's hooks.
  *
  * The open and close hooks see every element, so the filter's view of nesting
- * follows the parser's. `transformTags` applies a kept element's attributes,
- * `exclusiveFilter` unwraps, and `textFilter` mutes text inside an element kept
- * empty. Elements are never renamed: sanitize-html keeps a renamed tag's name
- * by depth and does not forget it when the tag is discarded, so a later
- * element at that depth would close under the wrong name.
+ * follows the parser's. `transformTags` applies a kept element's attributes and
+ * `textFilter` mutes text inside an element kept empty.
+ *
+ * An element is unwrapped by answering no when sanitize-html asks
+ * `allowedTags.indexOf(tag)`, which it does just after `onOpenTag` reports that
+ * element. It then takes the path of a tag the allowlist does not name, which
+ * keeps the content at no cost. `exclusiveFilter` would rewrite the whole output
+ * per unwrap, and renaming the tag leaves its name behind for a later element
+ * at the same depth.
  */
 const elementFilterOptions = (
   factory: (() => ElementFilter) | undefined,
@@ -86,43 +90,50 @@ const elementFilterOptions = (
     });
   }
 
-  type Entry = { decision: ElementDecision; inEmpty: boolean };
+  const tags = options.allowedTags || [];
+  type Entry = { tag: string; decision: ElementDecision; inEmpty: boolean };
   // Per open element, innermost last. `inEmpty`: inside an element kept empty.
   const open: Entry[] = [];
-  // The element closing now: `onCloseTag` runs just before `exclusiveFilter`.
-  let closing: Entry | undefined;
-  const muted = (entry = open[open.length - 1]) =>
+  const current = () => open[open.length - 1];
+  const muted = (entry = current()) =>
     !!entry &&
     (entry.inEmpty ||
       (entry.decision.action === 'keep' && !!entry.decision.empty));
   const dropped = (entry: Entry) =>
     entry.inEmpty || entry.decision.action === 'unwrap';
+  // Read at an element's open for that element, so `current()` is the one asked
+  // about. Asked about another tag, it answers as the plain list would.
+  const allowedTags = {
+    indexOf: (tag: string) => {
+      const index = tags.indexOf(tag);
+      const entry = current();
+      if (index < 0 || entry?.tag !== tag) return index;
+      return dropped(entry) ? -1 : index;
+    },
+  } as unknown as string[];
 
   return {
+    allowedTags,
     onOpenTag: (tag, attributes) => {
       const inEmpty = muted();
-      open.push({ decision: filter.open(tag, attributes), inEmpty });
+      open.push({ tag, decision: filter.open(tag, attributes), inEmpty });
     },
     onCloseTag: () => {
-      closing = open.pop();
-      if (closing) filter.close();
+      if (open.pop()) filter.close();
     },
     textFilter: (text) => (muted() ? '' : text),
     transformTags: {
       '*': (tag, attributes) => {
-        const current = open[open.length - 1];
-        if (!current || current.decision.action !== 'keep') {
-          return { tagName: tag, attribs: current ? {} : attributes };
+        const entry = current();
+        if (!entry || dropped(entry) || entry.decision.action !== 'keep') {
+          return { tagName: tag, attribs: entry ? {} : attributes };
         }
         return {
           tagName: tag,
-          attribs: dropped(current)
-            ? {}
-            : (current.decision.attributes ?? attributes),
+          attribs: entry.decision.attributes ?? attributes,
         };
       },
     },
-    exclusiveFilter: () => (closing && dropped(closing) ? 'excludeTag' : false),
   };
 };
 

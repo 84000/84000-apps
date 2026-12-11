@@ -53,6 +53,9 @@ const commentElements = (): ElementFilter => {
   let mentionIndex = 0;
   let mentionCount = 0;
   const open: Frame[] = [];
+  // How many open elements are a mention or the legacy block, so that "inside
+  // one" is a constant-time check however deep the nesting.
+  let enclosing = 0;
 
   const mention = (
     attributes: Record<string, string>,
@@ -84,7 +87,7 @@ const commentElements = (): ElementFilter => {
       ? (linkCounts[mentionIndex++] ?? 0)
       : 0;
 
-    if (open.some((frame) => frame !== null)) {
+    if (enclosing > 0) {
       const parent = open[open.length - 1];
       const item =
         tag === 'a' && parent && 'links' in parent
@@ -125,10 +128,11 @@ const commentElements = (): ElementFilter => {
     open: (tag, attributes) => {
       const [decision, frame] = decide(tag, attributes);
       open.push(frame);
+      if (frame) enclosing += 1;
       return decision;
     },
     close: () => {
-      open.pop();
+      if (open.pop()) enclosing -= 1;
     },
   };
 };

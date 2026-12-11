@@ -3,7 +3,7 @@ import {
   MAX_COMMENT_MENTIONS,
   commentHasMention,
 } from './comment-allowlist';
-import { htmlHasText, sanitizeHtml } from './sanitize';
+import { htmlHasText, sanitizeHtml, type HtmlAllowlist } from './sanitize';
 
 const clean = (html: string) =>
   sanitizeHtml({ html, allowlist: COMMENT_ALLOWLIST });
@@ -235,6 +235,35 @@ describe('COMMENT_ALLOWLIST', () => {
     expect(
       commentHasMention(clean('<p>&lt;span data-type="mention"&gt;</p>')),
     ).toBe(false);
+  });
+
+  describe('time', () => {
+    const PLAIN: HtmlAllowlist = { tags: ['p', 'br'], attributes: {} };
+    const fastest = (run: () => void) => {
+      let best = Infinity;
+      for (let i = 0; i < 3; i += 1) {
+        const start = performance.now();
+        run();
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    // Measured against the plain prose allowlist on the same body, so a slow
+    // machine slows both. Unwrapping once cost time in proportion to the
+    // output so far, which made these many times slower, and growing.
+    const ratio = (html: string) =>
+      fastest(() => clean(html)) /
+      fastest(() => sanitizeHtml({ html, allowlist: PLAIN }));
+
+    it('handles a deeply nested body about as fast as plain prose', () => {
+      expect(ratio(`${'<span>'.repeat(30000)}x`)).toBeLessThan(6);
+    }, 60000);
+
+    it('handles a body of many elements to unwrap about as fast as plain prose', () => {
+      expect(
+        ratio(`<p>${'<span>word </span>'.repeat(50000)}</p>`),
+      ).toBeLessThan(6);
+    }, 60000);
   });
 
   describe('the legacy block', () => {
