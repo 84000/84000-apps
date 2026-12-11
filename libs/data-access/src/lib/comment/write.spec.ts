@@ -299,6 +299,22 @@ describe('createComment', () => {
     expect(state.comments[0].content).toBe(body);
   });
 
+  it('rejects a body over the length limit without storing it', async () => {
+    const { client, state } = fakeClient();
+
+    const result = await createComment({
+      client,
+      entityUuid: PASSAGE,
+      entityType: 'passage',
+      content: `<p>${'a'.repeat(64 * 1024)}</p>`,
+      userUuid: AUTHOR,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/too long/);
+    expect(state.comments).toEqual([]);
+  });
+
   it('rejects a body that is only a hidden legacy block', async () => {
     const { client, state } = fakeClient();
 
