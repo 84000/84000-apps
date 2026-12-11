@@ -9,7 +9,7 @@ import {
   type CommentEntityType,
   type DataClient,
 } from '../types';
-import { COMMENT_ALLOWLIST, htmlHasText, sanitizeHtml } from '../html';
+import { htmlHasText, sanitizeCommentHtml } from '../html';
 import { readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
@@ -52,17 +52,29 @@ const REFUSED =
 const EMPTY = 'Comment cannot be empty';
 
 /**
+ * The longest body a comment write accepts, in characters, markup included.
+ * Room for the most mentions a comment may hold, and small enough that
+ * sanitizing a hostile body stays cheap.
+ */
+const MAX_COMMENT_LENGTH = 64 * 1024;
+
+const TOO_LONG = `Comment is too long. A comment holds at most ${MAX_COMMENT_LENGTH} characters, markup included.`;
+
+/**
  * A comment body as it is stored: an HTML fragment, reduced to what a comment
  * may hold.
  *
  * Applied here rather than in a resolver because this is the narrowest point
  * every writer passes through — the GraphQL mutations and the MCP server,
  * which does not go through GraphQL at all. A body that is nothing but markup
- * we refuse sanitizes to nothing, which is empty, which is refused.
+ * we refuse sanitizes to nothing, which is empty, which is refused. A mention
+ * alone is not empty. A body over the length limit is refused unread.
  */
-const commentBody = (content: string): string | null => {
-  const html = sanitizeHtml({ html: content, allowlist: COMMENT_ALLOWLIST });
-  return htmlHasText(html) ? html : null;
+const commentBody = (content: string): { body: string } | { error: string } => {
+  if (content.length > MAX_COMMENT_LENGTH) return { error: TOO_LONG };
+
+  const html = sanitizeCommentHtml(content);
+  return htmlHasText(html) ? { body: html } : { error: EMPTY };
 };
 
 const failure = (error: string): CommentWriteResult => ({
@@ -131,8 +143,9 @@ export const createComment = async ({
     return failure(`Unknown comment entity type: ${entityType}`);
   }
 
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
+  const checked = commentBody(content);
+  if ('error' in checked) return failure(checked.error);
+  const { body } = checked;
 
   const { data: entity, error: entityError } = await client
     .from(ENTITY_TABLES[entityType])
@@ -191,8 +204,9 @@ export const replyToComment = async ({
   content: string;
   userUuid: string;
 }): Promise<CommentWriteResult> => {
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
+  const checked = commentBody(content);
+  if ('error' in checked) return failure(checked.error);
+  const { body } = checked;
 
   const parent = await readComment(client, parentUuid);
   if (parent.error) return failure(parent.error);
@@ -250,8 +264,9 @@ export const updateComment = async ({
   content: string;
   userUuid: string;
 }): Promise<CommentWriteResult> => {
-  const body = commentBody(content);
-  if (!body) return failure(EMPTY);
+  const checked = commentBody(content);
+  if ('error' in checked) return failure(checked.error);
+  const { body } = checked;
 
   const existing = await readComment(client, uuid);
   if (existing.error) return failure(existing.error);

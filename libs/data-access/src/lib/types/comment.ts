@@ -95,6 +95,25 @@ export type Comment = {
 
 export type Comments = Comment[];
 
+/**
+ * One mention a comment's body holds, read from the body itself: the
+ * mentioned entity, the work it is or belongs to, and the label the comment
+ * shows for it.
+ */
+export type CommentMention = {
+  /** The mention's own id. */
+  uuid: string;
+  /** The mentioned entity. */
+  entity: string;
+  /** `work`, `passage`, `folio`, `glossary` or `bibliography`. */
+  linkType: string;
+  /** The work the entity is, or belongs to; absent when the target is gone. */
+  workUuid?: string;
+  /** That work's Toh, as catalogued. */
+  toh?: string;
+  label: string;
+};
+
 export type CommentDTO = {
   uuid: string;
   entity_uuid: string;

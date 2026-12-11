@@ -1,13 +1,14 @@
 import {
   BIBLIOGRAPHY_ALLOWLIST,
   GLOSSARY_DEFINITION_ALLOWLIST,
-  COMMENT_ALLOWLIST,
   htmlHasText,
   sanitizeHtml,
   type HtmlAllowlist,
 } from './sanitize';
 
-const clean = (html: string, allowlist: HtmlAllowlist = COMMENT_ALLOWLIST) =>
+const PLAIN_ALLOWLIST: HtmlAllowlist = { tags: ['p', 'br'], attributes: {} };
+
+const clean = (html: string, allowlist: HtmlAllowlist = PLAIN_ALLOWLIST) =>
   sanitizeHtml({ html, allowlist });
 
 describe('sanitizeHtml', () => {

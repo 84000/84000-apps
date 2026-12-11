@@ -67,6 +67,10 @@ import {
   workBibliographyCommentsResolver,
   workGlossaryCommentsResolver,
 } from './schema/comment/comment.resolver';
+import {
+  commentMentionsResolver,
+  commentsMentioningQueryResolver,
+} from './schema/comment/comment-mentions.resolver';
 import { commentMutations } from './schema/comment/comment.mutation';
 
 export const resolvers = {
@@ -89,6 +93,7 @@ export const resolvers = {
     comment: commentQueryResolver,
     workCommentThreads: workCommentThreadsQueryResolver,
     taggedCommentWorks: taggedCommentWorksQueryResolver,
+    commentsMentioning: commentsMentioningQueryResolver,
     search: searchResolver,
   },
 
@@ -141,5 +146,6 @@ export const resolvers = {
     resolvedBy: commentResolvedByResolver,
     replies: commentRepliesResolver,
     replyCount: commentReplyCountResolver,
+    mentions: commentMentionsResolver,
   },
 };

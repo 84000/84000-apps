@@ -90,12 +90,16 @@ export const commentMutations = {
     if (!permission.ok) return failed(permission.error);
 
     try {
-      return await updateComment({
+      const result = await updateComment({
         client: ctx.supabase,
         uuid: args.uuid,
         content: args.content,
         userUuid: permission.session.userId,
       });
+      // Drop any cached mentions for this comment so the returned row reads
+      // what was just written rather than an earlier load in the same request.
+      ctx.loaders.commentMentionsByCommentUuid.clear(args.uuid);
+      return result;
     } catch (error) {
       console.error('Unexpected error updating comment:', error);
       return failed(error instanceof Error ? error.message : 'Unknown error');

@@ -19,20 +19,12 @@ export interface HtmlAllowlist {
   selfClosing?: boolean;
   /** Attributes beyond the usual (`href`, `src`, ...) that hold a URL, so are scheme-checked. */
   urlAttributes?: string[];
+  /** Attributes written bare (`<div hidden>`) when kept with no value. */
+  booleanAttributes?: string[];
 }
 
-/**
- * What a comment body may hold.
- *
- * Paragraphs and line breaks only, which is exactly what the composer's
- * textarea can express. Emphasis would be dropped silently the first time
- * anyone edited a comment, because the composer shows a comment as text and
- * rebuilds it on save — so widen this and the composer together, not apart.
- */
-export const COMMENT_ALLOWLIST: HtmlAllowlist = {
-  tags: ['p', 'br'],
-  attributes: {},
-};
+/** Elements whose content is code rather than prose, so goes with them. */
+const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
 
 /** Attributes the editor's inline marks carry. */
 const MARK_ATTRIBUTES = ['data-type', 'data-text-style', 'data-lang', 'uuid'];
@@ -180,19 +172,27 @@ export const sanitizeHtml = ({
   allowlist: HtmlAllowlist;
   trim?: boolean;
 }): string => {
-  const clean = sanitize(html, {
+  const options: sanitize.IOptions = {
     allowedTags: allowlist.tags,
     allowedAttributes: allowlist.attributes,
     // The default drops these entirely, which is what we want: their content
     // is code, not text a person meant to write.
-    nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript'],
+    nonTextTags: NON_TEXT_TAGS,
     disallowedTagsMode: 'discard',
     parser: { recognizeSelfClosing: allowlist.selfClosing ?? false },
     allowedSchemesAppliedToAttributes: [
       ...sanitize.defaults.allowedSchemesAppliedToAttributes,
       ...(allowlist.urlAttributes ?? []),
     ],
-  });
+    ...(allowlist.booleanAttributes
+      ? {
+          nonBooleanAttributes: sanitize.defaults.nonBooleanAttributes.filter(
+            (attribute) => !allowlist.booleanAttributes?.includes(attribute),
+          ),
+        }
+      : {}),
+  };
+  const clean = sanitize(html, options);
   return trim ? clean.trim() : clean;
 };
 

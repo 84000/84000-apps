@@ -129,6 +129,11 @@ export type Comment = {
   /** When it was written, ISO 8601 */
   createdAt: Scalars['String']['output'];
   /**
+   * What the body mentions, in document order. Read from the body as stored, so
+   * it always agrees with `content`.
+   */
+  mentions: Array<CommentMention>;
+  /**
    * Replies to this comment, oldest first, nested as deep as the read went.
    * Empty when this comment has no replies — and also when the read stopped
    * here, which `replyCount` distinguishes.
@@ -156,6 +161,23 @@ export type Comment = {
   updatedAt?: Maybe<Scalars['String']['output']>;
   /** Unique identifier for the comment */
   uuid: Scalars['ID']['output'];
+};
+
+/** One mention in a comment's body: the editor's mention node, stored inline. */
+export type CommentMention = {
+  __typename?: 'CommentMention';
+  /** The mentioned entity */
+  entity: Scalars['ID']['output'];
+  /** The label the comment shows for it */
+  label: Scalars['String']['output'];
+  /** work, passage, folio, glossary or bibliography */
+  linkType: Scalars['String']['output'];
+  /** That work's Toh, as catalogued */
+  toh?: Maybe<Scalars['String']['output']>;
+  /** The mention's own id */
+  uuid: Scalars['ID']['output'];
+  /** The work the entity is, or belongs to; null when the target is gone */
+  workUuid?: Maybe<Scalars['ID']['output']>;
 };
 
 /**
@@ -607,6 +629,16 @@ export type LookupResult = {
   __typename?: 'LookupResult';
   type: LookupEntityType;
   uuid: Scalars['ID']['output'];
+};
+
+/** A comment that mentions a work, with where it sits. */
+export type MentioningComment = {
+  __typename?: 'MentioningComment';
+  comment: Comment;
+  /** The passage the comment sits on; null for bibliography and glossary comments */
+  passageUuid?: Maybe<Scalars['ID']['output']>;
+  /** The work the comment sits on */
+  workUuid?: Maybe<Scalars['ID']['output']>;
 };
 
 /** Root Mutation type - extend this in other schema files */
@@ -1085,6 +1117,14 @@ export type Query = {
    */
   comment?: Maybe<Comment>;
   /**
+   * Every comment, root or reply, whose body mentions a work or anything in it (a
+   * passage, folio, glossary entry or bibliography entry), oldest first, across
+   * the library. Name the work by `workUuid` or `toh` (`toh3887`, `Toh 3887` or
+   * `3887`). Empty for a Toh no work has and for a `published` content source;
+   * null when the read fails.
+   */
+  commentsMentioning?: Maybe<Array<MentioningComment>>;
+  /**
    * A signed download for one archive of the published eText build. `collection` is
    * required for TEXT. Requires editor.read.
    */
@@ -1218,6 +1258,15 @@ export type QueryBibliographyEntryArgs = {
 export type QueryCommentArgs = {
   depth?: InputMaybe<Scalars['Int']['input']>;
   uuid: Scalars['ID']['input'];
+};
+
+
+/** Root Query type - extend this in other schema files */
+export type QueryCommentsMentioningArgs = {
+  resolved?: InputMaybe<Scalars['Boolean']['input']>;
+  tag?: InputMaybe<Scalars['String']['input']>;
+  toh?: InputMaybe<Scalars['String']['input']>;
+  workUuid?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
