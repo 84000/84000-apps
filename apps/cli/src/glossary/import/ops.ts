@@ -93,7 +93,12 @@ function authorityFor(
   const known = label ? shared.get(label) : undefined;
   if (typeof decision === 'string') {
     // Only a row joining a label an earlier row created needs no classification.
-    return known ? { authority: known.uuid } : { reason: NEEDS_CLASSIFICATION };
+    if (known) return { authority: known.uuid };
+    return {
+      reason: label
+        ? `no earlier row creates label "${label}": give its first row { "new": { "classification": … }, "share": "${label}" }`
+        : NEEDS_CLASSIFICATION,
+    };
   }
   const { classification } = decision.new;
   if (!classification) return { reason: NEEDS_CLASSIFICATION };
@@ -116,8 +121,10 @@ function authorityFor(
       ? decision.new
       : (candidates.get(String(row.row))?.newAuthority ??
         newAuthorityFor({ id: row.row, names: row.create?.names }));
-  if (!proposed?.headword || !proposed.headwordLanguage)
+  if (!proposed?.headword)
     return { reason: 'no headword for the new authority' };
+  if (!proposed.headwordLanguage)
+    return { reason: 'no headword language for the new authority' };
   const created = {
     headword: proposed.headword,
     headwordLanguage: proposed.headwordLanguage,

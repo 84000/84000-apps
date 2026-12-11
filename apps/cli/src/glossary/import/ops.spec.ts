@@ -139,7 +139,8 @@ describe('buildOps', () => {
       },
       {
         row: 8,
-        reason: expect.stringMatching(/needs a classification/),
+        reason:
+          'no earlier row creates label "unseen": give its first row { "new": { "classification": … }, "share": "unseen" }',
       },
       {
         row: 9,
