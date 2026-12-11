@@ -13,10 +13,9 @@ import { commentHtmlToPlainText } from '../html';
 import { resolveToh } from '../publications';
 import { getCommentAnchors, type CommentAnchor } from './anchors';
 import { getCommentMentions, getCommentsMentioning } from './mentions';
-import { readCommentRows, rootUuidOf } from './rows';
+import { readCommentRows, readWorkCommentGroups, rootUuidOf } from './rows';
 
 const UUID_BATCH_SIZE = 200;
-const PAGE_SIZE = 1000;
 
 /** Minimal work metadata attached to comment lookups. */
 export type CommentWorkRef = {
@@ -50,17 +49,6 @@ export type CommentThreadDetail = {
   /** The work the comment sits on, when resolved. */
   work?: CommentWorkRef;
 };
-
-type WorkCommentRow = Pick<
-  CommentDTO,
-  | 'uuid'
-  | 'parent_uuid'
-  | 'entity_uuid'
-  | 'entity_type'
-  | 'created_at'
-  | 'resolved_at'
-  | 'tags'
->;
 
 type WorkRow = {
   uuid: string;
@@ -145,7 +133,9 @@ export const resolveCommentWorks = async ({
     const row = data as WorkRow;
     return {
       status: 'found',
-      works: [{ uuid: row.uuid, toh: row.toh ?? null, title: row.title ?? null }],
+      works: [
+        { uuid: row.uuid, toh: row.toh ?? null, title: row.title ?? null },
+      ],
     };
   }
 
@@ -157,7 +147,10 @@ export const resolveCommentWorks = async ({
     }
     const refs = await readWorkRefs(client, uuids);
     if (!refs) {
-      return { status: 'error', error: `Failed to read work metadata for ${toh}` };
+      return {
+        status: 'error',
+        error: `Failed to read work metadata for ${toh}`,
+      };
     }
     const works = uuids
       .map((uuid) => refs.get(uuid))
@@ -282,56 +275,17 @@ export const getWorkCommentDetails = async ({
   const normalizedTag = tag === undefined ? null : normalizeCommentTag(tag);
   if (tag !== undefined && !normalizedTag) return [];
 
-  const rows: WorkCommentRow[] = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await client
-      .rpc('get_work_comments', { p_work_uuid: workUuid })
-      .order('created_at', { ascending: true })
-      .order('uuid', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
+  const groups = await readWorkCommentGroups(client, workUuid);
+  if (!groups) return null;
+  const matching = groups.filter(
+    ({ root, tags }) =>
+      (resolved === undefined || Boolean(root.resolved_at) === resolved) &&
+      (!normalizedTag || tags.has(normalizedTag)),
+  );
+  if (!matching.length) return [];
 
-    if (error) {
-      console.error('Error reading work comments:', error);
-      return null;
-    }
-
-    const page = (data ?? []) as WorkCommentRow[];
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) break;
-  }
-
-  if (rows.length === 0) return [];
-
-  const byUuid = new Map(rows.map((row) => [row.uuid, row]));
-  const membersByRoot = new Map<string, WorkCommentRow[]>();
-  const tagsByRoot = new Map<string, Set<string>>();
-
-  for (const row of rows) {
-    const root = rootUuidOf(row.uuid, byUuid);
-    if (!root) continue;
-    const members = membersByRoot.get(root) ?? [];
-    members.push(row);
-    membersByRoot.set(root, members);
-    const tags = tagsByRoot.get(root) ?? new Set<string>();
-    for (const t of row.tags ?? []) tags.add(t);
-    tagsByRoot.set(root, tags);
-  }
-
-  const matchingRoots = rows.filter((row) => {
-    if (row.parent_uuid) return false;
-    if (resolved !== undefined && Boolean(row.resolved_at) !== resolved) {
-      return false;
-    }
-    if (normalizedTag && !(tagsByRoot.get(row.uuid)?.has(normalizedTag) ?? false)) {
-      return false;
-    }
-    return true;
-  });
-
-  if (matchingRoots.length === 0) return [];
-
-  const matchingCommentUuids = matchingRoots.flatMap((root) =>
-    (membersByRoot.get(root.uuid) ?? [root]).map((member) => member.uuid),
+  const matchingCommentUuids = matching.flatMap(({ members }) =>
+    members.map((member) => member.uuid),
   );
 
   const [fullRows, mentionsByComment, anchorsByComment] = await Promise.all([
@@ -339,9 +293,9 @@ export const getWorkCommentDetails = async ({
     getCommentMentions({ client, commentUuids: matchingCommentUuids }),
     getCommentAnchors({
       client,
-      commentUuids: matchingRoots
-        .filter((root) => root.entity_type === 'passage')
-        .map((root) => root.uuid),
+      commentUuids: matching
+        .filter(({ root }) => root.entity_type === 'passage')
+        .map(({ root }) => root.uuid),
       source,
     }),
   ]);
@@ -351,10 +305,10 @@ export const getWorkCommentDetails = async ({
   const fullByUuid = new Map(fullRows.map((row) => [row.uuid, row]));
   const details: CommentThreadDetail[] = [];
 
-  for (const rootSummary of matchingRoots) {
+  for (const { root: rootSummary, members } of matching) {
     const root = fullByUuid.get(rootSummary.uuid);
     if (!root) continue;
-    const threadRows = (membersByRoot.get(root.uuid) ?? [])
+    const threadRows = members
       .map((member) => fullByUuid.get(member.uuid))
       .filter((member): member is CommentDTO => Boolean(member));
     const replies = collectReplies(root.uuid, threadRows);
@@ -437,7 +391,10 @@ export const getMentioningCommentDetails = async ({
   // Comments inside or descending from a `parent_uuid` cycle have no root
   // (`rootUuidOf` returns undefined) and are skipped, matching
   // `getWorkCommentDetails` and `threadsFromComments`.
-  const rootsByUuid = new Map<string, { root: CommentDTO; hostWorkUuid?: string }>();
+  const rootsByUuid = new Map<
+    string,
+    { root: CommentDTO; hostWorkUuid?: string }
+  >();
   for (const hitUuid of hitOrder) {
     const rootUuid = rootUuidOf(hitUuid, byUuid);
     if (!rootUuid) continue;
