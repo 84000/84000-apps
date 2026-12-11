@@ -6,11 +6,10 @@ import {
   commentFromDTO,
   type Comment,
   type CommentDTO,
-  type CommentEntityType,
   type DataClient,
 } from '../types';
 import { htmlHasText, sanitizeCommentHtml } from '../html';
-import { readCommentRows, rootUuidOf } from './rows';
+import { ENTITY_TABLES, readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
 /** The outcome of a comment write. `comment` carries the saved row on success. */
@@ -28,17 +27,6 @@ export type CommentDeleteResult = {
   success: boolean;
   deletedUuids: string[];
   error?: string;
-};
-
-/**
- * The table holding each commentable entity. `comments.entity_uuid` is
- * deliberately not a foreign key, so this is the only thing checking that a
- * thread hangs off something that exists.
- */
-const ENTITY_TABLES: Record<CommentEntityType, string> = {
-  passage: 'passages',
-  bibliography: 'bibliographies',
-  glossary: 'glossaries',
 };
 
 /**

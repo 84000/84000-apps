@@ -1,4 +1,16 @@
-import { COMMENT_COLUMNS, type CommentDTO, type DataClient } from '../types';
+import {
+  COMMENT_COLUMNS,
+  type CommentDTO,
+  type CommentEntityType,
+  type DataClient,
+} from '../types';
+
+/** Resolve the polymorphic comments.entity_uuid for reads and writes. */
+export const ENTITY_TABLES: Record<CommentEntityType, string> = {
+  passage: 'passages',
+  bibliography: 'bibliographies',
+  glossary: 'glossaries',
+};
 
 const UUID_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;

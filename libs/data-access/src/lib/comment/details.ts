@@ -19,9 +19,12 @@ import { inBatches } from '../passage/in-batches';
 import { resolveToh } from '../publications';
 import { getCommentAnchors, type CommentAnchor } from './anchors';
 import { getCommentMentions, getCommentsMentioning } from './mentions';
-import { readCommentRows, readWorkCommentGroups, rootUuidOf } from './rows';
-
-const UUID_BATCH_SIZE = 200;
+import {
+  ENTITY_TABLES,
+  readCommentRows,
+  readWorkCommentGroups,
+  rootUuidOf,
+} from './rows';
 
 /** Minimal work metadata attached to comment lookups. */
 export type CommentWorkRef = {
@@ -82,12 +85,6 @@ export type CommentThreadDetail = {
   work?: CommentWorkRef;
 };
 
-type WorkRow = {
-  uuid: string;
-  toh: string | null;
-  title: string | null;
-};
-
 const byCreatedThenUuid = (
   a: { created_at: string; uuid: string },
   b: { created_at: string; uuid: string },
@@ -103,8 +100,7 @@ const readWorkRefs = async (
   const unique = [...new Set(workUuids.filter(Boolean))];
   if (unique.length === 0) return byUuid;
 
-  for (let i = 0; i < unique.length; i += UUID_BATCH_SIZE) {
-    const batch = unique.slice(i, i + UUID_BATCH_SIZE);
+  for (const batch of inBatches(unique)) {
     const { data, error } = await client
       .from('works')
       .select('uuid, toh, title')
@@ -115,7 +111,7 @@ const readWorkRefs = async (
       return null;
     }
 
-    for (const row of (data ?? []) as WorkRow[]) {
+    for (const row of (data ?? []) as CommentWorkRef[]) {
       byUuid.set(row.uuid, {
         uuid: row.uuid,
         toh: row.toh ?? null,
@@ -162,7 +158,7 @@ export const resolveCommentWorks = async ({
     if (!data) {
       return { status: 'not-found', query: workUuid };
     }
-    const row = data as WorkRow;
+    const row = data as CommentWorkRef;
     return {
       status: 'found',
       works: [
@@ -497,46 +493,14 @@ const resolveHostWorkUuid = async (
   root: CommentDTO,
   anchors: readonly CommentAnchor[],
 ): Promise<HostWorkLookupResult> => {
-  if (root.entity_type === 'passage') {
-    const passageUuid = anchors[0]?.passageUuid ?? root.entity_uuid;
-    const { data, error } = await client
-      .from('passages')
-      .select('work_uuid')
-      .eq('uuid', passageUuid)
-      .maybeSingle();
-    if (error) {
-      console.error('Error reading passage work for comment:', error);
-      return { status: 'error', error: error.message };
-    }
-    return {
-      status: 'found',
-      workUuid: (data as { work_uuid: string } | null)?.work_uuid ?? null,
-    };
-  }
-
-  if (root.entity_type === 'bibliography') {
-    const { data, error } = await client
-      .from('bibliographies')
-      .select('work_uuid')
-      .eq('uuid', root.entity_uuid)
-      .maybeSingle();
-    if (error) {
-      console.error('Error reading bibliography work for comment:', error);
-      return { status: 'error', error: error.message };
-    }
-    return {
-      status: 'found',
-      workUuid: (data as { work_uuid: string } | null)?.work_uuid ?? null,
-    };
-  }
-
+  const entityUuid = anchors[0]?.passageUuid ?? root.entity_uuid;
   const { data, error } = await client
-    .from('glossaries')
+    .from(ENTITY_TABLES[root.entity_type])
     .select('work_uuid')
-    .eq('uuid', root.entity_uuid)
+    .eq('uuid', entityUuid)
     .maybeSingle();
   if (error) {
-    console.error('Error reading glossary work for comment:', error);
+    console.error('Error reading host work for comment:', error);
     return { status: 'error', error: error.message };
   }
   return {
