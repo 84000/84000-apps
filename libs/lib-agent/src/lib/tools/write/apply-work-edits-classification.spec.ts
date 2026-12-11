@@ -27,6 +27,7 @@ const op = (classification?: unknown) => ({
 });
 
 /** The `authority.new` object schemas anywhere in a JSON schema. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const newAuthoritySchemas = (node: unknown, found: any[] = []): any[] => {
   if (Array.isArray(node)) node.forEach((n) => newAuthoritySchemas(n, found));
   else if (node && typeof node === 'object') {
