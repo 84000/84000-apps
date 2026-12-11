@@ -86,7 +86,7 @@ const MentionList = forwardRef<
   }));
 
   return (
-    <div className="z-50 bg-popover flex flex-col rounded-md border shadow-md p-1 w-80">
+    <div className="pointer-events-auto z-50 bg-popover flex flex-col rounded-md border shadow-md p-1 w-80">
       <div className="flex flex-col max-h-[280px] overflow-y-auto">
       {ordered.length > 0 ? (
         groups.map((group) => (

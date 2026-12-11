@@ -21,6 +21,7 @@ import { InternalLinkHoverContent } from '../editor/extensions/InternalLink/Inte
 import { MentionHoverContent } from '../editor/extensions/Mention/MentionHoverContent';
 import { Editor } from '@tiptap/core';
 import { getEditorForElement } from '../editor/util';
+import { COMMENT_COMPOSER_ATTRIBUTE } from './comments/selectors';
 import { useNavigation } from './NavigationContext';
 
 export type HoverCardType =
@@ -387,6 +388,12 @@ export const HoverCardProvider = ({
     if (type === 'mention') {
       const entityType = anchorEl.getAttribute('entity-type') || '';
       const entity = anchorEl.getAttribute('entity') || '';
+      // Mentions inside comments (saved or being composed) do not support the
+      // passage hover-card edits (language, quote style, highlight range, or
+      // direct deletion outside edit mode), so their hover card stays read-only.
+      const inComment = !!anchorEl.closest(
+        `[data-comment-thread], [${COMMENT_COMPOSER_ATTRIBUTE}]`,
+      );
       return (
         <MentionHoverContent
           uuid={uuid}
@@ -397,7 +404,7 @@ export const HoverCardProvider = ({
           anchor={anchorEl}
           close={closeImmediately}
           setHoverCardEditing={setIsEditing}
-          editable={editable}
+          editable={editable && !inComment}
         />
       );
     }

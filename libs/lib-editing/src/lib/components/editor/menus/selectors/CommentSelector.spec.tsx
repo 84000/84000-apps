@@ -1,14 +1,22 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Editor, Node } from '@tiptap/core';
 import { AnnotationToh } from '../../extensions/AnnotationToh';
 import { CommentMark } from '../../extensions/Comment/CommentMark';
+import {
+  findComposer,
+  mentionListOpen,
+  pressEscapeInComposer,
+  stubComposerLayout,
+  writeInComposer,
+} from '../../../shared/comments/comment-composer.fixture';
 import { CommentSelector } from './CommentSelector';
 
 const mockCreateComment = jest.fn();
 jest.mock('@eightyfourthousand/client-graphql', () => ({
   createGraphQLClient: () => ({}),
   createComment: (...args: unknown[]) => mockCreateComment(...args),
+  searchEntities: async () => [],
 }));
 
 const mockRefreshComments = jest.fn();
@@ -88,13 +96,11 @@ const comment = async (body: string) => {
   await userEvent.click(
     screen.getByRole('button', { name: 'Comment on selection' }),
   );
-  // Set rather than typed: a per-keystroke type is slow enough to time the
-  // test out on a loaded machine, and the composer reads the value either way.
-  fireEvent.change(await screen.findByPlaceholderText('Add a comment…'), {
-    target: { value: body },
-  });
+  await writeInComposer(body, 'Add a comment…');
   await userEvent.click(screen.getByRole('button', { name: 'Comment' }));
 };
+
+beforeAll(stubComposerLayout);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -170,5 +176,37 @@ describe('CommentSelector', () => {
     );
 
     expect(container.firstChild).toBeNull();
+  });
+
+  describe('Escape', () => {
+    const openComposer = async () => {
+      render(<CommentSelector editor={editorWithSelection()} />);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Comment on selection' }),
+      );
+      return findComposer('Add a comment…');
+    };
+    const composerShown = () =>
+      screen.queryByRole('textbox', { name: 'Add a comment…' });
+
+    it('closes the popover, which cancels the comment', async () => {
+      await openComposer();
+      await pressEscapeInComposer('Add a comment…');
+      await waitFor(() => expect(composerShown()).toBeNull());
+      expect(mockCreateComment).not.toHaveBeenCalled();
+    });
+
+    it('closes an open mention list first, then the popover', async () => {
+      const { editor } = await openComposer();
+      await writeInComposer('See @toh', 'Add a comment…');
+      expect(mentionListOpen(editor)).toBe(true);
+
+      await pressEscapeInComposer('Add a comment…');
+      expect(mentionListOpen(editor)).toBe(false);
+      expect(composerShown()).not.toBeNull();
+
+      await pressEscapeInComposer('Add a comment…');
+      await waitFor(() => expect(composerShown()).toBeNull());
+    });
   });
 });
