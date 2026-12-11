@@ -1,4 +1,5 @@
 import type {
+  AuthorityClassification,
   GLOSSARY_ATTESTATIONS,
   GLOSSARY_DEFINITION_RENDS,
   GLOSSARY_MODES,
@@ -113,6 +114,7 @@ export type GlossaryNewAuthorityInput = {
   headword: string;
   headwordLanguage: string;
   definition?: string | null;
+  classification: AuthorityClassification;
   /** Derived from the entry's uuid when omitted. */
   uuid?: string;
 };
@@ -248,6 +250,7 @@ export type GlossaryChanges = {
     headword: string;
     headwordLanguage: string;
     definition: string | null;
+    classification: AuthorityClassification;
     xmlId: string | null;
   }[];
   rows: GlossarySaveChanges;

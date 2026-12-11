@@ -966,6 +966,7 @@ describe('new authorities', () => {
     headword: 'bodhicitta',
     headwordLanguage: 'Sa-Ltn',
     definition: 'Awakening mind.',
+    classification: 'person' as const,
   };
   const createWithNew = {
     uuid: E2,
@@ -1023,6 +1024,7 @@ describe('new authorities', () => {
         headword: 'bodhicitta',
         headword_language: 'Sa-Ltn',
         definition: 'Awakening mind.',
+        classification: 'person',
       },
     ]);
     expect(result.authorities).toEqual([

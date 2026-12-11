@@ -133,14 +133,15 @@ again and decide afresh; do not copy the stored value into `expect` and resend.
 When no authority fits, create one with the entry:
 
 ```json
-"authority": { "new": { "headword": "citta", "headwordLanguage": "Sa-Ltn", "definition": null } }
+"authority": { "new": { "headword": "citta", "headwordLanguage": "Sa-Ltn", "definition": null, "classification": "term" } }
 ```
 
+`classification` is required: `term`, `person`, `place`, `thing` or `text`.
 It is written in the same transaction as the entry and gets the next free
 `entity-N` `xmlId`. Its uuid, when omitted, is derived from the entry's, so a
 re-run links to the authority the first run created instead of making another
-(a re-run that changes its headword or definition changes nothing: the
-authority already exists).
+(a re-run that changes its headword, definition or classification changes
+nothing: the authority already exists).
 To have two entries share one new authority, give it a `uuid` in one op and
 name that uuid as the other op's `authority`. Search before creating: an
 authority is library-wide, and a duplicate cannot be removed here.
@@ -149,8 +150,8 @@ authority is library-wide, and a duplicate cannot be removed here.
 
 The `glossary` group's `changes` hold one item per op in `entries`
 (`action` `create`, `update`, `delete` or `unchanged`, with `before`, `after`,
-and the names rows it would copy or move), the authorities it creates in
-`authorities`, and row counts in `rows`. With `dryRun` nothing is written and a
+and the names rows it would copy or move), the authorities it creates, each with its
+`classification`, in `authorities`, and row counts in `rows`. With `dryRun` nothing is written and a
 new authority's `xmlId` is `null`; it is assigned when applied. Dry-run first
 and show the editor the result.
 

@@ -105,6 +105,7 @@ describeLive('glossary ops in the apply-work-edits tool, live', () => {
               headword: s.label(`${what} headword`),
               headwordLanguage: 'Sa-Ltn',
               definition: 'The new standard definition.',
+              classification: 'term',
             },
           },
           definition: 'The entry definition.',
@@ -147,6 +148,7 @@ describeLive('glossary ops in the apply-work-edits tool, live', () => {
         headword: n.headword,
         headwordLanguage: 'Sa-Ltn',
         definition: 'The new standard definition.',
+        classification: 'term',
         xmlId: null,
       },
     ]);

@@ -1,4 +1,5 @@
 import type {
+  AuthorityClassification,
   GlossaryEntry,
   GlossaryEntryName,
   GlossaryEntryNameInput,
@@ -67,6 +68,7 @@ export type AuthorityInsert = {
   headword: string;
   headword_language: string;
   definition: string | null;
+  classification: AuthorityClassification;
 };
 
 /** Everything a plan is made from. */

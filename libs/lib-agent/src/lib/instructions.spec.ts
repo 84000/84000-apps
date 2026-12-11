@@ -32,6 +32,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   GLOSSARY_DEFINITION_RENDS: ['appendWithStandard'],
   GLOSSARY_MODES: ['match', 'marked'],
   GLOSSARY_TERM_TYPES: ['translationMain'],
+  AUTHORITY_CLASSIFICATIONS: ['term'],
 }));
 jest.mock('@eightyfourthousand/data-access/ssr', () => ({}));
 jest.mock('@eightyfourthousand/lib-search', () => ({}));

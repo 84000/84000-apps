@@ -153,7 +153,12 @@ const upsertAuthority = (
 ): string | Refusal => {
   const { authority } = op.entry;
   if (typeof authority === 'string') return authority;
-  const { headword, headwordLanguage, definition = null } = authority.new;
+  const {
+    headword,
+    headwordLanguage,
+    definition = null,
+    classification,
+  } = authority.new;
   const authorityUuid =
     authority.new.uuid ?? derivedUuid('glossary-authority', uuid);
   const created = {
@@ -161,6 +166,7 @@ const upsertAuthority = (
     headword,
     headwordLanguage,
     definition,
+    classification,
   };
   const earlier = newAuthorities.get(authorityUuid);
   if (earlier && !same(earlier, created)) {

@@ -208,6 +208,7 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
               headword,
               headwordLanguage: 'Sa-Ltn',
               definition: 'The new standard definition.',
+              classification: 'term',
             },
           },
           definition: 'The entry definition.',
@@ -403,7 +404,12 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
         op: 'upsert-glossary-entry',
         entry: {
           authority: {
-            new: { headword, headwordLanguage: 'Sa-Ltn', definition: 'Std.' },
+            new: {
+              headword,
+              headwordLanguage: 'Sa-Ltn',
+              definition: 'Std.',
+              classification: 'term',
+            },
           },
           ...(definition ? { definition } : {}),
           names: [
