@@ -229,6 +229,48 @@ describe('CommentComposer', () => {
     );
   });
 
+  it('sends once while a send is in flight, and holds the text still', async () => {
+    let finish = () => undefined as void;
+    const onSubmit = jest.fn(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    render(<CommentComposer onSubmit={onSubmit} />);
+    const { box, editor } = await composer();
+
+    await edit(() => editor.chain().focus().insertContent('Noted.').run());
+    await key(box, { key: 'Enter', ctrlKey: true });
+    await key(box, { key: 'Enter', ctrlKey: true });
+    await act(async () => fireEvent.click(button('Reply')));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    // Typed while sending: refused, rather than lost when the send lands.
+    await edit(() => editor.commands.insertContent(' more'));
+    expect(editor.getText()).toBe('Noted.');
+    expect(box.getAttribute('contenteditable')).toBe('true');
+
+    await act(async () => finish());
+    await edit(() => editor.commands.insertContent(' more'));
+    expect(editor.getText()).toBe('Noted. more');
+  });
+
+  it('cannot send a mention that has no label, which would not be kept', async () => {
+    const unlabelled = MENTION.replace(
+      /,&quot;displayText&quot;:&quot;toh251&quot;/,
+      '',
+    );
+    render(
+      <CommentComposer
+        initialValue={`<p>See ${unlabelled}</p>`}
+        submitLabel="Save"
+        onSubmit={jest.fn()}
+      />,
+    );
+    const { editor } = await composer();
+
+    await edit(() => editor.chain().focus('end').insertContent('!').run());
+    expect(button('Save').disabled).toBe(true);
+  });
+
   it('reads a bare-text body as paragraphs and breaks', async () => {
     render(
       <CommentComposer

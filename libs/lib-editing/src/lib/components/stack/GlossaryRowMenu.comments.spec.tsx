@@ -1,8 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import type { GlossaryEntry } from '@eightyfourthousand/data-access';
 
 import { GlossaryRowMenu } from './GlossaryRowMenu';
 import {
+  findComposer,
+  mentionListOpen,
+  pressEscapeInComposer,
   stubComposerLayout,
   writeInComposer,
 } from '../shared/comments/comment-composer.fixture';
@@ -24,6 +33,7 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   createGraphQLClient: () => ({}),
   getGlossaryComments: (args: unknown) => mockGetComments(args),
   createComment: (args: unknown) => mockCreateComment(args),
+  searchEntities: async () => [],
 }));
 
 const mockToast = jest.fn();
@@ -219,5 +229,36 @@ describe('GlossaryRowMenu comment entry', () => {
     expect(
       screen.getByRole('textbox', { name: 'Add a comment…' }),
     ).toBeTruthy();
+  });
+
+  describe('Escape in the comment dialog', () => {
+    const openDialog = async () => {
+      await open();
+      await act(async () => {
+        fireEvent.click(screen.getByText('Add comment'));
+      });
+      return findComposer('Add a comment…');
+    };
+    const dialogShown = () => screen.queryByText('Comment on g.4 Indra');
+
+    it('closes the dialog, which cancels the comment', async () => {
+      await openDialog();
+      await pressEscapeInComposer('Add a comment…');
+      await waitFor(() => expect(dialogShown()).toBeNull());
+      expect(mockCreateComment).not.toHaveBeenCalled();
+    });
+
+    it('closes an open mention list first, then the dialog', async () => {
+      const { editor } = await openDialog();
+      await writeInComposer('See @toh', 'Add a comment…');
+      expect(mentionListOpen(editor)).toBe(true);
+
+      await pressEscapeInComposer('Add a comment…');
+      expect(mentionListOpen(editor)).toBe(false);
+      expect(dialogShown()).not.toBeNull();
+
+      await pressEscapeInComposer('Add a comment…');
+      await waitFor(() => expect(dialogShown()).toBeNull());
+    });
   });
 });

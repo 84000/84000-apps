@@ -1,5 +1,7 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
+
+import { mentionSuggestionPluginKey } from '../../editor/extensions/Mention/MentionSuggestion';
 
 /**
  * Gives jsdom the layout calls ProseMirror makes to scroll the caret into
@@ -32,5 +34,17 @@ export const writeInComposer = async (
   const { editor } = await findComposer(name);
   await act(async () => {
     editor.chain().focus('end').insertContent(text).run();
+  });
+};
+
+/** Whether the composer's `@` list is open. */
+export const mentionListOpen = (editor: Editor) =>
+  !!mentionSuggestionPluginKey.getState(editor.state)?.active;
+
+/** Presses Escape in a composer, as a person would. */
+export const pressEscapeInComposer = async (name: string | RegExp = /.*/) => {
+  const { box } = await findComposer(name);
+  await act(async () => {
+    fireEvent.keyDown(box, { key: 'Escape' });
   });
 };

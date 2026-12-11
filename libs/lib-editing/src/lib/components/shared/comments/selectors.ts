@@ -12,14 +12,22 @@ export const attributeValue = (value: string) =>
 export const anchorSelector = (commentUuid: string) =>
   `span[type="comment"][comment="${attributeValue(commentUuid)}"]`;
 
-/** Marks a comment composer, which handles its own Escape. */
+/** Marks a comment composer. */
 export const COMMENT_COMPOSER_ATTRIBUTE = 'data-comment-composer';
 
+/** Marks a dialog a comment composer opened, such as Insert mention. */
+export const COMMENT_COMPOSER_POPUP_ATTRIBUTE = 'data-comment-composer-popup';
+
 /**
- * Whether a key event comes from inside a comment composer. A popover or
- * dialog hosting one lets it have Escape, which closes the mention list
- * first and cancels the composer after.
+ * Whether `target` sits in a popup a comment composer opened: its Insert
+ * mention dialog, or the `@` list while the composer has focus (the list is
+ * open only while its editor does).
  */
-export const isInCommentComposer = (event: Event): boolean =>
-  event.target instanceof Element &&
-  !!event.target.closest(`[${COMMENT_COMPOSER_ATTRIBUTE}]`);
+export const isInCommentComposerPopup = (target: EventTarget | null) => {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(`[${COMMENT_COMPOSER_POPUP_ATTRIBUTE}]`)) return true;
+  return (
+    !!target.closest('[data-tippy-root]') &&
+    !!document.activeElement?.closest(`[${COMMENT_COMPOSER_ATTRIBUTE}]`)
+  );
+};

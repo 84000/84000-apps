@@ -108,7 +108,7 @@ export const CommentItem = ({
           // only ever removes, so a caller that sent bare text stored bare
           // text, and its newlines are all the paragraphs it has.
           <div
-            className="text-xs break-words whitespace-pre-line mt-0.5 cursor-text [&>p]:mb-1.5 [&>p:last-child]:mb-0 [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_a]:cursor-pointer"
+            className="text-xs break-words whitespace-pre-line mt-0.5 cursor-text [&>p]:mb-1.5 [&>p:last-of-type]:mb-0 [&_a]:text-primary [&_a]:underline [&_a]:break-all [&_a]:cursor-pointer"
             dangerouslySetInnerHTML={{
               __html: linkifyCommentHtml(comment.content),
             }}

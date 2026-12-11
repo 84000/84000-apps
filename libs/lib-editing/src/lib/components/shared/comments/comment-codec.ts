@@ -130,3 +130,23 @@ export const commentHtmlFromDoc = (doc: PMNode): string => {
   );
   return container.innerHTML;
 };
+
+/**
+ * Whether every mention in a document has a label. One without is written
+ * with no link, and a stored comment keeps a mention only by its link.
+ */
+export const mentionsAreLabelled = (doc: PMNode): boolean => {
+  let labelled = true;
+  doc.descendants((node) => {
+    if (node.type.name !== 'mention') return labelled;
+    const items = (node.attrs['items'] ?? []) as MentionItem[];
+    if (
+      !items.length ||
+      items.some((item) => !(item.text || item.displayText))
+    ) {
+      labelled = false;
+    }
+    return false;
+  });
+  return labelled;
+};

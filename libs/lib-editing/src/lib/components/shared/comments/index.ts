@@ -6,6 +6,7 @@ export { relativeTime } from './relative-time';
 export {
   anchorSelector,
   attributeValue,
-  isInCommentComposer,
+  isInCommentComposerPopup,
 } from './selectors';
 export { useCommentAnchorStyles } from './useCommentAnchorStyles';
+export { closeComposerMentionList } from './comment-editor-extensions';

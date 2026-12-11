@@ -22,7 +22,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 
-import { CommentComposer, isInCommentComposer } from '../shared/comments';
+import { CommentComposer, closeComposerMentionList } from '../shared/comments';
 import { useNavigation } from '../shared/NavigationContext';
 import type { StackController } from './StackController';
 
@@ -178,9 +178,9 @@ export const GlossaryCommentDialog = ({
       {adding && (
         <DialogContent
           className="max-w-readable"
-          // The composer owns Escape: it closes its mention list first.
+          // Escape closes the composer's mention list first, then this.
           onEscapeKeyDown={(e) => {
-            if (isInCommentComposer(e)) e.preventDefault();
+            if (closeComposerMentionList(e)) e.preventDefault();
           }}
         >
           <DialogHeader>

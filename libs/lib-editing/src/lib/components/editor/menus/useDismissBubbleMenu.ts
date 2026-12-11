@@ -2,6 +2,7 @@
 
 import { Editor } from '@tiptap/core';
 import { RefObject, useEffect } from 'react';
+import { isInCommentComposerPopup } from '../../shared/comments/selectors';
 
 /**
  * Collapses the editor selection (dismissing the bubble menu) when the user
@@ -32,12 +33,9 @@ export const useDismissBubbleMenu = (
         return;
       }
 
-      // A popup or dialog opened from the menu, such as a comment's mention
-      // list, belongs to the menu.
-      if (
-        target instanceof Element &&
-        target.closest('[data-tippy-root], [role="dialog"]')
-      ) {
+      // The mention list and dialog of a comment written from the menu
+      // belong to the menu.
+      if (isInCommentComposerPopup(target)) {
         return;
       }
 

@@ -22,7 +22,14 @@ const EDITOR_UPDATE_DELAY_MS = 50;
  * free to search any work. It inserts the chosen mention back at the position
  * the `@` trigger occupied.
  */
-export const MentionAdvancedOverlay = ({ editor }: { editor: Editor }) => {
+export const MentionAdvancedOverlay = ({
+  editor,
+  dataAttributes,
+}: {
+  editor: Editor;
+  /** `data-*` attributes for the dialog, so a host can recognize it. */
+  dataAttributes?: Record<`data-${string}`, string>;
+}) => {
   const [payload, setPayload] = useState<MentionAdvancedPayload | null>(null);
 
   // Register the openAdvanced callback the suggestion list calls.
@@ -45,7 +52,7 @@ export const MentionAdvancedOverlay = ({ editor }: { editor: Editor }) => {
 
   return (
     <Dialog open={!!payload} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" {...dataAttributes}>
         <DialogHeader>
           <DialogTitle>Insert mention</DialogTitle>
           <DialogDescription>
