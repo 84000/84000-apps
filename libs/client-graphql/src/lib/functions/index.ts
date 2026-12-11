@@ -97,10 +97,6 @@ export { deleteComment, type DeleteCommentResult } from './delete-comment';
 export type { CommentMutationResult } from './comment-fields';
 export { getCommentThread } from './get-comment-thread';
 export {
-  getCommentsMentioning,
-  type MentioningCommentEntry,
-} from './get-comments-mentioning';
-export {
   getTaggedCommentWorks,
   type TaggedCommentWorkEntry,
 } from './get-tagged-comment-works';

@@ -283,8 +283,6 @@ export type CommentThread = {
   resolvedAt?: string;
   resolvedBy?: UserInfo;
   tags: string[];
-  /** What the body mentions, in document order, when the read asked. */
-  mentions?: CommentMention[];
   replies: CommentThreads;
   /**
    * Direct replies the server holds, which exceeds `replies.length` wherever a

@@ -15,7 +15,6 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  */
 type Documents = {
     "\n  fragment UserInfoFields on UserInfo {\n    id\n    displayName\n    avatarUrl\n  }\n": typeof types.UserInfoFieldsFragmentDoc,
-    "\n  fragment CommentMentionFields on CommentMention {\n    uuid\n    entity\n    linkType\n    workUuid\n    toh\n    label\n  }\n": typeof types.CommentMentionFieldsFragmentDoc,
     "\n  fragment CommentFields on Comment {\n    uuid\n    content\n    createdAt\n    updatedAt\n    resolvedAt\n    tags\n    replyCount\n    author {\n      ...UserInfoFields\n    }\n    resolvedBy {\n      ...UserInfoFields\n    }\n  }\n": typeof types.CommentFieldsFragmentDoc,
     "\n  fragment CommentThreadFields on Comment {\n    ...CommentFields\n    replies {\n      ...CommentFields\n      replies {\n        ...CommentFields\n      }\n    }\n  }\n": typeof types.CommentThreadFieldsFragmentDoc,
     "\n  mutation CreateComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      success\n      error\n      comment {\n        ...CommentThreadFields\n      }\n    }\n  }\n": typeof types.CreateCommentDocument,
@@ -25,7 +24,6 @@ type Documents = {
     "\n  query GetBibliographyComments($uuid: ID!) {\n    work(uuid: $uuid) {\n      uuid\n      bibliographyComments {\n        uuid\n        label\n        anchors {\n          uuid\n          comment\n          start\n          end\n        }\n        comments {\n          ...CommentThreadFields\n        }\n        unanchoredComments {\n          ...CommentThreadFields\n        }\n      }\n    }\n  }\n": typeof types.GetBibliographyCommentsDocument,
     "\n  query GetBibliographyEntry($uuid: ID!) {\n    bibliographyEntry(uuid: $uuid) {\n      uuid\n      html\n      workUuid\n    }\n  }\n": typeof types.GetBibliographyEntryDocument,
     "\n  query GetCommentThread($uuid: ID!, $depth: Int) {\n    comment(uuid: $uuid, depth: $depth) {\n      ...CommentThreadFields\n    }\n  }\n": typeof types.GetCommentThreadDocument,
-    "\n  query GetCommentsMentioning(\n    $workUuid: ID\n    $toh: String\n    $tag: String\n    $resolved: Boolean\n  ) {\n    commentsMentioning(\n      workUuid: $workUuid\n      toh: $toh\n      tag: $tag\n      resolved: $resolved\n    ) {\n      workUuid\n      passageUuid\n      comment {\n        ...CommentFields\n        mentions {\n          ...CommentMentionFields\n        }\n      }\n    }\n  }\n": typeof types.GetCommentsMentioningDocument,
     "\n  query EtextsSnapshot($dataset: EtextsDataset!, $collection: String) {\n    etextsSnapshot(dataset: $dataset, collection: $collection) {\n      status\n      buildId\n      builtAt\n      collections\n      archiveBytes\n      unpackedBytes\n      files\n      sha256\n      error\n      download {\n        url\n        expiresAt\n        filename\n      }\n    }\n  }\n": typeof types.EtextsSnapshotDocument,
     "\n  query FindingLocations($work: String!, $uuids: [ID!]!) {\n    findingLocations(work: $work, uuids: $uuids) {\n      uuid\n      kind\n      passageUuid\n      passageLabel\n      passageType\n      annotationType\n    }\n  }\n": typeof types.FindingLocationsDocument,
     "\n  query GetGlossaryComments($uuid: ID!) {\n    work(uuid: $uuid) {\n      uuid\n      glossaryComments {\n        uuid\n        label\n        anchors {\n          uuid\n          comment\n          start\n          end\n        }\n        comments {\n          ...CommentThreadFields\n        }\n      }\n    }\n  }\n": typeof types.GetGlossaryCommentsDocument,
@@ -88,7 +86,6 @@ type Documents = {
 };
 const documents: Documents = {
     "\n  fragment UserInfoFields on UserInfo {\n    id\n    displayName\n    avatarUrl\n  }\n": types.UserInfoFieldsFragmentDoc,
-    "\n  fragment CommentMentionFields on CommentMention {\n    uuid\n    entity\n    linkType\n    workUuid\n    toh\n    label\n  }\n": types.CommentMentionFieldsFragmentDoc,
     "\n  fragment CommentFields on Comment {\n    uuid\n    content\n    createdAt\n    updatedAt\n    resolvedAt\n    tags\n    replyCount\n    author {\n      ...UserInfoFields\n    }\n    resolvedBy {\n      ...UserInfoFields\n    }\n  }\n": types.CommentFieldsFragmentDoc,
     "\n  fragment CommentThreadFields on Comment {\n    ...CommentFields\n    replies {\n      ...CommentFields\n      replies {\n        ...CommentFields\n      }\n    }\n  }\n": types.CommentThreadFieldsFragmentDoc,
     "\n  mutation CreateComment($input: CreateCommentInput!) {\n    createComment(input: $input) {\n      success\n      error\n      comment {\n        ...CommentThreadFields\n      }\n    }\n  }\n": types.CreateCommentDocument,
@@ -98,7 +95,6 @@ const documents: Documents = {
     "\n  query GetBibliographyComments($uuid: ID!) {\n    work(uuid: $uuid) {\n      uuid\n      bibliographyComments {\n        uuid\n        label\n        anchors {\n          uuid\n          comment\n          start\n          end\n        }\n        comments {\n          ...CommentThreadFields\n        }\n        unanchoredComments {\n          ...CommentThreadFields\n        }\n      }\n    }\n  }\n": types.GetBibliographyCommentsDocument,
     "\n  query GetBibliographyEntry($uuid: ID!) {\n    bibliographyEntry(uuid: $uuid) {\n      uuid\n      html\n      workUuid\n    }\n  }\n": types.GetBibliographyEntryDocument,
     "\n  query GetCommentThread($uuid: ID!, $depth: Int) {\n    comment(uuid: $uuid, depth: $depth) {\n      ...CommentThreadFields\n    }\n  }\n": types.GetCommentThreadDocument,
-    "\n  query GetCommentsMentioning(\n    $workUuid: ID\n    $toh: String\n    $tag: String\n    $resolved: Boolean\n  ) {\n    commentsMentioning(\n      workUuid: $workUuid\n      toh: $toh\n      tag: $tag\n      resolved: $resolved\n    ) {\n      workUuid\n      passageUuid\n      comment {\n        ...CommentFields\n        mentions {\n          ...CommentMentionFields\n        }\n      }\n    }\n  }\n": types.GetCommentsMentioningDocument,
     "\n  query EtextsSnapshot($dataset: EtextsDataset!, $collection: String) {\n    etextsSnapshot(dataset: $dataset, collection: $collection) {\n      status\n      buildId\n      builtAt\n      collections\n      archiveBytes\n      unpackedBytes\n      files\n      sha256\n      error\n      download {\n        url\n        expiresAt\n        filename\n      }\n    }\n  }\n": types.EtextsSnapshotDocument,
     "\n  query FindingLocations($work: String!, $uuids: [ID!]!) {\n    findingLocations(work: $work, uuids: $uuids) {\n      uuid\n      kind\n      passageUuid\n      passageLabel\n      passageType\n      annotationType\n    }\n  }\n": types.FindingLocationsDocument,
     "\n  query GetGlossaryComments($uuid: ID!) {\n    work(uuid: $uuid) {\n      uuid\n      glossaryComments {\n        uuid\n        label\n        anchors {\n          uuid\n          comment\n          start\n          end\n        }\n        comments {\n          ...CommentThreadFields\n        }\n      }\n    }\n  }\n": types.GetGlossaryCommentsDocument,
@@ -181,10 +177,6 @@ export function graphql(source: "\n  fragment UserInfoFields on UserInfo {\n    
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment CommentMentionFields on CommentMention {\n    uuid\n    entity\n    linkType\n    workUuid\n    toh\n    label\n  }\n"): (typeof documents)["\n  fragment CommentMentionFields on CommentMention {\n    uuid\n    entity\n    linkType\n    workUuid\n    toh\n    label\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
 export function graphql(source: "\n  fragment CommentFields on Comment {\n    uuid\n    content\n    createdAt\n    updatedAt\n    resolvedAt\n    tags\n    replyCount\n    author {\n      ...UserInfoFields\n    }\n    resolvedBy {\n      ...UserInfoFields\n    }\n  }\n"): (typeof documents)["\n  fragment CommentFields on Comment {\n    uuid\n    content\n    createdAt\n    updatedAt\n    resolvedAt\n    tags\n    replyCount\n    author {\n      ...UserInfoFields\n    }\n    resolvedBy {\n      ...UserInfoFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
@@ -218,10 +210,6 @@ export function graphql(source: "\n  query GetBibliographyEntry($uuid: ID!) {\n 
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query GetCommentThread($uuid: ID!, $depth: Int) {\n    comment(uuid: $uuid, depth: $depth) {\n      ...CommentThreadFields\n    }\n  }\n"): (typeof documents)["\n  query GetCommentThread($uuid: ID!, $depth: Int) {\n    comment(uuid: $uuid, depth: $depth) {\n      ...CommentThreadFields\n    }\n  }\n"];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(source: "\n  query GetCommentsMentioning(\n    $workUuid: ID\n    $toh: String\n    $tag: String\n    $resolved: Boolean\n  ) {\n    commentsMentioning(\n      workUuid: $workUuid\n      toh: $toh\n      tag: $tag\n      resolved: $resolved\n    ) {\n      workUuid\n      passageUuid\n      comment {\n        ...CommentFields\n        mentions {\n          ...CommentMentionFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query GetCommentsMentioning(\n    $workUuid: ID\n    $toh: String\n    $tag: String\n    $resolved: Boolean\n  ) {\n    commentsMentioning(\n      workUuid: $workUuid\n      toh: $toh\n      tag: $tag\n      resolved: $resolved\n    ) {\n      workUuid\n      passageUuid\n      comment {\n        ...CommentFields\n        mentions {\n          ...CommentMentionFields\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

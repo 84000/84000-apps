@@ -12,18 +12,6 @@ graphql(`
   }
 `);
 
-/** What a comment mentions, for the reads that ask for it. */
-graphql(`
-  fragment CommentMentionFields on CommentMention {
-    uuid
-    entity
-    linkType
-    workUuid
-    toh
-    label
-  }
-`);
-
 graphql(`
   fragment CommentFields on Comment {
     uuid
