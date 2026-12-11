@@ -22,8 +22,9 @@ Tibetan (`Bo-Ltn`): if you have only Tibetan script, convert it with
 
 Same-named authorities are common and are separate things: Ānanda the Buddha's
 disciple and Ānanda the nāga are two authorities. A name match is where the
-work starts, not the answer. The old classification typology is attached to
-the authority, not the entry, so do not decide by it.
+work starts, not the answer. Do not pick a candidate by its classification
+(term, person, place, thing or text): it describes the authority, not the
+entry. A new authority, though, needs one (step 3).
 
 ## 1. Get the library
 
@@ -123,6 +124,10 @@ propose an authority on the English alone. When in doubt, it is needs review:
 the editor decides those, while a confident proposal is easy to approve
 without looking.
 
+A **new authority** also gets a classification: `term`, `person`, `place`,
+`thing` or `text`, decided from the entry's definition and the passages that
+use it.
+
 ## 4. Report, grouped
 
 Write the report to `84000/deliverables/<toh>/<toh>_glossary-authorities.md`
@@ -134,9 +139,9 @@ and summarize it in the conversation. Group the entries in this order:
    Toh numbers), then your reasoning: what points to each and what is missing.
 2. **Confident.** The entry's English and Wylie, the authority's headword and
    uuid, and one line on why.
-3. **New authority.** The entry's names and the headword the new authority
-   would get. Where two new entries are the same thing, say so: they can share
-   one new authority.
+3. **New authority.** The entry's names, the headword the new authority
+   would get, and its classification. Where two new entries are the same thing, say so: they can share one new
+   authority.
 
 Give the counts per group first.
 
@@ -147,7 +152,8 @@ accept it, pick another candidate or a different authority by uuid, make it a
 new authority, or leave the entry out. Each needs-review entry needs a
 decision before it can be written; an entry still undecided is not written.
 Record the decisions in `<out>/decisions.json`, one per `id`: an authority
-uuid, `"new"`, or `"skip"`. Decisions live in this conversation, not in a
+uuid, `{ "new": { "classification": "<approved classification>" } }`, or
+`"skip"`. A new authority needs its classification approved with it. Decisions live in this conversation, not in a
 store.
 
 ## 6. Write
@@ -156,8 +162,8 @@ Set each approved entry's `authority`:
 
 - an existing authority: its uuid, as a string;
 - a new authority:
-  `{ "new": { "headword": "<newAuthority.headword>", "headwordLanguage": "<newAuthority.headwordLanguage>", "definition": null } }`,
-  with the headword the editor approved. For two entries that share one new
+  `{ "new": { "headword": "<newAuthority.headword>", "headwordLanguage": "<newAuthority.headwordLanguage>", "definition": null, "classification": "<classification>" } }`,
+  with the headword and classification the editor approved. For two entries that share one new
   authority, give it a `uuid` in the first op and name that uuid as the second
   op's `authority`.
 
@@ -165,7 +171,7 @@ Call `apply-work-edits` with the `upsert-glossary-entry` ops and
 `dryRun: true` first, in calls of about 50 entries. Check the result before
 writing: each entry is a `create`, the authority it names is the approved one,
 and the group's `authorities` lists only the new authorities the editor
-approved. Then call again without `dryRun`. A new authority's `xmlId` is
+approved, each with its approved `classification`. Then call again without `dryRun`. A new authority's `xmlId` is
 `null` in the dry run and assigned when applied.
 
 These ops cannot change an existing authority, and this step uses no other op

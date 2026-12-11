@@ -161,11 +161,14 @@ yet.
 Write nothing before the editor approves. Record the decisions in
 `<run>/decisions.json`, one per row number:
 
-- a new row: the authority's uuid, `"new"` (a new authority with the headword
-  `eft glossary candidates` proposed), `"new:<label>"` (rows with the same
-  label share one new authority), `{ "new": { "headword": "…", "headwordLanguage": "Sa-Ltn" } }`
-  for a headword the editor chose, or `"skip"`. A new row without a decision is
-  not written; every needs-review row needs one;
+- a new row: the authority's uuid, `{ "new": { "classification": "person" } }`
+  (a new authority with the headword `eft glossary candidates` proposed, and
+  the classification the editor approved: `term`, `person`, `place`, `thing`
+  or `text`), the same with `"headword"` and `"headwordLanguage"` for a
+  headword the editor chose, or `"skip"`. To have rows share one new
+  authority, add `"share": "<label>"` to the first and give the others
+  `"new:<label>"`. A new row without a decision, or a new authority without a
+  classification, is not written; every needs-review row needs one;
 - an update: nothing to approve it with the rest, or `"skip"` to leave it out.
 
 ## 7. Write, in batches
