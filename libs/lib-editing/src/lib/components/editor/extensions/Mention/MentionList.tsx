@@ -88,50 +88,50 @@ const MentionList = forwardRef<
   return (
     <div className="pointer-events-auto z-50 bg-popover flex flex-col rounded-md border shadow-md p-1 w-80">
       <div className="flex flex-col max-h-[280px] overflow-y-auto">
-        {ordered.length > 0 ? (
-          groups.map((group) => (
-            <div key={group.type} className="flex flex-col">
-              <div className="px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                {group.label}
-              </div>
-              {group.items.map((item) => {
-                const index = indexOf.get(item) ?? -1;
-                return (
-                  <div
-                    key={`${item.linkType}:${item.entity}`}
-                    className={cn(
-                      'flex items-baseline gap-2 px-2 py-1.5 rounded-md cursor-pointer text-foreground hover:bg-muted',
-                      { 'bg-muted': index === selectedIndex },
-                    )}
-                    onClick={() => props.command(item)}
-                  >
-                    <span className="shrink-0 font-medium text-sm text-accent">
-                      {item.label}
-                    </span>
-                    {item.text && (
-                      <span className="text-sm truncate text-foreground">
-                        {item.text}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+      {ordered.length > 0 ? (
+        groups.map((group) => (
+          <div key={group.type} className="flex flex-col">
+            <div className="px-2 pt-2 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              {group.label}
             </div>
-          ))
-        ) : (
-          <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-            {loading ? (
-              <>
-                <Loader2Icon className="size-4 animate-spin" />
-                Searching…
-              </>
-            ) : props.query.trim() ? (
-              'No results'
-            ) : (
-              'Type to search entities…'
-            )}
+            {group.items.map((item) => {
+              const index = indexOf.get(item) ?? -1;
+              return (
+                <div
+                  key={`${item.linkType}:${item.entity}`}
+                  className={cn(
+                    'flex items-baseline gap-2 px-2 py-1.5 rounded-md cursor-pointer text-foreground hover:bg-muted',
+                    { 'bg-muted': index === selectedIndex },
+                  )}
+                  onClick={() => props.command(item)}
+                >
+                  <span className="shrink-0 font-medium text-sm text-accent">
+                    {item.label}
+                  </span>
+                  {item.text && (
+                    <span className="text-sm truncate text-foreground">
+                      {item.text}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
+        ))
+      ) : (
+        <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+          {loading ? (
+            <>
+              <Loader2Icon className="size-4 animate-spin" />
+              Searching…
+            </>
+          ) : props.query.trim() ? (
+            'No results'
+          ) : (
+            'Type to search entities…'
+          )}
+        </div>
+      )}
       </div>
       <div className="border-t mt-1 pt-1">
         <button

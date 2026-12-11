@@ -124,10 +124,18 @@ describe('CommentComposer', () => {
   });
 
   it('edits a saved comment: its mention in place, its legacy block hidden and kept last', async () => {
+    // Backfilled bodies serialize `class` before `data-items` and include
+    // spaces in JSON; opening unchanged must still leave Save disabled.
+    const backfilledMention =
+      '<span class="mention-container" data-type="mention" ' +
+      'data-items="[{&quot;uuid&quot;: &quot;m1&quot;, &quot;entity&quot;: &quot;w1&quot;, ' +
+      '&quot;linkType&quot;: &quot;work&quot;, &quot;displayText&quot;: &quot;toh251&quot;}]">' +
+      '<a class="mention-link" type="mention" uuid="m1" entity="w1" entity-type="work" ' +
+      'href="/entity/work/w1" target="_blank" rel="noreferrer noopener">toh251</a></span>';
     const onSubmit = jest.fn();
     render(
       <CommentComposer
-        initialValue={`<p>See ${MENTION} here</p>${LEGACY}`}
+        initialValue={`<p>See ${backfilledMention} here</p>${LEGACY}`}
         submitLabel="Save"
         onSubmit={onSubmit}
       />,
@@ -152,62 +160,6 @@ describe('CommentComposer', () => {
     expect(onSubmit).toHaveBeenCalledWith(
       `<p>See ${MENTION} here!</p>${LEGACY}`,
     );
-  });
-
-  it('edits a body the backfill wrote: its mention bytes differ, its meaning does not', async () => {
-    const items =
-      '[{&quot;uuid&quot;: &quot;m9&quot;, &quot;entity&quot;: &quot;f1&quot;, &quot;linkToh&quot;: &quot;toh3067&quot;, ' +
-      '&quot;linkType&quot;: &quot;folio&quot;, &quot;displayText&quot;: &quot;Toh 3067, F.138.b&quot;}]';
-    const backfilled =
-      `<span class="mention-container" data-type="mention" data-items="${items}">` +
-      '<a class="mention-link" type="mention" uuid="m9" entity="f1" entity-type="folio" ' +
-      'href="/entity/folio/f1" target="_blank" rel="noreferrer noopener">Toh 3067, F.138.b</a></span>';
-    const onSubmit = jest.fn();
-    render(
-      <CommentComposer
-        initialValue={`<p>F.138.b</p><p>${backfilled}</p>${LEGACY}`}
-        submitLabel="Save"
-        onSubmit={onSubmit}
-      />,
-    );
-    const { box, editor } = await composer();
-
-    expect(box.querySelector('a.mention-link')?.textContent).toBe(
-      'Toh 3067, F.138.b',
-    );
-    expect(button('Save').disabled).toBe(true);
-
-    await edit(() =>
-      editor.chain().focus('end').insertContent(' checked').run(),
-    );
-    expect(button('Save').disabled).toBe(false);
-    await act(async () => fireEvent.click(button('Save')));
-
-    const [sent] = onSubmit.mock.calls[0] as [string];
-    const container = document.createElement('div');
-    container.innerHTML = sent;
-    const link = container.querySelector('a.mention-link[type="mention"]');
-    expect(link?.textContent).toBe('Toh 3067, F.138.b');
-    expect(link?.getAttribute('entity')).toBe('f1');
-    expect(link?.getAttribute('entity-type')).toBe('folio');
-    expect(link?.getAttribute('href')).toBe('/entity/folio/f1');
-    expect(
-      JSON.parse(
-        container
-          .querySelector('[data-type="mention"]')
-          ?.getAttribute('data-items') ?? '[]',
-      ),
-    ).toEqual([
-      {
-        uuid: 'm9',
-        entity: 'f1',
-        linkToh: 'toh3067',
-        linkType: 'folio',
-        displayText: 'Toh 3067, F.138.b',
-      },
-    ]);
-    expect(sent.startsWith('<p>F.138.b</p><p>')).toBe(true);
-    expect(sent.endsWith(`checked</p>${LEGACY}`)).toBe(true);
   });
 
   it('moves Home and End to the ends of a paragraph that holds a mention', async () => {

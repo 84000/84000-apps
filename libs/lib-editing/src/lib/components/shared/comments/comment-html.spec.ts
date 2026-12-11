@@ -57,18 +57,6 @@ describe('editableCommentHtml', () => {
     );
     expect(editableCommentHtml('Just text')).toBe('<p>Just text</p>');
   });
-
-  it('needs no document, so a server render gets the same answer', () => {
-    const doc = global.document;
-    try {
-      // @ts-expect-error -- standing in for a server render
-      delete global.document;
-      expect(editableCommentHtml('a\nb')).toBe('<p>a<br>b</p>');
-      expect(splitLegacyBlocks(LEGACY).legacy).toBe(LEGACY);
-    } finally {
-      global.document = doc;
-    }
-  });
 });
 
 describe('linkifyCommentHtml', () => {

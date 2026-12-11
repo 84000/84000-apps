@@ -120,7 +120,8 @@ export const CommentComposer = ({
 
   // The keymap reads these when a key is pressed, so they stay current.
   useEffect(() => {
-    handlers.current = { ...handlers.current, submit, cancel: onCancel };
+    handlers.current.submit = submit;
+    handlers.current.cancel = onCancel;
   });
 
   return (
@@ -128,11 +129,15 @@ export const CommentComposer = ({
       className="mt-2"
       {...{ [COMMENT_COMPOSER_ATTRIBUTE]: '' }}
       // The mention list and its dialog are rendered from inside this
-      // editor, so their events arrive here. A press on the list must not
-      // take focus from the editor: typing right after a pick would land
-      // nowhere, and in a popover the stack would take the keys.
+      // editor, so their events arrive here. A press on a list item or button
+      // must not take focus from the editor (typing right after a pick would
+      // land nowhere), while clicks on the scrollbar stay unhandled.
       onMouseDown={(e) => {
-        if ((e.target as Element).closest?.('[data-tippy-root]')) {
+        if (
+          (e.target as Element).closest?.(
+            '[data-tippy-root] button, [data-tippy-root] .cursor-pointer',
+          )
+        ) {
           e.preventDefault();
         }
       }}

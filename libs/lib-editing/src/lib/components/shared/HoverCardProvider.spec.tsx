@@ -159,6 +159,41 @@ describe('HoverCardProvider', () => {
     expect(card.dataset['editable']).toBe('true');
   });
 
+  it('keeps mention hover cards read-only inside comments and composers', () => {
+    jest.useFakeTimers();
+    render(
+      inStudio(
+        <HoverCardProvider openDelay={0} closeDelay={0}>
+          <div data-comment-thread="t1">
+            <a href="/entity/work/w1" type="mention" {...MENTION_UUID_ATTR}>
+              Saved mention
+            </a>
+          </div>
+          <div data-comment-composer="">
+            <a href="/entity/work/w2" type="mention" {...MENTION_UUID_ATTR}>
+              Draft mention
+            </a>
+          </div>
+        </HoverCardProvider>,
+      ),
+    );
+
+    const saved = screen.getByRole('link', { name: 'Saved mention' });
+    fireEvent.mouseEnter(saved);
+    act(() => jest.runOnlyPendingTimers());
+    expect(screen.getByText('Mention hover card').dataset['editable']).toBe(
+      'false',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    const draft = screen.getByRole('link', { name: 'Draft mention' });
+    fireEvent.mouseEnter(draft);
+    act(() => jest.runOnlyPendingTimers());
+    expect(screen.getByText('Mention hover card').dataset['editable']).toBe(
+      'false',
+    );
+  });
+
   it('shows a reader no card for an internal link', () => {
     hover('internalLink', { editable: false });
 
