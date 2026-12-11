@@ -17,6 +17,17 @@ export { createReadTools } from './lib/tools/read';
 export type { ReadToolsOptions } from './lib/tools/read';
 export { createWriteTools } from './lib/tools/write';
 export {
+  createCommentReadTools,
+  createCommentWriteTools,
+  createListWorkCommentsTool,
+  createListCommentsMentioningTool,
+  createGetCommentTool,
+  createResolveCommentTool,
+  COMMENT_READ_TOOL_NAMES,
+  COMMENT_WRITE_TOOL_NAMES,
+  CONVERT_PENDING_LINK_GUIDANCE,
+} from './lib/tools/comments';
+export {
   createTransliterateTool,
   TRANSLITERATE_TOOL_NAME,
 } from './lib/tools/transliterate';

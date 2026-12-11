@@ -10,6 +10,7 @@ export * from './lib/content-source';
 export * from './lib/folio';
 export * from './lib/glossary';
 export * from './lib/html/comment-marks';
+export * from './lib/html/plain-text';
 export {
   GLOSSARY_DEFINITION_ALLOWLIST,
   sanitizeHtml,

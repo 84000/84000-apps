@@ -1,4 +1,4 @@
-import type { DataClient } from '../types';
+import type { AnnotationDTO, DataClient } from '../types';
 import {
   DEFAULT_CONTENT_SOURCE,
   rpcFor,
@@ -7,6 +7,37 @@ import {
 
 /** The annotation type whose content names a comment thread. */
 const COMMENT_ANNOTATION_TYPE = 'comment';
+
+/** One passage span anchoring a comment thread. */
+export type CommentAnchor = {
+  /** The `comment` annotation's uuid on `passageUuid`. */
+  annotationUuid: string;
+  passageUuid: string;
+  passageLabel: string | null;
+  start: number;
+  end: number;
+  /** The passage text covered by `start`–`end`. */
+  text: string;
+};
+
+type AnchorPassageRow = {
+  uuid: string;
+  label: string | null;
+  content: string | null;
+  sort: number | null;
+};
+
+const commentUuidOfAnnotation = (
+  content: AnnotationDTO['content'],
+): string | null => {
+  if (!Array.isArray(content)) return null;
+  for (const item of content) {
+    if (item && typeof item.uuid === 'string' && item.uuid) {
+      return item.uuid;
+    }
+  }
+  return null;
+};
 
 /**
  * Batched because PostgREST rejects a URL over ~16KB, and an RPC argument list
@@ -111,4 +142,125 @@ export const getAnchoredCommentUuids = async ({
   // anchors having been deleted. Failing closed keeps a read error from looking
   // like data loss.
   return passages ? new Set(passages.keys()) : new Set(commentUuids);
+};
+
+/**
+ * Every passage anchor (annotation uuid, passage uuid/label, offsets, and
+ * anchored text) for each of `commentUuids`, keyed by comment uuid. Comments
+ * with no passage anchor are absent. Null when a read fails.
+ */
+export const getCommentAnchors = async ({
+  client,
+  commentUuids,
+  source = DEFAULT_CONTENT_SOURCE,
+}: {
+  client: DataClient;
+  commentUuids: readonly string[];
+  source?: ContentSource;
+}): Promise<Map<string, CommentAnchor[]> | null> => {
+  const anchorsByComment = new Map<string, CommentAnchor[]>();
+
+  if (source === 'published' || commentUuids.length === 0) {
+    return anchorsByComment;
+  }
+
+  const passagesByComment = await getCommentAnchorPassageUuids({
+    client,
+    commentUuids,
+    source,
+  });
+  if (!passagesByComment) return null;
+
+  const wanted = new Set(commentUuids);
+  const uniquePassages = [
+    ...new Set([...passagesByComment.values()].flat()),
+  ];
+  if (uniquePassages.length === 0) return anchorsByComment;
+
+  const passageByUuid = new Map<string, AnchorPassageRow>();
+  for (let i = 0; i < uniquePassages.length; i += UUID_BATCH_SIZE) {
+    const batch = uniquePassages.slice(i, i + UUID_BATCH_SIZE);
+    const { data, error } = await client
+      .from('passages')
+      .select('uuid, label, content, sort')
+      .in('uuid', batch);
+
+    if (error) {
+      console.error('Error reading comment anchor passages:', error);
+      return null;
+    }
+
+    for (const row of (data ?? []) as AnchorPassageRow[]) {
+      passageByUuid.set(row.uuid, row);
+    }
+  }
+
+  const commentAnnotations: AnnotationDTO[] = [];
+  for (let i = 0; i < uniquePassages.length; i += UUID_BATCH_SIZE) {
+    const batch = uniquePassages.slice(i, i + UUID_BATCH_SIZE);
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await client
+        .from('passage_annotations')
+        .select('uuid, passage_uuid, type, start, end, content')
+        .eq('type', COMMENT_ANNOTATION_TYPE)
+        .in('passage_uuid', batch)
+        .order('passage_uuid', { ascending: true })
+        .order('uuid', { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
+
+      if (error) {
+        console.error('Error reading comment anchor annotations:', error);
+        return null;
+      }
+
+      const page = (data ?? []) as AnnotationDTO[];
+      commentAnnotations.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+  }
+
+  const grouped = new Map<
+    string,
+    { sort: number; anchor: CommentAnchor }[]
+  >();
+
+  for (const row of commentAnnotations) {
+    const commentUuid = commentUuidOfAnnotation(row.content);
+    if (!commentUuid || !wanted.has(commentUuid) || !row.passage_uuid) continue;
+    const passageUuid = row.passage_uuid;
+    const passage = passageByUuid.get(passageUuid);
+    const content = passage?.content ?? '';
+    const start = Math.max(0, Math.min(content.length, row.start));
+    const end = Math.max(start, Math.min(content.length, row.end));
+    const list = grouped.get(commentUuid) ?? [];
+    list.push({
+      sort: passage?.sort ?? Number.MAX_SAFE_INTEGER,
+      anchor: {
+        annotationUuid: row.uuid,
+        passageUuid,
+        passageLabel: passage?.label ?? null,
+        start: row.start,
+        end: row.end,
+        text: content.slice(start, end),
+      },
+    });
+    grouped.set(commentUuid, list);
+  }
+
+  for (const [commentUuid, items] of grouped) {
+    items.sort(
+      (a, b) =>
+        a.sort - b.sort ||
+        a.anchor.passageUuid.localeCompare(b.anchor.passageUuid) ||
+        a.anchor.start - b.anchor.start ||
+        a.anchor.end - b.anchor.end ||
+        a.anchor.annotationUuid.localeCompare(b.anchor.annotationUuid),
+    );
+    anchorsByComment.set(
+      commentUuid,
+      items.map((item) => item.anchor),
+    );
+  }
+
+  return anchorsByComment;
 };
