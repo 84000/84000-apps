@@ -4,11 +4,11 @@ import type {
   DataClient,
 } from '@eightyfourthousand/data-access';
 import {
+  checkPermission,
   getCommentByUuid,
   getCommentThreadDetail,
   getMentioningCommentDetails,
   getWorkCommentDetails,
-  hasPermission,
   resolveComment,
   resolveCommentWorks,
 } from '@eightyfourthousand/data-access';
@@ -23,7 +23,7 @@ import {
 
 jest.mock('@eightyfourthousand/data-access', () => ({
   ...jest.requireActual('@eightyfourthousand/data-access'),
-  hasPermission: jest.fn(),
+  checkPermission: jest.fn(),
   resolveCommentWorks: jest.fn(),
   getWorkCommentDetails: jest.fn(),
   getMentioningCommentDetails: jest.fn(),
@@ -32,7 +32,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   resolveComment: jest.fn(),
 }));
 
-const mockedHasPermission = jest.mocked(hasPermission);
+const mockedCheckPermission = jest.mocked(checkPermission);
 const mockedResolveCommentWorks = jest.mocked(resolveCommentWorks);
 const mockedGetWorkCommentDetails = jest.mocked(getWorkCommentDetails);
 const mockedGetMentioningCommentDetails = jest.mocked(
@@ -90,11 +90,11 @@ const sampleThread: CommentThreadDetail = {
 describe('MCP comment tools', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockedHasPermission.mockResolvedValue(true);
+    mockedCheckPermission.mockResolvedValue(true);
   });
 
   describe('tool descriptions (conversion guidance)', () => {
-    it('tell an agent the tools, order, dry-run, and editor confirmation steps', () => {
+    it('tell an agent the tools, zero-length mention ops, order, dry-run, and editor confirmation steps', () => {
       const all = [
         ...createCommentReadTools(client),
         ...createCommentWriteTools(client, userId),
@@ -109,8 +109,11 @@ describe('MCP comment tools', () => {
       for (const tool of all) {
         expect(tool.description).toContain('apply-work-edits');
         expect(tool.description).toContain('resolve-comment');
+        expect(tool.description).toContain('delete-text');
         expect(tool.description).toContain('add-annotation');
         expect(tool.description).toContain('remove-annotation');
+        expect(tool.description).toContain('omit `end`');
+        expect(tool.description).toContain('mention.toh');
         expect(tool.description).toContain('dryRun');
         expect(tool.description).toMatch(/show the editor/i);
       }
@@ -139,7 +142,7 @@ describe('MCP comment tools', () => {
       });
     });
 
-    it('returns an empty list for published source or caller without editor.read', async () => {
+    it('returns an empty list for published source or caller without editor.read, and errors when permission check fails', async () => {
       const tool = createListWorkCommentsTool(client);
 
       const pub = await tool.handler(
@@ -147,13 +150,28 @@ describe('MCP comment tools', () => {
         {} as never,
       );
       expect(pub.isError).toBeUndefined();
-      expect(parseJson(pub)).toEqual({ comments: [] });
+      expect(parseJson(pub)).toEqual({ count: 0, comments: [] });
 
-      mockedHasPermission.mockResolvedValue(false);
+      mockedCheckPermission.mockResolvedValueOnce(false);
       const unauth = await tool.handler({ toh: 'toh60' } as never, {} as never);
       expect(unauth.isError).toBeUndefined();
-      expect(parseJson(unauth)).toEqual({ comments: [] });
+      expect(parseJson(unauth)).toEqual({ count: 0, comments: [] });
       expect(mockedGetWorkCommentDetails).not.toHaveBeenCalled();
+
+      mockedCheckPermission.mockResolvedValueOnce(null);
+      const failed = await tool.handler({ toh: 'toh60' } as never, {} as never);
+      expect(failed.isError).toBe(true);
+    });
+
+    it('rejects missing or simultaneous workUuid and toh', async () => {
+      const tool = createListWorkCommentsTool(client);
+      const neither = await tool.handler({} as never, {} as never);
+      expect(neither.isError).toBe(true);
+      const both = await tool.handler(
+        { workUuid: 'w1', toh: 'toh60' } as never,
+        {} as never,
+      );
+      expect(both.isError).toBe(true);
     });
 
     it('returns an error naming an unknown Toh or UUID', async () => {
@@ -211,10 +229,10 @@ describe('MCP comment tools', () => {
 
     it('returns an empty list for published source or caller without editor.read', async () => {
       const tool = createListCommentsMentioningTool(client);
-      mockedHasPermission.mockResolvedValue(false);
+      mockedCheckPermission.mockResolvedValue(false);
       const res = await tool.handler({ toh: 'toh3887' } as never, {} as never);
       expect(res.isError).toBeUndefined();
-      expect(parseJson(res)).toEqual({ comments: [] });
+      expect(parseJson(res)).toEqual({ count: 0, comments: [] });
     });
   });
 
@@ -258,7 +276,7 @@ describe('MCP comment tools', () => {
 
   describe('resolve-comment', () => {
     it('rejects callers without editor.edit without touching the database', async () => {
-      mockedHasPermission.mockResolvedValue(false);
+      mockedCheckPermission.mockResolvedValue(false);
       const tool = createResolveCommentTool(client, userId);
       const res = await tool.handler(
         { uuid: sampleThread.uuid } as never,
@@ -267,6 +285,40 @@ describe('MCP comment tools', () => {
 
       expect(res.isError).toBe(true);
       expect(mockedGetCommentByUuid).not.toHaveBeenCalled();
+      expect(mockedResolveComment).not.toHaveBeenCalled();
+    });
+
+    it('errors on reply UUID or unknown UUID', async () => {
+      const tool = createResolveCommentTool(client, userId);
+      mockedGetCommentByUuid.mockResolvedValueOnce({ status: 'not-found' });
+      const missing = await tool.handler(
+        { uuid: '00000000-0000-4000-8000-000000000000' } as never,
+        {} as never,
+      );
+      expect(missing.isError).toBe(true);
+      expect(missing.content[0]).toMatchObject({
+        text: expect.stringContaining('00000000-0000-4000-8000-000000000000'),
+      });
+
+      mockedGetCommentByUuid.mockResolvedValueOnce({
+        status: 'found',
+        comment: {
+          uuid: '22222222-2222-4222-8222-222222222222',
+          parentUuid: sampleThread.uuid,
+          entityUuid: sampleThread.entityUuid,
+          entityType: 'passage',
+          content: '<p>Reply</p>',
+          userUuid: userId,
+          createdAt: '2026-12-10T00:00:00.000Z',
+          updatedAt: '2026-12-10T00:00:00.000Z',
+          tags: [],
+        },
+      });
+      const reply = await tool.handler(
+        { uuid: '22222222-2222-4222-8222-222222222222' } as never,
+        {} as never,
+      );
+      expect(reply.isError).toBe(true);
       expect(mockedResolveComment).not.toHaveBeenCalled();
     });
 

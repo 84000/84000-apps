@@ -9,10 +9,15 @@
 // SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY and SUPABASE_JWT_SECRET.
 import { z } from 'zod';
 import {
+  annotationsFromDTO,
   createComment,
+  passageFromDTO,
   setCommentTags,
+  type AnnotationDTO,
   type DataClient,
+  type PassageDTO,
 } from '@eightyfourthousand/data-access';
+import { blockFromPassage } from '@eightyfourthousand/lib-doc-model';
 import {
   Scratch,
   anonClient,
@@ -370,23 +375,34 @@ describeLive('MCP comment tools, live', () => {
       alreadyResolved: false,
     });
 
-    // Convert via apply-work-edits (add mention + remove comment anchor).
+    // Convert via apply-work-edits using the zero-length mention 3-op pattern:
+    // delete-text + remove-annotation + zero-length add-annotation (no end).
     const editRes = await call(editor, EDITOR_USER_ID, 'apply-work-edits', {
       workUuid: sourceWorkUuid,
       ops: [
         {
-          op: 'add-annotation',
+          op: 'delete-text',
           passageUuid,
-          kind: 'mention',
           start: 33,
           end: 37,
           text: '3887',
-          data: { entity: targetWorkUuid, linkType: 'work' },
         },
         {
           op: 'remove-annotation',
           passageUuid,
           annotationUuid: commentAnchorUuid,
+        },
+        {
+          op: 'add-annotation',
+          passageUuid,
+          kind: 'mention',
+          start: 33,
+          data: {
+            entity: targetWorkUuid,
+            linkType: 'work',
+            linkToh: targetToh,
+            text: '3887',
+          },
         },
       ],
     });
@@ -413,16 +429,35 @@ describeLive('MCP comment tools, live', () => {
       alreadyResolved: true,
     });
 
-    // Passage now has the mention and no comment anchor.
+    // Passage now has a zero-length mention and no comment anchor, and renders
+    // as a real TipTap/ProseMirror `mention` node via blockFromPassage.
+    const { data: passageRow, error: pErr } = await db
+      .from('passages')
+      .select('*')
+      .eq('uuid', passageUuid)
+      .single();
+    check(pErr, 'read converted passage');
     const { data: anns, error: annErr } = await db
       .from('passage_annotations')
-      .select('type, start, end, content')
+      .select('*')
       .eq('passage_uuid', passageUuid);
     check(annErr, 'read passage annotations');
+
     expect(anns?.filter((a: Any) => a.type === 'comment')).toHaveLength(0);
     expect(anns?.filter((a: Any) => a.type === 'mention')).toEqual([
-      expect.objectContaining({ start: 33, end: 37 }),
+      expect.objectContaining({ start: 33, end: 33 }),
     ]);
+
+    const domainPassage = passageFromDTO(passageRow as unknown as PassageDTO);
+    domainPassage.annotations = annotationsFromDTO(
+      (anns ?? []) as unknown as AnnotationDTO[],
+      domainPassage.content.length,
+    );
+    const block = blockFromPassage(domainPassage);
+    const serialized = JSON.stringify(block);
+    expect(serialized).toContain('"type":"mention"');
+    expect(serialized).toContain(targetWorkUuid);
+    expect(serialized).not.toContain('"type":"comment"');
 
     // Unresolved lists no longer include it, while get-comment still finds it with its body.
     const afterMentioning = await call(

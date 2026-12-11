@@ -44,7 +44,10 @@ export const commentHtmlToPlainText = (html: string): string => {
     .replace(/<\/(?:p|div)>\s*<(?:p|div)\b[^>]*>/gi, '\n')
     .replace(/<\/(?:p|div)>/gi, '\n');
 
-  const withoutTags = withBreaks.replace(/<[^>]*>/g, '');
+  const withoutTags = withBreaks.replace(
+    /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?\/?>/gi,
+    '',
+  );
 
   return decodeHtmlEntities(withoutTags)
     .replace(/\r\n?/g, '\n')

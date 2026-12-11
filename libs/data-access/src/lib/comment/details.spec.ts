@@ -352,12 +352,76 @@ describe('getMentioningCommentDetails', () => {
     });
     expect(results?.[0].replies).toHaveLength(1);
   });
+
+  it('drops cyclic comments and their descendants without hanging or duplicating', async () => {
+    const cycleA = makeRow({
+      uuid: '11111111-1111-4111-8111-111111111111',
+      parent_uuid: '22222222-2222-4222-8222-222222222222',
+    });
+    const cycleB = makeRow({
+      uuid: '22222222-2222-4222-8222-222222222222',
+      parent_uuid: '11111111-1111-4111-8111-111111111111',
+    });
+    const childOfCycle = makeRow({
+      uuid: '33333333-3333-4333-8333-333333333333',
+      parent_uuid: cycleA.uuid,
+    });
+
+    jest.spyOn(mentionsMod, 'getCommentsMentioning').mockResolvedValue([
+      {
+        comment: {
+          uuid: childOfCycle.uuid,
+          entityUuid: childOfCycle.entity_uuid,
+          entityType: 'passage',
+          content: childOfCycle.content,
+          userUuid: childOfCycle.user_uuid,
+          createdAt: childOfCycle.created_at,
+          updatedAt: childOfCycle.updated_at,
+          parentUuid: cycleA.uuid,
+          tags: ['pending'],
+          replyCount: 0,
+        },
+        workUuid: 'w-source',
+      },
+      {
+        comment: {
+          uuid: cycleA.uuid,
+          entityUuid: cycleA.entity_uuid,
+          entityType: 'passage',
+          content: cycleA.content,
+          userUuid: cycleA.user_uuid,
+          createdAt: cycleA.created_at,
+          updatedAt: cycleA.updated_at,
+          parentUuid: cycleB.uuid,
+          tags: ['pending'],
+          replyCount: 2,
+        },
+        workUuid: 'w-source',
+      },
+    ]);
+    jest
+      .spyOn(rowsMod, 'readCommentRows')
+      .mockResolvedValue([cycleA, cycleB, childOfCycle]);
+    jest
+      .spyOn(mentionsMod, 'getCommentMentions')
+      .mockResolvedValue(new Map());
+    jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
+
+    const results = await getMentioningCommentDetails({
+      client: { from: jest.fn() } as unknown as DataClient,
+      workUuids: ['w-target'],
+      tag: 'pending',
+      resolved: false,
+    });
+
+    expect(results).toEqual([]);
+  });
 });
 
 describe('getCommentThreadDetail and resolveCommentWorks', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('lifts a reply UUID to its root thread and guards cycles', async () => {
+  it('lifts a reply UUID to its root thread and attaches host work metadata', async () => {
     const root = makeRow({ uuid: '11111111-1111-4111-8111-111111111111' });
     const reply = makeRow({
       uuid: '22222222-2222-4222-8222-222222222222',
@@ -426,5 +490,36 @@ describe('getCommentThreadDetail and resolveCommentWorks', () => {
     await expect(
       resolveCommentWorks({ client, toh: 'toh99999' }),
     ).resolves.toEqual({ status: 'not-found', query: 'toh99999' });
+  });
+
+  it('propagates DB error when host-work lookup fails in getCommentThreadDetail', async () => {
+    const root = makeRow({ uuid: '11111111-1111-4111-8111-111111111111' });
+    jest
+      .spyOn(rowsMod, 'readCommentRows')
+      .mockResolvedValueOnce([root])
+      .mockResolvedValueOnce([root]);
+    jest
+      .spyOn(mentionsMod, 'getCommentMentions')
+      .mockResolvedValue(new Map());
+    jest.spyOn(anchorsMod, 'getCommentAnchors').mockResolvedValue(new Map());
+
+    const client = {
+      from: jest.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: null,
+              error: { message: 'connection reset' },
+            }),
+          }),
+        }),
+      })),
+    } as unknown as DataClient;
+
+    const res = await getCommentThreadDetail({ client, uuid: root.uuid });
+    expect(res).toEqual({
+      status: 'error',
+      error: expect.stringContaining('connection reset'),
+    });
   });
 });

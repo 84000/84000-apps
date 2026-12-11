@@ -29,9 +29,9 @@ describe('commentHtmlToPlainText', () => {
     ).toBe("a & b <c> 'd' \u2014 &lt;tag&gt; ok");
   });
 
-  it('returns plain pre-HTML comment text unchanged', () => {
+  it('returns plain pre-HTML comment text unchanged, preserving angle brackets in prose', () => {
     expect(
-      commentHtmlToPlainText('A body stored before comments held HTML.'),
-    ).toBe('A body stored before comments held HTML.');
+      commentHtmlToPlainText('A < B and C > D — stored before HTML.'),
+    ).toBe('A < B and C > D — stored before HTML.');
   });
 });

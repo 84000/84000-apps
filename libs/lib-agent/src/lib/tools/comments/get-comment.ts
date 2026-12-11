@@ -7,7 +7,7 @@ import type { McpToolDefinition } from '../../types';
 import { errorResult, jsonResult } from '../read/util';
 import {
   CONVERT_PENDING_LINK_GUIDANCE,
-  canReadComments,
+  checkCommentReadAccess,
   commentSourceSchema,
 } from './shared';
 
@@ -34,7 +34,11 @@ export function createGetCommentTool(client: DataClient): McpToolDefinition {
       openWorldHint: false,
     },
     handler: async ({ uuid, source }) => {
-      if (!(await canReadComments(client, source))) {
+      const access = await checkCommentReadAccess(client, source);
+      if (access === 'error') {
+        return errorResult('Failed to verify editor.read permission.');
+      }
+      if (access === 'empty') {
         return jsonResult({ comment: null });
       }
 

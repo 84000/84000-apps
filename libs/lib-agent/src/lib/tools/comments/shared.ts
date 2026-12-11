@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   CONTENT_SOURCES,
-  hasPermission,
+  checkPermission,
   resolveCommentWorks,
   type CommentWorkRef,
   type DataClient,
@@ -12,9 +12,12 @@ import { errorResult } from '../read/util';
 /** Shared guidance on converting a pending link into a passage mention. */
 export const CONVERT_PENDING_LINK_GUIDANCE =
   'To convert a pending link into a passage mention: ' +
-  '(1) dry-run `apply-work-edits` (`dryRun: true`) on the host work with `add-annotation` (`kind: "mention"`, `passageUuid`, `start`, `end`, `text` from the anchor, and `data: { entity, linkType, linkToh? }` from the mention — using the folio or passage entity when present, else the work) and `remove-annotation` (`passageUuid` and `annotationUuid` from the anchor); ' +
+  '(1) dry-run `apply-work-edits` (`dryRun: true`) on the host work with three ops for the anchored span: ' +
+  '`delete-text` (`passageUuid`, `start`, `end`, `text` from the anchor — removes the plain text and guards against stale offsets), ' +
+  '`remove-annotation` (`passageUuid` and `annotationUuid` from each anchor), and ' +
+  '`add-annotation` (`kind: "mention"`, `passageUuid`, `start` — omit `end`, because mentions are zero-length inline nodes — with `data: { entity, linkType, text?, linkToh?, isSameWork? }` where `entity` and `linkType` come from the mention, `data.linkToh` comes from `mention.toh` when present, `data.text` preserves the anchored wording when needed, and `data.isSameWork: true` when `mention.workUuid` equals the host work); ' +
   '(2) dry-run `resolve-comment` (`dryRun: true`) with the thread `uuid`; ' +
-  '(3) show the editor the dry-run results before applying `apply-work-edits` and then `resolve-comment` in that order.';
+  '(3) show the editor both dry-run results before applying `apply-work-edits` and then `resolve-comment` in that order.';
 
 export const commentSourceSchema = z
   .enum(CONTENT_SOURCES)
@@ -23,12 +26,16 @@ export const commentSourceSchema = z
     'Comments are draft-only ("draft", the default). Passing "published" returns no comments.',
   );
 
-export const canReadComments = async (
+export type CommentReadAccess = 'allowed' | 'empty' | 'error';
+
+export const checkCommentReadAccess = async (
   client: DataClient,
   source?: string,
-): Promise<boolean> => {
-  if (source === 'published') return false;
-  return hasPermission({ client, permission: 'editor.read' });
+): Promise<CommentReadAccess> => {
+  if (source === 'published') return 'empty';
+  const allowed = await checkPermission({ client, permission: 'editor.read' });
+  if (allowed === null) return 'error';
+  return allowed ? 'allowed' : 'empty';
 };
 
 export const resolveSingleOrAliasedWork = async (

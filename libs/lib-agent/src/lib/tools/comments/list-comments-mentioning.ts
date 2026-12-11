@@ -7,7 +7,7 @@ import type { McpToolDefinition } from '../../types';
 import { errorResult, jsonResult } from '../read/util';
 import {
   CONVERT_PENDING_LINK_GUIDANCE,
-  canReadComments,
+  checkCommentReadAccess,
   commentSourceSchema,
   resolveSingleOrAliasedWork,
 } from './shared';
@@ -59,8 +59,12 @@ export function createListCommentsMentioningTool(
       openWorldHint: false,
     },
     handler: async ({ workUuid, toh, tag, resolved, source }) => {
-      if (!(await canReadComments(client, source))) {
-        return jsonResult({ comments: [] });
+      const access = await checkCommentReadAccess(client, source);
+      if (access === 'error') {
+        return errorResult('Failed to verify editor.read permission.');
+      }
+      if (access === 'empty') {
+        return jsonResult({ count: 0, comments: [] });
       }
 
       const lookup = await resolveSingleOrAliasedWork(client, workUuid, toh);
@@ -87,6 +91,7 @@ export function createListCommentsMentioningTool(
 
         return jsonResult({
           target: lookup.works[0],
+          ...(lookup.works.length > 1 ? { targets: lookup.works } : {}),
           count: comments.length,
           comments,
         });

@@ -8,7 +8,7 @@ import type { McpToolDefinition } from '../../types';
 import { errorResult, jsonResult } from '../read/util';
 import {
   CONVERT_PENDING_LINK_GUIDANCE,
-  canReadComments,
+  checkCommentReadAccess,
   commentSourceSchema,
   resolveSingleOrAliasedWork,
 } from './shared';
@@ -56,14 +56,19 @@ export function createListWorkCommentsTool(
       openWorldHint: false,
     },
     handler: async ({ workUuid, toh, tag, resolved, source }) => {
-      if (!(await canReadComments(client, source))) {
-        return jsonResult({ comments: [] });
+      const access = await checkCommentReadAccess(client, source);
+      if (access === 'error') {
+        return errorResult('Failed to verify editor.read permission.');
+      }
+      if (access === 'empty') {
+        return jsonResult({ count: 0, comments: [] });
       }
 
       const lookup = await resolveSingleOrAliasedWork(client, workUuid, toh);
       if (!lookup.ok) return lookup.result;
 
       try {
+        const multiWork = lookup.works.length > 1;
         const byUuid = new Map<string, CommentThreadDetail>();
         for (const work of lookup.works) {
           const threads = await getWorkCommentDetails({
@@ -79,7 +84,7 @@ export function createListWorkCommentsTool(
             );
           }
           for (const thread of threads) {
-            byUuid.set(thread.uuid, thread);
+            byUuid.set(thread.uuid, multiWork ? { ...thread, work } : thread);
           }
         }
 
@@ -91,6 +96,7 @@ export function createListWorkCommentsTool(
 
         return jsonResult({
           work: lookup.works[0],
+          ...(multiWork ? { works: lookup.works } : {}),
           count: comments.length,
           comments,
         });

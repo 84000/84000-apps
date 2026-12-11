@@ -392,6 +392,7 @@ export const getMentioningCommentDetails = async ({
 }): Promise<CommentThreadDetail[] | null> => {
   if (source === 'published' || workUuids.length === 0) return [];
 
+  const seenHits = new Set<string>();
   const hitHostWorkByComment = new Map<string, string>();
   const hitEntityScopes = new Set<string>();
   const hitOrder: string[] = [];
@@ -406,11 +407,12 @@ export const getMentioningCommentDetails = async ({
     });
     if (!hits) return null;
     for (const hit of hits) {
-      if (!hitHostWorkByComment.has(hit.comment.uuid)) {
+      if (!seenHits.has(hit.comment.uuid)) {
+        seenHits.add(hit.comment.uuid);
         hitOrder.push(hit.comment.uuid);
-        if (hit.workUuid) {
-          hitHostWorkByComment.set(hit.comment.uuid, hit.workUuid);
-        }
+      }
+      if (hit.workUuid && !hitHostWorkByComment.has(hit.comment.uuid)) {
+        hitHostWorkByComment.set(hit.comment.uuid, hit.workUuid);
       }
       hitEntityScopes.add(hit.comment.entityUuid);
     }
@@ -431,15 +433,16 @@ export const getMentioningCommentDetails = async ({
     byEntity.set(row.entity_uuid, list);
   }
 
-  // Deduplicate to one entry per thread root (and per cycle, if any row is in
-  // a parent cycle with no root), preserving host work metadata.
+  // Deduplicate to one entry per thread root, preserving host work metadata.
+  // Comments inside or descending from a `parent_uuid` cycle have no root
+  // (`rootUuidOf` returns undefined) and are skipped, matching
+  // `getWorkCommentDetails` and `threadsFromComments`.
   const rootsByUuid = new Map<string, { root: CommentDTO; hostWorkUuid?: string }>();
-  const seenInThread = new Set<string>();
   for (const hitUuid of hitOrder) {
-    const hitRow = byUuid.get(hitUuid);
-    if (!hitRow) continue;
-    const rootUuid = rootUuidOf(hitUuid, byUuid) ?? hitUuid;
-    const root = byUuid.get(rootUuid) ?? hitRow;
+    const rootUuid = rootUuidOf(hitUuid, byUuid);
+    if (!rootUuid) continue;
+    const root = byUuid.get(rootUuid);
+    if (!root) continue;
     const existing = rootsByUuid.get(root.uuid);
     const hostWorkUuid = hitHostWorkByComment.get(hitUuid);
     if (existing) {
@@ -448,15 +451,7 @@ export const getMentioningCommentDetails = async ({
       }
       continue;
     }
-    if (seenInThread.has(hitUuid)) continue;
     rootsByUuid.set(root.uuid, { root, hostWorkUuid });
-    seenInThread.add(root.uuid);
-    for (const reply of collectReplies(
-      root.uuid,
-      byEntity.get(root.entity_uuid) ?? [root],
-    )) {
-      seenInThread.add(reply.uuid);
-    }
   }
 
   const orderedEntries = [...rootsByUuid.values()].sort((a, b) =>
@@ -503,11 +498,15 @@ export const getMentioningCommentDetails = async ({
   );
 };
 
+type HostWorkLookupResult =
+  | { status: 'found'; workUuid: string | null }
+  | { status: 'error'; error: string };
+
 const resolveHostWorkUuid = async (
   client: DataClient,
   root: CommentDTO,
   anchors: readonly CommentAnchor[],
-): Promise<string | null> => {
+): Promise<HostWorkLookupResult> => {
   if (root.entity_type === 'passage') {
     const passageUuid = anchors[0]?.passageUuid ?? root.entity_uuid;
     const { data, error } = await client
@@ -517,9 +516,12 @@ const resolveHostWorkUuid = async (
       .maybeSingle();
     if (error) {
       console.error('Error reading passage work for comment:', error);
-      return null;
+      return { status: 'error', error: error.message };
     }
-    return (data as { work_uuid: string } | null)?.work_uuid ?? null;
+    return {
+      status: 'found',
+      workUuid: (data as { work_uuid: string } | null)?.work_uuid ?? null,
+    };
   }
 
   if (root.entity_type === 'bibliography') {
@@ -530,9 +532,12 @@ const resolveHostWorkUuid = async (
       .maybeSingle();
     if (error) {
       console.error('Error reading bibliography work for comment:', error);
-      return null;
+      return { status: 'error', error: error.message };
     }
-    return (data as { work_uuid: string } | null)?.work_uuid ?? null;
+    return {
+      status: 'found',
+      workUuid: (data as { work_uuid: string } | null)?.work_uuid ?? null,
+    };
   }
 
   const { data, error } = await client
@@ -542,9 +547,12 @@ const resolveHostWorkUuid = async (
     .maybeSingle();
   if (error) {
     console.error('Error reading glossary work for comment:', error);
-    return null;
+    return { status: 'error', error: error.message };
   }
-  return (data as { work_uuid: string } | null)?.work_uuid ?? null;
+  return {
+    status: 'found',
+    workUuid: (data as { work_uuid: string } | null)?.work_uuid ?? null,
+  };
 };
 
 export type CommentThreadLookupResult =
@@ -606,12 +614,23 @@ export const getCommentThreadDetail = async ({
   }
 
   const anchors = anchorsByComment.get(root.uuid) ?? [];
-  const hostWorkUuid = await resolveHostWorkUuid(client, root, anchors);
-  const workRefs = hostWorkUuid
-    ? await readWorkRefs(client, [hostWorkUuid])
+  const hostWork = await resolveHostWorkUuid(client, root, anchors);
+  if (hostWork.status === 'error') {
+    return {
+      status: 'error',
+      error: `Failed to read host work for comment ${uuid}: ${hostWork.error}`,
+    };
+  }
+  const workRefs = hostWork.workUuid
+    ? await readWorkRefs(client, [hostWork.workUuid])
     : new Map<string, CommentWorkRef>();
-  const work =
-    hostWorkUuid && workRefs ? workRefs.get(hostWorkUuid) : undefined;
+  if (!workRefs) {
+    return {
+      status: 'error',
+      error: `Failed to read host work metadata for comment ${uuid}`,
+    };
+  }
+  const work = hostWork.workUuid ? workRefs.get(hostWork.workUuid) : undefined;
 
   return {
     status: 'found',

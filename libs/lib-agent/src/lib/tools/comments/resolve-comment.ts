@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import {
+  checkPermission,
   commentHtmlToPlainText,
   getCommentByUuid,
-  hasPermission,
   resolveComment,
   type DataClient,
 } from '@eightyfourthousand/data-access';
@@ -44,10 +44,13 @@ export function createResolveCommentTool(
       openWorldHint: false,
     },
     handler: async ({ uuid, dryRun }) => {
-      const allowed = await hasPermission({
+      const allowed = await checkPermission({
         client,
         permission: 'editor.edit',
       });
+      if (allowed === null) {
+        return errorResult('Failed to verify editor.edit permission.');
+      }
       if (!allowed) {
         return errorResult(
           'This tool requires the editor.edit permission on the current account.',
