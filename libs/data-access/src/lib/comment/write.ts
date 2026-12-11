@@ -308,7 +308,7 @@ export const resolveComment = async ({
   uuid: string;
   resolved: boolean;
   userUuid: string;
-}): Promise<CommentWriteResult> => {
+}): Promise<CommentWriteResult & { alreadyResolved?: boolean }> => {
   const existing = await readComment(client, uuid);
   if (existing.error) return failure(existing.error);
   if (!existing.row) return failure(`No comment found for ${uuid}`);
@@ -319,21 +319,35 @@ export const resolveComment = async ({
     );
   }
 
-  const { data, error } = await client
+  const update = client
     .from('comments')
     .update(
       resolved
         ? { resolved_at: new Date().toISOString(), resolved_by: userUuid }
         : { resolved_at: null, resolved_by: null },
     )
-    .eq('uuid', uuid)
-    .select('uuid');
+    .eq('uuid', uuid);
+  // Another editor may have closed the thread after the read.
+  if (resolved) update.is('resolved_at', null);
+  const { data, error } = await update.select('uuid');
 
   if (error) {
     console.error('Error resolving comment:', error);
     return failure(error.message);
   }
-  if (!data?.length) return failure(REFUSED);
+  if (!data?.length) {
+    if (resolved) {
+      const current = await getCommentThreadByUuid({
+        client,
+        uuid,
+        source: 'draft',
+      });
+      if (current?.resolvedAt) {
+        return { success: true, alreadyResolved: true, comment: current };
+      }
+    }
+    return failure(REFUSED);
+  }
 
   return readWritten(client, uuid);
 };

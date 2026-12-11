@@ -4,6 +4,7 @@ import {
   commentHtmlToPlainText,
   getCommentByUuid,
   resolveComment,
+  type Comment,
   type DataClient,
 } from '@eightyfourthousand/data-access';
 import type { McpToolDefinition } from '../../types';
@@ -11,9 +12,7 @@ import { errorResult, jsonResult } from '../read/util';
 import { CONVERT_PENDING_LINK_GUIDANCE } from './shared';
 
 const inputSchema = {
-  uuid: z
-    .string()
-    .describe('UUID of the comment thread root to resolve.'),
+  uuid: z.string().describe('UUID of the comment thread root to resolve.'),
   dryRun: z
     .boolean()
     .optional()
@@ -21,6 +20,21 @@ const inputSchema = {
       'Plan without writing. Run with dryRun: true first and show the editor the result before applying.',
     ),
 };
+
+const alreadyResolved = (comment: Comment, dryRun = false) =>
+  jsonResult({
+    success: true,
+    dryRun,
+    applied: false,
+    alreadyResolved: true,
+    message: 'Comment thread is already resolved; nothing changed.',
+    comment: {
+      uuid: comment.uuid,
+      resolved: true,
+      resolvedAt: comment.resolvedAt,
+      resolvedBy: comment.resolvedBy ?? null,
+    },
+  });
 
 /**
  * Studio MCP write tool: resolve a comment thread by UUID, with dry-run mode
@@ -74,19 +88,7 @@ export function createResolveCommentTool(
         }
 
         if (comment.resolvedAt) {
-          return jsonResult({
-            success: true,
-            dryRun: Boolean(dryRun),
-            applied: false,
-            alreadyResolved: true,
-            message: 'Comment thread is already resolved; nothing changed.',
-            comment: {
-              uuid: comment.uuid,
-              resolved: true,
-              resolvedAt: comment.resolvedAt,
-              resolvedBy: comment.resolvedBy ?? null,
-            },
-          });
+          return alreadyResolved(comment, dryRun);
         }
 
         if (dryRun) {
@@ -112,6 +114,9 @@ export function createResolveCommentTool(
           resolved: true,
           userUuid: userId,
         });
+        if (written.alreadyResolved && written.comment) {
+          return alreadyResolved(written.comment);
+        }
         if (!written.success) {
           return errorResult(written.error ?? 'Failed to resolve comment.');
         }

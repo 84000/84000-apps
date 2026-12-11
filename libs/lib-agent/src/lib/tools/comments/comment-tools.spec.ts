@@ -391,6 +391,41 @@ describe('MCP comment tools', () => {
       expect(mockedResolveComment).not.toHaveBeenCalled();
     });
 
+    it('reports a concurrent resolution as a no-op with the original attribution', async () => {
+      const comment = {
+        uuid: sampleThread.uuid,
+        entityUuid: sampleThread.entityUuid,
+        entityType: sampleThread.entityType,
+        tags: ['pending'],
+        content: '<p>Check this link</p>',
+        userUuid: userId,
+        createdAt: sampleThread.createdAt,
+        updatedAt: sampleThread.createdAt,
+      };
+      mockedGetCommentByUuid.mockResolvedValueOnce({
+        status: 'found',
+        comment,
+      });
+      const winner = {
+        resolvedAt: '2026-12-11T00:00:00Z',
+        resolvedBy: 'another-editor',
+      };
+      mockedResolveComment.mockResolvedValueOnce({
+        success: true,
+        alreadyResolved: true,
+        comment: { ...comment, ...winner },
+      });
+      const res = await createResolveCommentTool(client, userId).handler(
+        { uuid: comment.uuid } as never,
+        {} as never,
+      );
+      expect(parseJson(res)).toMatchObject({
+        applied: false,
+        alreadyResolved: true,
+        comment: winner,
+      });
+    });
+
     it('resolves an open thread root', async () => {
       mockedGetCommentByUuid.mockResolvedValue({
         status: 'found',
