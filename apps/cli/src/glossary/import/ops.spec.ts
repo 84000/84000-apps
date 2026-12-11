@@ -110,6 +110,7 @@ describe('buildOps', () => {
         created(7),
         created(8),
         created(9),
+        created(10),
       ]),
       {
         '3': 'maybe',
@@ -121,6 +122,9 @@ describe('buildOps', () => {
         '7': 'new',
         '8': 'new:unseen',
         '9': { new: { classification: 'deity' } },
+        '10': {
+          new: { headword: 'x', headwordLanguage: '', classification: 'term' },
+        },
       },
       [],
       options,
@@ -147,6 +151,7 @@ describe('buildOps', () => {
         reason:
           'classification "deity" is not one of term, person, place, thing, text',
       },
+      { row: 10, reason: 'no headword language for the new authority' },
     ]);
   });
 
