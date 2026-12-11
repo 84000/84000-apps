@@ -6,11 +6,10 @@ import {
   commentFromDTO,
   type Comment,
   type CommentDTO,
-  type CommentEntityType,
   type DataClient,
 } from '../types';
 import { htmlHasText, sanitizeCommentHtml } from '../html';
-import { readCommentRows, rootUuidOf } from './rows';
+import { ENTITY_TABLES, readCommentRows, rootUuidOf } from './rows';
 import { getCommentThreadByUuid } from './threads';
 
 /** The outcome of a comment write. `comment` carries the saved row on success. */
@@ -28,17 +27,6 @@ export type CommentDeleteResult = {
   success: boolean;
   deletedUuids: string[];
   error?: string;
-};
-
-/**
- * The table holding each commentable entity. `comments.entity_uuid` is
- * deliberately not a foreign key, so this is the only thing checking that a
- * thread hangs off something that exists.
- */
-const ENTITY_TABLES: Record<CommentEntityType, string> = {
-  passage: 'passages',
-  bibliography: 'bibliographies',
-  glossary: 'glossaries',
 };
 
 /**
@@ -308,7 +296,7 @@ export const resolveComment = async ({
   uuid: string;
   resolved: boolean;
   userUuid: string;
-}): Promise<CommentWriteResult> => {
+}): Promise<CommentWriteResult & { alreadyResolved?: boolean }> => {
   const existing = await readComment(client, uuid);
   if (existing.error) return failure(existing.error);
   if (!existing.row) return failure(`No comment found for ${uuid}`);
@@ -319,21 +307,35 @@ export const resolveComment = async ({
     );
   }
 
-  const { data, error } = await client
+  const update = client
     .from('comments')
     .update(
       resolved
         ? { resolved_at: new Date().toISOString(), resolved_by: userUuid }
         : { resolved_at: null, resolved_by: null },
     )
-    .eq('uuid', uuid)
-    .select('uuid');
+    .eq('uuid', uuid);
+  // Another editor may have closed the thread after the read.
+  if (resolved) update.is('resolved_at', null);
+  const { data, error } = await update.select('uuid');
 
   if (error) {
     console.error('Error resolving comment:', error);
     return failure(error.message);
   }
-  if (!data?.length) return failure(REFUSED);
+  if (!data?.length) {
+    if (resolved) {
+      const current = await getCommentThreadByUuid({
+        client,
+        uuid,
+        source: 'draft',
+      });
+      if (current?.resolvedAt) {
+        return { success: true, alreadyResolved: true, comment: current };
+      }
+    }
+    return failure(REFUSED);
+  }
 
   return readWritten(client, uuid);
 };

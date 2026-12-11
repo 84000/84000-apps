@@ -6,6 +6,7 @@
  * The anchor is produced by the real mention SSR renderer, so this checks the
  * renderer/resolver contract end to end.
  */
+import { commentMentionData } from '@eightyfourthousand/data-access';
 import { getSchema, Node } from '@tiptap/core';
 import { DOMSerializer } from '@tiptap/pm/model';
 import {
@@ -89,5 +90,43 @@ describe('resolveStackLink on a same-work endnote mention (ED-1647)', () => {
     expect(
       resolveStackLink(renderAnchor({ linkType: 'folio', entity: 'f-1' })),
     ).toMatchObject({ panel: 'main', tab: 'source', hash: 'f-1' });
+  });
+});
+
+describe('links converted from pending comments', () => {
+  const target = { uuid: 'm', workUuid: 'w', toh: 'toh1', label: 'target' };
+
+  it('routes the converted passage to its own tab and Toh', () => {
+    const data = commentMentionData(
+      { ...target, entity: 'note', linkType: 'passage' },
+      'w',
+      { type: 'endnotes', toh: 'toh2' },
+    );
+    expect(resolveStackLink(renderAnchor({ ...data }))).toMatchObject({
+      panel: 'right',
+      tab: 'endnotes',
+      hash: 'note',
+      toh: 'toh2',
+    });
+  });
+
+  it('keeps work links navigable and folios in the source tab', () => {
+    const work = commentMentionData(
+      { ...target, entity: 'w', linkType: 'work' },
+      'w',
+    );
+    expect(renderAnchor({ ...work }).getAttribute('href')).toBe(
+      '/entity/work/w',
+    );
+    const folio = commentMentionData(
+      { ...target, entity: 'f', linkType: 'folio' },
+      'w',
+      { work_uuid: 'w', folio_uuid: 'f', toh: 'toh2' },
+    );
+    expect(resolveStackLink(renderAnchor({ ...folio }))).toMatchObject({
+      tab: 'source',
+      hash: 'f',
+      toh: 'toh2',
+    });
   });
 });

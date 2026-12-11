@@ -1,21 +1,7 @@
-import type { CommentDTO, CommentEntityType, DataClient } from '../types';
+import type { CommentEntityType, DataClient } from '../types';
 import { DEFAULT_CONTENT_SOURCE, type ContentSource } from '../content-source';
 import { getCommentAnchorPassageUuids } from './anchors';
-import { rootUuidOf } from './rows';
-
-const PAGE_SIZE = 1000;
-
-/** A comment as `get_work_comments` returns it: placed, without its body. */
-type WorkCommentRow = Pick<
-  CommentDTO,
-  | 'uuid'
-  | 'parent_uuid'
-  | 'entity_uuid'
-  | 'entity_type'
-  | 'created_at'
-  | 'resolved_at'
-  | 'tags'
->;
+import { readWorkCommentGroups } from './rows';
 
 /** One comment thread in a work: where it sits and what it carries. */
 export type WorkCommentThread = {
@@ -55,46 +41,19 @@ export const getWorkCommentThreads = async ({
 }): Promise<WorkCommentThread[] | null> => {
   if (source === 'published') return [];
 
-  const rows: WorkCommentRow[] = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await client
-      .rpc('get_work_comments', { p_work_uuid: workUuid })
-      .order('created_at', { ascending: true })
-      .order('uuid', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
+  const groups = await readWorkCommentGroups(client, workUuid);
+  if (!groups) return null;
 
-    if (error) {
-      console.error('Error reading work comments:', error);
-      return null;
-    }
-
-    const page = (data ?? []) as WorkCommentRow[];
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) break;
-  }
-
-  const byUuid = new Map(rows.map((row) => [row.uuid, row]));
-  const tagsByRoot = new Map<string, Set<string>>();
-
-  for (const row of rows) {
-    const root = rootUuidOf(row.uuid, byUuid);
-    if (!root) continue;
-    const tags = tagsByRoot.get(root) ?? new Set<string>();
-    (row.tags ?? []).forEach((tag) => tags.add(tag));
-    tagsByRoot.set(root, tags);
-  }
-
-  const roots = rows.filter((row) => !row.parent_uuid);
   const anchors = await getCommentAnchorPassageUuids({
     client,
-    commentUuids: roots
-      .filter((row) => row.entity_type === 'passage')
-      .map((row) => row.uuid),
+    commentUuids: groups
+      .filter(({ root }) => root.entity_type === 'passage')
+      .map(({ root }) => root.uuid),
     source,
   });
   if (!anchors) return null;
 
-  return roots.map((row) => {
+  return groups.map(({ root: row, tags }) => {
     const anchored = anchors.get(row.uuid);
     const passageUuids =
       row.entity_type !== 'passage'
@@ -109,7 +68,7 @@ export const getWorkCommentThreads = async ({
       entityUuid: row.entity_uuid,
       passageUuids,
       anchored: !!anchored?.length,
-      tags: [...(tagsByRoot.get(row.uuid) ?? [])].sort(),
+      tags: [...tags].sort(),
       ...(row.resolved_at ? { resolvedAt: row.resolved_at } : {}),
     };
   });

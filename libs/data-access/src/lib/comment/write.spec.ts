@@ -19,6 +19,7 @@ type FakeState = {
   ops: string[];
   /** An RLS-filtered UPDATE or DELETE: succeeds, affects nothing, no error. */
   refuseWrites: boolean;
+  beforeUpdate?: () => void;
   error?: { message: string };
 };
 
@@ -28,6 +29,7 @@ class FakeQueryBuilder {
   private action?: 'select' | 'insert' | 'update' | 'delete';
   private payload: Row = {};
   private eqFilters: [string, string][] = [];
+  private nullFilters: string[] = [];
   private inFilter?: [string, string[]];
 
   constructor(
@@ -62,6 +64,11 @@ class FakeQueryBuilder {
     return this;
   }
 
+  is(column: string, value: null) {
+    if (value === null) this.nullFilters.push(column);
+    return this;
+  }
+
   in(column: string, values: string[]) {
     this.inFilter = [column, values];
     return this;
@@ -89,7 +96,11 @@ class FakeQueryBuilder {
       const inMatches = this.inFilter
         ? this.inFilter[1].includes(String(row[this.inFilter[0]]))
         : true;
-      return eqMatches && inMatches;
+      return (
+        eqMatches &&
+        inMatches &&
+        this.nullFilters.every((column) => row[column] == null)
+      );
     });
   }
 
@@ -113,6 +124,7 @@ class FakeQueryBuilder {
         return { data: [inserted as unknown as Row], error: null };
       }
       case 'update': {
+        this.state.beforeUpdate?.();
         if (this.state.refuseWrites) return { data: [], error: null };
         const affected = this.matching();
         for (const row of affected) Object.assign(row, this.payload);
@@ -580,6 +592,30 @@ describe('resolveComment', () => {
     expect(result.success).toBe(true);
     expect(state.comments[0].resolved_by).toBe(OTHER);
     expect(state.comments[0].resolved_at).toEqual(expect.any(String));
+  });
+
+  it('preserves an earlier resolution made between the read and the update', async () => {
+    const row = comment();
+    const resolvedAt = '2026-09-15T12:00:00Z';
+    const { client } = fakeClient({
+      comments: [row],
+      beforeUpdate: () => {
+        row.resolved_at = resolvedAt;
+        row.resolved_by = OTHER;
+      },
+    });
+    const result = await resolveComment({
+      client,
+      uuid: row.uuid,
+      resolved: true,
+      userUuid: AUTHOR,
+    });
+    expect(result).toMatchObject({
+      success: true,
+      alreadyResolved: true,
+      comment: { resolvedAt, resolvedBy: OTHER },
+    });
+    expect(row).toMatchObject({ resolved_at: resolvedAt, resolved_by: OTHER });
   });
 
   it('un-resolves by clearing both halves of the pair', async () => {

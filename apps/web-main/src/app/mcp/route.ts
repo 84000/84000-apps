@@ -2,6 +2,8 @@ import { after } from 'next/server';
 import {
   MCP_CORS_HEADERS,
   corsPreflightResponse,
+  createCommentReadTools,
+  createCommentWriteTools,
   createFeedbackTools,
   createMcpHandler,
   createHarnessTools,
@@ -86,7 +88,8 @@ export async function POST(req: Request) {
   // request, shared by every tool group that reads snapshots; the layer bundles
   // ride the same gate and are checked per layer.
   const authorization = req.headers.get('authorization') ?? '';
-  const snapshots = hasRole(auth.role, 'manager')
+  const canReadDraft = hasRole(auth.role, 'manager');
+  const snapshots = canReadDraft
     ? workSnapshotSource(authorization, req.signal)
     : null;
   const tools = [
@@ -95,6 +98,7 @@ export async function POST(req: Request) {
       searchTranslationSource: 'draft',
       glossaryInstancesSource: 'draft',
     }),
+    ...(canReadDraft ? createCommentReadTools(auth.client) : []),
     ...createHarnessTools(auth.client),
     createOpenPolicyEditorTool(auth.client),
     ...createSessionTools(auth.client, auth.userId),
@@ -111,7 +115,12 @@ export async function POST(req: Request) {
           snapshotBundleSource(authorization, req.signal),
         )
       : []),
-    ...(hasRole(auth.role, 'editor') ? createWriteTools(auth.client) : []),
+    ...(hasRole(auth.role, 'editor')
+      ? [
+          ...createWriteTools(auth.client),
+          ...createCommentWriteTools(auth.client, auth.userId),
+        ]
+      : []),
   ];
   // Report each call to PostHog, keyed by the user's uuid. The wrapper
   // never alters a result or an error, and `after` below flushes the events
