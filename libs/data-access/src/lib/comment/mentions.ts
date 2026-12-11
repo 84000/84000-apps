@@ -56,7 +56,7 @@ const mentionFromRow = (row: CommentMentionRow): CommentMention => {
 /**
  * The mentions each comment's body holds, in document order, keyed by comment
  * uuid. A comment without mentions is absent. Read from the body as stored, so
- * a comment written by any path reads the same. Empty when a read fails.
+ * a comment written by any path reads the same. Null when a read fails.
  */
 export const getCommentMentions = async ({
   client,
@@ -64,7 +64,7 @@ export const getCommentMentions = async ({
 }: {
   client: DataClient;
   commentUuids: readonly string[];
-}): Promise<Map<string, CommentMention[]>> => {
+}): Promise<Map<string, CommentMention[]> | null> => {
   const mentionsByComment = new Map<string, CommentMention[]>();
 
   for (let i = 0; i < commentUuids.length; i += UUID_BATCH_SIZE) {
@@ -78,7 +78,7 @@ export const getCommentMentions = async ({
 
       if (error) {
         console.error('Error reading comment mentions:', error);
-        return new Map();
+        return null;
       }
 
       const page = (data ?? []) as CommentMentionRow[];
@@ -160,8 +160,9 @@ const replyCounts = async (
  * The work is named by `workUuid` or by `toh` in any usual spelling (`toh3887`,
  * `Toh 3887`, `3887`). `tag` filters on the comment's own tags; `resolved` on
  * its thread's state. Comments are draft-only, so this reads the draft unless
- * asked for `published`, which has none. An unknown Toh gives `[]`; null when
- * a read fails.
+ * asked for `published`, which has none. An unknown Toh gives `[]`, and so
+ * does a failed Toh lookup, which reads as unknown; null when any other read
+ * fails.
  */
 export const getCommentsMentioning = async ({
   client,

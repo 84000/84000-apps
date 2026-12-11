@@ -110,7 +110,7 @@ describe('getCommentMentions', () => {
     });
 
     expect(calls[0].args).toEqual({ p_comment_uuids: ['c1', 'c2'] });
-    expect(map.get('c1')).toEqual([
+    expect(map?.get('c1')).toEqual([
       {
         uuid: 'm1',
         entity: 'w1',
@@ -121,22 +121,22 @@ describe('getCommentMentions', () => {
       },
       { uuid: 'm2', entity: 'gone', linkType: 'passage', label: '' },
     ]);
-    expect(map.has('c2')).toBe(false);
+    expect(map?.has('c2')).toBe(false);
   });
 
   it('asks for nothing when given no comments', async () => {
     const { client, calls } = fakeClient({});
-    expect((await getCommentMentions({ client, commentUuids: [] })).size).toBe(
+    expect((await getCommentMentions({ client, commentUuids: [] }))?.size).toBe(
       0,
     );
     expect(calls).toEqual([]);
   });
 
-  it('is empty when the read fails', async () => {
+  it('is null when the read fails, not empty', async () => {
     const { client } = fakeClient({ error: { message: 'boom' } });
-    expect(
-      (await getCommentMentions({ client, commentUuids: ['c1'] })).size,
-    ).toBe(0);
+    expect(await getCommentMentions({ client, commentUuids: ['c1'] })).toBe(
+      null,
+    );
   });
 });
 

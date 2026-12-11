@@ -83,6 +83,8 @@ export function createCommentAnchorLoader(
  * Creates a DataLoader for the mentions in a comment's body, keyed by comment
  * uuid, so a page of comments costs one read. A comment write must clear its
  * key, so the comment it returns reads the body just written.
+ *
+ * A failed read fails each key rather than answering "no mentions".
  */
 export function createCommentMentionLoader(supabase: DataClient) {
   return new DataLoader<string, CommentMention[]>(async (commentUuids) => {
@@ -90,6 +92,10 @@ export function createCommentMentionLoader(supabase: DataClient) {
       client: supabase,
       commentUuids,
     });
+    if (!mentions) {
+      const failure = new Error('Could not read comment mentions');
+      return commentUuids.map(() => failure);
+    }
     return commentUuids.map((uuid) => mentions.get(uuid) ?? []);
   });
 }

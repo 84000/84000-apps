@@ -67,6 +67,22 @@ describe('commentMentionsResolver', () => {
     expect(first).toEqual([mention('w1')]);
     expect(second).toEqual([]);
   });
+
+  it('fails the field when the read fails, rather than reading no mentions', async () => {
+    mockMentions.mockResolvedValue(null);
+    const context = ctx();
+
+    const results = await Promise.allSettled([
+      commentMentionsResolver(comment('c1'), {}, context),
+      commentMentionsResolver(comment('c2'), {}, context),
+    ]);
+
+    expect(mockMentions).toHaveBeenCalledTimes(1);
+    expect(results.map((result) => result.status)).toEqual([
+      'rejected',
+      'rejected',
+    ]);
+  });
 });
 
 describe('comment writes', () => {
