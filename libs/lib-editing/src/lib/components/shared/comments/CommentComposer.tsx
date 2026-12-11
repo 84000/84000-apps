@@ -97,13 +97,10 @@ export const CommentComposer = ({
     const current = commentHtmlFromDoc(editor.state.doc);
     if (!sendable(current)) return;
     setSaving(true);
-    editor.setEditable(false);
     try {
       await onSubmit(joinLegacyBlocks(current, legacy));
-      if (!editor.isDestroyed) editor.commands.setContent(initialContent);
     } finally {
       setSaving(false);
-      if (!editor.isDestroyed) editor.setEditable(true);
     }
   };
 
@@ -113,7 +110,19 @@ export const CommentComposer = ({
   });
 
   return (
-    <div className="mt-2" {...{ [COMMENT_COMPOSER_ATTRIBUTE]: '' }}>
+    <div
+      className="mt-2"
+      {...{ [COMMENT_COMPOSER_ATTRIBUTE]: '' }}
+      // The mention list and its dialog are rendered from inside this
+      // editor, so their events arrive here. A press on the list must not
+      // take focus from the editor: typing right after a pick would land
+      // nowhere, and in a popover the stack would take the keys.
+      onMouseDown={(e) => {
+        if ((e.target as Element).closest?.('[data-tippy-root]')) {
+          e.preventDefault();
+        }
+      }}
+    >
       <div
         className="border-input bg-background w-full rounded-md border px-2 py-1.5 text-xs shadow-xs focus-within:ring-1 focus-within:ring-ring cursor-text"
         onClick={(e) => {
