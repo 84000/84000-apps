@@ -11,14 +11,13 @@ import { errorResult } from '../read/util';
 
 /** Shared guidance on converting a pending link into a passage mention. */
 export const CONVERT_PENDING_LINK_GUIDANCE =
-  'Thread tags include replies. rootTags and mentions belong to the root. Each reply has its own tags and mentions. On lists, use matchedCommentUuids to choose the matching comment and its mention. ' +
-  'To convert a pending link into a passage mention: ' +
-  '(1) dry-run `apply-work-edits` (`dryRun: true`) on the host work with three ops for the anchored span: ' +
-  '`delete-text` (`passageUuid`, `start`, `end`, `text` from the anchor — removes the plain text and guards against stale offsets), ' +
-  '`remove-annotation` (`passageUuid` and `annotationUuid` from each anchor), and ' +
-  '`add-annotation` (`kind: "mention"`, `passageUuid`, `start` — omit `end`, because mentions are zero-length inline nodes — with `data: { entity, linkType, text?, linkToh?, isSameWork? }` where `entity` and `linkType` come from the mention, `data.linkToh` comes from `mention.toh` when present, `data.text` preserves the anchored wording when needed, and `data.isSameWork: true` when `mention.workUuid` equals the host work); ' +
-  '(2) dry-run `resolve-comment` (`dryRun: true`) with the thread `uuid`; ' +
-  '(3) show the editor both dry-run results before applying `apply-work-edits` and then `resolve-comment` in that order.';
+  'Thread tags include replies. rootTags and mentions belong to the root. Replies have their own tags and mentions. ' +
+  'To convert a pending link, use matchedCommentUuids from the list and `get-comment` to choose the matching root or reply and target. Stop if the anchor or mention.annotationData is missing or ambiguous. ' +
+  'Dry-run `apply-work-edits` (dryRun: true) on the host work with three ops: ' +
+  '`delete-text` (passageUuid, start, end, text from the anchor), ' +
+  '`remove-annotation` (passageUuid, annotationUuid), and ' +
+  '`add-annotation` (kind: "mention", passageUuid, start, omit `end`, copy mention.annotationData into data and set data.text to the anchored wording). ' +
+  'Dry-run `resolve-comment` with the root uuid. Show the editor both results before applying `apply-work-edits`, then `resolve-comment` only after the edit succeeds.';
 
 export const commentSourceSchema = z
   .enum(CONTENT_SOURCES)

@@ -386,6 +386,37 @@ describeLive('MCP comment tools, live', () => {
     ]);
   });
 
+  it('uses the destination section and Toh for a same-work passage', async () => {
+    const entity = await scratch.passage(sourceWorkUuid);
+    check(
+      (
+        await db
+          .from('passages')
+          .update({ type: 'endnotes', toh: 'toh2' })
+          .eq('uuid', entity)
+      ).error,
+      'set note location',
+    );
+    const note = await createComment({
+      client: editor,
+      entityUuid: passageUuid,
+      entityType: 'passage',
+      content: mentionHtml({ entity, linkType: 'passage', label: 'n.5' }),
+      userUuid: EDITOR_USER_ID,
+    });
+    if (!note.comment) throw new Error(note.error);
+    const { uuid } = note.comment;
+    createdComments.push(uuid);
+    const result = await call(editor, EDITOR_USER_ID, 'get-comment', { uuid });
+    expect(result.body.comment.mentions[0].annotationData).toEqual({
+      entity,
+      linkType: 'passage',
+      isSameWork: true,
+      subtype: 'endnotes',
+      linkToh: 'toh2',
+    });
+  });
+
   it('returns no comments for published source or unauthorized caller', async () => {
     const pubList = await call(editor, EDITOR_USER_ID, 'list-work-comments', {
       workUuid: sourceWorkUuid,
@@ -426,6 +457,17 @@ describeLive('MCP comment tools, live', () => {
       alreadyResolved: false,
     });
 
+    const before = await call(editor, EDITOR_USER_ID, 'get-comment', {
+      uuid: pendingCommentUuid,
+    });
+    const { annotationData } = before.body.comment.mentions[0];
+    expect(annotationData).toMatchObject({
+      entity: targetWorkUuid,
+      linkType: 'work',
+      isSameWork: false,
+      linkToh: targetToh,
+    });
+
     // Convert via apply-work-edits using the zero-length mention 3-op pattern:
     // delete-text + remove-annotation + zero-length add-annotation (no end).
     const editRes = await call(editor, EDITOR_USER_ID, 'apply-work-edits', {
@@ -449,9 +491,7 @@ describeLive('MCP comment tools, live', () => {
           kind: 'mention',
           start: 33,
           data: {
-            entity: targetWorkUuid,
-            linkType: 'work',
-            linkToh: targetToh,
+            ...annotationData,
             text: '3887',
           },
         },

@@ -114,7 +114,9 @@ describe('MCP comment tools', () => {
         expect(tool.description).toContain('add-annotation');
         expect(tool.description).toContain('remove-annotation');
         expect(tool.description).toContain('omit `end`');
-        expect(tool.description).toContain('mention.toh');
+        expect(tool.description).toContain('matchedCommentUuids');
+        expect(tool.description).toContain('get-comment');
+        expect(tool.description).toContain('mention.annotationData');
         expect(tool.description).toContain('dryRun');
         expect(tool.description).toMatch(/show the editor/i);
       }

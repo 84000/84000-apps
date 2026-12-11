@@ -2,6 +2,7 @@ import { isUuid } from '@eightyfourthousand/lib-utils';
 import {
   commentFromDTO,
   normalizeCommentTag,
+  parseTohList,
   type Comment,
   type CommentDTO,
   type CommentEntityType,
@@ -10,6 +11,11 @@ import {
 } from '../types';
 import type { ContentSource } from '../content-source';
 import { commentHtmlToPlainText } from '../html';
+import {
+  getPassageLocationsByUuids,
+  type PassageLocation,
+} from '../passage/batch';
+import { inBatches } from '../passage/in-batches';
 import { resolveToh } from '../publications';
 import { getCommentAnchors, type CommentAnchor } from './anchors';
 import { getCommentMentions, getCommentsMentioning } from './mentions';
@@ -24,12 +30,33 @@ export type CommentWorkRef = {
   title: string | null;
 };
 
+/** Attributes for a passage mention, excluding the wording at the anchor. */
+export const commentMentionData = (
+  { entity, linkType, workUuid, toh }: CommentMention,
+  hostWorkUuid: string,
+  location?: PassageLocation,
+) => {
+  if (!workUuid) return;
+  const isSameWork = linkType !== 'work' && workUuid === hostWorkUuid;
+  if (isSameWork && linkType === 'passage') {
+    if (!location) return;
+    const [linkToh] = parseTohList(location.toh);
+    return { entity, linkType, isSameWork, subtype: location.type, linkToh };
+  }
+  return { entity, linkType, isSameWork, linkToh: toh };
+};
+
+type DetailedMention = CommentMention & {
+  /** Available on single-thread reads when the destination can be resolved. */
+  annotationData?: ReturnType<typeof commentMentionData>;
+};
+
 /** One reply inside a detailed comment thread. */
 export type CommentReplyDetail = {
   uuid: string;
   body: string;
   tags: string[];
-  mentions: CommentMention[];
+  mentions: DetailedMention[];
   createdAt: string;
 };
 
@@ -47,7 +74,7 @@ export type CommentThreadDetail = {
   resolved: boolean;
   resolvedAt: string | null;
   body: string;
-  mentions: CommentMention[];
+  mentions: DetailedMention[];
   anchors: CommentAnchor[];
   replies: CommentReplyDetail[];
   createdAt: string;
@@ -595,16 +622,36 @@ export const getCommentThreadDetail = async ({
   }
   const work = hostWork.workUuid ? workRefs.get(hostWork.workUuid) : undefined;
 
-  return {
-    status: 'found',
-    thread: buildThreadDetail({
-      root,
-      replies,
-      mentionsByComment,
-      anchorsByComment,
-      work,
-    }),
-  };
+  const thread = buildThreadDetail({
+    root,
+    replies,
+    mentionsByComment,
+    anchorsByComment,
+    work,
+  });
+  if (work) {
+    const mentions = [thread, ...thread.replies].flatMap((row) => row.mentions);
+    const targets = mentions
+      .filter((m) => m.linkType === 'passage' && m.workUuid === work.uuid)
+      .map((m) => m.entity);
+    const locations = new Map<string, PassageLocation>();
+    for (const passageUuids of inBatches([...new Set(targets)])) {
+      const batch = await getPassageLocationsByUuids({
+        client,
+        passageUuids,
+        source,
+      });
+      for (const [id, location] of batch) locations.set(id, location);
+    }
+    for (const mention of mentions) {
+      mention.annotationData = commentMentionData(
+        mention,
+        work.uuid,
+        locations.get(mention.entity),
+      );
+    }
+  }
+  return { status: 'found', thread };
 };
 
 export type CommentRowLookupResult =
