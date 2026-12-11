@@ -1,6 +1,7 @@
 import { NO_CHANGES, saveGlossaryEntries } from '../glossary/entry/save';
 import { readEntries } from '../glossary/entry/stored';
 import type {
+  AuthorityClassification,
   GlossaryEntry,
   GlossaryEntryName,
   GlossarySaveResult,
@@ -314,7 +315,13 @@ describe('planGlossary', () => {
     const op: GlossaryOp = {
       op: 'upsert-glossary-entry',
       entry: {
-        authority: { new: { headword: 'citta', headwordLanguage: 'Sa-Ltn' } },
+        authority: {
+          new: {
+            headword: 'citta',
+            headwordLanguage: 'Sa-Ltn',
+            classification: 'term',
+          },
+        },
         names: [{ language: 'en', content: 'mind' }],
       },
     };
@@ -399,17 +406,60 @@ describe('planGlossary', () => {
   it('refuses one new authority given twice with different values', async () => {
     read.mockResolvedValue({ ok: true, entries: [] });
     const U = '60000000-0000-4000-8000-000000000001';
-    const upsert = (content: string, headword: string): GlossaryOp => ({
+    const upsert = (
+      content: string,
+      headword: string,
+      classification: AuthorityClassification = 'person',
+    ): GlossaryOp => ({
       op: 'upsert-glossary-entry',
       entry: {
         authority: {
-          new: { uuid: U, headword, headwordLanguage: 'Sa-Ltn' },
+          new: {
+            uuid: U,
+            headword,
+            headwordLanguage: 'Sa-Ltn',
+            classification,
+          },
         },
         names: [{ language: 'en', content }],
       },
     });
     const result = await plan(upsert('one', 'a'), upsert('two', 'b'));
     expect(errorOf(result)).toMatch(/given twice with different values/);
+    const classified = await plan(
+      upsert('one', 'a'),
+      upsert('two', 'a', 'place'),
+    );
+    expect(errorOf(classified)).toMatch(/given twice with different values/);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('creates one new authority shared by two ops with the same classification', async () => {
+    read.mockResolvedValue({ ok: true, entries: [] });
+    const U = '60000000-0000-4000-8000-000000000002';
+    const upsert = (content: string): GlossaryOp => ({
+      op: 'upsert-glossary-entry',
+      entry: {
+        authority: {
+          new: {
+            uuid: U,
+            headword: 'a',
+            headwordLanguage: 'Sa-Ltn',
+            classification: 'place',
+          },
+        },
+        names: [{ language: 'en', content }],
+      },
+    });
+    await plan(upsert('one'), upsert('two'));
+    expect(savedArgs().authorities).toEqual([
+      {
+        uuid: U,
+        headword: 'a',
+        headwordLanguage: 'Sa-Ltn',
+        definition: null,
+        classification: 'place',
+      },
+    ]);
   });
 });

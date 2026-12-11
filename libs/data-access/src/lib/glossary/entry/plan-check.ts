@@ -2,6 +2,7 @@ import { isUuid } from '@eightyfourthousand/lib-utils';
 
 import type { ElementInput, PlanFailure } from './plan-types';
 import {
+  AUTHORITY_CLASSIFICATIONS,
   GLOSSARY_ATTESTATIONS,
   GLOSSARY_DEFINITION_RENDS,
   GLOSSARY_MODES,
@@ -17,6 +18,7 @@ const ATTESTATIONS = new Set<string>(GLOSSARY_ATTESTATIONS);
 const RENDS = new Set<string>(GLOSSARY_DEFINITION_RENDS);
 const MODES = new Set<string>(GLOSSARY_MODES);
 const TERM_TYPES = new Set<string>(GLOSSARY_TERM_TYPES);
+const CLASSIFICATIONS = new Set<string>(AUTHORITY_CLASSIFICATIONS);
 
 /** An `invalid` refusal of `field`. */
 export const invalid = (field: string, error: string): PlanFailure => ({
@@ -103,6 +105,16 @@ const checkAuthorities = (
       return invalid(
         `${at}.headwordLanguage`,
         'A new authority needs the language of its headword',
+      );
+    }
+    if (!CLASSIFICATIONS.has(authority.classification)) {
+      return invalid(
+        `${at}.classification`,
+        `${
+          authority.classification == null
+            ? 'A new authority needs a classification'
+            : `Unknown classification ${JSON.stringify(authority.classification)}`
+        }: one of ${AUTHORITY_CLASSIFICATIONS.join(', ')}`,
       );
     }
   }

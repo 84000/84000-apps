@@ -370,6 +370,14 @@ export class Scratch {
         () => db.from('names').delete().in('authority_uuid', authorities),
       ],
       [
+        'authority classifications',
+        () =>
+          db
+            .from('authority_classifications')
+            .delete()
+            .in('authority_uuid', authorities),
+      ],
+      [
         'authorities',
         () => db.from('authorities').delete().in('uuid', authorities),
       ],

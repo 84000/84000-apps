@@ -321,6 +321,7 @@ export const planSave = (
       headword: a.headword.trim(),
       headword_language: a.headwordLanguage.trim(),
       definition: storedGlossaryDefinition(a.definition ?? null),
+      classification: a.classification,
     }));
   const call: CallState = {
     workUuid,

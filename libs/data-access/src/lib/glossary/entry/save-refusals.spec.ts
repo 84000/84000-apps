@@ -52,6 +52,7 @@ const authority = (
   uuid: A2,
   headword: 'Indra',
   headwordLanguage: 'Sa-Ltn',
+  classification: 'person',
   ...o,
 });
 
@@ -111,6 +112,24 @@ const CASES: Case[] = [
     authorities: [authority({ headwordLanguage: '' })],
     field: 'authorities[0].headwordLanguage',
     error: 'A new authority needs the language of its headword',
+  },
+  {
+    name: 'a new authority without a classification',
+    saves: [create({ authorityUuid: A2, names: [en('x')] })],
+    authorities: [
+      authority({ classification: undefined as unknown as 'person' }),
+    ],
+    field: 'authorities[0].classification',
+    error:
+      'A new authority needs a classification: one of term, person, place, thing, text',
+  },
+  {
+    name: 'a new authority with an unknown classification',
+    saves: [create({ authorityUuid: A2, names: [en('x')] })],
+    authorities: [authority({ classification: 'deity' as 'person' })],
+    field: 'authorities[0].classification',
+    error:
+      'Unknown classification "deity": one of term, person, place, thing, text',
   },
   {
     name: 'a malformed name row uuid',

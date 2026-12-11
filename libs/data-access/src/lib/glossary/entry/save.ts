@@ -123,6 +123,7 @@ const planDetail = (
       headword: a.headword,
       headwordLanguage: a.headword_language,
       definition: a.definition,
+      classification: a.classification,
       xmlId: xmlIds.get(a.uuid) ?? null,
     }),
   );

@@ -17,6 +17,18 @@ export const GLOSSARY_DEFINITION_RENDS = [
   'prependWithStandard',
 ] as const;
 
+/** The classifications a new authority may be given. */
+export const AUTHORITY_CLASSIFICATIONS = [
+  'term',
+  'person',
+  'place',
+  'thing',
+  'text',
+] as const;
+
+export type AuthorityClassification =
+  (typeof AUTHORITY_CLASSIFICATIONS)[number];
+
 /** How an entry's names are matched in the translation. */
 export const GLOSSARY_MODES = ['match', 'marked'] as const;
 
@@ -115,6 +127,7 @@ export type GlossaryNewAuthority = {
   headword: string;
   headwordLanguage: string;
   definition?: string | null;
+  classification: AuthorityClassification;
 };
 
 /** An authority a save creates. `xmlId` is assigned when it is written. */
@@ -123,6 +136,7 @@ export type GlossaryCreatedAuthority = {
   headword: string;
   headwordLanguage: string;
   definition: string | null;
+  classification: AuthorityClassification;
   /** `null` on a dry run. */
   xmlId: string | null;
 };

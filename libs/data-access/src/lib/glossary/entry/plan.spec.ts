@@ -1366,6 +1366,7 @@ describe('planSave', () => {
       headword: ' bodhicitta ',
       headwordLanguage: 'Sa-Ltn',
       definition: 'The <em>mind</em> of awakening.<script>x</script>',
+      classification: 'term',
       ...o,
     });
     const create = (
@@ -1400,12 +1401,14 @@ describe('planSave', () => {
           headword: 'bodhicitta',
           headword_language: 'Sa-Ltn',
           definition: 'The <em>mind</em> of awakening.',
+          classification: 'term',
         },
         {
           uuid: NEW2,
           headword: 'bodhicitta',
           headword_language: 'Sa-Ltn',
           definition: null,
+          classification: 'term',
         },
       ]);
       expect(Object.keys(result.plan)).not.toContain('p_authorities_insert');
@@ -1443,7 +1446,7 @@ describe('planSave', () => {
       ).toMatchObject({ reason: 'invalid', field: 'authorityUuid' });
     });
 
-    it('checks its input: a uuid, given once, with a headword and its language', () => {
+    it('checks its input: a uuid, given once, with a headword, its language and a classification', () => {
       for (const [list, field] of [
         [[authority({ uuid: 'nope' })], 'authorities[0].uuid'],
         [[authority(), authority()], 'authorities[1].uuid'],
@@ -1451,6 +1454,18 @@ describe('planSave', () => {
         [
           [authority({ headwordLanguage: '' })],
           'authorities[0].headwordLanguage',
+        ],
+        [
+          [
+            authority({
+              classification: undefined as unknown as 'term',
+            }),
+          ],
+          'authorities[0].classification',
+        ],
+        [
+          [authority({ classification: 'deity' as 'term' })],
+          'authorities[0].classification',
         ],
       ] as const) {
         expect(checkInput([create(E2, NEW)], [], list)).toMatchObject({

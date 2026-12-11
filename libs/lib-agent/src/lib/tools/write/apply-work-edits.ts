@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { DataClient, WorkEditOp } from '@eightyfourthousand/data-access';
 import {
   applyWorkEdits,
+  AUTHORITY_CLASSIFICATIONS,
   GLOSSARY_ATTESTATIONS,
   GLOSSARY_DEFINITION_RENDS,
   GLOSSARY_MODES,
@@ -103,6 +104,11 @@ const glossaryOpSchemas = [
                 .string()
                 .describe('Language of the headword, e.g. Sa-Ltn, Bo-Ltn, en.'),
               definition: z.string().nullable().optional(),
+              classification: z
+                .enum(AUTHORITY_CLASSIFICATIONS)
+                .describe(
+                  'What the authority is: a term, person, place, thing or text.',
+                ),
               uuid: z
                 .uuid()
                 .optional()
