@@ -16,7 +16,7 @@ export interface CommentKeyHandlers {
 /**
  * Cmd/Ctrl+Enter sends and Escape cancels, unless the mention list is open,
  * which keeps those keys for itself. Above the hard break's priority, which
- * also claims Mod-Enter.
+ * also claims Mod-Enter. Home and End reach a paragraph's ends past a mention.
  */
 const commentKeymap = (handlers: () => CommentKeyHandlers) =>
   Extension.create({
@@ -25,7 +25,22 @@ const commentKeymap = (handlers: () => CommentKeyHandlers) =>
     addKeyboardShortcuts() {
       const listOpen = () =>
         !!mentionSuggestionPluginKey.getState(this.editor.state)?.active;
+      // Chrome's Home and End stop short on a line holding a mention (an
+      // uneditable inline node), so there they go to the paragraph's ends.
+      const inParagraphWithMention = () => {
+        const { $from } = this.editor.state.selection;
+        let found = false;
+        $from.parent.forEach((child) => {
+          if (child.type.name === 'mention') found = true;
+        });
+        return found;
+      };
       return {
+        Home: () =>
+          inParagraphWithMention() &&
+          this.editor.commands.selectTextblockStart(),
+        End: () =>
+          inParagraphWithMention() && this.editor.commands.selectTextblockEnd(),
         'Mod-Enter': () => {
           if (listOpen()) return false;
           handlers().submit();

@@ -210,6 +210,25 @@ describe('CommentComposer', () => {
     expect(sent.endsWith(`checked</p>${LEGACY}`)).toBe(true);
   });
 
+  it('moves Home and End to the ends of a paragraph that holds a mention', async () => {
+    render(
+      <CommentComposer
+        initialValue={`<p>Mention target see ${MENTION}</p>`}
+        onSubmit={jest.fn()}
+      />,
+    );
+    const { box, editor } = await composer();
+
+    await edit(() => editor.chain().focus().setTextSelection(5).run());
+    await key(box, { key: 'Home' });
+    expect(editor.state.selection.from).toBe(1);
+
+    await key(box, { key: 'End' });
+    expect(editor.state.selection.from).toBe(
+      editor.state.doc.child(0).nodeSize - 1,
+    );
+  });
+
   it('reads a bare-text body as paragraphs and breaks', async () => {
     render(
       <CommentComposer
