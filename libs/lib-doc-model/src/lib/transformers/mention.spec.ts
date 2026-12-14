@@ -118,6 +118,57 @@ describe('mention transformer', () => {
     },
   );
 
+  it('orders the folios of one toh view by folio, whatever order they were read in', () => {
+    const folio = (uuid: string, text: string, toh: string) => ({
+      start: 0,
+      end: 0,
+      type: 'mention' as const,
+      uuid,
+      toh,
+      content: [{ type: 'folio' }, { uuid: `folio-${uuid}` }, { text }],
+      passage_uuid: 'passage-uuid-1234',
+    });
+    const dto: PassageDTO = {
+      sort: 1,
+      type: 'root',
+      uuid: 'passage-uuid-1234',
+      label: '',
+      xmlId: 'test-passage',
+      parent: 'test-parent',
+      content: 'Some text',
+      work_uuid: 'work-uuid-5678',
+      annotations: [
+        folio('a', '[F.106.a]', 'toh772'),
+        folio('b', 'F.233.a', 'toh907'),
+        folio('c', 'F.10.b', 'toh772'),
+        folio('d', 'F.105.b', 'toh772'),
+        folio('e', 'unreadable', 'toh772'),
+      ],
+    };
+
+    const passage = passageFromDTO(
+      dto,
+      annotationsFromDTO(dto.annotations || [], dto.content.length),
+    );
+    const block = blockFromPassage(passage);
+    if (!block?.content) {
+      throw new Error('Block conversion failed');
+    }
+
+    const [mention] = countMentions(block);
+    const view = (toh: string) =>
+      mention.attrs?.items
+        ?.filter((item: { toh: string }) => item.toh === toh)
+        .map((item: { text: string }) => item.text);
+    expect(view('toh772')).toEqual([
+      'F.10.b',
+      'F.105.b',
+      '[F.106.a]',
+      'unreadable',
+    ]);
+    expect(view('toh907')).toEqual(['F.233.a']);
+  });
+
   it('carries the lang attribute from annotation content onto the mention item', () => {
     const dto: PassageDTO = {
       sort: 1,

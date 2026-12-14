@@ -25,9 +25,9 @@ const rank = (item: MentionItem): number => {
   return item.subtype === 'bampo' ? 2 : 1;
 };
 
-/** A folio label such as `F.105.b`, optionally after a volume, as sortable parts. */
+/** A folio label such as `F.105.b` or `[F.105.b]`, optionally after a volume. */
 const FOLIO_LABEL =
-  /^(?:(?:vol\.?|v)\s*(\d+)\s*,?\s*)?F\.\s*(\d+)\.?\s*([ab])$/i;
+  /^\[?(?:(?:vol\.?|v)\s*(\d+)\s*,?\s*)?F\.\s*(\d+)\.?\s*([ab])\]?$/i;
 
 const folioPosition = (item: MentionItem): number[] | undefined => {
   if (item.linkType !== 'folio' || item.subtype) return undefined;

@@ -474,9 +474,10 @@ export const planPassageEdits = async ({
     (uuid) => !rows.some((row) => row.uuid === uuid),
   );
   if (missing.length > 0) {
+    const unknown = missing.filter((ref) => !looksLikeUuid(ref));
     return failed(
-      unknownRefs.length > 0
-        ? unknownPassages(unknownRefs)
+      unknown.length > 0
+        ? unknownPassages(unknown)
         : `Not in work ${workUuid}: ${missing.join(', ')}`,
     );
   }
