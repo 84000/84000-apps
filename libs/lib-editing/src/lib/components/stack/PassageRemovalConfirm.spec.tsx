@@ -165,12 +165,54 @@ describe('PassageRemovalConfirm', () => {
     await expect(answer).resolves.toBe(false);
   });
 
-  it('drops a delete nobody was asked about once it is no longer wanted', async () => {
+  it('drops a delete no longer wanted once its references are read', async () => {
     mockRead.mockResolvedValue({ data: none });
     const { ask } = mount();
 
     await expect(ask(['p1'], { current: () => false })).resolves.toBe(false);
     await expect(ask(['p1'], { current: () => true })).resolves.toBe(true);
+
+    // Not asked about either, even with references to show.
+    mockRead.mockResolvedValue({
+      data: { ...none, comments: [{ threadUuid: 'c', target: 'p1' }] },
+    });
+    await act(async () => {
+      await expect(ask(['p1'], { current: () => false })).resolves.toBe(false);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks, and cannot delete, when the read throws', async () => {
+    mockRead.mockRejectedValue(new Error('offline'));
+    const { ask } = mount();
+
+    let answer: Promise<boolean> = Promise.resolve(true);
+    await act(async () => {
+      answer = ask(['p1']);
+    });
+    expect(screen.getByRole('alert').textContent).toContain('offline');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it('counts a comment mentioning two of the passages once', async () => {
+    mockRead.mockResolvedValue({
+      data: {
+        ...none,
+        commentMentions: [
+          { commentUuid: 'c', target: 'p1' },
+          { commentUuid: 'c', target: 'p2' },
+        ],
+      },
+    });
+    const { ask } = mount();
+
+    await act(async () => {
+      void ask(['p1', 'p2']);
+    });
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Comment mentions (1)',
+    );
   });
 
   it('refuses a pending question when it goes away', async () => {

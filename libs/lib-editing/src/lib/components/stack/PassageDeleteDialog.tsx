@@ -96,6 +96,10 @@ const ReferenceGroups = ({
   const links = references.links.filter(
     (link) => link.kind !== 'end-note-link',
   );
+  // A comment mentioning two of the passages is one comment.
+  const mentioning = new Set(
+    references.commentMentions.map((mention) => mention.commentUuid),
+  ).size;
   const otherWorks = new Set(
     links.filter((link) => link.otherWork).map((link) => link.workUuid),
   ).size;
@@ -129,10 +133,10 @@ const ReferenceGroups = ({
           />
         </Group>
       )}
-      {references.commentMentions.length > 0 && (
+      {mentioning > 0 && (
         <Group
           heading="Comment mentions"
-          count={references.commentMentions.length}
+          count={mentioning}
           note="Comments that mention it are left pointing at nothing."
         />
       )}
@@ -228,6 +232,9 @@ export const PassageDeleteDialog = ({
           )}
         </div>
         <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="destructive"
             disabled={state.status === 'failed' || blockers > 0}
