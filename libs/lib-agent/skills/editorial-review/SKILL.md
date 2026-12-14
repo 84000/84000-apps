@@ -128,12 +128,15 @@ record each verdict with `record-stage2-verdicts`: `accepted`, `rejected` or
 `reference/verdicts.md` is the mechanism, including how to read verdicts back
 and count them across works.
 
-- **Ask for a reason once.** For a `rejected` or `modified` verdict given
-  without one, ask the editor once why. If they decline or move on, record the
-  verdict without a reason and do not ask again for it.
+- **Ask for a reason once.** When the editor gives `rejected` or `modified`
+  verdicts without reasons, ask once why, for all of them together. If they
+  decline or move on, record the verdicts without reasons and do not ask again
+  for them.
 - **Record the editor's words.** The reason is theirs: do not paraphrase,
   expand or supply one they did not give. Do not record a verdict the editor
-  did not give, or infer one from their edits to the `.docx`.
+  did not give, or infer one from their edits to the `.docx`. A reason over
+  500 characters is refused: ask the editor to shorten it rather than cutting
+  or summarising it yourself.
 - **Name findings as the saved index does.** A verdict refers to the index as
   saved, so a work with no saved findings index has nothing to record against.
   When a verdict is refused because the index has no such item, tell the editor
