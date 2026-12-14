@@ -18,9 +18,8 @@ import {
 import { parseToh } from '@eightyfourthousand/lib-utils';
 import { Trash2Icon } from 'lucide-react';
 
-/** What is known of a delete's references: still reading, read, or failed. */
+/** What is known of a delete's references: read, or failed. */
 export type PassageReferencesState =
-  | { status: 'loading' }
   | { status: 'read'; references: PassageReferences }
   | { status: 'failed'; error: string };
 
@@ -206,11 +205,6 @@ export const PassageDeleteDialog = ({
           </DialogDescription>
         </DialogHeader>
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
-          {state.status === 'loading' && (
-            <p className="text-muted-foreground text-sm">
-              Checking what points at {it}…
-            </p>
-          )}
           {state.status === 'failed' && (
             <p className="text-sm">
               Couldn’t check what points at {it}, so links to {it} may break
@@ -236,7 +230,7 @@ export const PassageDeleteDialog = ({
         <DialogFooter>
           <Button
             variant="destructive"
-            disabled={state.status === 'loading' || blockers > 0}
+            disabled={blockers > 0}
             onClick={onDelete}
           >
             <Trash2Icon /> Delete

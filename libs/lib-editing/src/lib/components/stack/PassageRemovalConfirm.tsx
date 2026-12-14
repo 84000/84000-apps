@@ -42,6 +42,7 @@ export const PassageRemovalConfirm = ({
   const pending = useRef<Request | null>(null);
 
   useEffect(() => {
+    let mounted = true;
     const confirm: Confirm = (uuids, { always = false } = {}) =>
       new Promise<boolean>((resolve) => {
         let settled = false;
@@ -62,17 +63,15 @@ export const PassageRemovalConfirm = ({
           setRequest(next);
           setShown(next);
         };
-        if (always) open({ status: 'loading' });
         void readPassageReferences({
           client: createBrowserClient(),
           passageUuids: uuids,
         }).then((result) => {
-          // Closed while it was read.
-          if (settled) return;
-          if ('error' in result) {
+          if (!mounted) {
+            resolve(false);
+          } else if ('error' in result) {
             open({ status: 'failed', error: result.error });
           } else if (!always && hasNoPassageReferences(result.data)) {
-            settled = true;
             resolve(true);
           } else {
             open({ status: 'read', references: result.data });
@@ -81,6 +80,7 @@ export const PassageRemovalConfirm = ({
       });
     const unset = controller.setRemovalConfirm(confirm);
     return () => {
+      mounted = false;
       unset();
       pending.current?.settle(false);
     };
@@ -94,7 +94,7 @@ export const PassageRemovalConfirm = ({
       open={!!request}
       title={shown?.title ?? ''}
       count={shown?.count ?? 1}
-      state={shown?.state ?? { status: 'loading' }}
+      state={shown?.state ?? { status: 'failed', error: '' }}
       onDelete={onDelete}
       onClose={onClose}
     />

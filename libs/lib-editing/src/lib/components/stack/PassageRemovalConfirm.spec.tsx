@@ -109,7 +109,7 @@ describe('PassageRemovalConfirm', () => {
     await expect(answer).resolves.toBe(true);
   });
 
-  it('always asks for a menu delete, and refuses on close', async () => {
+  it('always asks for a menu delete, once read, and refuses on close', async () => {
     let read: (value: unknown) => void = () => undefined;
     mockRead.mockReturnValue(new Promise((resolve) => (read = resolve)));
     const { ask } = mount();
@@ -118,16 +118,12 @@ describe('PassageRemovalConfirm', () => {
     await act(async () => {
       answer = ask(['p1'], { always: true });
     });
-    screen.getByRole('dialog', { name: 'Delete passage 1.4' });
-    expect(
-      (screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    // Nothing to show until the references are read.
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     await act(async () => read({ data: none }));
-    expect(screen.getByRole('dialog').textContent).toContain(
-      'Nothing else points at it.',
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Delete passage 1.4' });
+    expect(dialog.textContent).toContain('Nothing else points at it.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await expect(answer).resolves.toBe(false);
   });
@@ -166,7 +162,18 @@ describe('PassageRemovalConfirm', () => {
   });
 
   it('refuses a pending question when it goes away', async () => {
-    mockRead.mockReturnValue(new Promise(() => undefined));
+    let read: (value: unknown) => void = () => undefined;
+    mockRead.mockReturnValue(new Promise((resolve) => (read = resolve)));
+    const { ask, unmount } = mount();
+
+    const reading = ask(['p1'], { always: true });
+    unmount();
+    read({ data: none });
+    await expect(reading).resolves.toBe(false);
+  });
+
+  it('refuses an open question when it goes away', async () => {
+    mockRead.mockResolvedValue({ data: none });
     const { ask, unmount } = mount();
 
     let answer: Promise<boolean> = Promise.resolve(true);
