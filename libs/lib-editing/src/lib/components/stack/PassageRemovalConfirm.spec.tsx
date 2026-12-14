@@ -3,7 +3,10 @@ import type { PassageReferences } from '@eightyfourthousand/data-access';
 
 import { PassageRemovalConfirm } from './PassageRemovalConfirm';
 import type { StackController } from './StackController';
-import type { PassageRemovalConfirm as Confirm } from './types';
+import type {
+  PassageRemovalConfirm as Confirm,
+  PassageRemovalOptions,
+} from './types';
 
 const mockRead = jest.fn();
 jest.mock('@eightyfourthousand/data-access', () => ({
@@ -48,7 +51,7 @@ const mount = () => {
   const view = render(<PassageRemovalConfirm controller={controller} />);
   return {
     ...view,
-    ask: (uuids: string[], options?: { always?: boolean }) =>
+    ask: (uuids: string[], options?: PassageRemovalOptions) =>
       (confirm as Confirm)(uuids, options),
   };
 };
