@@ -1,42 +1,26 @@
-import type { DataClient } from '../../types';
-import type { AnnotationWriteRow, StepError } from './types';
-
-const PAGE_SIZE = 1000;
+import type { PassageReferences } from '../references';
+import type { AnnotationWriteRow } from './types';
 
 /**
- * The stored `end-note-link` annotations, on any passage, that point at one
- * of the given passages. Endnote links to a deleted note live on the
- * passages that cite it, which deleting the note's own annotations never
- * reaches; left behind, they render as a stray "*".
+ * Why a delete cannot go ahead, or null when it can: a `folio_annotations`
+ * row naming a deleted passage blocks it, as its foreign key has no
+ * `ON DELETE` action.
  */
-export const readEndNoteReferences = async (
-  client: DataClient,
-  passageUuids: readonly string[],
-): Promise<{ data: string[] } | StepError> => {
-  const uuids = new Set<string>();
-  for (const uuid of passageUuids) {
-    for (let offset = 0; ; offset += PAGE_SIZE) {
-      const { data, error } = await client
-        .from('passage_annotations')
-        .select('uuid')
-        .eq('type', 'end-note-link')
-        .filter('content', 'cs', JSON.stringify([{ uuid }]))
-        .order('uuid', { ascending: true })
-        .range(offset, offset + PAGE_SIZE - 1);
-      if (error) {
-        console.error(
-          'Error finding endnote links to deleted passages:',
-          error,
-        );
-        return {
-          error: `Failed to find endnote links to deleted passages: ${error.message}`,
-        };
-      }
-      (data ?? []).forEach((row) => uuids.add(row.uuid as string));
-      if ((data?.length ?? 0) < PAGE_SIZE) break;
-    }
+export const folioAnnotationBlock = (
+  references: PassageReferences,
+  deleted: readonly { uuid: string; label: string }[],
+): string | null => {
+  const counts = new Map<string, number>();
+  for (const { target } of references.folioAnnotations) {
+    counts.set(target, (counts.get(target) ?? 0) + 1);
   }
-  return { data: [...uuids] };
+  if (!counts.size) return null;
+  const labels = new Map(deleted.map((row) => [row.uuid, row.label]));
+  const named = [...counts].map(
+    ([uuid, count]) =>
+      `passage ${labels.get(uuid) || uuid} (${count} folio annotation${count === 1 ? '' : 's'})`,
+  );
+  return `Cannot delete ${named.join(', ')}: folio annotations of the Tibetan source point at ${named.length === 1 ? 'it' : 'them'}, and must be moved or removed first`;
 };
 
 const citesAny = (row: AnnotationWriteRow, deleted: Set<string>) =>
