@@ -172,14 +172,16 @@ describeLive('apply-work-edits moves folio markers into a new passage', () => {
   });
 
   afterAll(async () => {
+    if (!s) return;
     for (const { work, toh } of catalogued.splice(0)) {
-      await s?.db
+      const { error } = await s.db
         .from('work_toh')
         .delete()
         .eq('work_uuid', work)
         .eq('toh_clean', toh);
+      if (error) console.warn(`cleanup work_toh: ${error.message}`);
     }
-    await s?.cleanup();
+    await s.cleanup();
   });
 
   it('inserts, fills and empties in one call, keeping every field and toh', async () => {
@@ -240,8 +242,11 @@ describeLive('apply-work-edits moves folio markers into a new passage', () => {
       before: f.p11,
       label: '',
     });
+    expect(passages?.filter((p) => p.action === 'insert')).toHaveLength(1);
     const added = passages?.flatMap((p) => p.added ?? []) ?? [];
     const removed = passages?.flatMap((p) => p.removed ?? []) ?? [];
+    expect(added).toHaveLength(f.markers.length);
+    expect(removed).toHaveLength(f.markers.length);
     for (const m of f.markers) {
       const out = removed.find((l) => l.uuid === m.uuid);
       expect(out).toEqual({
@@ -258,15 +263,41 @@ describeLive('apply-work-edits moves folio markers into a new passage', () => {
     }
   });
 
-  it('writes nothing when one add names a toh the work is not catalogued under', async () => {
+  it("writes nothing when one add names another work's toh", async () => {
+    const other = await s.work();
+    let stray = freshToh();
+    while (stray === f.tohA || stray === f.tohB) stray = freshToh();
+    const { error } = await db
+      .from('work_toh')
+      .insert({ work_uuid: other, toh_clean: stray });
+    check(error, 'insert work_toh');
+    catalogued.push({ work: other, toh: stray });
+
     const before = await snapshotWork(db, f.work);
     const ops = moveOps(f);
-    const stray = freshToh();
     (ops[1] as { toh: string[] }).toh = [stray];
 
     const res = await run(ops);
     expect(res.success).toBe(false);
     expect(res.error).toContain(stray);
+    expect(await snapshotWork(db, f.work)).toEqual(before);
+  });
+
+  it('writes nothing when an op is refused after the insert and adds are planned', async () => {
+    const before = await snapshotWork(db, f.work);
+    const res = await run([
+      ...moveOps(f),
+      {
+        op: 'add-annotation',
+        passageUuid: f.p11,
+        kind: 'span',
+        start: 0,
+        end: 4,
+        text: 'Nope',
+        data: { textStyle: 'emphasis' },
+      },
+    ]);
+    expect(res.success).toBe(false);
     expect(await snapshotWork(db, f.work)).toEqual(before);
   });
 });
