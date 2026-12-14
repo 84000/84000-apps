@@ -41,6 +41,8 @@ interface PublishJobRow {
   errors: ValidationFinding[];
   error: string | null;
   attempts: number;
+  notes: string | null;
+  requested_by: string | null;
   created_at: string;
   updated_at: string;
   finished_at: string | null;
@@ -48,7 +50,8 @@ interface PublishJobRow {
 
 const JOB_COLUMNS =
   'uuid, work_uuid, version_uuid, version, status, phase, cursor, chunks, files, ' +
-  'counts, warnings, errors, error, attempts, created_at, updated_at, finished_at';
+  'counts, warnings, errors, error, attempts, notes, requested_by, created_at, ' +
+  'updated_at, finished_at';
 
 export const jobFromRow = (row: PublishJobRow): PublishJob => ({
   uuid: row.uuid,
@@ -65,6 +68,8 @@ export const jobFromRow = (row: PublishJobRow): PublishJob => ({
   errors: row.errors ?? [],
   error: row.error,
   attempts: row.attempts,
+  notes: row.notes ?? null,
+  requestedBy: row.requested_by ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   finishedAt: row.finished_at,
@@ -227,7 +232,9 @@ export const checkpointJob = async ({
     .eq('uuid', jobUuid);
 
   if (error) {
-    throw new Error(`Failed checkpointing publish job: ${JSON.stringify(error)}`);
+    throw new Error(
+      `Failed checkpointing publish job: ${JSON.stringify(error)}`,
+    );
   }
 };
 
@@ -259,7 +266,9 @@ export const finishJob = async ({
     .eq('uuid', jobUuid);
 
   if (updateError) {
-    throw new Error(`Failed finishing publish job: ${JSON.stringify(updateError)}`);
+    throw new Error(
+      `Failed finishing publish job: ${JSON.stringify(updateError)}`,
+    );
   }
 };
 

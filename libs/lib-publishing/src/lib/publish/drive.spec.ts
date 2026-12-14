@@ -7,10 +7,15 @@ import type { PublishJob, PublishPhase } from '../types';
 
 jest.mock('../jobs', () => ({ getJob: jest.fn() }));
 jest.mock('./start', () => ({ startPublish: jest.fn() }));
-jest.mock('./tick', () => ({ tickJob: jest.fn(), DEFAULT_TICK_BUDGET_MS: 20_000 }));
+jest.mock('./tick', () => ({
+  tickJob: jest.fn(),
+  DEFAULT_TICK_BUDGET_MS: 20_000,
+}));
 
 const mockGetJob = getJob as jest.MockedFunction<typeof getJob>;
-const mockStartPublish = startPublish as jest.MockedFunction<typeof startPublish>;
+const mockStartPublish = startPublish as jest.MockedFunction<
+  typeof startPublish
+>;
 const mockTickJob = tickJob as jest.MockedFunction<typeof tickJob>;
 
 const job = (overrides: Partial<PublishJob> = {}): PublishJob => ({
@@ -28,6 +33,8 @@ const job = (overrides: Partial<PublishJob> = {}): PublishJob => ({
   errors: [],
   error: null,
   attempts: 1,
+  notes: null,
+  requestedBy: null,
   createdAt: '2026-08-10T00:00:00Z',
   updatedAt: '2026-08-10T00:00:00Z',
   finishedAt: null,
@@ -81,10 +88,17 @@ describe('drivePublish', () => {
 
     // The tick that finishes the job returns its pre-flip copy; the row carries the final
     // status and version, so the driver must re-read rather than hand back what it has.
-    const settled = job({ phase: 'done', status: 'succeeded', version: '0.0.2' });
+    const settled = job({
+      phase: 'done',
+      status: 'succeeded',
+      version: '0.0.2',
+    });
     mockGetJob.mockResolvedValue(settled);
 
-    expect(await drivePublish({ client, options })).toEqual({ ok: true, job: settled });
+    expect(await drivePublish({ client, options })).toEqual({
+      ok: true,
+      job: settled,
+    });
   });
 
   it('falls back to the last tick when the job row cannot be re-read', async () => {
@@ -96,7 +110,10 @@ describe('drivePublish', () => {
     });
     mockGetJob.mockResolvedValue(null);
 
-    expect(await drivePublish({ client, options })).toEqual({ ok: true, job: finished });
+    expect(await drivePublish({ client, options })).toEqual({
+      ok: true,
+      job: finished,
+    });
   });
 
   it('gives up instead of spinning when ticks stop making progress', async () => {
@@ -126,7 +143,10 @@ describe('drivePublish', () => {
       ok: true,
       adopted: false,
       result: {
-        job: job({ phase: 'artifact', cursor: { section: 'passages', offset: 0, chunk: 1 } }),
+        job: job({
+          phase: 'artifact',
+          cursor: { section: 'passages', offset: 0, chunk: 1 },
+        }),
         done: false,
         advanced: [],
       },
