@@ -50,6 +50,12 @@ describe('resolvePassageKeys', () => {
     });
   });
 
+  it('refuses an empty key', () => {
+    expect(resolvePassageKeys([insert(), { ...insert(), key: '' }])).toEqual({
+      error: expect.stringContaining('cannot be empty'),
+    });
+  });
+
   it('refuses a key that looks like a uuid', () => {
     expect(resolvePassageKeys([insert(P1.toUpperCase())])).toEqual({
       error: expect.stringContaining('looks like a uuid'),

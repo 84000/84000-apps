@@ -41,7 +41,11 @@ const folioPosition = (item: MentionItem): number[] | undefined => {
   ];
 };
 
-/** Whether `other` is a folio of the same toh view that comes after `item`. */
+/**
+ * Whether `other` is a folio of the same toh view that comes after `item`.
+ * A resolved label carries no volume, so a pair either side of a volume
+ * boundary reads as one volume.
+ */
 const folioAfter = (other: MentionItem, item: MentionItem): boolean => {
   if (other.toh !== item.toh) return false;
   const a = folioPosition(item);

@@ -359,7 +359,9 @@ export const applyEditsToPassages = ({
       // Set on the row, not through the importer, which no toh reaches.
       const row = {
         ...built,
-        toh: serializeTohList(edit.toh as TohokuCatalogEntry[] | undefined),
+        toh: serializeTohList([
+          ...new Set(edit.toh as TohokuCatalogEntry[] | undefined),
+        ]),
       };
       const existing = duplicateOf(rows, row, content.length);
       if (existing) {

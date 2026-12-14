@@ -102,9 +102,14 @@ With `dryRun`, every group says `applied: false`: nothing was written.
 
 Each changed passage in the `passages` group also lists the annotations the call
 `added` and `removed`, each with its `passage`, `start`, `end`, `kind`, `toh` and
-`data` (the fields `add-annotation`'s `data` takes); a removed one carries its
+`data` (the annotation's fields as stored, named as `add-annotation`'s `data`
+names them); a removed one carries its
 `uuid`. Both lists use the same shape, so a marker removed from one passage and
 re-added to another can be compared field by field before anything is written.
+`removed` also holds annotations whose text a `delete-text` cut, which a warning
+names. A stored field `add-annotation` cannot set, such as a mention's link
+status, shows in the removed entry and not the added one, so the comparison
+catches it.
 
 If the same call also changes the work's metadata (`update-work` and the
 other metadata ops), that group is written first. When it fails, the passages
@@ -132,7 +137,7 @@ same call give the insert a `key` of your choosing (not a uuid, unique in the
 call) and name that key as an `add-annotation`'s `passageUuid`. Only
 `add-annotation` can name a key. The dry run names the passage by its key and
 says which passage it goes `before`, with its `label` as sent. The insert and
-everything else in the call land together or not at all.
+every other passage edit op in the call land together or not at all.
 
 Moving the offset-0 folio markers of 1.1 into a new unlabelled passage before
 it, in a work catalogued as toh772 and toh907:
@@ -148,7 +153,6 @@ it, in a work catalogued as toh772 and toh907:
     "data": {
       "entity": "<folio uuid>",
       "linkType": "folio",
-      "text": "F.105.b",
       "linkToh": "toh772",
       "isSameWork": true
     },
@@ -158,7 +162,9 @@ it, in a work catalogued as toh772 and toh907:
 ]
 ```
 
-with one `add-annotation` and one `remove-annotation` per marker. Take each
+with one `add-annotation` and one `remove-annotation` per marker. A plain folio
+marker takes its label from its folio, so it has no `text` unless one was set by
+hand. Take each
 marker's `data` and `toh` from the `removed` listing of a dry run that removes
 them, and check that the `added` listing matches it before writing. The re-added
 markers get new uuids.

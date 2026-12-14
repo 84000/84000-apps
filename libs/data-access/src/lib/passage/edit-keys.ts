@@ -40,6 +40,9 @@ export const resolvePassageKeys = (
     if (edit.key === undefined) {
       continue;
     }
+    if (!edit.key) {
+      return { error: 'insert-passage key cannot be empty.' };
+    }
     if (looksLikeUuid(edit.key)) {
       return {
         error: `insert-passage key "${edit.key}" looks like a uuid; choose a key that cannot be mistaken for a passage.`,
