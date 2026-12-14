@@ -2,21 +2,32 @@ import { z } from 'zod';
 import type { DataClient, SessionStage } from '@eightyfourthousand/data-access';
 import {
   SESSION_STAGES,
+  countStage2Verdicts,
   hasPermission,
   invalidArchivePaths,
   invalidSessionFilenames,
   listSessionDocuments,
   readSessionDocuments,
   readSessionHistory,
+  readWorkStage2Verdicts,
   sessionPath,
   sessionToh,
 } from '@eightyfourthousand/data-access';
 import type { McpToolDefinition } from '../../types';
 import { jsonResult, errorResult } from '../read/util';
 import { renderSessionHistory } from './session-history-markdown';
+import {
+  renderVerdictTotals,
+  renderWorkVerdicts,
+} from './stage2-verdicts-markdown';
 
 const inputSchema = {
-  toh: z.string().describe('Tohoku number of the work, e.g. "toh345".'),
+  toh: z
+    .string()
+    .optional()
+    .describe(
+      'Tohoku number of the work, e.g. "toh345". Required, except for verdict counts across works.',
+    ),
   stage: z
     .enum(SESSION_STAGES)
     .optional()
@@ -39,6 +50,12 @@ const inputSchema = {
     .describe(
       "Return the work's save history instead: every save, newest first, with who saved it, when, with what model, why, and which files it replaced. Add `stage` to limit it to one stage.",
     ),
+  verdicts: z
+    .boolean()
+    .optional()
+    .describe(
+      "Return editors' verdicts on Stage 2 findings instead. With a toh: that work's verdicts, each marked as referring to the current findings index or an earlier revision of it. Without a toh: counts across every work with verdicts, by category, confidence and verdict, with unjudged findings as `no verdict`.",
+    ),
 };
 
 /**
@@ -54,7 +71,7 @@ export function createReadSessionDocumentsTool(
   return {
     name: 'read-session-documents',
     description:
-      'Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records, glossary reports. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Pass `history: true` for a dated history of every save to the work, with the reason each was made, and read an earlier version by its archive path. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.',
+      "Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records, glossary reports. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Pass `history: true` for a dated history of every save to the work, with the reason each was made, and read an earlier version by its archive path. Pass `verdicts: true` for editors' verdicts on Stage 2 findings: one work's with a toh, counts across works without. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.",
     inputSchema,
     annotations: {
       title: 'Read Session Documents',
@@ -69,12 +86,14 @@ export function createReadSessionDocumentsTool(
         names,
         archivePaths,
         history,
+        verdicts,
       } = args as {
-        toh: string;
+        toh?: string;
         stage?: SessionStage;
         names?: string[];
         archivePaths?: string[];
         history?: boolean;
+        verdicts?: boolean;
       };
 
       const allowed = await hasPermission({
@@ -84,6 +103,26 @@ export function createReadSessionDocumentsTool(
       if (!allowed) {
         return errorResult(
           'This tool requires the harness.read permission on the current account.',
+        );
+      }
+
+      if (verdicts && (history || names?.length || archivePaths?.length)) {
+        return errorResult(
+          'A verdicts call reads no documents or history; call again without them.',
+        );
+      }
+
+      if (verdicts && requestedToh === undefined) {
+        const { totals, error } = await countStage2Verdicts({ client });
+        if (!totals) {
+          return errorResult(error ?? 'Could not count the verdicts.');
+        }
+        return jsonResult({ ...totals, markdown: renderVerdictTotals(totals) });
+      }
+
+      if (requestedToh === undefined) {
+        return errorResult(
+          'A toh is required, except when counting verdicts across works.',
         );
       }
 
@@ -99,6 +138,24 @@ export function createReadSessionDocumentsTool(
         return errorResult(
           `These are not valid document names: ${invalid.join(', ')}. A name is a plain filename, not a path.`,
         );
+      }
+
+      if (verdicts) {
+        const { reports, unreadable, error } = await readWorkStage2Verdicts({
+          client,
+          toh,
+        });
+        if (!reports || !unreadable) {
+          return errorResult(
+            `Could not read the verdicts of ${toh} (${error}). It may well have some; do not treat it as having none.`,
+          );
+        }
+        return jsonResult({
+          toh,
+          reports,
+          unreadable,
+          markdown: renderWorkVerdicts({ toh, reports, unreadable }),
+        });
       }
 
       if (history) {

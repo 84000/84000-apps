@@ -28,6 +28,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   FOLIO_SIDES: ['a', 'b'],
   CONTENT_SOURCES: ['draft', 'published'],
   SESSION_STAGES: ['stage0', 'stage1'],
+  STAGE2_VERDICTS: ['accepted'],
   GLOSSARY_ATTESTATIONS: ['attestedSource'],
   GLOSSARY_DEFINITION_RENDS: ['appendWithStandard'],
   GLOSSARY_MODES: ['match', 'marked'],

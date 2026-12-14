@@ -142,7 +142,7 @@ export function createWriteSessionDocumentsTool(
       const reserved = reservedWriteNames(filenames);
       if (reserved.length) {
         return errorResult(
-          `${reserved.join(', ')} is written for you and cannot be uploaded; pass the run's details instead.`,
+          `${reserved.join(', ')} is written for you and cannot be uploaded: the manifest from this call's details, a Stage 2 verdicts file by record-stage2-verdicts.`,
         );
       }
 
