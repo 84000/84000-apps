@@ -34,6 +34,13 @@ describe('brokenReferenceRows', () => {
     ]);
   });
 
+  it('names the Toh of an alignment placed in no work', () => {
+    const [row] = brokenReferenceRows(works, [
+      { kind: 'alignment', uuid: 'al', target: 'gone', toh: '1' },
+    ]);
+    expect(row).toMatchObject({ title: 'Unknown work', toh: 'Toh 1' });
+  });
+
   it('places an alignment by its folios, in a work not on the list', () => {
     const [row] = brokenReferenceRows(works, [
       {

@@ -37,7 +37,9 @@ export const brokenReferenceRows = (
   const byUuid = new Map(works.map((work) => [work.uuid, work]));
   return references.map((reference) => {
     const work = reference.workUuid ? byUuid.get(reference.workUuid) : null;
-    const toh = work?.toh.join(',') ?? reference.toh ?? '';
+    // An alignment's own Toh is a bare number.
+    const toh =
+      work?.toh.join(',') ?? (reference.toh?.replace(/^(?!toh)/, 'toh') || '');
     return {
       uuid: reference.uuid,
       kind: KINDS[reference.kind] ?? reference.kind,
