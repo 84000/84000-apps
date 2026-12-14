@@ -11,6 +11,8 @@ export type { GraphQLClient } from './lib/graphql-client';
 // Functions
 export {
   getPassage,
+  getBrokenPassageReferences,
+  type BrokenPassageReferenceEntry,
   lookup,
   type LookupEntityType,
   type LookupResult,

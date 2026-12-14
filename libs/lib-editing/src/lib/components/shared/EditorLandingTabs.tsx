@@ -13,10 +13,16 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { TranslationsTable } from './TranslationTable';
 import { DiagnosticsTable } from './DiagnosticsTable';
 import { PendingTable } from './PendingTable';
+import { BrokenReferencesTable } from './BrokenReferencesTable';
 
-type LandingTab = 'translations' | 'diagnostics' | 'pending';
+type LandingTab = 'translations' | 'diagnostics' | 'pending' | 'broken';
 
-const TABS: readonly LandingTab[] = ['translations', 'diagnostics', 'pending'];
+const TABS: readonly LandingTab[] = [
+  'translations',
+  'diagnostics',
+  'pending',
+  'broken',
+];
 
 const asTab = (value: string | null): LandingTab =>
   TABS.find((tab) => tab === value) ?? 'translations';
@@ -24,8 +30,8 @@ const asTab = (value: string | null): LandingTab =>
 const TAB_PARAM = 'view';
 
 /**
- * The editor landing page: the work list, the publish diagnostics for the corpus, and
- * the works with pending comments.
+ * The editor landing page: the work list, the publish diagnostics for the corpus, the
+ * works with pending comments, and references left pointing at deleted passages.
  *
  * Replaces the former "Translation Editor" heading with tabs. Diagnostics is a peer of the
  * work list rather than a page of its own because it answers a question about the same
@@ -103,6 +109,9 @@ export const EditorLandingTabs = ({ works }: { works: Work[] }) => {
           <TabsTrigger className="bg-surface" value="pending">
             Pending
           </TabsTrigger>
+          <TabsTrigger className="bg-surface" value="broken">
+            Broken references
+          </TabsTrigger>
         </TabsList>
       </div>
       {mounted.has('translations') && (
@@ -130,6 +139,15 @@ export const EditorLandingTabs = ({ works }: { works: Work[] }) => {
           className="data-[state=inactive]:hidden"
         >
           <PendingTable works={works} />
+        </TabsContent>
+      )}
+      {mounted.has('broken') && (
+        <TabsContent
+          value="broken"
+          forceMount
+          className="data-[state=inactive]:hidden"
+        >
+          <BrokenReferencesTable works={works} />
         </TabsContent>
       )}
     </Tabs>

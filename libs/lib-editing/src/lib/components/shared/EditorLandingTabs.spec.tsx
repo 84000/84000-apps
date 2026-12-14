@@ -6,6 +6,7 @@ import { EditorLandingTabs } from './EditorLandingTabs';
 
 const mockGetPublishStatuses = jest.fn();
 const mockGetTaggedCommentWorks = jest.fn();
+const mockGetBrokenPassageReferences = jest.fn();
 const mockPush = jest.fn();
 
 jest.mock('@eightyfourthousand/client-graphql', () => ({
@@ -14,6 +15,8 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   getPublishStatuses: () => mockGetPublishStatuses(),
   getTaggedCommentWorks: (...args: unknown[]) =>
     mockGetTaggedCommentWorks(...args),
+  getBrokenPassageReferences: (...args: unknown[]) =>
+    mockGetBrokenPassageReferences(...args),
   getPublishReadiness: jest.fn().mockResolvedValue({
     ok: true,
     errors: [],
@@ -46,6 +49,7 @@ beforeEach(() => {
   mockSearchParams = new URLSearchParams();
   mockGetPublishStatuses.mockResolvedValue([]);
   mockGetTaggedCommentWorks.mockResolvedValue([]);
+  mockGetBrokenPassageReferences.mockResolvedValue([]);
   window.history.replaceState(null, '', '/translations/editor');
   window.localStorage.clear();
 });
@@ -57,8 +61,9 @@ const renderTabs = () =>
     </TooltipProvider>,
   );
 
-const tab = (name: 'Translations' | 'Diagnostics' | 'Pending') =>
-  screen.getByRole('tab', { name });
+const tab = (
+  name: 'Translations' | 'Diagnostics' | 'Pending' | 'Broken references',
+) => screen.getByRole('tab', { name });
 
 describe('EditorLandingTabs', () => {
   it('does not mount the diagnostics table until its tab is opened', async () => {
@@ -143,5 +148,43 @@ describe('EditorLandingTabs', () => {
 
     expect(tab('Pending').getAttribute('aria-selected')).toBe('true');
     await waitFor(() => expect(mockGetTaggedCommentWorks).toHaveBeenCalled());
+  });
+
+  it('lists broken references, opened from the URL, linking where each lives', async () => {
+    mockSearchParams = new URLSearchParams('view=broken');
+    mockGetBrokenPassageReferences.mockResolvedValue([
+      {
+        kind: 'end-note-link',
+        uuid: 'a1',
+        target: 'gone',
+        workUuid: 'w1',
+        toh: 'toh95',
+        passageUuid: 'p1',
+        passageLabel: '1.4',
+      },
+      {
+        kind: 'alignment',
+        uuid: 'al',
+        target: 'gone-too',
+        workUuid: 'w1',
+        toh: 'toh95',
+        startFolio: '3.a',
+        endFolio: '3.b',
+      },
+    ]);
+    renderTabs();
+
+    expect(tab('Broken references').getAttribute('data-state')).toBe('active');
+    expect(
+      (await screen.findByRole('link', { name: '1.4' })).getAttribute('href'),
+    ).toBe('/entity/passage/p1');
+    expect(screen.getByText('F.3.a–3.b')).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+        .filter((href) => href === '/translations/editor/w1'),
+    ).toHaveLength(2);
+    expect(screen.getByText('2 broken references')).toBeTruthy();
   });
 });

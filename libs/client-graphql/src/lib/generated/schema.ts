@@ -105,6 +105,28 @@ export type BibliographyEntryItem = {
   workUuid?: Maybe<Scalars['ID']['output']>;
 };
 
+/** A reference to a passage that no longer exists. */
+export type BrokenPassageReference = {
+  __typename?: 'BrokenPassageReference';
+  /** An alignment's last folio */
+  endFolio?: Maybe<Scalars['String']['output']>;
+  /** `alignment` or `end-note-link` */
+  kind: Scalars['String']['output'];
+  passageLabel?: Maybe<Scalars['String']['output']>;
+  /** The passage holding an endnote link. Null for an alignment. */
+  passageUuid?: Maybe<Scalars['ID']['output']>;
+  /** An alignment's first folio */
+  startFolio?: Maybe<Scalars['String']['output']>;
+  /** The missing passage */
+  target: Scalars['ID']['output'];
+  /** The work's Toh numbers, or the alignment's own */
+  toh?: Maybe<Scalars['String']['output']>;
+  /** The alignment row or the annotation */
+  uuid: Scalars['ID']['output'];
+  /** The work it belongs to, when known */
+  workUuid?: Maybe<Scalars['ID']['output']>;
+};
+
 /**
  * A comment thread on a passage, bibliography entry or glossary entry, or one
  * reply within it.
@@ -1109,6 +1131,11 @@ export type Query = {
   __typename?: 'Query';
   /** Get a single bibliography entry by UUID */
   bibliographyEntry?: Maybe<BibliographyEntryItem>;
+  /**
+   * Every alignment and endnote link, across the library, whose passage no longer
+   * exists. Empty for a `published` content source; null when the read fails.
+   */
+  brokenPassageReferences?: Maybe<Array<BrokenPassageReference>>;
   /**
    * One thread addressed by any comment in it, with replies nested from that
    * comment down. How a client opens a branch that a shallower read truncated.

@@ -1,5 +1,8 @@
 import type { GraphQLContext } from '../../context';
-import { getPassageByUuidOrXmlId } from '@eightyfourthousand/data-access';
+import {
+  getBrokenPassageReferences,
+  getPassageByUuidOrXmlId,
+} from '@eightyfourthousand/data-access';
 
 export const passageQueries = {
   passage: async (
@@ -17,4 +20,12 @@ export const passageQueries = {
       source: ctx.source,
     });
   },
+  brokenPassageReferences: async (
+    _parent: unknown,
+    _args: unknown,
+    ctx: GraphQLContext,
+  ) =>
+    ctx.source === 'published'
+      ? []
+      : getBrokenPassageReferences({ client: ctx.supabase }),
 };

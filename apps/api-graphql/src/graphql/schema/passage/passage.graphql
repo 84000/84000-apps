@@ -173,6 +173,59 @@ extend type Query {
     """
     xmlId: String @deprecated(reason: "Use uuid instead")
   ): Passage
+
+  """
+  Every alignment and endnote link, across the library, whose passage no longer
+  exists. Empty for a `published` content source; null when the read fails.
+  """
+  brokenPassageReferences: [BrokenPassageReference!]
+}
+
+"""
+A reference to a passage that no longer exists.
+"""
+type BrokenPassageReference {
+  """
+  `alignment` or `end-note-link`
+  """
+  kind: String!
+
+  """
+  The alignment row or the annotation
+  """
+  uuid: ID!
+
+  """
+  The missing passage
+  """
+  target: ID!
+
+  """
+  The work it belongs to, when known
+  """
+  workUuid: ID
+
+  """
+  The work's Toh numbers, or the alignment's own
+  """
+  toh: String
+
+  """
+  The passage holding an endnote link. Null for an alignment.
+  """
+  passageUuid: ID
+
+  passageLabel: String
+
+  """
+  An alignment's first folio
+  """
+  startFolio: String
+
+  """
+  An alignment's last folio
+  """
+  endFolio: String
 }
 
 """
@@ -348,7 +401,10 @@ extend type Mutation {
   Save one or more passages.
   Requires editor.edit permission.
   """
-  savePassages(passages: [PassageInput!]!, deletedUuids: [ID!]): SavePassagesResult!
+  savePassages(
+    passages: [PassageInput!]!
+    deletedUuids: [ID!]
+  ): SavePassagesResult!
 
   """
   Replace text within one or more targets.

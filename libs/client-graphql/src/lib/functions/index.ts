@@ -1,4 +1,8 @@
 export { getPassage } from './get-passage';
+export {
+  getBrokenPassageReferences,
+  type BrokenPassageReferenceEntry,
+} from './get-broken-passage-references';
 export { findWorkPassages } from './find-work-passages';
 export { searchEndnotes, type EndnoteSearchResult } from './search-endnotes';
 export { lookup, type LookupEntityType, type LookupResult } from './lookup';
