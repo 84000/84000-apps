@@ -120,6 +120,53 @@ describe('stage 2 verdicts round trip', () => {
     expect(result.indexRevision).toBe(sha256(INDEX));
   });
 
+  it('replaces a verdict on the same revision and keeps one on an earlier revision', async () => {
+    const verdict = (v: string) => ({
+      verdicts: [{ section: 'Translation', item: 1, verdict: v }],
+    });
+    await record(verdict('rejected'));
+    jest.setSystemTime(T0.getTime() + 5_000);
+    expect(jsonOf(await record(verdict('accepted'))).replaced).toBe(1);
+
+    const RERUN = index([['Translation', 1, 'Style', 'low']]);
+    storage.put('toh345/stage2/toh345_stage2_findings.md', RERUN);
+    jest.setSystemTime(T0.getTime() + 10_000);
+    expect(jsonOf(await record(verdict('modified'))).replaced).toBe(0);
+
+    const stored = JSON.parse(
+      storage.get('toh345/stage2/toh345_stage2_verdicts.json') as string,
+    );
+    expect(
+      stored.verdicts.map((v: Record<string, unknown>) => [
+        v['verdict'],
+        v['category'],
+        v['indexRevision'],
+      ]),
+    ).toEqual([
+      ['accepted', 'Meaning', sha256(INDEX)],
+      ['modified', 'Style', sha256(RERUN)],
+    ]);
+  });
+
+  it('names the largest item of the section when refusing one it lacks', async () => {
+    const result = await record({
+      verdicts: [{ section: 'translation', item: 9, verdict: 'accepted' }],
+    });
+    expect(textOf(result)).toContain(
+      'There is no Translation 9: Translation runs to item 2',
+    );
+  });
+
+  it('names the index, not a missing verdicts file, when the index cannot be read', async () => {
+    storage.put('toh345/stage2/toh345_stage2_findings.md', 'no table here');
+    const { unreadable } = jsonOf(await read({ toh: 'toh345' }));
+    expect(unreadable).toEqual([
+      expect.objectContaining({
+        file: 'toh345/stage2/toh345_stage2_findings.md',
+      }),
+    ]);
+  });
+
   it('shows a reason as text in one table cell, whatever it contains', async () => {
     await record({
       verdicts: [
@@ -162,8 +209,10 @@ describe('stage 2 verdicts round trip', () => {
   });
 
   it('refuses a verdicts read that also asks for documents', async () => {
-    const result = await read({ toh: 'toh345', history: true });
-    expect(result.isError).toBe(true);
+    for (const extra of [{ history: true }, { stage: 'stage2' }]) {
+      const result = await read({ toh: 'toh345', ...extra });
+      expect(result.isError).toBe(true);
+    }
   });
 
   it('refuses to record without harness.edit', async () => {
