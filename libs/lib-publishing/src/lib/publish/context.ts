@@ -21,7 +21,11 @@ export interface PhaseContext {
   clock: () => Date;
   /** Injectable so tests can pin version uuids. */
   makeUuid: () => string;
-  /** Version label supplied by the caller; otherwise patch-bumped from history. */
+  /**
+   * Version label supplied by the caller; otherwise patch-bumped from history.
+   *
+   * Only the first tick receives it, since the job row does not store it.
+   */
   explicitVersion?: string;
   /**
    * True once the tick has spent its time budget.
