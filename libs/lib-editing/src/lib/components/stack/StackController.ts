@@ -34,6 +34,7 @@ import { StackRowContent } from './stack-row-content';
 import { primeAround, trackTextOrigin } from './stack-work';
 import type {
   PassageExtras,
+  PassageRemovalConfirm,
   StackControllerOptions,
   StackEditing,
   StackFocusWhere,
@@ -99,6 +100,8 @@ export class StackController {
   private disposers: (() => void)[] = [];
   private extras?: ReadonlyMap<string, PassageExtras>;
   private glossary?: GlossaryWork;
+  private removalConfirm: PassageRemovalConfirm | null = null;
+  private confirmingRemoval = false;
 
   constructor(options: StackControllerOptions) {
     this.work = options.work;
@@ -826,16 +829,57 @@ export class StackController {
   serializePassageSelection = (): { text: string; html: string } | null =>
     this.selection.serializePassageSelection();
 
-  /** Delete the selected passages, as one command. */
-  deletePassageSelection = async (): Promise<boolean> =>
-    this.restructures() && this.selection.deletePassageSelection();
+  /** Delete the selected passages, as one command, once confirmed. */
+  deletePassageSelection = async (): Promise<boolean> => {
+    const uuids = this.restructures() ? this.selectedUuids() : [];
+    return (
+      !!uuids.length &&
+      (await this.confirmRemoval(uuids)) &&
+      this.selection.deletePassageSelection(uuids)
+    );
+  };
 
   /** Replace the selected passages with what the clipboard carries. */
   pastePassageSelection = async (clipboard: {
     html: string;
     text: string;
-  }): Promise<boolean> =>
-    this.restructures() && this.selection.pastePassageSelection(clipboard);
+  }): Promise<boolean> => {
+    const uuids = this.restructures() ? this.selectedUuids() : [];
+    return (
+      !!uuids.length &&
+      (await this.confirmRemoval(uuids)) &&
+      this.selection.pastePassageSelection(clipboard, uuids)
+    );
+  };
+
+  /**
+   * Set what asks before passages are deleted, until the returned function
+   * unsets it. With none set, deletes go ahead.
+   */
+  setRemovalConfirm = (confirm: PassageRemovalConfirm) => {
+    this.removalConfirm = confirm;
+    return () => {
+      if (this.removalConfirm === confirm) this.removalConfirm = null;
+    };
+  };
+
+  /**
+   * Whether deleting these passages may go ahead. One question at a time: a
+   * delete asked for while one is open is refused.
+   */
+  confirmRemoval = async (
+    uuids: string[],
+    options?: { always?: boolean },
+  ): Promise<boolean> => {
+    if (!this.removalConfirm) return true;
+    if (this.confirmingRemoval) return false;
+    this.confirmingRemoval = true;
+    try {
+      return await this.removalConfirm(uuids, options);
+    } finally {
+      this.confirmingRemoval = false;
+    }
+  };
 
   // ------------------------------------------------------------ undo/redo
 
