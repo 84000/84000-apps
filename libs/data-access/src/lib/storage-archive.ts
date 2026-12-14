@@ -198,6 +198,30 @@ export const listObjects = async ({
 };
 
 /**
+ * The names of the pseudo-folders directly under a prefix, sorted, or
+ * `undefined` when the listing fails.
+ */
+export const listFolders = async ({
+  client,
+  bucket,
+  prefix = '',
+}: {
+  client: DataClient;
+  bucket: string;
+  prefix?: string;
+}): Promise<string[] | undefined> => {
+  const { entries, error } = await listEntries({ client, bucket, prefix });
+  if (!entries) {
+    console.error(`Error listing ${bucket}/${prefix}:`, error);
+    return undefined;
+  }
+  return entries
+    .filter((entry) => !entry.id)
+    .map((entry) => entry.name)
+    .sort();
+};
+
+/**
  * Whether a live object is present, via a filtered listing rather than a HEAD.
  * `list` reports a refusal as an error, where `exists()` collapses "absent" and
  * "not permitted" into the same `false` — and a false negative here would skip

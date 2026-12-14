@@ -8,6 +8,7 @@ import {
   isTextPath,
   listObjects,
 } from './storage-archive';
+import { isVerdictsFileName } from './stage2-findings';
 
 /**
  * The working documents of an agentic translation session — Stage 0 records,
@@ -86,12 +87,16 @@ export const invalidSessionFilenames = (filenames: string[]) =>
   );
 
 /**
- * Names the agent may not write, though it may read them. The manifest is
- * written by the server precisely so its identity and timestamp are not the
- * agent's to assert; handing out an upload URL for it would give that back.
+ * Names the agent may not write, though it may read them. The manifest and a
+ * Stage 2 verdicts file are written by the server precisely so their identity
+ * and timestamps are not the agent's to assert; handing out an upload URL for
+ * one would give that back.
  */
 export const reservedWriteNames = (filenames: string[]) =>
-  filenames.filter((filename) => filename === MANIFEST_FILENAME);
+  filenames.filter(
+    (filename) =>
+      filename === MANIFEST_FILENAME || isVerdictsFileName(filename),
+  );
 
 /** The longest `summary` a save may carry, in characters. */
 export const SESSION_SUMMARY_LIMIT = 500;
