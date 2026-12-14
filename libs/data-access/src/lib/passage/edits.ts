@@ -10,9 +10,13 @@ import {
   annotationRangeFits,
   annotationToDTO,
   annotationsFromDTO,
+  type TohokuCatalogEntry,
   passageFromDTO,
+  serializeTohList,
 } from '../types';
 import { readAnnotationsByPassageUuids } from './batch';
+import { looksLikeUuid, resolvePassageKeys } from './edit-keys';
+import { checkEditTohs } from './edit-tohs';
 import { derivedAnnotationUuid } from './derived-uuids';
 import {
   REPLAN_AFTER_CONFLICT,
@@ -25,6 +29,7 @@ import { inBatches } from './in-batches';
 import type {
   AddAnnotationEdit,
   DeleteTextEdit,
+  InsertPassageEdit,
   PassageEdit,
   RemoveAnnotationEdit,
 } from './edit-types';
@@ -146,6 +151,9 @@ const duplicateOf = (
 const textAt = (content: string, start: number, end: number, text: string) =>
   start <= end && end <= content.length && content.slice(start, end) === text;
 
+const unknownPassages = (refs: string[]) =>
+  `No passage ${refs.map((ref) => JSON.stringify(ref)).join(', ')}: not a passage uuid, nor the key of an insert-passage in this call.`;
+
 const isPassageEditFor = (edit: PassageEdit, uuid: string) =>
   edit.op !== 'insert-passage' && edit.passageUuid === uuid;
 
@@ -168,6 +176,7 @@ export const applyEditsToPassages = ({
   annotations,
   edits,
   elsewhere = new Set(),
+  newPassageUuids = new Map(),
 }: {
   workUuid: string;
   passages: Passage[];
@@ -179,6 +188,8 @@ export const applyEditsToPassages = ({
    * them for. An add never takes one: the save would move that row.
    */
   elsewhere?: ReadonlySet<string>;
+  /** The uuid each insert's passage takes; a new one when absent. */
+  newPassageUuids?: ReadonlyMap<InsertPassageEdit, string>;
 }): {
   passages: Passage[];
   rawAnnotations: Record<string, AnnotationDTO[]>;
@@ -200,9 +211,39 @@ export const applyEditsToPassages = ({
     error,
   });
 
-  for (const [uuid, passage] of stored) {
+  // Inserted passages are built first, so adds in the same call can fill them.
+  const inserted = new Map<string, Passage>();
+  for (const edit of edits) {
+    if (edit.op !== 'insert-passage') {
+      continue;
+    }
+    const anchor = stored.get(edit.before);
+    if (!anchor) {
+      return fail(`Cannot insert before ${edit.before}: no such passage.`);
+    }
+    // Placed by the passage it goes before: several inserts in one save
+    // would otherwise share this sort and tie.
+    const uuid = newPassageUuids.get(edit) ?? uuidv4();
+    anchors[uuid] = { before: edit.before };
+    inserted.set(uuid, {
+      uuid,
+      workUuid,
+      content: edit.content,
+      label: edit.label ?? '',
+      sort: anchor.sort,
+      type: (edit.type ?? anchor.type) as BodyItemType,
+      toh: anchor.toh,
+      annotations: [],
+    });
+  }
+
+  for (const [uuid, passage] of [...stored, ...inserted]) {
     const forPassage = edits.filter((edit) => isPassageEditFor(edit, uuid));
     if (forPassage.length === 0) {
+      if (inserted.has(uuid)) {
+        rawAnnotations[uuid] = [];
+        edited.push(passage);
+      }
       continue;
     }
 
@@ -309,12 +350,17 @@ export const applyEditsToPassages = ({
         passageText: content,
         data: edit.data,
       });
-      const row = annotation && annotationToDTO(annotation);
-      if (!row) {
+      const built = annotation && annotationToDTO(annotation);
+      if (!built) {
         return fail(
           `Cannot build a "${edit.kind}" annotation for passage ${uuid}. The kind has no importer, or required data is missing.`,
         );
       }
+      // Set on the row, not through the importer, which no toh reaches.
+      const row = {
+        ...built,
+        toh: serializeTohList(edit.toh as TohokuCatalogEntry[] | undefined),
+      };
       const existing = duplicateOf(rows, row, content.length);
       if (existing) {
         warnings.push({
@@ -348,31 +394,6 @@ export const applyEditsToPassages = ({
     });
   }
 
-  for (const edit of edits) {
-    if (edit.op !== 'insert-passage') {
-      continue;
-    }
-    const anchor = stored.get(edit.before);
-    if (!anchor) {
-      return fail(`Cannot insert before ${edit.before}: no such passage.`);
-    }
-    // Placed by the passage it goes before: several inserts in one save
-    // would otherwise share this sort and tie.
-    const uuid = uuidv4();
-    anchors[uuid] = { before: edit.before };
-    rawAnnotations[uuid] = [];
-    edited.push({
-      uuid,
-      workUuid,
-      content: edit.content,
-      label: edit.label ?? '',
-      sort: anchor.sort,
-      type: (edit.type ?? anchor.type) as BodyItemType,
-      toh: anchor.toh,
-      annotations: [],
-    });
-  }
-
   return { passages: edited, rawAnnotations, warnings, anchors };
 };
 
@@ -384,6 +405,11 @@ export type PassageEditsPlan = {
   warnings: PassageEditWarning[];
   /** The version each passage was read at; null for the ones the edits add. */
   versions: ExpectedVersions;
+  /** Rows the edits add and remove, by passage uuid. */
+  added: Record<string, AnnotationDTO[]>;
+  removed: Record<string, AnnotationDTO[]>;
+  /** The key of each inserted passage that has one, by its uuid. */
+  keys: Record<string, string>;
 };
 
 /**
@@ -406,13 +432,24 @@ export const planPassageEdits = async ({
     error,
     warnings,
   });
+  const keyed = resolvePassageKeys(edits);
+  if ('error' in keyed) {
+    return failed(keyed.error);
+  }
+  const tohError = await checkEditTohs({ client, workUuid, edits });
+  if (tohError) {
+    return failed(tohError);
+  }
+  const newUuids = new Set(keyed.newPassageUuids.values());
   const targetUuids = [
     ...new Set(
-      edits.flatMap((edit) =>
+      keyed.edits.flatMap((edit) =>
         edit.op === 'insert-passage' ? [edit.before] : [edit.passageUuid],
       ),
     ),
-  ];
+  ].filter((uuid) => !newUuids.has(uuid));
+  // Most likely a mistyped key, which the database cannot read as a uuid.
+  const unknownRefs = targetUuids.filter((ref) => !looksLikeUuid(ref));
 
   const rows: (PassageDTO & { version: number })[] = [];
   for (const batch of inBatches(targetUuids)) {
@@ -425,7 +462,11 @@ export const planPassageEdits = async ({
       .in('uuid', batch);
 
     if (error) {
-      return failed(`Failed to read passages: ${error.message}`);
+      return failed(
+        unknownRefs.length > 0
+          ? unknownPassages(unknownRefs)
+          : `Failed to read passages: ${error.message}`,
+      );
     }
     rows.push(...((data ?? []) as (PassageDTO & { version: number })[]));
   }
@@ -433,7 +474,11 @@ export const planPassageEdits = async ({
     (uuid) => !rows.some((row) => row.uuid === uuid),
   );
   if (missing.length > 0) {
-    return failed(`Not in work ${workUuid}: ${missing.join(', ')}`);
+    return failed(
+      unknownRefs.length > 0
+        ? unknownPassages(unknownRefs)
+        : `Not in work ${workUuid}: ${missing.join(', ')}`,
+    );
   }
 
   // Every row of every type in the draft copy: the full state the save
@@ -453,8 +498,9 @@ export const planPassageEdits = async ({
       workUuid,
       passages: rows.map((row) => passageFromDTO(row, [])),
       annotations: annotationsRead.data,
-      edits,
+      edits: keyed.edits,
       elsewhere,
+      newPassageUuids: keyed.newPassageUuids,
     });
   let applied = apply();
   if (applied.error) {
@@ -464,7 +510,7 @@ export const planPassageEdits = async ({
   // A derived uuid can already be stored on another passage, when an edit
   // moved the row an earlier add wrote. Saving it would move that row back,
   // so the adds are worked out again without those uuids.
-  const added = new Map(
+  const derived = new Map(
     Object.entries(applied.rawAnnotations).flatMap(([passageUuid, list]) => {
       const stored = new Set(
         (annotationsRead.data.get(passageUuid) ?? []).map((row) => row.uuid),
@@ -475,7 +521,7 @@ export const planPassageEdits = async ({
     }),
   );
   const elsewhere = new Set<string>();
-  for (const batch of inBatches([...added.keys()])) {
+  for (const batch of inBatches([...derived.keys()])) {
     const { data, error } = await client
       .from('passage_annotations')
       .select('uuid, passage_uuid')
@@ -490,7 +536,7 @@ export const planPassageEdits = async ({
       uuid: string;
       passage_uuid: string;
     }[]) {
-      if (row.passage_uuid !== added.get(row.uuid)) {
+      if (row.passage_uuid !== derived.get(row.uuid)) {
         elsewhere.add(row.uuid);
       }
     }
@@ -506,7 +552,25 @@ export const planPassageEdits = async ({
     ...Object.fromEntries(rows.map((row) => [row.uuid, row.version])),
     ...Object.fromEntries(Object.keys(anchors).map((uuid) => [uuid, null])),
   };
-  return { passages, rawAnnotations, warnings, anchors, versions };
+  const added: Record<string, AnnotationDTO[]> = {};
+  const removed: Record<string, AnnotationDTO[]> = {};
+  for (const [uuid, list] of Object.entries(rawAnnotations)) {
+    const before = annotationsRead.data.get(uuid) ?? [];
+    const kept = new Set(list.map((row) => row.uuid));
+    const had = new Set(before.map((row) => row.uuid));
+    added[uuid] = list.filter((row) => !had.has(row.uuid));
+    removed[uuid] = before.filter((row) => !kept.has(row.uuid));
+  }
+  return {
+    passages,
+    rawAnnotations,
+    warnings,
+    anchors,
+    versions,
+    added,
+    removed,
+    keys: keyed.keys,
+  };
 };
 
 /**

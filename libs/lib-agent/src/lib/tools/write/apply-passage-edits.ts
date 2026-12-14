@@ -29,7 +29,11 @@ export const passageEditSchema = z.discriminatedUnion('op', [
   }),
   z.object({
     op: z.literal('add-annotation'),
-    passageUuid: z.string().describe('Passage to annotate.'),
+    passageUuid: z
+      .string()
+      .describe(
+        'Passage to annotate: a stored passage uuid, or the key of an insert-passage earlier in this call.',
+      ),
     kind: z
       .string()
       .describe(
@@ -58,7 +62,13 @@ export const passageEditSchema = z.discriminatedUnion('op', [
       .record(z.string(), z.unknown())
       .optional()
       .describe(
-        'Kind-specific attributes, e.g. { "entity": "<uuid>", "linkType": "folio", "isSameWork": true } for a folio mention. A bampo or volume marker is a folio mention on the folio it sits on, with "subtype": "bampo" or "volume" and its label as "text" (e.g. "[B1]", "[V26]").',
+        'Kind-specific attributes, e.g. { "entity": "<uuid>", "linkType": "folio", "text": "F.105.b", "linkToh": "toh772", "isSameWork": true } for a folio mention. linkToh is the folio\'s own toh, the catalogue entry it belongs to; it is not the toh view the marker shows in, which is the op\'s toh; a toh key inside data is not read. A bampo or volume marker is a folio mention on the folio it sits on, with "subtype": "bampo" or "volume" and its label as "text" (e.g. "[B1]", "[V26]").',
+      ),
+    toh: z
+      .array(z.string())
+      .optional()
+      .describe(
+        'The toh views the annotation shows in, e.g. ["toh772"], each one of the work\'s tohs as stored (toh772, not Toh 772); any other value refuses the call. Omit, or send [], for an annotation that shows in every view. This is not data.linkToh, the folio\'s own toh.',
       ),
   }),
   z.object({
@@ -82,6 +92,12 @@ export const passageEditSchema = z.discriminatedUnion('op', [
       .string()
       .optional()
       .describe('Passage type. Defaults to the type of the anchor passage.'),
+    key: z
+      .string()
+      .optional()
+      .describe(
+        'A name you choose for the new passage, unique in the call and not a uuid, e.g. "new-head". An add-annotation in the same call names it as its passageUuid, so the passage is inserted and filled in one all-or-nothing write. Only add-annotation can name a key; the dry run lists the passage by its key, since its uuid is fixed only when it is written.',
+      ),
   }),
 ]);
 

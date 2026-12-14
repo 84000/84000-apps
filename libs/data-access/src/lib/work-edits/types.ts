@@ -209,6 +209,22 @@ export type WorkMetadataChanges = {
   folioAnnotation: { rows: number; fields: Record<string, unknown> } | null;
 };
 
+/**
+ * An annotation an edit adds or removes, with the fields `add-annotation`'s
+ * `data` carries, so a removed row and its re-added copy compare field by field.
+ */
+export type AnnotationListing = {
+  /** The passage's uuid, or its key when the call inserts it. */
+  passage: string;
+  /** A removed row's stored uuid. */
+  uuid?: string;
+  kind: string;
+  start: number;
+  end: number;
+  toh: string[];
+  data: Record<string, unknown>;
+};
+
 export type PassageChange = {
   uuid: string;
   label: string;
@@ -220,6 +236,14 @@ export type PassageChange = {
   content?: string;
   /** `upsert-passage` ops. */
   xmlId?: string;
+  /** An inserted passage's key, when the insert gave one. */
+  key?: string;
+  /** The stored passage an inserted passage goes before. */
+  before?: string;
+  /** Edit ops: annotations added, when there are any. */
+  added?: AnnotationListing[];
+  /** Edit ops: annotations removed, when there are any. */
+  removed?: AnnotationListing[];
 };
 
 export type PassageChanges = {

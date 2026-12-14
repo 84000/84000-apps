@@ -11,6 +11,7 @@ import {
   type SavePassagesWithDeletionsResult,
 } from '../passage/save';
 import { annotationRangeFits, type DataClient } from '../types';
+import { annotationListing } from './annotation-listing';
 import type {
   GroupCommit,
   GroupPlan,
@@ -162,14 +163,38 @@ const planEdits = async ({
   if ('error' in plan) {
     return { ok: false, changes, warnings: plan.warnings, error: plan.error };
   }
-  changes.passages = plan.passages.map((passage) => ({
-    uuid: passage.uuid,
-    label: passage.label,
-    sort: passage.sort,
-    action: plan.anchors[passage.uuid] ? 'insert' : 'update',
-    annotations: passage.annotations.length,
-    content: passage.content,
-  }));
+  changes.passages = plan.passages.map((passage) => {
+    const anchor = plan.anchors[passage.uuid];
+    const key = plan.keys[passage.uuid];
+    const named = key ?? passage.uuid;
+    const added = (plan.added[passage.uuid] ?? []).map((row) =>
+      annotationListing(row, {
+        passage: named,
+        length: passage.content.length,
+        withUuid: false,
+      }),
+    );
+    // As stored: their range was checked against content the plan no longer holds.
+    const removed = (plan.removed[passage.uuid] ?? []).map((row) =>
+      annotationListing(row, {
+        passage: named,
+        length: Number.MAX_SAFE_INTEGER,
+        withUuid: true,
+      }),
+    );
+    return {
+      uuid: passage.uuid,
+      label: passage.label,
+      sort: passage.sort,
+      action: anchor ? 'insert' : 'update',
+      annotations: passage.annotations.length,
+      content: passage.content,
+      ...(key ? { key } : {}),
+      ...(anchor && 'before' in anchor ? { before: anchor.before } : {}),
+      ...(added.length > 0 ? { added } : {}),
+      ...(removed.length > 0 ? { removed } : {}),
+    };
+  });
   return {
     ok: true,
     changes,

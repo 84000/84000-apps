@@ -25,13 +25,43 @@ const rank = (item: MentionItem): number => {
   return item.subtype === 'bampo' ? 2 : 1;
 };
 
+/** A folio label such as `F.105.b`, optionally after a volume, as sortable parts. */
+const FOLIO_LABEL =
+  /^(?:(?:vol\.?|v)\s*(\d+)\s*,?\s*)?F\.\s*(\d+)\.?\s*([ab])$/i;
+
+const folioPosition = (item: MentionItem): number[] | undefined => {
+  if (item.linkType !== 'folio' || item.subtype) return undefined;
+  const match = FOLIO_LABEL.exec((item.text || item.displayText || '').trim());
+  if (!match) return undefined;
+  const [, volume, folio, side] = match;
+  return [
+    Number(volume ?? 0),
+    Number(folio),
+    side.toLowerCase() === 'a' ? 0 : 1,
+  ];
+};
+
+/** Whether `other` is a folio of the same toh view that comes after `item`. */
+const folioAfter = (other: MentionItem, item: MentionItem): boolean => {
+  if (other.toh !== item.toh) return false;
+  const a = folioPosition(item);
+  const b = folioPosition(other);
+  if (!a || !b) return false;
+  const differs = b.findIndex((part, i) => part !== a[i]);
+  return differs !== -1 && b[differs] > a[differs];
+};
+
 /**
  * Adds `item` to a batched mention's items. A volume marker leads the folio and
  * bampo markers it shares a position with, since they fall inside it, and a
- * bampo marker follows the folio it starts on. Equal ranks keep insertion order.
+ * bampo marker follows the folio it starts on. Folios of one toh view keep
+ * folio order, whatever order their rows were read in; other equal ranks keep
+ * insertion order.
  */
 const withItem = (items: MentionItem[], item: MentionItem): MentionItem[] => {
-  const at = items.findIndex((other) => rank(other) > rank(item));
+  const at = items.findIndex(
+    (other) => rank(other) > rank(item) || folioAfter(other, item),
+  );
   return at === -1
     ? [...items, item]
     : [...items.slice(0, at), item, ...items.slice(at)];

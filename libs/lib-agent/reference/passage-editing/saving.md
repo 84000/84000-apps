@@ -32,6 +32,13 @@ mention or an end-note link is. See `reference/import-model/annotations.md` for
 the kinds and the `data` each one needs; a kind with no importer is refused
 outright rather than silently dropped.
 
+`add-annotation`'s `toh` is the list of toh views the annotation shows in, such
+as `["toh772"]` in a work catalogued as toh772 and toh907. Each value must be one
+of the work's tohs as stored (`toh772`, not `Toh 772`), or the whole call is
+refused. Omit it for an annotation that shows in every view. It is not
+`data.linkToh`, which is a folio's own toh, the catalogue entry the folio belongs
+to; a `toh` inside `data` is not read.
+
 ## Offsets are read in the stored coordinates
 
 **Every offset you send is a position in the passage as it is stored now**,
@@ -93,6 +100,12 @@ happened to it:
 
 With `dryRun`, every group says `applied: false`: nothing was written.
 
+Each changed passage in the `passages` group also lists the annotations the call
+`added` and `removed`, each with its `passage`, `start`, `end`, `kind`, `toh` and
+`data` (the fields `add-annotation`'s `data` takes); a removed one carries its
+`uuid`. Both lists use the same shape, so a marker removed from one passage and
+re-added to another can be compared field by field before anything is written.
+
 If the same call also changes the work's metadata (`update-work` and the
 other metadata ops), that group is written first. When it fails, the passages
 are listed in `notAttempted` and nothing of them was written. Glossary entry
@@ -113,6 +126,42 @@ sort; the save path shifts the run beginning there to open the slot. Do not hunt
 for an unused number — sorts need not be contiguous and passages may share one.
 
 `label` defaults to none and `type` to the anchor's type.
+
+An inserted passage gets its uuid only when it is written, so to fill it in the
+same call give the insert a `key` of your choosing (not a uuid, unique in the
+call) and name that key as an `add-annotation`'s `passageUuid`. Only
+`add-annotation` can name a key. The dry run names the passage by its key and
+says which passage it goes `before`, with its `label` as sent. The insert and
+everything else in the call land together or not at all.
+
+Moving the offset-0 folio markers of 1.1 into a new unlabelled passage before
+it, in a work catalogued as toh772 and toh907:
+
+```json
+[
+  { "op": "insert-passage", "key": "head", "before": "<1.1 uuid>", "content": "" },
+  {
+    "op": "add-annotation",
+    "passageUuid": "head",
+    "kind": "mention",
+    "start": 0,
+    "data": {
+      "entity": "<folio uuid>",
+      "linkType": "folio",
+      "text": "F.105.b",
+      "linkToh": "toh772",
+      "isSameWork": true
+    },
+    "toh": ["toh772"]
+  },
+  { "op": "remove-annotation", "passageUuid": "<1.1 uuid>", "annotationUuid": "<marker uuid>" }
+]
+```
+
+with one `add-annotation` and one `remove-annotation` per marker. Take each
+marker's `data` and `toh` from the `removed` listing of a dry run that removes
+them, and check that the `added` listing matches it before writing. The re-added
+markers get new uuids.
 
 ## Why not the import op
 
