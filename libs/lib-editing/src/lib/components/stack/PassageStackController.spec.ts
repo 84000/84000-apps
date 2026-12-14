@@ -375,6 +375,74 @@ describe('PassageStackController structural ops', () => {
   });
 });
 
+describe('PassageStackController removal confirm', () => {
+  it('deletes a selection once confirmed, even if the dialog cleared it', async () => {
+    const { controller } = await hydrated(4);
+    const asked: unknown[] = [];
+    controller.setRemovalConfirm(async (uuids, options) => {
+      asked.push([uuids, options]);
+      // A click in the dialog lets go of the selection.
+      controller.clearPassageSelection();
+      return true;
+    });
+    controller.setPassageSelection('p1', 'p2');
+
+    expect(await controller.deletePassageSelection()).toBe(true);
+    expect(asked).toEqual([[['p1', 'p2'], undefined]]);
+    expect(controller.getOrder()).toEqual(['p0', 'p3']);
+  });
+
+  it('leaves the selection when refused', async () => {
+    const { controller } = await hydrated(3);
+    controller.setRemovalConfirm(async () => false);
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(await controller.deletePassageSelection()).toBe(false);
+    expect(
+      await controller.pastePassageSelection({ html: '', text: 'x' }),
+    ).toBe(false);
+    expect(controller.getOrder()).toEqual(['p0', 'p1', 'p2']);
+    expect(controller.selectedUuids()).toEqual(['p0', 'p1']);
+  });
+
+  it('asks one question at a time', async () => {
+    const { controller } = await hydrated(3);
+    let answer: (go: boolean) => void = () => undefined;
+    controller.setRemovalConfirm(
+      () => new Promise<boolean>((resolve) => (answer = resolve)),
+    );
+    controller.setPassageSelection('p0', 'p1');
+
+    const first = controller.deletePassageSelection();
+    expect(await controller.confirmRemoval(['p2'])).toBe(false);
+    answer(true);
+    expect(await first).toBe(true);
+    expect(controller.getOrder()).toEqual(['p2']);
+  });
+
+  it('does not delete passages undone while it asked', async () => {
+    const { controller } = await hydrated(3);
+    controller.setRemovalConfirm(async () => {
+      await controller.removePassage('p1');
+      return true;
+    });
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(await controller.deletePassageSelection()).toBe(false);
+    expect(controller.getOrder()).toEqual(['p0', 'p2']);
+  });
+
+  it('goes ahead without asking once unset', async () => {
+    const { controller } = await hydrated(3);
+    const unset = controller.setRemovalConfirm(async () => false);
+    unset();
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(await controller.deletePassageSelection()).toBe(true);
+    expect(controller.getOrder()).toEqual(['p2']);
+  });
+});
+
 // One work, one spine, one undo history — but a view per panel, because that
 // is what the editor draws.
 describe('PassageStackController tab views', () => {
