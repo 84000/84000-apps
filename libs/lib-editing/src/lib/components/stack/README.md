@@ -102,6 +102,13 @@ Deleting moves focus onto the passage that takes the deleted one's place. It has
 to: a focused uuid the spine no longer holds leaves every shared surface bound
 to a row that is not drawn.
 
+A delete is asked about first. `PassageRemovalConfirm`, mounted with the
+passage menu, sets the controller's `setRemovalConfirm`: the menu's Delete
+always opens the dialog, and a selection's delete, cut or paste opens it only
+when something points at the passages (`readPassageReferences`). Folio
+annotations block the delete outright. Merging, and the endnote delete from a
+link, are not asked about.
+
 Not carried over, and why:
 
 |                              |                                                                                                                                                                                                                                                                                                            |
