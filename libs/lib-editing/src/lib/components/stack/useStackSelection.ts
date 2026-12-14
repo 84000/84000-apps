@@ -1,5 +1,6 @@
 'use client';
 
+import { deepEqual } from '@eightyfourthousand/lib-utils';
 import { useEffect } from 'react';
 import { toast } from '@eightyfourthousand/design-system';
 
@@ -177,8 +178,13 @@ export const useStackSelection = (
         if (!serialized) return;
         event.preventDefault();
         event.stopPropagation();
-        writeClipboard(serialized).then(() =>
-          controller.deletePassageSelection(),
+        const copied = controller.selectedUuids();
+        // Only what was copied, and only once it is on the clipboard.
+        void writeClipboard(serialized).then(
+          (written) =>
+            written &&
+            deepEqual(controller.selectedUuids(), copied) &&
+            controller.deletePassageSelection(),
         );
         return;
       }
@@ -204,13 +210,14 @@ export const useStackSelection = (
       });
     };
 
+    /** Whether the clipboard now holds the selection. */
     const writeClipboard = async ({
       text,
       html,
     }: {
       text: string;
       html: string;
-    }) => {
+    }): Promise<boolean> => {
       try {
         await navigator.clipboard.write([
           new ClipboardItem({
@@ -218,11 +225,16 @@ export const useStackSelection = (
             'text/html': new Blob([html], { type: 'text/html' }),
           }),
         ]);
+        return true;
       } catch {
         // rich write unavailable (permissions/browser) — plain text will do
-        await navigator.clipboard.writeText(text).catch((error) => {
-          console.error('failed to write clipboard', error);
-        });
+        return navigator.clipboard.writeText(text).then(
+          () => true,
+          (error) => {
+            console.error('failed to write clipboard', error);
+            return false;
+          },
+        );
       }
     };
 

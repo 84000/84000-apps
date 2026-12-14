@@ -161,3 +161,56 @@ describe('the undo offered after deleting passages', () => {
     expect(stack.undo).not.toHaveBeenCalled();
   });
 });
+
+describe('cutting passages', () => {
+  /** Cut with Cmd+X while `selected` returns the selection over time. */
+  const cut = async (selected: () => string[], write: () => Promise<void>) => {
+    const stack = {
+      clearPassageSelection: jest.fn(),
+      hasPassageSelection: jest.fn(() => true),
+      selectedUuids: jest.fn(selected),
+      serializePassageSelection: jest.fn(() => ({ text: 't', html: 'h' })),
+      deletePassageSelection: jest.fn(async () => true),
+    } as unknown as PassageStackController & {
+      deletePassageSelection: jest.Mock;
+    };
+    Object.assign(navigator, {
+      clipboard: { write: jest.fn(write), writeText: jest.fn(write) },
+    });
+    (globalThis as { ClipboardItem?: unknown }).ClipboardItem = class {};
+    renderHook(() => useStackSelection(stack));
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'x', metaKey: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return stack;
+  };
+
+  it('deletes what it copied once it is on the clipboard', async () => {
+    const stack = await cut(
+      () => ['a', 'b'],
+      async () => undefined,
+    );
+    expect(stack.deletePassageSelection).toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the clipboard could not be written', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const stack = await cut(
+      () => ['a', 'b'],
+      async () => {
+        throw new Error('denied');
+      },
+    );
+    expect(stack.deletePassageSelection).not.toHaveBeenCalled();
+  });
+
+  it('deletes nothing when the selection moved on meanwhile', async () => {
+    const selections = [['a', 'b'], ['c']];
+    const stack = await cut(
+      () => selections.shift() ?? ['c'],
+      async () => undefined,
+    );
+    expect(stack.deletePassageSelection).not.toHaveBeenCalled();
+  });
+});

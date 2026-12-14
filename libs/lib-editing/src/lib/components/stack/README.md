@@ -106,8 +106,10 @@ A delete is asked about first. `PassageRemovalConfirm`, mounted with the
 passage menu, sets the controller's `setRemovalConfirm`: the menu's Delete
 always opens the dialog, and a selection's delete, cut or paste opens it only
 when something points at the passages (`readPassageReferences`). Folio
-annotations block the delete outright. Merging, and the endnote delete from a
-link, are not asked about.
+annotations block the delete outright, and so does a failed read. A delete
+nobody was asked about is dropped if the selection moved on while its
+references were read. Merging, and the endnote delete from a link, are not
+asked about.
 
 Not carried over, and why:
 
