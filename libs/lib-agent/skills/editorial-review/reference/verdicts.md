@@ -56,8 +56,12 @@ Call `read-session-documents` with the `toh` and `verdicts: true` for the work's
 verdicts. Each one says whether it refers to the `current` index or an
 `earlier revision` of it. After a Stage 2 re-run the earlier verdicts stay
 readable, but they belong to the earlier report's numbering: never read them
-as verdicts on the new report's item of the same number. The result includes a
-`markdown` table to show the editor.
+as verdicts on the new report's item of the same number. The result
+includes a `markdown` table to show the editor.
+
+The revision is a hash of the index's exact text, so a re-save that changes
+even its formatting starts a new revision. Never re-save the index to record
+verdicts.
 
 Call `read-session-documents` with `verdicts: true` and **no** `toh` for counts
 across every work that has verdicts, by category, confidence and verdict, with
