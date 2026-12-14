@@ -60,8 +60,6 @@ export const tickJob = async ({
   now,
   newUuid,
   explicitVersion,
-  publishedBy,
-  notes,
 }: {
   client: DataClient;
   jobUuid: string;
@@ -69,8 +67,6 @@ export const tickJob = async ({
   now?: () => Date;
   newUuid?: () => string;
   explicitVersion?: string;
-  publishedBy?: string | null;
-  notes?: string | null;
 }): Promise<TickResult> => {
   const clock = now ?? (() => new Date());
   const makeUuid = newUuid ?? (() => crypto.randomUUID());
@@ -116,8 +112,6 @@ export const tickJob = async ({
         clock,
         makeUuid,
         explicitVersion,
-        publishedBy,
-        notes,
         outOfBudget,
       });
       steppedOnce = true;

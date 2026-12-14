@@ -23,8 +23,6 @@ export interface PhaseContext {
   makeUuid: () => string;
   /** Version label supplied by the caller; otherwise patch-bumped from history. */
   explicitVersion?: string;
-  publishedBy?: string | null;
-  notes?: string | null;
   /**
    * True once the tick has spent its time budget.
    *

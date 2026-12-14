@@ -298,6 +298,14 @@ export interface PublishJob {
   errors: ValidationFinding[];
   error: string | null;
   attempts: number;
+  /**
+   * The publish notes and the requesting user, stored on the job when it starts.
+   *
+   * The snapshot phase writes them onto the new version from here rather than from the
+   * caller, because it may run on any tick, not only the one that started the job.
+   */
+  notes: string | null;
+  requestedBy: string | null;
   createdAt: string;
   updatedAt: string;
   finishedAt: string | null;

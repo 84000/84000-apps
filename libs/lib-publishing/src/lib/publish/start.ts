@@ -62,8 +62,6 @@ export const startPublish = async ({
     now,
     newUuid,
     explicitVersion: options.version,
-    publishedBy: options.publishedBy ?? null,
-    notes: options.notes ?? null,
   });
 
   return { ok: true, result, adopted: started.outcome === 'adopted' };

@@ -25,8 +25,6 @@ export const runSnapshotPhase: PhaseRunner = async ({
   clock,
   makeUuid,
   explicitVersion,
-  publishedBy,
-  notes,
 }) => {
   const work = await resolveWork({ client, work: job.workUuid });
   if (!work) {
@@ -58,8 +56,10 @@ export const runSnapshotPhase: PhaseRunner = async ({
     version: label.version,
     artifactBucket: ARTIFACT_BUCKET,
     artifactRoot: root,
-    publishedBy,
-    notes,
+    // From the job row, not the caller: this phase may run on a later tick than the one
+    // that started the job, and only the first tick is handed the request's arguments.
+    publishedBy: job.requestedBy,
+    notes: job.notes,
   });
 
   await checkpointJob({
