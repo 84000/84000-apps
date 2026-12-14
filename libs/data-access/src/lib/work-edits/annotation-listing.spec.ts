@@ -52,7 +52,7 @@ describe('annotationListing', () => {
 
   it('lists a row with no toh with an empty list', () => {
     const listing = annotationListing(
-      { ...marker, toh: null },
+      { ...marker, toh: undefined },
       { passage: 'p1', length: 0, withUuid: false },
     );
     expect(listing.toh).toEqual([]);

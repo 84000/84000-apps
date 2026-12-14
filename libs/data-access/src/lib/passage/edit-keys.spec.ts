@@ -51,7 +51,12 @@ describe('resolvePassageKeys', () => {
   });
 
   it('refuses an empty key', () => {
-    expect(resolvePassageKeys([insert(), { ...insert(), key: '' }])).toEqual({
+    expect(
+      resolvePassageKeys([
+        insert(),
+        { op: 'insert-passage', before: P1, content: '', key: '' },
+      ]),
+    ).toEqual({
       error: expect.stringContaining('cannot be empty'),
     });
   });
