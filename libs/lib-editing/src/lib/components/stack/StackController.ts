@@ -512,6 +512,7 @@ export class StackController {
       fragment: doc.content,
       undoManager: doc.undoManager,
       delegate: this,
+      tab: this.tab,
     };
     if (this.rows === 'bibliography') {
       const meta = this.work.spine.meta(uuid);

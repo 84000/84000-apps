@@ -729,6 +729,25 @@ describe('PassageStackController bibliography outline', () => {
   });
 });
 
+describe('PassageStackController slash menu', () => {
+  it('builds the menu for the tab its view draws', async () => {
+    const { work } = await hydrated(2);
+    const titles = (tab?: string) => {
+      const view = new PassageStackController({ work, tab });
+      const slash = view
+        .buildEditorExtensions('p0')
+        .find((extension) => extension.name === 'slashCommand');
+      return slash?.options.suggestion
+        .items({ query: 'abbr', editor: { storage: {} } })
+        .map((item: { title: string }) => item.title);
+    };
+
+    expect(titles('abbreviations')).toEqual(['Abbreviation']);
+    expect(titles('translation')).toEqual([]);
+    expect(titles()).toEqual([]);
+  });
+});
+
 describe('PassageStackController read-only', () => {
   const readOnlyOver = async (count = 3) => {
     const built = await hydrated(count);

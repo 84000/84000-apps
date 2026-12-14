@@ -198,6 +198,8 @@ export type StackEditorBinding = {
   fragment: XmlFragment;
   undoManager: UndoManager;
   delegate: StackKeyboardDelegate;
+  /** The tab the editor's view draws; undefined for a view of the whole spine. */
+  tab?: string;
 };
 
 /** A live row's editor, as `PassageStack` draws one. */

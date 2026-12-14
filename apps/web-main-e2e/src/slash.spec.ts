@@ -5,6 +5,7 @@ import {
   passageByLabel,
   passageByUuid,
   type StoredPassage,
+  workPassages,
 } from './support/db';
 import {
   caretAtEnd,
@@ -15,6 +16,27 @@ import {
 } from './support/editor';
 import { expect, test } from './support/fixtures';
 import { restoreTestWork } from './support/local-stack';
+
+/** The entries every tab offers, around Abbreviation's place after Heading 3. */
+const BEFORE_ABBREVIATION = [
+  'Text',
+  'Passage',
+  'Heading 1',
+  'Heading 2',
+  'Heading 3',
+];
+const AFTER_ABBREVIATION = ['Mention', 'Bullet List', 'Numbered List', 'Quote'];
+
+/** Opens a tab with the caret on a new empty paragraph at the end of a passage. */
+const freshIn = async (
+  page: Page,
+  open: Parameters<typeof openEditor>[1],
+  uuid: string,
+) => {
+  await openEditor(page, open);
+  await caretAtEnd(page, uuid);
+  await page.keyboard.press('Enter');
+};
 
 /** Opens 1.12 with the caret on a new empty paragraph at its end. */
 const fresh = async (page: Page, uuid: string) => {
@@ -58,7 +80,6 @@ test.describe('Slash menu', () => {
       'Heading 1',
       'Heading 2',
       'Heading 3',
-      'Abbreviation',
       'Mention',
       'Bullet List',
       'Numbered List',
@@ -82,6 +103,33 @@ test.describe('Slash menu', () => {
       await test.step(entry[1], async () => {
         restoreTestWork();
         await insertAndCheck(page, twelve, entry);
+      });
+    }
+  });
+
+  test('ED-SLH-01 Entries by tab', async ({ page }) => {
+    const summary = await passageByLabel('s.1');
+    const note = await passageByLabel('n.9');
+    const abbreviation = (await workPassages()).find(
+      (p) => p.type === 'abbreviations',
+    );
+    expect(abbreviation).toBeDefined();
+    const other = [...BEFORE_ABBREVIATION, ...AFTER_ABBREVIATION];
+
+    for (const [name, open, uuid, expected] of [
+      ['Front', { main: { tab: 'front' } }, summary.uuid, other],
+      ['Endnotes', { right: { tab: 'endnotes' } }, note.uuid, other],
+      [
+        'Abbreviations',
+        { right: { tab: 'abbreviations' } },
+        abbreviation?.uuid ?? '',
+        [...BEFORE_ABBREVIATION, 'Abbreviation', ...AFTER_ABBREVIATION],
+      ],
+    ] as const) {
+      await test.step(name, async () => {
+        await freshIn(page, open, uuid);
+        await page.keyboard.type('/');
+        await expect(slashMenuItems(page)).toHaveText(expected);
       });
     }
   });

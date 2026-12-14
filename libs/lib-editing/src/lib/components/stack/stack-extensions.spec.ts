@@ -171,6 +171,50 @@ describe('stack editor extensions', () => {
   });
 });
 
+describe('slash menu entries by tab', () => {
+  const titles = (tab?: string) => {
+    const slash = buildStackEditorExtensions({
+      uuid: 'p0',
+      fragment: new Doc().getXmlFragment('content'),
+      undoManager: { destroy: () => undefined } as never,
+      delegate: delegate(),
+      tab,
+    }).find((e) => e.name === 'slashCommand');
+    return slash?.options.suggestion
+      .items({ query: '', editor: { storage: { mention: {} } } })
+      .map((item: { title: string }) => item.title);
+  };
+
+  it('offers Abbreviation only in the Abbreviations tab', () => {
+    expect(titles('abbreviations')).toContain('Abbreviation');
+    for (const tab of ['front', 'translation', 'endnotes', undefined]) {
+      expect(titles(tab)).not.toContain('Abbreviation');
+    }
+  });
+
+  it('keeps every other entry, in order, in every tab', () => {
+    const others = [
+      'Text',
+      'Passage',
+      'Heading 1',
+      'Heading 2',
+      'Heading 3',
+      'Mention',
+      'Bullet List',
+      'Numbered List',
+      'Quote',
+    ];
+    for (const tab of ['front', 'translation', 'endnotes']) {
+      expect(titles(tab)).toEqual(others);
+    }
+    expect(titles('abbreviations')).toEqual([
+      ...others.slice(0, 5),
+      'Abbreviation',
+      ...others.slice(5),
+    ]);
+  });
+});
+
 describe('BoundaryKeymap suggestion guard', () => {
   const shortcuts = (delegate: StackKeyboardDelegate) =>
     (
