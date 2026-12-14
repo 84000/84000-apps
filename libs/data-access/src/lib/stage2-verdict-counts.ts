@@ -1,5 +1,5 @@
 import type { DataClient, TohokuCatalogEntry } from './types';
-import { SESSIONS_BUCKET, sessionToh } from './sessions';
+import { SESSIONS_BUCKET, sessionPath, sessionToh } from './sessions';
 import { listFolders } from './storage-archive';
 import {
   isFindingsIndexName,
@@ -152,8 +152,8 @@ const readReport = async ({
     return {
       unreadable: {
         toh,
-        file: verdictsRead.path,
-        error: `its findings index cannot be read: ${indexRead.error}`,
+        file: sessionPath({ toh, stage: 'stage2', filename: findingsIndex }),
+        error: `the findings index cannot be read: ${indexRead.error}`,
       },
     };
   }

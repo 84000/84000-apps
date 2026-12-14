@@ -106,9 +106,12 @@ export function createReadSessionDocumentsTool(
         );
       }
 
-      if (verdicts && (history || names?.length || archivePaths?.length)) {
+      if (
+        verdicts &&
+        (history || stage || names?.length || archivePaths?.length)
+      ) {
         return errorResult(
-          'A verdicts call reads no documents or history; call again without them.',
+          'A verdicts call covers Stage 2 only and reads no documents or history; call again without stage, names, archivePaths or history.',
         );
       }
 

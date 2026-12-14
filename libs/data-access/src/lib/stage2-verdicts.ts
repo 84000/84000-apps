@@ -403,7 +403,7 @@ export const recordStage2Verdicts = async ({
   });
   if (!written.written) {
     return {
-      error: `Could not write ${stored.path} (${written.error}). Nothing was saved.`,
+      error: `Could not write ${stored.path} (${written.error}). No verdict was saved; the file is as it was.`,
     };
   }
 
