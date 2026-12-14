@@ -53,7 +53,7 @@ const gapBefore = (prev: PMNode | null | undefined): boolean => {
   // The preceding mention owns the single gap between the two (via its
   // `after` side), so this mention adds nothing on its `before` side.
   if (prev.type.name === 'mention') return false;
-  // Other punctuation before a mention still gets a space.
+  // Any other preceding character, other punctuation included, gets a gap.
   const char = lastCodePoint(siblingText(prev));
   return !!char && !LEADING_HUG_CHAR.test(char);
 };
