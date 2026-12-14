@@ -7,11 +7,12 @@ import {
   passagesToRowDTO,
 } from '../../types';
 import { commitSave } from './commit';
-import { planEndNoteCleanup, readEndNoteReferences } from './deletion';
+import { folioAnnotationBlock, planEndNoteCleanup } from './deletion';
 import { planSaveLabels } from './labels';
 import { makeRoomForNewPassages, sortsAfterShift } from './placement';
 import { findOutOfRange, planAnnotations, planPassages } from './plan';
 import { inBatches } from '../in-batches';
+import { readPassageReferences } from '../references';
 import {
   readDeletedPassages,
   readExistingAnnotations,
@@ -159,9 +160,16 @@ export const savePassagesWithDeletions = async ({
     deletedPassages = deletedRead.data;
   }
   const deletedPassageUuids = deletedPassages.map((row) => row.uuid);
-  const references = await readEndNoteReferences(client, deletedPassageUuids);
+  const references = await readPassageReferences({
+    client,
+    passageUuids: deletedPassageUuids,
+  });
   if ('error' in references) {
     return notSaved(references.error);
+  }
+  const blocked = folioAnnotationBlock(references.data, deletedPassages);
+  if (blocked) {
+    return notSaved(blocked);
   }
 
   const storedContent = new Map(
@@ -181,7 +189,9 @@ export const savePassagesWithDeletions = async ({
     rawPassageUuids,
   });
   const endNotes = planEndNoteCleanup({
-    storedReferences: references.data,
+    storedReferences: references.data.links
+      .filter((link) => link.kind === 'end-note-link')
+      .map((link) => link.annotationUuid),
     upserts: plannedUpserts,
     unchanged: annotationsUnchanged,
     stored: new Set(annotationsRead.data.map((row) => row.uuid)),
@@ -323,6 +333,7 @@ export const savePassagesWithDeletions = async ({
     passages: savedPassages,
     renumberedPassages,
     versions: committed.versions,
+    ...(deletedUuids.length ? { references: references.data } : {}),
     ...(warnings.length ? { warnings } : {}),
   };
 };

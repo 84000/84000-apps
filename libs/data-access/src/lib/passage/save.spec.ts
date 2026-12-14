@@ -18,7 +18,12 @@ import {
   type PassageRowDTO,
 } from '../types';
 
-type TableName = 'passages' | 'passage_annotations';
+type TableName =
+  | 'passages'
+  | 'passage_annotations'
+  | 'comments'
+  | 'folio_annotations'
+  | 'folio_annotations_passage_alignments';
 
 /**
  * Operation names recorded in `state.ops` and accepted by `state.failOn`:
@@ -274,6 +279,7 @@ class FakeQueryBuilder {
         ? 'select:passages:saved'
         : 'select:passages';
     }
+    if (this.table !== 'passage_annotations') return `select:${this.table}`;
     return this.filterContentUuid
       ? 'select:annotations:endnote-refs'
       : 'select:annotations';
@@ -298,6 +304,10 @@ class FakeQueryBuilder {
     if (error) {
       return { data: null, error };
     }
+    // Nothing in these tests is aligned, commented or folio-annotated.
+    if (this.table !== 'passages' && this.table !== 'passage_annotations') {
+      return { data: [], error: null };
+    }
 
     if (this.table === 'passage_annotations') {
       if (this.filterContentUuid) {
@@ -320,6 +330,9 @@ class FakeQueryBuilder {
       return {
         data: this.paged(
           this.state.annotations
+            .filter(
+              (annotation) => !this.eqType || annotation.type === this.eqType,
+            )
             .filter((annotation) =>
               this.inValues.includes(
                 (this.inColumn === 'uuid'
