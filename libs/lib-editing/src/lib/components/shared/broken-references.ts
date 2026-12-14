@@ -39,7 +39,7 @@ export const brokenReferenceRows = (
     const work = reference.workUuid ? byUuid.get(reference.workUuid) : null;
     // An alignment's own Toh is a bare number.
     const toh =
-      work?.toh.join(',') ?? (reference.toh?.replace(/^(?!toh)/, 'toh') || '');
+      work?.toh.join(',') ?? reference.toh?.replace(/^(?=\d)/, 'toh') ?? '';
     return {
       uuid: reference.uuid,
       kind: KINDS[reference.kind] ?? reference.kind,

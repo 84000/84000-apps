@@ -2,7 +2,7 @@ import type { Work } from '@eightyfourthousand/data-access';
 import { brokenReferenceRows } from './broken-references';
 
 const works = [
-  { uuid: 'w1', title: 'The Play in Full', toh: ['toh95'] } as Work,
+  { uuid: 'w1', title: 'The Play in Full', toh: ['toh95'] } as unknown as Work,
 ];
 
 describe('brokenReferenceRows', () => {
