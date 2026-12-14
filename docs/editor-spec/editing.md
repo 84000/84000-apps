@@ -11,6 +11,14 @@
 - Stored: `1.11` ends with "X" and `1.12` ends with "Y".
 - Do (fresh fixture): split `1.12` with Enter twice, then undo, then Save.
 - Stored: nothing changes. There is no new passage, and `1.12` is as seeded.
+- Screen: the one undo took back both Enters, so `1.12` has no empty block after
+  its last one.
+- Do: press redo and Save.
+- Stored: the new passage follows `1.12`, and the labels after it are
+  renumbered.
+- Do (fresh fixture): split `1.12` with Enter twice and Save, then undo and Save.
+- Stored: nothing changes. The new passage is gone, and `1.12` is as seeded.
+  Redo and Save bring the new passage back.
 - Do (fresh fixture): merge `1.13` into `1.12` with Backspace, then undo, then
   Save.
 - Stored: nothing changes.

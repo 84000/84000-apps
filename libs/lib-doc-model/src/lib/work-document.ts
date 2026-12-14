@@ -195,17 +195,26 @@ export class WorkDocument {
     uuid: string,
     pos: number,
     type?: BodyItemType,
+    options: { takesLastEdit?: boolean } = {},
   ): { uuid: string } | null {
     const index = this.spine.indexOf(uuid);
     const meta = this.spine.meta(uuid);
     if (index < 0 || !meta) return null;
 
     const doc = this.store.ensure(uuid);
+    const taken = options.takesLastEdit
+      ? this.takeBackEmptyBlock(uuid, doc)
+      : null;
     const node = doc.toNode();
     const head = this.fragmentToJSON(node.content.cut(0, pos));
+    // The block the edit made is the new passage's, with the identity the
+    // editor gave it: a new one would be given an identity by the editor
+    // that opens it, as an edit of its own in the history.
     const tail = withFreshSplitIdentities(
       head,
-      this.fragmentToJSON(node.content.cut(pos)),
+      taken
+        ? { type: 'doc', content: [taken] }
+        : this.fragmentToJSON(node.content.cut(pos)),
     );
     const before = doc.toJSON();
 
@@ -243,6 +252,39 @@ export class WorkDocument {
 
     this.notify();
     return { uuid: entry.uuid };
+  }
+
+  /**
+   * Undo the edit that made the empty block a split is about to move into the
+   * new passage, so the split is the one entry in the history for the pair
+   * of Enters. Returns the block, or null when nothing was taken back.
+   *
+   * Left in the log, that edit outlives its block: the split removes the block
+   * from the head, and the undo that restores it gives the block new Yjs items,
+   * so the edit's own undo finds nothing to take back. Yjs then goes on to the
+   * passage's earlier edits, which are taken out of order with other passages'.
+   *
+   * The edit is only taken back when it is on top of the log, and undoing it
+   * leaves the passage as it is with that last block removed. Otherwise
+   * (typing merged into the same history item, or an empty block that was
+   * already there) nothing was made by an Enter, and it is put back.
+   */
+  private takeBackEmptyBlock(
+    uuid: string,
+    doc: PassageDoc,
+  ): JSONContent | null {
+    const top = this.log.peekUndo();
+    if (top?.kind !== 'text' || top.uuid !== uuid) return null;
+
+    const before = doc.toJSON().content ?? [];
+    if (!this.log.suppress(() => doc.undo())) return null;
+    const after = doc.toJSON().content ?? [];
+    if (JSON.stringify(after) === JSON.stringify(before.slice(0, -1))) {
+      this.log.popUndo();
+      return before[before.length - 1];
+    }
+    this.log.suppress(() => doc.redo());
+    return null;
   }
 
   /**

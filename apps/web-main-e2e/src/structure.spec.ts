@@ -507,6 +507,62 @@ test.describe('Editing', () => {
     });
   }
 
+  // DEV-839: the pair of Enters is one entry in the history. Undo leaves the
+  // passage as it was before either key, with no empty block and no passage
+  // row left over, and redo splits it again, whether or not a save came
+  // between the split and the undo.
+  for (const savedBetween of [false, true]) {
+    test(`ED-EDT-01 Undo and redo across passages: split with Enter twice${savedBetween ? ', saved between' : ''}`, async ({
+      page,
+    }) => {
+      const twelve = await passageByLabel('1.12');
+      const thirteen = await passageByLabel('1.13');
+      // A save that inserted a passage shifted the sorts after it, and the
+      // delete that takes it back leaves them where they were: a gap, with
+      // the order and labels as they were.
+      const rowsInOrder = async () =>
+        (await workPassages()).map(({ uuid, label, type, toh, content }) => ({
+          uuid,
+          label,
+          type,
+          toh,
+          content,
+        }));
+      const seeded = await rowsInOrder();
+      const annotations = await annotationsOf(twelve.uuid);
+      const blocks = row(page, twelve.uuid).locator(
+        '.ProseMirror[contenteditable="true"] > *',
+      );
+      const unchanged = async () => {
+        expect(await rowsInOrder()).toEqual(seeded);
+        expect(await annotationsOf(twelve.uuid)).toEqual(annotations);
+      };
+
+      await openAt(page, twelve.uuid);
+      await caretAtEnd(page, twelve.uuid);
+      const drawn = await blocks.count();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      if (savedBetween) await save(page);
+      const rows = seeded.length;
+      expect((await workPassages()).length).toBe(rows + (savedBetween ? 1 : 0));
+
+      await undo(page);
+      await expect(shownLabel(page, thirteen.uuid)).toHaveText('1.13');
+      await caretAtEnd(page, twelve.uuid);
+      await expect(blocks).toHaveCount(drawn);
+      await saveIfShown(page);
+      await unchanged();
+
+      await redo(page);
+      await expect(shownLabel(page, thirteen.uuid)).toHaveText('1.14');
+      await save(page);
+      expectContiguous(await sectionPassages('1'));
+      expect((await workPassages()).length).toBe(rows + 1);
+      expect((await passageByUuid(twelve.uuid))?.content).toBe(twelve.content);
+    });
+  }
+
   test('ED-EDT-03 Select and delete across passages', async ({ page }) => {
     const eleven = await passageByLabel('1.11');
     const twelve = await passageByLabel('1.12');
