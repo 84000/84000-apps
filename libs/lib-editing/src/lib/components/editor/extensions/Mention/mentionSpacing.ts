@@ -7,7 +7,8 @@ import type { Node as PMNode } from '@tiptap/pm/model';
  *
  * Rules (asymmetric by design):
  *  - Leading side: add a gap when preceded by any visible character —
- *    punctuation included. Only whitespace (or the block start) suppresses it.
+ *    punctuation included — except an opening bracket or a dash, which hug the
+ *    mention (`(1.9-1.18)`). Whitespace and the block start suppress it too.
  *  - Trailing side: add a gap only when followed by a non-whitespace,
  *    non-punctuation character.
  * Two directly adjacent mentions get exactly one gap between them. The gap is
@@ -19,10 +20,12 @@ export const MENTION_SPACE_BEFORE_CLASS = 'mention-space-before';
 export const MENTION_SPACE_AFTER_CLASS = 'mention-space-after';
 
 // `\p{P}` covers Latin punctuation, CJK marks, quotes/brackets, and the Tibetan
-// tsheg (U+0F0B) and shad (U+0F0D). Punctuation suppresses only the trailing
-// gap; the leading gap keys off whitespace alone.
+// tsheg (U+0F0B) and shad (U+0F0D). Punctuation suppresses the trailing gap;
+// the leading gap is suppressed only by whitespace and LEADING_HUG_CHAR.
 const BOUNDARY_CHAR = /[\s\p{P}]/u;
-const WHITESPACE_CHAR = /\s/u;
+// Characters a mention sits flush against: whitespace, opening brackets, and
+// the hyphen, en dash and em dash.
+const LEADING_HUG_CHAR = /[\s([{\-\u2013\u2014]/u;
 
 /** A mention with no resolvable label renders empty; it needs no spacing. */
 const hasVisibleText = (node: PMNode): boolean =>
@@ -50,10 +53,9 @@ const gapBefore = (prev: PMNode | null | undefined): boolean => {
   // The preceding mention owns the single gap between the two (via its
   // `after` side), so this mention adds nothing on its `before` side.
   if (prev.type.name === 'mention') return false;
-  // Leading gap keys off whitespace only — punctuation before a mention still
-  // gets a space.
+  // Other punctuation before a mention still gets a space.
   const char = lastCodePoint(siblingText(prev));
-  return !!char && !WHITESPACE_CHAR.test(char);
+  return !!char && !LEADING_HUG_CHAR.test(char);
 };
 
 /** Should the mention render a gap toward the node following it? */
