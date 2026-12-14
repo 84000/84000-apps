@@ -274,13 +274,21 @@ const readCommentThreads = async (
       : undefined;
     return typeof uuid === 'string' ? [{ uuid, target: passage_uuid }] : [];
   });
-  if (!anchors.length) return { data: [] };
+
+  // Threads written on the passages, marked or not: an unmarked one is placed
+  // by its passage alone, so it has nowhere to go once the passage does.
+  const written = await readCommentRows(client, 'entity_uuid', targets);
+  if (!written) return { error: 'Failed to read comments' };
 
   // A mark may name a reply; its thread is the reply's root, which shares
   // the reply's scope.
-  const named = await readCommentRows(client, 'uuid', [
-    ...new Set(anchors.map(({ uuid }) => uuid)),
-  ]);
+  const known = new Set(written.map((row) => row.uuid));
+  const unknown = [
+    ...new Set(anchors.map(({ uuid }) => uuid).filter((u) => !known.has(u))),
+  ];
+  const named = unknown.length
+    ? await readCommentRows(client, 'uuid', unknown)
+    : [];
   if (!named) return { error: 'Failed to read comments' };
   const scopes = [
     ...new Set(
@@ -291,16 +299,20 @@ const readCommentThreads = async (
     ? await readCommentRows(client, 'entity_uuid', scopes)
     : [];
   if (!scoped) return { error: 'Failed to read comments' };
-  const byUuid = new Map([...named, ...scoped].map((row) => [row.uuid, row]));
+  const byUuid = new Map(
+    [...written, ...named, ...scoped].map((row) => [row.uuid, row]),
+  );
 
   const seen = new Set<string>();
   const threads: PassageCommentThreadReference[] = [];
-  for (const { uuid, target } of anchors) {
-    const threadUuid = rootUuidOf(uuid, byUuid);
-    const key = `${threadUuid}:${target}`;
-    if (!threadUuid || seen.has(key)) continue;
-    seen.add(key);
+  const add = (threadUuid: string | undefined, target: string) => {
+    if (!threadUuid || seen.has(threadUuid)) return;
+    seen.add(threadUuid);
     threads.push({ threadUuid, target });
+  };
+  for (const { uuid, target } of anchors) add(rootUuidOf(uuid, byUuid), target);
+  for (const row of written) {
+    if (!row.parent_uuid) add(row.uuid, row.entity_uuid);
   }
   return { data: threads };
 };
@@ -308,7 +320,7 @@ const readCommentThreads = async (
 /**
  * Everything outside `passageUuids` that points at them: links from other
  * passages in any work, comment mentions, alignment rows, `folio_annotations`
- * rows and the comment threads marked on them.
+ * rows, and the comment threads written on or marked in them.
  *
  * The one inventory of a passage's references. The delete warning, the save
  * (which deletes the endnote links and refuses what `folio_annotations`
