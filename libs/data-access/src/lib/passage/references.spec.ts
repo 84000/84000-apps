@@ -188,6 +188,29 @@ describe('readPassageReferences', () => {
     if ('error' in result) throw new Error(result.error);
 
     expect(result.data.links).toEqual([]);
+    expect(result.data.alignments).toEqual([]);
+  });
+
+  it('counts a thread written on a passage, marked or not', async () => {
+    const result = await readPassageReferences({
+      client: fakeClient(tables()),
+      passageUuids: ['body'],
+    });
+    if ('error' in result) throw new Error(result.error);
+
+    // No mark places it: the passage is all it has.
+    expect(result.data.comments).toEqual([
+      { threadUuid: 'mentioning', target: 'body' },
+    ]);
+  });
+
+  it('reads nothing for a passage nothing points at', async () => {
+    const result = await readPassageReferences({
+      client: fakeClient(tables()),
+      passageUuids: ['body-2'],
+    });
+    if ('error' in result) throw new Error(result.error);
+
     expect(hasNoPassageReferences(result.data)).toBe(true);
   });
 
