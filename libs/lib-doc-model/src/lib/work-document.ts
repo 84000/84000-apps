@@ -277,7 +277,7 @@ export class WorkDocument {
     if (top?.kind !== 'text' || top.uuid !== uuid) return null;
 
     const before = doc.toJSON().content ?? [];
-    if (!this.log.suppress(() => doc.undo())) return null;
+    if (!before.length || !this.log.suppress(() => doc.undo())) return null;
     const after = doc.toJSON().content ?? [];
     if (JSON.stringify(after) === JSON.stringify(before.slice(0, -1))) {
       this.log.popUndo();
