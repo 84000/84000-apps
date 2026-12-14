@@ -1,6 +1,6 @@
 ---
 name: editorial-review
-description: Run Stage 2 of the 84000 AI translation pipeline — review a draft translation of a canonical Tibetan work against the Tibetan source and the house standards, and produce a structured review report for a research editor, saved as toh#_stage2.docx, toh#_stage2.md, and toh#_stage2_findings.md. Use when an editor asks to review, check, or assess a draft translation, whether it came from Stage 1 or from a human translator or team, or names Stage 2 of the pipeline. Not for producing a translation — that is Stage 1, the first-draft-translation skill — not for Stage 0 text analysis and retrieval, and not for copyediting an edited text for house style, which is the copyediting skill.
+description: Run Stage 2 of the 84000 AI translation pipeline — review a draft translation of a canonical Tibetan work against the Tibetan source and the house standards, and produce a structured review report for a research editor, saved as toh#_stage2.docx, toh#_stage2.md, and toh#_stage2_findings.md; and record the editor's accept/reject verdicts on a saved report's findings. Use when an editor asks to review, check, or assess a draft translation, whether it came from Stage 1 or from a human translator or team, or names Stage 2 of the pipeline. Not for producing a translation — that is Stage 1, the first-draft-translation skill — not for Stage 0 text analysis and retrieval, and not for copyediting an edited text for house style, which is the copyediting skill.
 allowed-tools: Skill(docx)
 ---
 
@@ -118,6 +118,29 @@ When a shell is available and the work needs many passes or scripting across
 files, `download-snapshot` with the `work` gives a local copy instead;
 `reference/whole-work-analysis/snapshot.md` says when to choose it and how to
 handle the URL, which is a credential. Without a shell, use the `work-*` tools.
+
+## Editor verdicts on findings
+
+When the editor says whether they agree with findings of a saved Stage 2 report,
+by section and item number ("Translation 14: rejected, the reading is fine"),
+record each verdict with `record-stage2-verdicts`: `accepted`, `rejected` or
+`modified`, with the editor's reason if they gave one.
+`reference/verdicts.md` is the mechanism, including how to read verdicts back
+and count them across works.
+
+- **Ask for a reason once.** For a `rejected` or `modified` verdict given
+  without one, ask the editor once why. If they decline or move on, record the
+  verdict without a reason and do not ask again for it.
+- **Record the editor's words.** The reason is theirs: do not paraphrase,
+  expand or supply one they did not give. Do not record a verdict the editor
+  did not give, or infer one from their edits to the `.docx`.
+- **Name findings as the saved index does.** A verdict refers to the index as
+  saved, so a work with no saved findings index has nothing to record against.
+  When a verdict is refused because the index has no such item, tell the editor
+  which one and what the section runs to, and record the rest again.
+- **Earlier verdicts belong to their own report.** After a re-review, verdicts
+  given on the earlier report are labelled as such; never carry them over to the
+  new report's item of the same number.
 
 ## Not this
 
