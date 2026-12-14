@@ -7,7 +7,9 @@ import {
   sessionPath,
 } from './sessions';
 import {
+  ARCHIVE_PREFIX,
   archiveObject,
+  archivedObjectPath,
   isAlreadyExists,
   listObjects,
   objectExists,
@@ -187,13 +189,13 @@ export const readVerdictsFile = async ({
   return file ? { path, file } : { path, error: 'it is not a verdicts file' };
 };
 
-/** How many times a same-second archive collision moves on to the next second. */
+/** How many seconds past the save an archive copy may be stamped. */
 const ARCHIVE_ATTEMPTS = 10;
 
 /**
  * Archives the live verdicts file before it is replaced. Archive stamps are
- * whole seconds and the archive is append-only, so a second save within one
- * second takes the next free stamp rather than failing.
+ * whole seconds and the archive is append-only, so a save within the same
+ * second as the last takes the next free stamp rather than failing.
  */
 const archiveVerdicts = async ({
   client,
@@ -212,12 +214,22 @@ const archiveVerdicts = async ({
   }
   if (!present.exists) return {};
 
+  const taken = await listObjects({
+    client,
+    bucket: SESSIONS_BUCKET,
+    prefix: `${ARCHIVE_PREFIX}/${path}`,
+    maxDepth: 1,
+  });
+  if (!taken) return { error: `could not list the archive of ${path}` };
+
   for (let attempt = 0; attempt < ARCHIVE_ATTEMPTS; attempt++) {
+    const stamp = new Date(at.getTime() + attempt * 1000);
+    if (taken.includes(archivedObjectPath({ path, at: stamp }))) continue;
     const archive = await archiveObject({
       client,
       bucket: SESSIONS_BUCKET,
       path,
-      at: new Date(at.getTime() + attempt * 1000),
+      at: stamp,
     });
     if (archive.archived) return { archivedPath: archive.path };
     if (!isAlreadyExists({ message: archive.error })) {
