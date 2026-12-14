@@ -20,8 +20,9 @@ export type PassageLinkReference = {
   /** The passage holding it. */
   passageUuid: string;
   passageLabel: string;
-  /** The holding passage's work. */
+  /** The holding passage's work, and its Toh numbers (`toh1,toh2`). */
   workUuid: string;
+  workToh: string | null;
   /** Whether it is held in another work than its target's. */
   otherWork: boolean;
 };
@@ -136,22 +137,26 @@ const linksTo = async (
   }
 };
 
+type PassageHome = { label: string; workUuid: string; workToh: string | null };
+
 /** Label and work of each passage, by uuid. */
 const readPassageHomes = async (
   client: DataClient,
   uuids: readonly string[],
-): Promise<Read<Map<string, { label: string; workUuid: string }>>> => {
-  const homes = new Map<string, { label: string; workUuid: string }>();
+): Promise<Read<Map<string, PassageHome>>> => {
+  const homes = new Map<string, PassageHome>();
   for (const batch of inBatches(uuids)) {
     const { data, error } = await client
       .from('passages')
-      .select('uuid, label, work_uuid')
+      .select('uuid, label, work_uuid, works(toh)')
       .in('uuid', batch);
     if (error) return failed('passages', error);
     for (const row of data ?? []) {
+      const work = row.works as { toh?: string | null } | null | undefined;
       homes.set(row.uuid as string, {
         label: (row.label as string | null) ?? '',
         workUuid: row.work_uuid as string,
+        workToh: work?.toh ?? null,
       });
     }
   }
@@ -181,6 +186,7 @@ const readLinks = async (
     const holder = homes.data.get(row.passage_uuid) ?? {
       label: '',
       workUuid: '',
+      workToh: null,
     };
     links.push({
       kind: row.type,
@@ -189,6 +195,7 @@ const readLinks = async (
       passageUuid: row.passage_uuid,
       passageLabel: holder.label,
       workUuid: holder.workUuid,
+      workToh: holder.workToh,
       otherWork:
         !!holder.workUuid &&
         homes.data.get(row.target)?.workUuid !== holder.workUuid,

@@ -53,8 +53,8 @@ const fakeClient = (
 };
 
 const passages = [
-  { uuid: 'note', label: 'n.1', work_uuid: 'work-a' },
-  { uuid: 'body', label: '1.1', work_uuid: 'work-a' },
+  { uuid: 'note', label: 'n.1', work_uuid: 'work-a', works: { toh: 'toh44' } },
+  { uuid: 'body', label: '1.1', work_uuid: 'work-a', works: { toh: 'toh44' } },
   { uuid: 'body-2', label: '1.2', work_uuid: 'work-a' },
   { uuid: 'elsewhere', label: '2.4', work_uuid: 'work-b' },
 ];
@@ -145,6 +145,7 @@ describe('readPassageReferences', () => {
         passageUuid: 'body',
         passageLabel: '1.1',
         workUuid: 'work-a',
+        workToh: 'toh44',
         otherWork: false,
       },
       {
@@ -154,6 +155,7 @@ describe('readPassageReferences', () => {
         passageUuid: 'elsewhere',
         passageLabel: '2.4',
         workUuid: 'work-b',
+        workToh: null,
         otherWork: true,
       },
     ]);
