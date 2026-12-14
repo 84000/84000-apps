@@ -218,6 +218,19 @@ describe('session paths', () => {
       'manifest.json',
     ]);
   });
+
+  it('reserves Stage 2 verdicts files, which the server writes', () => {
+    expect(
+      reservedWriteNames([
+        'toh345_stage2_findings.md',
+        'toh345_stage2_verdicts.json',
+        'toh773-969_stage2_verdicts.json',
+      ]),
+    ).toEqual([
+      'toh345_stage2_verdicts.json',
+      'toh773-969_stage2_verdicts.json',
+    ]);
+  });
 });
 
 describe('listSessionDocuments', () => {
