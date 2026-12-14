@@ -258,13 +258,24 @@ export type StackControllerOptions = PassageStackControllerOptions & {
 /** The entity a stack's rows are. */
 export type StackRows = 'passages' | 'bibliography' | 'glossary';
 
+/** How a delete is asked about. */
+export type PassageRemovalOptions = {
+  /** Ask even when nothing points at the passages. */
+  always?: boolean;
+  /**
+   * Whether a delete nobody was asked about is still wanted once its
+   * references are read: the selection may have moved on meanwhile.
+   */
+  current?: () => boolean;
+};
+
 /**
- * Asks whether passages may be deleted. `always` asks even when nothing points
- * at them; otherwise only a delete that would leave references is asked about.
+ * Asks whether passages may be deleted. Only a delete that would leave
+ * references is asked about, unless `always`.
  */
 export type PassageRemovalConfirm = (
   uuids: string[],
-  options?: { always?: boolean },
+  options?: PassageRemovalOptions,
 ) => Promise<boolean>;
 
 /**

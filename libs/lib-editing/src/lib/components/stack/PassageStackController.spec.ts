@@ -388,7 +388,7 @@ describe('PassageStackController removal confirm', () => {
     controller.setPassageSelection('p1', 'p2');
 
     expect(await controller.deletePassageSelection()).toBe(true);
-    expect(asked).toEqual([[['p1', 'p2'], undefined]]);
+    expect(asked).toEqual([[['p1', 'p2'], { current: expect.any(Function) }]]);
     expect(controller.getOrder()).toEqual(['p0', 'p3']);
   });
 
@@ -430,6 +430,43 @@ describe('PassageStackController removal confirm', () => {
 
     expect(await controller.deletePassageSelection()).toBe(false);
     expect(controller.getOrder()).toEqual(['p0', 'p2']);
+  });
+
+  it('drops the delete when the selection moved on while it read', async () => {
+    const { controller } = await hydrated(4);
+    controller.setRemovalConfirm(async (_uuids, options) => {
+      controller.setPassageSelection('p2', 'p3');
+      return options?.current?.() ?? true;
+    });
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(await controller.deletePassageSelection()).toBe(false);
+    expect(controller.getOrder()).toEqual(['p0', 'p1', 'p2', 'p3']);
+  });
+
+  it('deletes nothing once it turned read-only while it asked', async () => {
+    const { controller } = await hydrated(3);
+    controller.setRemovalConfirm(async () => {
+      controller.setReadOnly(true);
+      return true;
+    });
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(await controller.deletePassageSelection()).toBe(false);
+    expect(controller.getOrder()).toEqual(['p0', 'p1', 'p2']);
+  });
+
+  it('neither asks nor deletes for a paste with nothing to paste', async () => {
+    const { controller } = await hydrated(3);
+    const confirm = jest.fn(async () => true);
+    controller.setRemovalConfirm(confirm);
+    controller.setPassageSelection('p0', 'p1');
+
+    expect(
+      await controller.pastePassageSelection({ html: '', text: ' \n ' }),
+    ).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(controller.getOrder()).toEqual(['p0', 'p1', 'p2']);
   });
 
   it('goes ahead without asking once unset', async () => {

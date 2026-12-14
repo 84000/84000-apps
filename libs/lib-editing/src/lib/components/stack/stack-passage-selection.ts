@@ -149,17 +149,23 @@ export class StackPassageSelectionModel {
   deletePassageSelection = (chosen?: string[]) =>
     this.replacePassageSelection([], chosen);
 
-  /** Replace the selected passages with what the clipboard carries. */
-  pastePassageSelection = (
-    { html, text }: { html: string; text: string },
-    chosen?: string[],
-  ) => {
+  /** The passages a clipboard carries: its HTML, or else its text. */
+  clipboardPassages = ({
+    html,
+    text,
+  }: {
+    html: string;
+    text: string;
+  }): JSONContent[][] => {
     const blocks = passagesFromHTML(this.work.schema, html);
-    return this.replacePassageSelection(
-      blocks.length ? blocks : passagesFromText(text),
-      chosen,
-    );
+    return blocks.length ? blocks : passagesFromText(text);
   };
+
+  /** Replace the selected passages, or the `chosen` ones, with `passages`. */
+  pastePassageSelection = (passages: JSONContent[][], chosen?: string[]) =>
+    passages.length
+      ? this.replacePassageSelection(passages, chosen)
+      : Promise.resolve(false);
 
   /**
    * Replace the selected passages, or the `chosen` ones: a selection taken

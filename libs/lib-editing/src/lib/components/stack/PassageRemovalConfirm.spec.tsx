@@ -146,19 +146,31 @@ describe('PassageRemovalConfirm', () => {
     ).toBe(true);
   });
 
-  it('asks, saying it could not check, when the read fails', async () => {
+  it('asks, and cannot delete, when the read fails', async () => {
     mockRead.mockResolvedValue({ error: 'Failed to read passages: down' });
     const { ask } = mount();
 
-    let answer: Promise<boolean> = Promise.resolve(false);
+    let answer: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
       answer = ask(['p1']);
     });
-    expect(screen.getByRole('dialog').textContent).toContain(
+    expect(screen.getByRole('alert').textContent).toContain(
       'Couldn’t check what points at it',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    await expect(answer).resolves.toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it('drops a delete nobody was asked about once it is no longer wanted', async () => {
+    mockRead.mockResolvedValue({ data: none });
+    const { ask } = mount();
+
+    await expect(ask(['p1'], { current: () => false })).resolves.toBe(false);
+    await expect(ask(['p1'], { current: () => true })).resolves.toBe(true);
   });
 
   it('refuses a pending question when it goes away', async () => {

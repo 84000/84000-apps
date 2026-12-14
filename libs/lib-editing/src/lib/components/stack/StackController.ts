@@ -1,5 +1,6 @@
 import { Editor, Extensions } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
+import { deepEqual } from '@eightyfourthousand/lib-utils';
 import {
   getBookmarks,
   type DataClient,
@@ -32,6 +33,7 @@ import { primeAround, trackTextOrigin } from './stack-work';
 import type {
   PassageExtras,
   PassageRemovalConfirm,
+  PassageRemovalOptions,
   StackControllerOptions,
   StackEditing,
   StackFocusWhere,
@@ -791,26 +793,37 @@ export class StackController {
     this.selection.serializePassageSelection();
 
   /** Delete the selected passages, as one command, once confirmed. */
-  deletePassageSelection = async (): Promise<boolean> => {
-    const uuids = this.restructures() ? this.selectedUuids() : [];
-    return (
-      !!uuids.length &&
-      (await this.confirmRemoval(uuids)) &&
-      this.selection.deletePassageSelection(uuids)
+  deletePassageSelection = async (): Promise<boolean> =>
+    this.replaceSelected((uuids) =>
+      this.selection.deletePassageSelection(uuids),
     );
-  };
 
   /** Replace the selected passages with what the clipboard carries. */
   pastePassageSelection = async (clipboard: {
     html: string;
     text: string;
   }): Promise<boolean> => {
-    const uuids = this.restructures() ? this.selectedUuids() : [];
-    return (
-      !!uuids.length &&
-      (await this.confirmRemoval(uuids)) &&
-      this.selection.pastePassageSelection(clipboard, uuids)
+    const passages = this.selection.clipboardPassages(clipboard);
+    // Nothing usable to paste: not a delete.
+    if (!passages.length) return false;
+    return this.replaceSelected((uuids) =>
+      this.selection.pastePassageSelection(passages, uuids),
     );
+  };
+
+  /**
+   * Replace the selection once a delete of it is confirmed: as it stood when
+   * asked, since a click in the dialog clears it.
+   */
+  private replaceSelected = async (
+    replace: (uuids: string[]) => Promise<boolean>,
+  ): Promise<boolean> => {
+    const uuids = this.restructures() ? this.selectedUuids() : [];
+    if (!uuids.length) return false;
+    const go = await this.confirmRemoval(uuids, {
+      current: () => deepEqual(this.selectedUuids(), uuids),
+    });
+    return go && this.restructures() && replace(uuids);
   };
 
   /**
@@ -830,7 +843,7 @@ export class StackController {
    */
   confirmRemoval = async (
     uuids: string[],
-    options?: { always?: boolean },
+    options?: PassageRemovalOptions,
   ): Promise<boolean> => {
     if (!this.removalConfirm) return true;
     if (this.confirmingRemoval) return false;

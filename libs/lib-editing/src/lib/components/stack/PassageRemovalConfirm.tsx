@@ -43,7 +43,7 @@ export const PassageRemovalConfirm = ({
 
   useEffect(() => {
     let mounted = true;
-    const confirm: Confirm = (uuids, { always = false } = {}) =>
+    const confirm: Confirm = (uuids, { always = false, current } = {}) =>
       new Promise<boolean>((resolve) => {
         let settled = false;
         const open = (state: PassageReferencesState) => {
@@ -72,7 +72,7 @@ export const PassageRemovalConfirm = ({
           } else if ('error' in result) {
             open({ status: 'failed', error: result.error });
           } else if (!always && hasNoPassageReferences(result.data)) {
-            resolve(true);
+            resolve(current?.() ?? true);
           } else {
             open({ status: 'read', references: result.data });
           }

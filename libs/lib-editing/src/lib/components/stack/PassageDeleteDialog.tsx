@@ -206,9 +206,9 @@ export const PassageDeleteDialog = ({
         </DialogHeader>
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
           {state.status === 'failed' && (
-            <p className="text-sm">
-              Couldn’t check what points at {it}, so links to {it} may break
-              without warning. {state.error}
+            <p className="text-sm" role="alert">
+              Couldn’t check what points at {it}, so {it} can’t be deleted yet.
+              Close this and try again. {state.error}
             </p>
           )}
           {blockers > 0 && (
@@ -230,7 +230,7 @@ export const PassageDeleteDialog = ({
         <DialogFooter>
           <Button
             variant="destructive"
-            disabled={blockers > 0}
+            disabled={state.status === 'failed' || blockers > 0}
             onClick={onDelete}
           >
             <Trash2Icon /> Delete
