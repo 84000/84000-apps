@@ -75,9 +75,10 @@
 
   /* Conditional visual spacing around mentions: a real space rendered in the
      current font (classes set by mentionSpacing logic). The leading gap applies
-     after any non-whitespace character including punctuation; the trailing gap
-     only before a non-whitespace, non-punctuation character. `break-spaces`
-     keeps the exact space width while preserving the line-wrap opportunity. */
+     after any non-whitespace character including punctuation, except an opening
+     bracket or a dash; the trailing gap only before a non-whitespace,
+     non-punctuation character. `break-spaces` keeps the exact space width
+     while preserving the line-wrap opportunity. */
   .mention-container.mention-space-before::before,
   .mention-container.mention-space-after::after {
     content: ' ';

@@ -72,10 +72,41 @@ describe('mentionSpacingClass', () => {
     ).toBe(MENTION_SPACE_BEFORE_CLASS);
   });
 
-  it('adds a leading gap after a quote or bracket', () => {
+  it('adds a leading gap after a quote', () => {
     expect(
       classFor([schema.text('(foo“'), mention(), schema.text('”bar)')], 1),
     ).toBe(MENTION_SPACE_BEFORE_CLASS);
+  });
+
+  it.each([
+    ['an opening parenthesis', '('],
+    ['an opening bracket', '['],
+    ['an opening brace', '{'],
+    ['a hyphen', '-'],
+    ['an en dash', '\u2013'],
+    ['an em dash', '\u2014'],
+  ])('adds no leading gap after %s', (_name, char) => {
+    expect(classFor([schema.text(`foo${char}`), mention()], 1)).toBe('');
+  });
+
+  it('adds a leading gap after a comma, a closing bracket or a quote', () => {
+    for (const char of [',', ')', ']', '}', '\u201C']) {
+      expect(classFor([schema.text(`foo${char}`), mention()], 1)).toBe(
+        MENTION_SPACE_BEFORE_CLASS,
+      );
+    }
+  });
+
+  it('renders (1.9-1.18) with no gaps around either mention', () => {
+    const children = [
+      schema.text('('),
+      mention({ displayText: '1.9' }),
+      schema.text('-'),
+      mention({ displayText: '1.18' }),
+      schema.text(')'),
+    ];
+    expect(classFor(children, 1)).toBe('');
+    expect(classFor(children, 3)).toBe('');
   });
 
   it('adds a leading gap after a Tibetan tsheg but none before a shad', () => {
