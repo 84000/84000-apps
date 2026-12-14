@@ -263,8 +263,8 @@ export type PassageRemovalOptions = {
   /** Ask even when nothing points at the passages. */
   always?: boolean;
   /**
-   * Whether a delete nobody was asked about is still wanted once its
-   * references are read: the selection may have moved on meanwhile.
+   * Whether the delete is still wanted once its references are read: the
+   * selection may have moved on meanwhile. Nothing is asked when it is not.
    */
   current?: () => boolean;
 };

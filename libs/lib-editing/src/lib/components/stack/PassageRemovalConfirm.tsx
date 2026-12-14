@@ -66,17 +66,21 @@ export const PassageRemovalConfirm = ({
         void readPassageReferences({
           client: createBrowserClient(),
           passageUuids: uuids,
-        }).then((result) => {
-          if (!mounted) {
-            resolve(false);
-          } else if ('error' in result) {
-            open({ status: 'failed', error: result.error });
-          } else if (!always && hasNoPassageReferences(result.data)) {
-            resolve(current?.() ?? true);
-          } else {
-            open({ status: 'read', references: result.data });
-          }
-        });
+        })
+          .catch((error: unknown) => ({ error: String(error) }))
+          .then((result) => {
+            // Asked about only while still wanted: the selection may have
+            // moved on while the references were read.
+            if (!mounted || current?.() === false) {
+              resolve(false);
+            } else if ('error' in result) {
+              open({ status: 'failed', error: result.error });
+            } else if (!always && hasNoPassageReferences(result.data)) {
+              resolve(true);
+            } else {
+              open({ status: 'read', references: result.data });
+            }
+          });
       });
     const unset = controller.setRemovalConfirm(confirm);
     return () => {
