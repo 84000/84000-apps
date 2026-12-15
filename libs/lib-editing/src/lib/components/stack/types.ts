@@ -74,9 +74,10 @@ export type StackKeyboardDelegate = {
   ) => boolean;
   /**
    * Split a passage at the caret, or at `at` — a position in the passage's
-   * own document — when the caller has worked out a better place to cut.
+   * own document — when the caller has worked out a better place to cut. The
+   * new passage takes `type`, or the split one's.
    */
-  splitAtSelection: (uuid: string, at?: number) => boolean;
+  splitAtSelection: (uuid: string, at?: number, type?: BodyItemType) => boolean;
   /**
    * Add a passage of `type` after `uuid` and its per-Toh variants, rather
    * than splitting, and put the caret at `focus` in it.

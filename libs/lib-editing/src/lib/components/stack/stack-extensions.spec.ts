@@ -265,7 +265,7 @@ describe('slash menu entries by tab', () => {
     ]);
   });
 
-  it('offers the same entries, in order, in every tab', () => {
+  it('offers the same entries in every tab, and typed ones in two', () => {
     const entries = [
       'Text',
       'Passage',
@@ -277,15 +277,27 @@ describe('slash menu entries by tab', () => {
       'Numbered List',
       'Quote',
     ];
-    for (const tab of [
-      'front',
-      'translation',
-      'endnotes',
-      'abbreviations',
-      undefined,
-    ]) {
+    for (const tab of ['endnotes', 'abbreviations', undefined]) {
       expect(titles(tab)).toEqual(entries);
     }
+    const withTypes = (types: string[]) => [
+      ...entries.slice(0, 2),
+      ...types,
+      ...entries.slice(2),
+    ];
+    expect(titles('front')).toEqual(
+      withTypes(['Acknowledgment', 'Introduction', 'Summary']),
+    );
+    expect(titles('translation')).toEqual(
+      withTypes([
+        'Appendix',
+        'Colophon',
+        'Homage',
+        'Prelude',
+        'Prologue',
+        'Translation',
+      ]),
+    );
   });
 
   it('splits the passage in the Front and Translation tabs', () => {
@@ -334,6 +346,36 @@ describe('slash menu entries by tab', () => {
     const { from, to } = options.focus;
     expect(doc.resolve(from).parent.type.name).toBe('abbreviation');
     expect(doc.textBetween(from, to)).toBe('A');
+  });
+
+  it('splits into the chosen type', () => {
+    const calls: unknown[][] = [];
+    const slash = buildStackEditorExtensions({
+      uuid: 'p7',
+      fragment: new Doc().getXmlFragment('content'),
+      undoManager: { destroy: () => undefined } as never,
+      delegate: {
+        ...delegate(),
+        splitAtSelection: (...args) => {
+          calls.push(args);
+          return true;
+        },
+      },
+      tab: 'translation',
+    }).find((e) => e.name === 'slashCommand');
+    const items = slash?.options.suggestion.items({
+      query: 'colophon',
+      editor: { storage: { mention: {} } },
+    });
+    const colophon = items[0];
+    const chain = { deleteRange: () => chain, run: () => true };
+    colophon.command({
+      editor: { chain: () => chain },
+      range: { from: 0, to: 1 },
+    });
+
+    expect(colophon.title).toBe('Colophon');
+    expect(calls).toEqual([['p7', undefined, 'colophon']]);
   });
 });
 

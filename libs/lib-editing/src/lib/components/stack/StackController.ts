@@ -597,7 +597,7 @@ export class StackController {
 
   // ------------------------------------------------------ structural ops
 
-  splitAtSelection = (uuid: string, at?: number) => {
+  splitAtSelection = (uuid: string, at?: number, type?: BodyItemType) => {
     if (this.editsOutline() && this.isHeadingRow(uuid)) {
       // A heading is one line: what follows it is its first entry.
       return this.focusMade(bibliography.newBibliographyEntry(this.work, uuid));
@@ -605,7 +605,7 @@ export class StackController {
     if (!this.restructuresRows()) return false;
     const pos = at ?? this.live.getEditor(uuid)?.state.selection.$from.pos;
     if (pos === undefined) return false;
-    const result = this.work.split(uuid, pos);
+    const result = this.work.split(uuid, pos, type);
     if (!result) return false;
     this.focusPassage(result.uuid, 'start');
     return true;

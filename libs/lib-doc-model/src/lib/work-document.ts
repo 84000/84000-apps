@@ -191,7 +191,11 @@ export class WorkDocument {
    * `pos` is a ProseMirror position in the passage's own document — the
    * per-passage model has no work-wide coordinate space, which is the point.
    */
-  split(uuid: string, pos: number): { uuid: string } | null {
+  split(
+    uuid: string,
+    pos: number,
+    type?: BodyItemType,
+  ): { uuid: string } | null {
     const index = this.spine.indexOf(uuid);
     const meta = this.spine.meta(uuid);
     if (index < 0 || !meta) return null;
@@ -207,7 +211,7 @@ export class WorkDocument {
 
     const newMeta: SpineSeed = {
       uuid: this.newUuid(),
-      type: meta.type,
+      type: type ?? meta.type,
       // The tail of an unlabelled passage, such as toh145's introduction
       // header, is unlabelled too.
       label: meta.label ? labelFor(meta.type, meta) : '',

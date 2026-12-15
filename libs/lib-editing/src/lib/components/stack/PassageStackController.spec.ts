@@ -322,6 +322,17 @@ describe('PassageStackController structural ops', () => {
     expect(work.store.ensure(order[2]).text).toBe(' 1 text');
   });
 
+  it('splits into a chosen type', async () => {
+    const { controller } = await hydrated(3);
+    expect(controller.splitAtSelection('p1', 8, 'colophon')).toBe(true);
+
+    const order = controller.getOrder();
+    expect(controller.getMeta(order[2])).toMatchObject({
+      type: 'colophon',
+      label: '3',
+    });
+  });
+
   it('renames a passage without touching the run below it', async () => {
     const { controller } = await hydrated(3);
     expect(controller.setLabel('p1', '1.5')).toBe(true);
