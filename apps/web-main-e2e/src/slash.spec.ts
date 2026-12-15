@@ -178,21 +178,26 @@ test.describe('Slash menu', () => {
     );
     expect(added).toMatchObject({ label: 'n.10' });
     expect(added?.sort).toBeGreaterThan(note.sort);
-    expect(added?.sort).toBeLessThan(next.sort);
+    // The save shifts the notes after the new one, so read the old n.10 again.
+    const moved = await passageByUuid(next.uuid);
+    expect(added?.sort).toBeLessThan(moved?.sort ?? -Infinity);
+    expect(moved?.label).toBe('n.11');
     expect((await passageByUuid(note.uuid))?.content).toBe(note.content);
-    expect((await passageByUuid(next.uuid))?.label).toBe('n.11');
   });
 
   test('ED-SLH-01 Passage adds an abbreviation', async ({ page }) => {
-    const entries = (await workPassages()).filter(
-      (p) => p.type === 'abbreviations',
-    );
+    const passages = await workPassages();
+    const entries = passages.filter((p) => p.type === 'abbreviations');
+    // The tab also draws its header row.
+    const tabRows = passages.filter((p) =>
+      ['abbreviations', 'abbreviationsHeader'].includes(p.type),
+    ).length;
     const first = entries[0];
     await freshIn(page, { right: { tab: 'abbreviations' } }, first.uuid);
     const lines = await blocks(page, first.uuid).count();
 
     await slashCommand(page, 'passage', 'Passage');
-    await expect(rightRows(page)).toHaveCount(entries.length + 1);
+    await expect(rightRows(page)).toHaveCount(tabRows + 1);
     await expect(blocks(page, first.uuid)).toHaveCount(lines - 1);
     // The new entry's placeholder key is selected, so typing replaces it.
     await page.keyboard.type('Z');
@@ -204,7 +209,9 @@ test.describe('Slash menu', () => {
     );
     expect(added?.content).toBe('ZAbbreviation');
     expect(added?.sort).toBeGreaterThan(first.sort);
-    expect(added?.sort).toBeLessThan(entries[1].sort);
+    // The save shifts the entries after the new one, so read the next again.
+    const second = await passageByUuid(entries[1].uuid);
+    expect(added?.sort).toBeLessThan(second?.sort ?? -Infinity);
     const covered = async (type: string) =>
       (await annotationsOf(added?.uuid ?? ''))
         .filter((a) => a.type === type)

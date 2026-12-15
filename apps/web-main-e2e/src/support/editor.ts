@@ -349,6 +349,11 @@ export const slashCommand = async (
 ): Promise<void> => {
   await page.keyboard.type(`/${query}`);
   await slashMenuItems(page).getByText(item, { exact: true }).click();
+  // Keys typed before the menu closes and an editor takes focus are lost.
+  await expect(slashMenuItems(page)).toHaveCount(0);
+  await expect(
+    page.locator('.ProseMirror[contenteditable="true"]:focus'),
+  ).toHaveCount(1);
 };
 
 /** The labels of the rows drawn in a panel, top to bottom. */

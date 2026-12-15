@@ -346,9 +346,12 @@ test.describe('Annotations', () => {
   });
 
   test('ED-ANN-07 Abbreviation and has-abbreviation', async ({ page }) => {
-    const entries = (await workPassages()).filter(
-      (p) => p.type === 'abbreviations',
-    );
+    const passages = await workPassages();
+    const entries = passages.filter((p) => p.type === 'abbreviations');
+    // The tab also draws its header row.
+    const tabRows = passages.filter((p) =>
+      ['abbreviations', 'abbreviationsHeader'].includes(p.type),
+    ).length;
     const toh = entries[entries.length - 1];
     await openEditor(page, { right: { tab: 'abbreviations' } });
     await caretAtEnd(page, toh.uuid);
@@ -357,7 +360,7 @@ test.describe('Annotations', () => {
     const rows = page.locator(
       '[data-panel="right"] [data-stack-passage]:visible',
     );
-    await expect(rows).toHaveCount(entries.length + 1);
+    await expect(rows).toHaveCount(tabRows + 1);
     const uuid = (await rows.last().getAttribute('data-stack-passage')) ?? '';
     await expect(row(page, uuid).locator('[type="abbreviation"]')).toHaveText(
       'A',
