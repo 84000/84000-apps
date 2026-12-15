@@ -14,6 +14,7 @@ import {
   uid,
 } from '../../../live.fixture';
 import type { DataClient } from '../../types';
+import { readGlossaryInstanceInputs } from '../../read/glossary-instances';
 import { applyWorkEdits } from '../../work-edits/apply-work-edits';
 import { buildInstanceEdits, chunkEdits } from './edits';
 import {
@@ -135,5 +136,13 @@ describeLive('glossary instances applied with applyWorkEdits', () => {
         .sort(),
     );
     expect(await find()).toEqual([]);
+
+    // Read back as a caller would, the instances still count.
+    const read = await readGlossaryInstanceInputs(editor, work);
+    expect(read?.annotations).toHaveLength(6);
+    expect(
+      findGlossaryInstances(read as GlossaryInstanceInput, { many: 150 })
+        .candidates,
+    ).toEqual([]);
   });
 });

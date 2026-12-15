@@ -6,7 +6,10 @@ Core data layer: Supabase clients, authentication, domain queries, types, and DT
 
 - `src/index.ts` — client-safe exports (browser client, types, UI-related queries)
 - `src/ssr.ts` — server-only exports (server client with cookies, feedback handler, entity lookup)
-- `src/ops.ts` — pure helpers that build and check work edits, such as glossary-instance matching. No client, package root, `node:`, JSX or DOM, so eft can load it; `src/ops.spec.ts` enforces this
+- `src/ops.ts` — pure helpers that build and check work edits, such as glossary-instance matching. No client, package, `node:`, JSX or DOM, so eft can load it
+- `src/read.ts` — draft readers that take the caller's client, as the snapshot uses them. No package root, `node:`, JSX or DOM, so a browser, the MCP server and eft can all load it
+
+`src/entry-points.spec.ts` enforces what `ops` and `read` may load.
 
 Import `@eightyfourthousand/data-access` for client components, `@eightyfourthousand/data-access/ssr` for server components and actions.
 

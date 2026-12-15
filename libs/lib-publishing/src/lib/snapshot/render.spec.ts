@@ -1,15 +1,15 @@
-import type {
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from '../types';
+import type { PublishedBibliography } from '../types';
 import { sha256 } from '../serialize';
 import { anchorOfLine } from './anchors';
 import { SOFT_HYPHEN } from './normalize';
 import type { GlossaryEntry } from '@eightyfourthousand/data-access';
 import type { DraftAlignment, DraftRows } from './read-draft';
 import { renderSnapshotTree } from './render';
+import {
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 const WORK = '2cd55d9c-a17c-4d9f-9fce-e32e05b0192d';
 const CHILD_NAME = 'c41d0000-0000-4000-8000-000000000000';

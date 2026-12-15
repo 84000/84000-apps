@@ -6,7 +6,6 @@
 
 import { parseTohList, type DataClient } from '@eightyfourthousand/data-access';
 import { z } from 'zod';
-import { readByIn, readKeyset } from '../snapshot/paging';
 import { sha256 } from '../serialize';
 import { TIBETAN_FORMATS } from './format';
 import type {
@@ -15,6 +14,7 @@ import type {
   LayerResolution,
   SnapshotLayer,
 } from './types';
+import { readByIn, readKeyset } from '@eightyfourthousand/data-access/read';
 
 /** A work with a live published version. */
 export interface LibraryWork {

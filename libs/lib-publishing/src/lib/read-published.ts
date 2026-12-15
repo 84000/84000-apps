@@ -12,14 +12,16 @@
 import type { DataClient } from '@eightyfourthousand/data-access';
 import type {
   AlignmentRow,
-  PublishedAnnotation,
   PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
   ValidationFinding,
   ValidationResult,
 } from './types';
 import { isUuid } from '@eightyfourthousand/lib-utils';
+import {
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 export const PAGE_SIZE = 1000;
 

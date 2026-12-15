@@ -11,13 +11,7 @@
  * across parts.
  */
 
-import type {
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from '../types';
-import { makeAnchors } from './anchors';
+import type { PublishedBibliography } from '../types';
 import { glossaryRecord, type GlossaryDetails } from './glossary-records';
 import {
   htmlToText,
@@ -26,6 +20,12 @@ import {
   tsvRow,
 } from './normalize';
 import type { DraftAlignment } from './read-draft';
+import {
+  makeAnchors,
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 /** Files by path; the order of insertion is the order the stored tree uses. */
 export type SnapshotPart = Map<string, string>;

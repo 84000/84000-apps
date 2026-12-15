@@ -11,24 +11,20 @@ import type { DataClient } from '@eightyfourthousand/data-access';
 import { relationFor } from '@eightyfourthousand/data-access';
 import { isUuid } from '@eightyfourthousand/lib-utils';
 import {
-  readDraftAnnotations,
-  readDraftGlossary,
-  readDraftPassages,
+  chunk,
+  DRAFT_PAGE_SIZE,
+  fail,
+  IN_BATCH_SIZE,
   type PublishedAnnotation,
   type PublishedGlossaryTerm,
   type PublishedPassage,
+  readDraftAnnotations,
+  readDraftGlossary,
+  readDraftPassages,
+  readKeyset,
 } from '@eightyfourthousand/data-access/read';
 import type { AlignmentRow, PublishedBibliography } from '../types';
 import { readGlossaryDetails, type GlossaryDetails } from './glossary-records';
-import {
-  DRAFT_PAGE_SIZE,
-  IN_BATCH_SIZE,
-  chunk,
-  fail,
-  readKeyset,
-} from './paging';
-
-export { readDraftAnnotations, readDraftPassages };
 
 export interface DraftWork {
   uuid: string;

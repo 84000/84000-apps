@@ -18,11 +18,13 @@ import type {
   ChunkRange,
   GlossaryIndexEntry,
   PassageIndexEntry,
-  PublishedAnnotation,
   PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
 } from './types';
+import {
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 /** ~500KB of passage text per chunk: ~10 reader pages, well under any object limit. */
 export const PASSAGE_CHUNK_CHAR_BUDGET = 500_000;
@@ -153,7 +155,12 @@ export const buildPassageIndex = ({
   rows,
   ranges,
 }: {
-  rows: { uuid: string; sort: number | null; type: string | null; charCount: number }[];
+  rows: {
+    uuid: string;
+    sort: number | null;
+    type: string | null;
+    charCount: number;
+  }[];
   ranges: ChunkRange[];
 }): PassageIndexEntry[] => {
   const ordered = [...ranges].sort((a, b) => a.firstSort - b.firstSort);

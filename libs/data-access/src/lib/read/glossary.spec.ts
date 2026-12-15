@@ -1,9 +1,9 @@
 import {
   assembleGlossaryTerms,
-  glossaryTermOf,
   type AuthorityRow,
   type GlossaryEdgeRow,
   type GlossaryRow,
+  glossaryTermOf,
   type NameRow,
 } from './glossary';
 

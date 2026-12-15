@@ -311,18 +311,6 @@ export interface PublishJob {
   finishedAt: string | null;
 }
 
-/**
- * Rows read back out of the version-scoped published_* tables to serialize.
- *
- * These mirror the published table shapes, which is also what the artifact carries, so
- * `rebuild` can insert them straight back.
- */
-export type {
-  PublishedAnnotation,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from '@eightyfourthousand/data-access/read';
-
 export interface PublishedBibliography {
   uuid: string;
   work_uuid: string;

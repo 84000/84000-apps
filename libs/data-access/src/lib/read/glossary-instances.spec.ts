@@ -15,17 +15,21 @@ const fakeClient = (tables: Record<string, Row[]>, entries: Row[]) => {
     const rows = tables[name.replace(/^draft_|_draft$/, '')] ?? [];
     const filters: ((r: Row) => boolean)[] = [];
     let limit = Infinity;
+    const where = (f: (r: Row) => boolean) => {
+      filters.push(f);
+      return b;
+    };
     const b = {
       select: () => b,
-      eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
-      in: (c: string, vs: unknown[]) => (
-        filters.push((r) => vs.includes(r[c])),
-        b
-      ),
-      not: (c: string) => (filters.push((r) => r[c] !== null), b),
-      is: (c: string) => (filters.push((r) => r[c] === null), b),
+      eq: (c: string, v: unknown) => where((r) => r[c] === v),
+      in: (c: string, vs: unknown[]) => where((r) => vs.includes(r[c])),
+      not: (c: string) => where((r) => r[c] !== null),
+      is: (c: string) => where((r) => r[c] === null),
       order: () => b,
-      limit: (n: number) => ((limit = n), b),
+      limit: (n: number) => {
+        limit = n;
+        return b;
+      },
       then: (resolve: (v: unknown) => void) =>
         resolve({
           data: rows.filter((r) => filters.every((f) => f(r))).slice(0, limit),
@@ -219,11 +223,25 @@ describe('readGlossaryInstanceInputs', () => {
         {
           passage: 'p2000000-0000-4000-8000-000000000000',
           type: 'span',
+          start: 0,
+          end: 4,
+          content: [{ 'text-style': 'emphasis' }],
+        },
+        {
+          passage: 'p2000000-0000-4000-8000-000000000000',
+          type: 'span',
           start: 9,
           end: 14,
+          content: [{ 'text-style': 'foreign' }],
         },
       ],
     });
+  });
+
+  it('returns null when an entry is missing from what was read', async () => {
+    const client = fakeClient(tables, [entry(MIND, 'match')]);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await readGlossaryInstanceInputs(client, WORK)).toBeNull();
   });
 
   it('returns null when the entries cannot be read', async () => {

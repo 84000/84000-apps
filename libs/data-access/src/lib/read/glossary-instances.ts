@@ -1,22 +1,16 @@
-import { getGlossaryEntries } from '../glossary/entry/read';
-import type {
-  GlossaryInstanceAnnotation,
-  GlossaryInstanceInput,
-  GlossaryInstancePassage,
-  GlossaryInstanceTerm,
+import {
+  GLOSSARY_INSTANCE_ANNOTATION_TYPES,
+  type GlossaryInstanceAnnotation,
+  type GlossaryInstanceInput,
+  type GlossaryInstancePassage,
+  type GlossaryInstanceTerm,
 } from '../glossary/instances/find';
 import type { DataClient } from '../types';
 import { makeAnchors } from './anchors';
 import { readDraftAnnotations, readDraftPassages } from './draft';
+import { readDraftEntries } from './entries';
 import { readDraftGlossary } from './glossary';
-import { chunk } from './paging';
 import type { PublishedAnnotation } from './rows';
-
-/** Annotations whose text is not glossed: cited titles and mantras. */
-const SHELTER_TYPES = new Set(['inline-title', 'mantra']);
-
-/** Entries per `getGlossaryEntries` call. */
-const ENTRY_BATCH = 500;
 
 const citedUuid = (content: unknown): string | undefined => {
   if (!Array.isArray(content)) return undefined;
@@ -27,15 +21,6 @@ const citedUuid = (content: unknown): string | undefined => {
   }
   return undefined;
 };
-
-const isForeign = (content: unknown): boolean =>
-  Array.isArray(content) &&
-  content.some(
-    (c) =>
-      !!c &&
-      typeof c === 'object' &&
-      (c as Record<string, unknown>)['text-style'] === 'foreign',
-  );
 
 const byPosition = (a: PublishedAnnotation, b: PublishedAnnotation) =>
   a.start - b.start || a.end - b.end || a.uuid.localeCompare(b.uuid);
@@ -54,27 +39,20 @@ export const readGlossaryInstanceInputs = async (
     const passages = await readDraftPassages(client, workUuid);
     const passageUuids = passages.map((p) => p.uuid);
     const [annotations, glossary] = await Promise.all([
-      readDraftAnnotations(client, workUuid, passageUuids, [
-        'glossary-instance',
-        ...SHELTER_TYPES,
-        'span',
-      ]),
+      readDraftAnnotations(
+        client,
+        workUuid,
+        passageUuids,
+        GLOSSARY_INSTANCE_ANNOTATION_TYPES,
+      ),
       readDraftGlossary({ client, workUuid }),
     ]);
 
-    const glossMode = new Map<string, string>();
-    for (const batch of chunk(
+    const entries = await readDraftEntries(
+      client,
+      workUuid,
       glossary.terms.map((t) => t.glossary_uuid),
-      ENTRY_BATCH,
-    )) {
-      const entries = await getGlossaryEntries({
-        client,
-        workUuid,
-        uuids: batch,
-      });
-      if (!entries) return null;
-      for (const e of entries) glossMode.set(e.uuid, e.glossMode);
-    }
+    );
 
     const gAnchor = makeAnchors(
       glossary.terms.map((t) => t.glossary_uuid),
@@ -86,9 +64,7 @@ export const readGlossaryInstanceInputs = async (
       anchor: gAnchor.get(t.glossary_uuid) ?? t.glossary_uuid,
       ...(t.english === null ? {} : { english: t.english }),
       ...(t.alternatives === null ? {} : { alternatives: t.alternatives }),
-      ...(glossMode.has(t.glossary_uuid)
-        ? { glossMode: glossMode.get(t.glossary_uuid) }
-        : {}),
+      glossMode: entries.get(t.glossary_uuid)?.glossMode,
     }));
     const termUuids = new Set(terms.map((t) => t.uuid));
 
@@ -109,6 +85,7 @@ export const readGlossaryInstanceInputs = async (
       ]);
     }
     const instances: GlossaryInstanceAnnotation[] = [];
+    // Shelters and spans; matching decides which spans are foreign.
     const others: GlossaryInstanceAnnotation[] = [];
     for (const p of passages) {
       for (const a of [...(byPassage.get(p.uuid) ?? [])].sort(byPosition)) {
@@ -121,10 +98,10 @@ export const readGlossaryInstanceInputs = async (
             type: a.type,
             glossary: termUuids.has(term) ? term : '',
           });
-        } else if (SHELTER_TYPES.has(a.type)) {
+        } else if (a.type === 'span') {
+          others.push({ ...span, type: a.type, content: a.content });
+        } else {
           others.push({ ...span, type: a.type });
-        } else if (a.type === 'span' && isForeign(a.content)) {
-          others.push({ ...span, type: 'span' });
         }
       }
     }
