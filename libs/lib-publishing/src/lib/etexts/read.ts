@@ -4,7 +4,7 @@
  */
 
 import type { DataClient } from '@eightyfourthousand/data-access';
-import { readKeyset } from '../snapshot/paging';
+import { readKeyset } from '@eightyfourthousand/data-access/read';
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 type Query = any;

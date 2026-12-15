@@ -1,4 +1,4 @@
-import { isUuid } from '@eightyfourthousand/lib-utils';
+import { isUuid } from '@eightyfourthousand/lib-utils/string';
 
 /** What a stored mention can point at. */
 export const MENTION_LINK_TYPES = [

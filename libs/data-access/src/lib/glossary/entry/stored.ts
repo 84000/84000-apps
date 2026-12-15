@@ -1,4 +1,4 @@
-import { isUuid } from '@eightyfourthousand/lib-utils';
+import { isUuid } from '@eightyfourthousand/lib-utils/string';
 
 import { inBatches } from '../../passage/in-batches';
 import type { DataClient } from '../../types';

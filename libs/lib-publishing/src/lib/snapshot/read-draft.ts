@@ -10,23 +10,21 @@
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { relationFor } from '@eightyfourthousand/data-access';
 import { isUuid } from '@eightyfourthousand/lib-utils';
-import type {
-  AlignmentRow,
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from '../types';
-import { readDraftGlossary } from './glossary';
-import { readGlossaryDetails, type GlossaryDetails } from './glossary-records';
 import {
-  DRAFT_PAGE_SIZE,
-  IN_BATCH_SIZE,
   chunk,
+  DRAFT_PAGE_SIZE,
   fail,
-  readByIn,
+  IN_BATCH_SIZE,
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+  readDraftAnnotations,
+  readDraftGlossary,
+  readDraftPassages,
   readKeyset,
-} from './paging';
+} from '@eightyfourthousand/data-access/read';
+import type { AlignmentRow, PublishedBibliography } from '../types';
+import { readGlossaryDetails, type GlossaryDetails } from './glossary-records';
 
 export interface DraftWork {
   uuid: string;
@@ -142,46 +140,6 @@ export const readAlignments = async (
     }
   }
   return out;
-};
-
-/** A work's draft passages, in reading order (sort, then uuid; unsorted last). */
-export const readDraftPassages = (
-  client: DataClient,
-  workUuid: string,
-): Promise<PublishedPassage[]> =>
-  readKeyset<PublishedPassage & Record<string, unknown>>({
-    build: () =>
-      client
-        .from(relationFor('passages', 'draft'))
-        .select('uuid, work_uuid, content, label, sort, parent, type, toh')
-        .eq('work_uuid', workUuid),
-    sortColumn: 'sort',
-    idColumn: 'uuid',
-    nullableSort: true,
-    what: 'passages',
-  });
-
-/**
- * The draft annotations of `passageUuids`, unfiltered unless `types` narrows them:
- * `deprecated-*` and `comment` included, as an editor sees them.
- */
-export const readDraftAnnotations = async (
-  client: DataClient,
-  workUuid: string,
-  passageUuids: readonly string[],
-  types?: readonly string[],
-): Promise<PublishedAnnotation[]> => {
-  const rows = await readByIn<PublishedAnnotation & Record<string, unknown>>({
-    client,
-    table: relationFor('passageAnnotations', 'draft'),
-    columns: 'uuid, passage_uuid, type, start, end, content, toh',
-    column: 'passage_uuid',
-    values: passageUuids,
-    idColumn: 'uuid',
-    what: 'annotations',
-    ...(types ? { filter: (query) => query.in('type', [...types]) } : {}),
-  });
-  return rows.map((a) => ({ ...a, work_uuid: workUuid }));
 };
 
 /** A work's draft bibliography, in order. */

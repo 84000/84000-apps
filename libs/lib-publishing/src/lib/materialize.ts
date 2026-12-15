@@ -18,13 +18,12 @@
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { BIBLIOGRAPHY_PATH, PASSAGE_INDEX_PATH } from './artifact-keys';
 import { readArtifactFile, sectionPaths } from './artifact-storage';
-import type {
-  ArtifactManifest,
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from './types';
+import type { ArtifactManifest, PublishedBibliography } from './types';
+import {
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 /** Rows per insert. Keeps request bodies well inside PostgREST limits. */
 const INSERT_BATCH = 500;

@@ -10,7 +10,6 @@
 
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { z } from 'zod';
-import { MIN_ANCHOR_HEX } from '../snapshot/anchors';
 import {
   NOTE_LINK_TYPE,
   PART_PATHS,
@@ -20,7 +19,6 @@ import {
   renderPassagesPart,
   renderRawPassages,
 } from '../snapshot/parts';
-import type { DraftGlossary } from '../snapshot/glossary';
 import {
   readGlossaryDetails,
   type GlossaryDetails,
@@ -46,6 +44,10 @@ import type {
   LayerSource,
   SnapshotLayer,
 } from './types';
+import {
+  type DraftGlossary,
+  MIN_ANCHOR_HEX,
+} from '@eightyfourthousand/data-access/read';
 
 const options = z.strictObject({
   work: workOption(),

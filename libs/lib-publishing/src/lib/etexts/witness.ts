@@ -12,10 +12,14 @@
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { createHash } from 'node:crypto';
 import { folioLabel, parseFolioLabel } from '../folio';
-import { chunk, IN_BATCH_SIZE, readKeyset } from '../snapshot/paging';
 import { volumeFileName } from './layout';
 import type { EtextsFolioRow } from './read';
 import { renderVolumeText } from './render';
+import {
+  chunk,
+  IN_BATCH_SIZE,
+  readKeyset,
+} from '@eightyfourthousand/data-access/read';
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 type Query = any;

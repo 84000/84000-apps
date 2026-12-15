@@ -12,26 +12,26 @@ import {
   type ContentSource,
   type DataClient,
 } from '@eightyfourthousand/data-access';
-import type {
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedPassage,
-} from '../types';
+import type { PublishedBibliography } from '../types';
 import {
-  glossaryTermOf,
-  readDraftGlossary,
-  type DraftGlossary,
-  type GlossaryEdgeRow,
-} from './glossary';
-import { fail, readByIn, readKeyset } from './paging';
-import {
-  readDraftAnnotations,
   readDraftBibliographies,
-  readDraftPassages,
   resolveDraftWork,
   type DraftWork,
 } from './read-draft';
-import type { PublishedGlossaryTerm } from '../types';
+import {
+  type DraftGlossary,
+  fail,
+  type GlossaryEdgeRow,
+  glossaryTermOf,
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+  readByIn,
+  readDraftAnnotations,
+  readDraftGlossary,
+  readDraftPassages,
+  readKeyset,
+} from '@eightyfourthousand/data-access/read';
 
 /** A work resolved for one source. */
 export interface SourceWork extends DraftWork {

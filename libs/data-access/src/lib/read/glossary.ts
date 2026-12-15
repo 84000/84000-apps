@@ -8,9 +8,9 @@
 import {
   formatAttestation,
   termDefinition,
-  type DataClient,
-} from '@eightyfourthousand/data-access';
-import type { PublishedGlossaryTerm } from '../types';
+} from '../glossary/entry/definition';
+import type { DataClient } from '../types';
+import type { PublishedGlossaryTerm } from './rows';
 import { readByIn, readKeyset } from './paging';
 
 export interface GlossaryRow {

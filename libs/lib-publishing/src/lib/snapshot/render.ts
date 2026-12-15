@@ -10,7 +10,6 @@
  */
 
 import { sha256 } from '../serialize';
-import { MIN_ANCHOR_HEX } from './anchors';
 import {
   bibliographyAnchors,
   body,
@@ -24,6 +23,7 @@ import {
   renderRawPassages,
 } from './parts';
 import type { DraftRows } from './read-draft';
+import { MIN_ANCHOR_HEX } from '@eightyfourthousand/data-access/read';
 
 /** Bumped when the layout changes, so stored snapshots in an older format are refreshed. */
 export const SNAPSHOT_FORMAT_VERSION = 3;

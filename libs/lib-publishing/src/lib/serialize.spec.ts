@@ -7,7 +7,7 @@ import {
   sha256,
   splitPassagesIntoChunks,
 } from './serialize';
-import type { PublishedPassage } from './types';
+import { type PublishedPassage } from '@eightyfourthousand/data-access/read';
 
 const passage = (
   overrides: Partial<PublishedPassage> & { uuid: string },
@@ -113,11 +113,17 @@ describe('buildPassageIndex', () => {
   const ranges = [
     chunkRangeFor({
       path: 'passages/chunk-0001.json',
-      passages: [passage({ uuid: 'a', sort: 1 }), passage({ uuid: 'b', sort: 2 })],
+      passages: [
+        passage({ uuid: 'a', sort: 1 }),
+        passage({ uuid: 'b', sort: 2 }),
+      ],
     }),
     chunkRangeFor({
       path: 'passages/chunk-0002.json',
-      passages: [passage({ uuid: 'c', sort: 3 }), passage({ uuid: 'd', sort: 4 })],
+      passages: [
+        passage({ uuid: 'c', sort: 3 }),
+        passage({ uuid: 'd', sort: 4 }),
+      ],
     }),
   ];
 

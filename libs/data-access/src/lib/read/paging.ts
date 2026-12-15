@@ -4,7 +4,7 @@
  * batched under the URL limit.
  */
 
-import type { DataClient } from '@eightyfourthousand/data-access';
+import type { DataClient } from '../types';
 
 /** PostgREST's row cap; a shorter page means the read is done. */
 export const DRAFT_PAGE_SIZE = 1000;

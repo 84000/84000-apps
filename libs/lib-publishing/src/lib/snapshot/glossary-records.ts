@@ -9,14 +9,17 @@
  * show, so its records carry the uuids and reader-only fields alone.
  */
 
-import {
-  getGlossaryEntries,
-  type DataClient,
-  type GlossaryEntry,
+import type {
+  DataClient,
+  GlossaryEntry,
 } from '@eightyfourthousand/data-access';
-import type { PublishedGlossaryTerm } from '../types';
-import { standardDefinitionsOf, type AuthorityRow } from './glossary';
-import { chunk, readByIn } from './paging';
+import {
+  type AuthorityRow,
+  type PublishedGlossaryTerm,
+  readByIn,
+  readDraftEntries,
+  standardDefinitionsOf,
+} from '@eightyfourthousand/data-access/read';
 
 /** What a record needs beyond a term row. */
 export interface GlossaryDetails {
@@ -25,9 +28,6 @@ export interface GlossaryDetails {
   /** Each term's authority's standard definition, `''` when it has none. */
   standardDefinitions: ReadonlyMap<string, string>;
 }
-
-/** Entries per `read_glossary_entries` call; the uuids go in the request body. */
-const ENTRY_BATCH = 500;
 
 /** Reader-only fields; the rest of a draft record is the entry itself. */
 export interface GlossaryReaderFields {
@@ -47,33 +47,6 @@ export type GlossaryRecord =
       workUuid: string;
       authorityUuid: string;
     } & GlossaryReaderFields);
-
-/** Reads each term's full draft entry; throws when one is missing or a read fails. */
-const readDraftEntries = async (
-  client: DataClient,
-  workUuid: string,
-  uuids: readonly string[],
-): Promise<Map<string, GlossaryEntry>> => {
-  const out = new Map<string, GlossaryEntry>();
-  for (const batch of chunk(uuids, ENTRY_BATCH)) {
-    const entries = await getGlossaryEntries({
-      client,
-      workUuid,
-      uuids: batch,
-    });
-    if (!entries) {
-      throw new Error(`Failed reading draft glossary entries of ${workUuid}`);
-    }
-    for (const entry of entries) out.set(entry.uuid, entry);
-  }
-  const missing = uuids.filter((uuid) => !out.has(uuid));
-  if (missing.length) {
-    throw new Error(
-      `${missing.length} glossary entries of ${workUuid} changed while they were read; request the glossary again.`,
-    );
-  }
-  return out;
-};
 
 /**
  * The details of `terms`: full entries for a draft, and every authority's standard

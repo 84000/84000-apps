@@ -3,7 +3,6 @@ import { dirname, join, relative, resolve } from 'node:path';
 import * as ts from 'typescript';
 
 const SRC = __dirname;
-const ENTRY = join(SRC, 'ops.ts');
 
 /** Whether an import declaration is erased: type-only, as a whole or name by name. */
 const isErased = (node: ts.ImportDeclaration) => {
@@ -81,9 +80,9 @@ const resolveRelative = (from: string, specifier: string) => {
 const ROOT = resolve(SRC, '../../..');
 
 /**
- * What an entry's graph uses that only a browser or Node defines: its files
- * type-checked against the ECMAScript library alone, so `window`, `document`
- * or `process` cannot be found.
+ * What an entry's graph uses that only a browser or Node defines, as
+ * `file: name`: its files type-checked against the ECMAScript library alone,
+ * so `window`, `document` or `process` cannot be found.
  */
 function hostGlobals(entry: string): string[] {
   const base = ts.getParsedCommandLineOfConfigFile(
@@ -98,22 +97,21 @@ function hostGlobals(entry: string): string[] {
     skipLibCheck: true,
     noEmit: true,
   });
-  return program
-    .getSemanticDiagnostics()
-    .filter(
-      (d) =>
-        d.file?.fileName.startsWith(SRC) &&
-        ([2304, 2552, 2580, 2584, 2591].includes(d.code) ||
-          // `globalThis.document` and the like.
-          ts
-            .flattenDiagnosticMessageText(d.messageText, ' ')
-            .includes('typeof globalThis')),
-    )
-    .map(
-      (d) =>
-        `${relative(SRC, d.file?.fileName ?? '')}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
-    );
+  const found = new Set<string>();
+  for (const d of program.getSemanticDiagnostics()) {
+    if (!d.file?.fileName.startsWith(SRC)) continue;
+    const text = ts.flattenDiagnosticMessageText(d.messageText, ' ');
+    const missing = [2304, 2552, 2580, 2584, 2591].includes(d.code);
+    // `globalThis.document` and the like.
+    if (!missing && !text.includes('typeof globalThis')) continue;
+    const name = /'([^']+)'/.exec(text)?.[1] ?? text;
+    found.add(`${relative(SRC, d.file.fileName)}: ${name}`);
+  }
+  return [...found].sort();
 }
+
+/** Host globals every runtime has. */
+const UNIVERSAL = /: console$/;
 
 /** Every file the entry loads at runtime, and every package it reaches. */
 function moduleGraph(entry: string) {
@@ -133,13 +131,12 @@ function moduleGraph(entry: string) {
   return { files: [...files].map((f) => relative(SRC, f)), packages };
 }
 
-describe('the ops entry point', () => {
-  const { files, packages } = moduleGraph(ENTRY);
-
-  it('loads no package, Node module or client at runtime', () => {
-    expect([...packages]).toEqual([]);
-  });
-
+const commonRules = (
+  entry: string,
+  files: string[],
+  /** Host globals this entry's graph may use, as `file: name`. */
+  allowed: string[] = [],
+) => {
   it('stays out of the package root and the server entry', () => {
     expect(files).not.toContain('index.ts');
     expect(files).not.toContain('ssr.ts');
@@ -150,10 +147,51 @@ describe('the ops entry point', () => {
   });
 
   it('uses no browser or Node globals', () => {
-    expect(hostGlobals(ENTRY)).toEqual([]);
+    expect(
+      hostGlobals(entry).filter(
+        (g) => !UNIVERSAL.test(g) && !allowed.includes(g),
+      ),
+    ).toEqual([]);
   });
+
+  it('touches no Supabase client factory', () => {
+    expect(files.filter((f) => /client-(browser|ssr|server)/.test(f))).toEqual(
+      [],
+    );
+  });
+};
+
+describe('the ops entry point', () => {
+  const entry = join(SRC, 'ops.ts');
+  const { files, packages } = moduleGraph(entry);
+
+  it('loads no package, Node module or client at runtime', () => {
+    expect([...packages]).toEqual([]);
+  });
+
+  commonRules(entry, files);
 
   it('reaches the glossary instance helpers', () => {
     expect(files).toContain('lib/glossary/instances/find.ts');
+  });
+});
+
+describe('the read entry point', () => {
+  const entry = join(SRC, 'read.ts');
+  const { files, packages } = moduleGraph(entry);
+
+  it('loads only packages that run in a browser, the MCP server and eft', () => {
+    // lib-utils by its string sub-path: its root exports React hooks.
+    expect([...packages].sort()).toEqual([
+      '@eightyfourthousand/lib-utils/string',
+      'sanitize-html',
+    ]);
+  });
+
+  // Read when it is called, as a `NEXT_PUBLIC_` variable; the readers never call it.
+  commonRules(entry, files, ['lib/content-source.ts: process']);
+
+  it('reaches the draft readers', () => {
+    expect(files).toContain('lib/read/glossary-instances.ts');
   });
 });

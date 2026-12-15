@@ -2,9 +2,11 @@ import type {
   DataClient,
   GlossaryEntryDTO,
 } from '@eightyfourthousand/data-access';
-import type { PublishedGlossaryTerm } from '../types';
-import { assembleGlossaryTerms } from './glossary';
 import { glossaryRecord, readGlossaryDetails } from './glossary-records';
+import {
+  assembleGlossaryTerms,
+  type PublishedGlossaryTerm,
+} from '@eightyfourthousand/data-access/read';
 
 const WORK = '2cd55d9c-a17c-4d9f-9fce-e32e05b0192d';
 const AUTHORITY = 'a0000000-0000-4000-8000-000000000001';

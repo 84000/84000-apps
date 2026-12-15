@@ -5,7 +5,7 @@
  */
 
 import type { DataClient } from '@eightyfourthousand/data-access';
-import { readKeyset } from './snapshot/paging';
+import { readKeyset } from '@eightyfourthousand/data-access/read';
 
 /** One recorded alignment of a passage to a run of folio sides. */
 export interface AlignmentSpan {

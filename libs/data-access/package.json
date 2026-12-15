@@ -51,6 +51,11 @@
       "import": "./ops.js",
       "default": "./ops.js"
     },
+    "./read": {
+      "types": "./read.d.ts",
+      "import": "./read.js",
+      "default": "./read.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,

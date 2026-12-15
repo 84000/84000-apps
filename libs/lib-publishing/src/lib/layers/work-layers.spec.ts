@@ -11,12 +11,7 @@ import {
 } from '../snapshot/render';
 import type { DraftAlignment, DraftRows } from '../snapshot/read-draft';
 import type { SourceWork } from '../snapshot/read-source';
-import type {
-  PublishedAnnotation,
-  PublishedBibliography,
-  PublishedGlossaryTerm,
-  PublishedPassage,
-} from '../types';
+import type { PublishedBibliography } from '../types';
 import type { BundleStore } from './bundle-store';
 import { getSnapshotBundle, type SnapshotBundleResult } from './bundle';
 import { SNAPSHOT_PRESETS, snapshotLayerRegistry } from './default-registry';
@@ -27,6 +22,11 @@ import {
   WORK_LAYER_NAMES,
   type WorkLayerSource,
 } from './work-layers';
+import {
+  type PublishedAnnotation,
+  type PublishedGlossaryTerm,
+  type PublishedPassage,
+} from '@eightyfourthousand/data-access/read';
 
 const NOW = Date.parse('2026-10-21T12:00:00Z');
 const WORK = '2cd55d9c-a17c-4d9f-9fce-e32e05b0192d';

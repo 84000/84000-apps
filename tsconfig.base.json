@@ -24,6 +24,9 @@
       "@eightyfourthousand/data-access": ["./libs/data-access/src/index.ts"],
       "@eightyfourthousand/data-access/ssr": ["./libs/data-access/src/ssr.ts"],
       "@eightyfourthousand/data-access/ops": ["./libs/data-access/src/ops.ts"],
+      "@eightyfourthousand/data-access/read": [
+        "./libs/data-access/src/read.ts"
+      ],
       "@eightyfourthousand/data-access/live-fixture": [
         "./libs/data-access/src/live.fixture.ts"
       ],
