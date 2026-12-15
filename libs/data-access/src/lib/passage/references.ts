@@ -68,7 +68,7 @@ export type PassageReferences = {
   links: PassageLinkReference[];
   /** Comments whose body mentions a passage of the set. */
   commentMentions: PassageCommentMentionReference[];
-  /** Alignment rows: no foreign key, so a delete orphans them. */
+  /** Alignment rows, which the database keeps but detaches from a deleted passage. */
   alignments: PassageAlignmentReference[];
   /** Rows whose foreign key, with no `ON DELETE` action, blocks a delete. */
   folioAnnotations: PassageFolioAnnotationReference[];

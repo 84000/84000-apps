@@ -65,7 +65,8 @@ export type SavePassagesWithDeletionsResult = {
   versions?: PassageVersionChange[];
   /**
    * For a save that deletes passages, what pointed at them, read before the
-   * delete: the endnote links it deleted, and what it left pointing at nothing.
+   * delete: the endnote links it deleted, the alignments detached from the
+   * passages, and what it left pointing at nothing.
    */
   references?: PassageReferences;
 };
