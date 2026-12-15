@@ -3,7 +3,6 @@ import { dirname, join, relative, resolve } from 'node:path';
 import * as ts from 'typescript';
 
 const SRC = __dirname;
-const ENTRY = join(SRC, 'ops.ts');
 
 /** Whether an import declaration is erased: type-only, as a whole or name by name. */
 const isErased = (node: ts.ImportDeclaration) => {
@@ -133,13 +132,11 @@ function moduleGraph(entry: string) {
   return { files: [...files].map((f) => relative(SRC, f)), packages };
 }
 
-describe('the ops entry point', () => {
-  const { files, packages } = moduleGraph(ENTRY);
+/** Specifiers no browser, MCP server or eft bundle can load from these entries. */
+const NODE = /^node:|^(fs|path|os|crypto|child_process|stream|util|url)$/;
+const CLIENT = /^(react|react-dom|next)(\/|$)/;
 
-  it('loads no package, Node module or client at runtime', () => {
-    expect([...packages]).toEqual([]);
-  });
-
+const commonRules = (files: string[]) => {
   it('stays out of the package root and the server entry', () => {
     expect(files).not.toContain('index.ts');
     expect(files).not.toContain('ssr.ts');
@@ -148,6 +145,16 @@ describe('the ops entry point', () => {
   it('loads no JSX', () => {
     expect(files.filter((f) => !f.endsWith('.ts'))).toEqual([]);
   });
+};
+
+describe('the ops entry point', () => {
+  const { files, packages } = moduleGraph(join(SRC, 'ops.ts'));
+
+  it('loads no package, Node module or client at runtime', () => {
+    expect([...packages]).toEqual([]);
+  });
+
+  commonRules(files);
 
   it('uses no browser or Node globals', () => {
     expect(hostGlobals(ENTRY)).toEqual([]);
@@ -155,5 +162,35 @@ describe('the ops entry point', () => {
 
   it('reaches the glossary instance helpers', () => {
     expect(files).toContain('lib/glossary/instances/find.ts');
+  });
+});
+
+describe('the read entry point', () => {
+  const { files, packages } = moduleGraph(join(SRC, 'read.ts'));
+
+  it('loads no Node module, React or Next at runtime', () => {
+    expect([...packages].filter((p) => NODE.test(p) || CLIENT.test(p))).toEqual(
+      [],
+    );
+  });
+
+  it('takes lib-utils by its string sub-path, not its root', () => {
+    expect(
+      [...packages].filter((p) => p.startsWith('@eightyfourthousand/')),
+    ).toEqual(
+      [...packages].filter((p) => p === '@eightyfourthousand/lib-utils/string'),
+    );
+  });
+
+  it('touches no browser client or DOM module', () => {
+    expect(files.filter((f) => /client-(browser|ssr|server)/.test(f))).toEqual(
+      [],
+    );
+  });
+
+  commonRules(files);
+
+  it('reaches the draft readers', () => {
+    expect(files).toContain('lib/read/glossary-instances.ts');
   });
 });
