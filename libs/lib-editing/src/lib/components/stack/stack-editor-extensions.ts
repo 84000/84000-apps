@@ -75,16 +75,21 @@ const passageSuggestionFor = (
       delegate.splitAtSelection(uuid);
       return;
     }
-    // The empty line the entry was typed on would be left behind.
     const { $from } = editor.state.selection;
-    if ($from.parent.content.size === 0 && editor.state.doc.childCount > 1) {
+    const { type, ...options } = entry;
+    if (!delegate.insertPassageAfter(uuid, type, options)) return;
+    // Take away the empty top-level line the entry was typed on, which would
+    // otherwise be left behind. A line inside a list or quote stays.
+    const emptyLine =
+      $from.depth === 1 &&
+      $from.parent.content.size === 0 &&
+      editor.state.doc.childCount > 1;
+    if (emptyLine) {
       editor
         .chain()
-        .deleteRange({ from: $from.before(1), to: $from.after(1) })
+        .deleteRange({ from: $from.before(), to: $from.after() })
         .run();
     }
-    const { type, ...options } = entry;
-    delegate.insertPassageAfter(uuid, type, options);
   },
 });
 

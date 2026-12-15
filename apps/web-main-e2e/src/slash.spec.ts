@@ -10,6 +10,7 @@ import {
 import {
   caretAtEnd,
   openEditor,
+  row,
   save,
   slashCommand,
   slashMenuItems,
@@ -29,6 +30,13 @@ const ENTRIES = [
   'Numbered List',
   'Quote',
 ];
+
+/**
+ * A passage's top-level blocks on screen. Checked in the editor: the save
+ * drops an empty paragraph, so stored rows can't show one left behind.
+ */
+const blocks = (page: Page, uuid: string) =>
+  row(page, uuid).locator('.ProseMirror > *');
 
 /** The rows of the right panel's open tab, in order. */
 const rightRows = (page: Page) =>
@@ -134,9 +142,12 @@ test.describe('Slash menu', () => {
     const next = await passageByLabel('n.10');
     await freshIn(page, { right: { tab: 'endnotes' } }, note.uuid);
     const count = await rightRows(page).count();
+    const lines = await blocks(page, note.uuid).count();
 
     await slashCommand(page, 'passage', 'Passage');
     await expect(rightRows(page)).toHaveCount(count + 1);
+    // The empty line Passage was chosen on is not left behind.
+    await expect(blocks(page, note.uuid)).toHaveCount(lines - 1);
     await page.keyboard.type('A new note.');
     await save(page);
 
@@ -156,9 +167,11 @@ test.describe('Slash menu', () => {
     );
     const first = entries[0];
     await freshIn(page, { right: { tab: 'abbreviations' } }, first.uuid);
+    const lines = await blocks(page, first.uuid).count();
 
     await slashCommand(page, 'passage', 'Passage');
     await expect(rightRows(page)).toHaveCount(entries.length + 1);
+    await expect(blocks(page, first.uuid)).toHaveCount(lines - 1);
     // The new entry's placeholder key is selected, so typing replaces it.
     await page.keyboard.type('Z');
     await save(page);

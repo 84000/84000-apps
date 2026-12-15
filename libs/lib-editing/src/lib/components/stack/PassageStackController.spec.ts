@@ -735,8 +735,18 @@ describe('PassageStackController new entries', () => {
     const rows = [
       { uuid: 'p0', label: '1', type: 'translation' as const },
       { uuid: 'n0', label: 'n.1', type: 'endnotes' as const },
-      { uuid: 'n1a', label: 'n.2', type: 'endnotes' as const, toh: 'toh1' },
-      { uuid: 'n1b', label: 'n.2', type: 'endnotes' as const, toh: 'toh2' },
+      {
+        uuid: 'n1a',
+        label: 'n.2',
+        type: 'endnotes' as const,
+        toh: 'toh1' as const,
+      },
+      {
+        uuid: 'n1b',
+        label: 'n.2',
+        type: 'endnotes' as const,
+        toh: 'toh2' as const,
+      },
       { uuid: 'n2', label: 'n.3', type: 'endnotes' as const },
     ];
     const work = createStackWorkDocument({

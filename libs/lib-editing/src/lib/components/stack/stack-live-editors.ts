@@ -270,6 +270,7 @@ export class StackLiveEditors {
 
   private placeCaret(editor: Editor, where: StackFocusWhere) {
     if (typeof where === 'object' && 'from' in where) {
+      // Selected after `focus()`, which would otherwise restore the old one.
       editor.chain().focus().setTextSelection(where).run();
       return;
     }

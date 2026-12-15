@@ -195,13 +195,19 @@ describe('slash menu entries by tab', () => {
 
   /**
    * An editor over "Entry." and a line holding only "/passage", caret at its
-   * end, that applies the deletes the command asks for.
+   * end, that applies the deletes the command asks for. In a quote, the line
+   * is the quote's second, after "Quoted.".
    */
-  const typedOnOwnLine = () => {
+  const typedOnOwnLine = (inQuote = false) => {
     const schema = getSchema(buildStackSchemaExtensions());
     const line = (text: string) =>
       schema.node('paragraph', null, [schema.text(text)]);
-    const doc = schema.node('doc', null, [line('Entry.'), line('/passage')]);
+    const doc = schema.node('doc', null, [
+      line('Entry.'),
+      inQuote
+        ? schema.node('blockquote', null, [line('Quoted.'), line('/passage')])
+        : line('/passage'),
+    ]);
     let state = EditorState.create({
       doc,
       selection: TextSelection.atEnd(doc),
@@ -219,24 +225,45 @@ describe('slash menu entries by tab', () => {
         }),
       }),
     };
-    const end = doc.content.size - 1;
+    const end = TextSelection.atEnd(doc).from;
     return { editor, range: { from: end - '/passage'.length, to: end } };
   };
 
   /** Run "Passage" in `tab`, recording what it asked the controller for. */
-  const runPassage = (tab?: string) => {
+  const runPassage = (
+    tab?: string,
+    { inQuote = false, inserts = true } = {},
+  ) => {
     const calls: unknown[][] = [];
     const items = slashItems(tab, {
       splitAtSelection: (...args) => (calls.push(['split', ...args]), true),
-      insertPassageAfter: (...args) => (calls.push(['insert', ...args]), true),
+      insertPassageAfter: (...args) => (
+        calls.push(['insert', ...args]),
+        inserts
+      ),
     });
     const passage = items.find((item) => item.title === 'Passage');
-    const { editor, range } = typedOnOwnLine();
+    const { editor, range } = typedOnOwnLine(inQuote);
     passage?.command({ editor, range } as never);
     const lines: string[] = [];
-    editor.state.doc.forEach((node) => lines.push(node.textContent));
+    editor.state.doc.descendants((node) => {
+      if (node.isTextblock) lines.push(node.textContent);
+      return true;
+    });
     return { calls, lines };
   };
+
+  it('keeps an empty line inside a quote, and one the insert refused', () => {
+    expect(runPassage('endnotes', { inQuote: true }).lines).toEqual([
+      'Entry.',
+      'Quoted.',
+      '',
+    ]);
+    expect(runPassage('endnotes', { inserts: false }).lines).toEqual([
+      'Entry.',
+      '',
+    ]);
+  });
 
   it('offers the same entries, in order, in every tab', () => {
     const entries = [
