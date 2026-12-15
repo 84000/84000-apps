@@ -14,7 +14,10 @@
         "tsConfig": "libs/data-access/tsconfig.lib.json",
         "rootDir": "libs/data-access/src",
         "generateExportsField": false,
-        "additionalEntryPoints": ["libs/data-access/src/ssr.ts"]
+        "additionalEntryPoints": [
+          "libs/data-access/src/ssr.ts",
+          "libs/data-access/src/ops.ts"
+        ]
       }
     }
   }

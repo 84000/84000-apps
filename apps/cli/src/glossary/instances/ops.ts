@@ -1,29 +1,25 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  buildInstanceEdits,
+  holds,
+  type GlossaryInstanceDecisions,
+  type GlossaryInstanceEdit,
+} from '@eightyfourthousand/data-access/ops';
 import type { Candidate, Summary, Term } from './find';
 import { readJsonl } from './files';
-import { holds, readRejections, type Rejection } from './rejections';
+import { readRejections, type Rejection } from './rejections';
 
-/** What the editor decided about the candidates, as `decisions.json` holds it. */
-export interface Decisions {
-  /** Entries left out of this run (not remembered). */
-  dropTerms?: string[];
-  /** Candidates left out, by id (remembered). */
-  drop?: string[];
-  /** The entry for a candidate, by id; "none" drops it (remembered). */
-  pick?: Record<string, string>;
-}
+export { chunkEdits } from '@eightyfourthousand/data-access/ops';
+
+/**
+ * What the editor decided about the candidates, as `decisions.json` holds it:
+ * dropped entries are not remembered; dropped and "none" candidates are.
+ */
+export type Decisions = GlossaryInstanceDecisions;
 
 /** An `add-annotation` edit for `apply-work-edits`. */
-export interface AddInstance {
-  op: 'add-annotation';
-  passageUuid: string;
-  kind: 'glossary-instance';
-  start: number;
-  end: number;
-  text: string;
-  data: { glossary: string };
-}
+export type AddInstance = GlossaryInstanceEdit;
 
 export interface OpsPlan {
   edits: AddInstance[];
@@ -125,49 +121,15 @@ export function planOps(out: string, now: Date): OpsPlan {
     }))
     .filter((r) => !known.has(key(r)));
 
-  const edits: AddInstance[] = [];
-  for (const c of candidates) {
-    const anchor = pick[c.id] ?? c.term;
-    if (drop.has(c.id) || dropTerms.has(anchor) || anchor === 'none') continue;
-    const t = terms.get(anchor);
-    if (!t) throw new Error(`Candidate ${c.id}: unknown term ${anchor}`);
-    edits.push({
-      op: 'add-annotation',
-      passageUuid: c.passage,
-      kind: 'glossary-instance',
-      start: c.start,
-      end: c.end,
-      text: c.text,
-      data: { glossary: t.uuid },
-    });
-  }
+  const built = buildInstanceEdits(candidates, [...terms.values()], d);
+  const [missing] = built.unknown;
+  if (missing)
+    throw new Error(`Candidate ${missing.id}: unknown term ${missing.term}`);
   return {
-    edits,
+    edits: built.edits,
     added,
     remembered,
     rejectionsFile: rejections.file,
     unmatched,
   };
-}
-
-/** Split edits into files of about `chunk`, keeping a passage's edits together. */
-export function chunkEdits(
-  edits: AddInstance[],
-  chunk: number,
-): AddInstance[][] {
-  const files: AddInstance[][] = [];
-  let batch: AddInstance[] = [];
-  for (const e of edits) {
-    // Each apply-work-edits call is all-or-nothing.
-    if (
-      batch.length >= chunk &&
-      batch[batch.length - 1].passageUuid !== e.passageUuid
-    ) {
-      files.push(batch);
-      batch = [];
-    }
-    batch.push(e);
-  }
-  if (batch.length) files.push(batch);
-  return files;
 }

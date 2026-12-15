@@ -15,25 +15,3 @@ export function readRows(path: string): Record<string, string | undefined>[] {
   const [head, ...rows] = lines(path).map((l) => l.split('\t'));
   return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
-
-/** A half-open span of a passage's stored content. */
-export interface Span {
-  start: number;
-  end: number;
-}
-
-export const overlaps = (a: Span, b: Span) =>
-  a.start < b.end && b.start < a.end;
-
-/** The spans of rows with a `passage`, `start` and `end`, by passage. */
-export function spansByPassage(
-  rows: { passage?: unknown; start?: unknown; end?: unknown }[],
-): Map<string, Span[]> {
-  const map = new Map<string, Span[]>();
-  for (const r of rows) {
-    const range = { start: Number(r.start), end: Number(r.end) };
-    const key = r.passage as string;
-    map.set(key, [...(map.get(key) ?? []), range]);
-  }
-  return map;
-}

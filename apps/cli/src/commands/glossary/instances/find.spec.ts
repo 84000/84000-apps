@@ -1,6 +1,7 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { findGlossaryInstances } from '@eightyfourthousand/data-access/ops';
 import {
   call,
   death,
@@ -355,5 +356,86 @@ describe('one entry at a time', () => {
     const result = call(['find', snap, out('one'), '--term', 'g-nope']);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('g-nope');
+  });
+});
+
+describe('eft glossary instances find and data-access', () => {
+  it('propose the same candidates from the same work', () => {
+    const terms: Term[] = [
+      { ...nature, alternatives: 'natures' },
+      mind,
+      { uuid: 'u-twin', anchor: 'g-twin', english: 'Mind' },
+      death,
+      lord,
+    ];
+    const passages = [
+      p1,
+      p2,
+      {
+        uuid: 'p-uuid-3',
+        anchor: 'p-3',
+        label: 'n.1',
+        type: 'endnotes',
+        content: 'A note on the mantra of mind and a foreign death.',
+      },
+    ];
+    const shelter = { passage: 'p-3', type: 'mantra', start: 14, end: 20 };
+    const foreign = {
+      passage: 'p-3',
+      type: 'span',
+      start: 41,
+      end: 49,
+      content: [{ 'text-style': 'foreign' }],
+    };
+    // A span that is not foreign leaves its candidate unflagged.
+    const emphasis = {
+      passage: 'p-3',
+      type: 'span',
+      start: 24,
+      end: 28,
+      content: [{ 'text-style': 'emphasis' }],
+    };
+    writeSnapshot(
+      snap,
+      terms,
+      passages,
+      ['g-nat\tnature\tp-1\t1.1\t4\t10\tnature\tu1'],
+      [shelter, foreign, emphasis],
+    );
+    const { candidates } = find(snap, out('run1'));
+
+    const uuidOf = (anchor: string) =>
+      passages.find((p) => p.anchor === anchor)?.uuid as string;
+    const direct = findGlossaryInstances(
+      {
+        terms,
+        passages: passages.map((p) => ({
+          ...p,
+          label: p.label ?? '1.1',
+          type: p.type ?? 'translation',
+        })),
+        annotations: [
+          {
+            passage: uuidOf('p-1'),
+            type: 'glossary-instance',
+            start: 4,
+            end: 10,
+            glossary: 'u-nat',
+          },
+          { ...shelter, passage: uuidOf('p-3') },
+          { ...foreign, passage: uuidOf('p-3') },
+          { ...emphasis, passage: uuidOf('p-3') },
+        ],
+      },
+      { many: 150 },
+    );
+    expect(direct.candidates).toEqual(candidates);
+    expect(candidates.map((c) => [c.id, c.flags])).toContainEqual([
+      'p-3:43',
+      ['foreign', 'endnote'],
+    ]);
+    expect(candidates.find((c) => c.id === 'p-3:24')?.flags).not.toContain(
+      'foreign',
+    );
   });
 });

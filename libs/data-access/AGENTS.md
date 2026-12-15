@@ -2,10 +2,11 @@
 
 Core data layer: Supabase clients, authentication, domain queries, types, and DTOs.
 
-## Dual-Export Pattern
+## Entry Points
 
 - `src/index.ts` — client-safe exports (browser client, types, UI-related queries)
 - `src/ssr.ts` — server-only exports (server client with cookies, feedback handler, entity lookup)
+- `src/ops.ts` — pure helpers that build and check work edits, such as glossary-instance matching. No client, package root, `node:`, JSX or DOM, so eft can load it; `src/ops.spec.ts` enforces this
 
 Import `@eightyfourthousand/data-access` for client components, `@eightyfourthousand/data-access/ssr` for server components and actions.
 

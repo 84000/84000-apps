@@ -1,16 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import type { GlossaryInstanceRejection } from '@eightyfourthousand/data-access/ops';
 
 /** A span the editor rejected, as the work's rejections file holds it. */
-export interface Rejection {
-  id: string;
-  passage: string;
-  anchor?: string;
-  start: number;
-  end: number;
-  text: string;
-  rejectedAt: string;
-}
+export type Rejection = GlossaryInstanceRejection;
 
 /**
  * Where a work's remembered rejections live: its folder, the parent of its
@@ -31,10 +24,6 @@ export function readRejections(path: string): Rejection[] {
     );
   }
 }
-
-/** A rejection holds while its passage still has the rejected text at its span. */
-export const holds = (r: Rejection, content: string | undefined) =>
-  content !== undefined && content.slice(r.start, r.end) === r.text;
 
 /** Add `added` to the rejections in `path`, keeping the ones already there. */
 export function saveRejections(
