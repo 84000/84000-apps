@@ -3,7 +3,7 @@
  * `patch-glossary-entry` ops that expect the values the snapshot stored.
  */
 
-import { GLOSSARY_DEFINITION_RENDS } from '../values';
+import { GLOSSARY_DEFINITION_RENDS } from '@eightyfourthousand/data-access/ops';
 import type { StoredEntry } from '../import/entry-diff';
 
 /** One decision in decisions.json. */

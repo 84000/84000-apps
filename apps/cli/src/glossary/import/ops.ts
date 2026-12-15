@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { packBatches, type Batch, type BatchLimits } from '../batches';
 import { englishKey, newAuthorityFor } from '../candidates';
-import { AUTHORITY_CLASSIFICATIONS } from '../values';
+import { AUTHORITY_CLASSIFICATIONS } from '@eightyfourthousand/data-access/ops';
 import type { Comparison, EntryRef, RowResult } from './compare';
 
 /**

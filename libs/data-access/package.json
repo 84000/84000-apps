@@ -46,6 +46,11 @@
       "import": "./ssr.js",
       "default": "./ssr.js"
     },
+    "./ops": {
+      "types": "./ops.d.ts",
+      "import": "./ops.js",
+      "default": "./ops.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,

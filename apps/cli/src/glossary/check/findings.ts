@@ -3,7 +3,10 @@
  * shows with an empty definition, and stored values outside the allowed sets.
  */
 
-import { GLOSSARY_DEFINITION_RENDS, GLOSSARY_MODES } from '../values';
+import {
+  GLOSSARY_DEFINITION_RENDS,
+  GLOSSARY_MODES,
+} from '@eightyfourthousand/data-access/ops';
 import { textOf, type Library } from '../candidates';
 import type { StoredEntry } from '../import/entry-diff';
 import type { Context } from './contexts';
