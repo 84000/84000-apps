@@ -144,7 +144,7 @@ const ReferenceGroups = ({
         <Group
           heading="Tibetan alignment"
           count={references.alignments.length}
-          note={`Deleted with ${it}.`}
+          note={`Kept, but detached from ${it}.`}
         >
           <Items
             items={references.alignments}
