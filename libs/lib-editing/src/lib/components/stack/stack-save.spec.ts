@@ -329,7 +329,7 @@ describe('saveStackWork after an undo to a released passage', () => {
   });
 
   /** `build`'s work, with a loader serving each passage's text. */
-  const loadable = () => {
+  const loadable = (serves: (uuid: string) => boolean = () => true) => {
     const work = new WorkDocument({
       workUuid: 'w1',
       schema,
@@ -338,7 +338,9 @@ describe('saveStackWork after an undo to a released passage', () => {
           {
             name: 'test',
             loadPassages: async (_work, uuids) =>
-              uuids.map((uuid) => ({ uuid, content: [para(`${uuid} text`)] })),
+              uuids
+                .filter(serves)
+                .map((uuid) => ({ uuid, content: [para(`${uuid} text`)] })),
           },
         ],
       }),
@@ -379,6 +381,18 @@ describe('saveStackWork after an undo to a released passage', () => {
       }),
     ]);
     expect(hasUnsavedStackChanges(work)).toBe(false);
+  });
+
+  it('fails rather than reports nothing when the passage cannot be loaded', async () => {
+    const work = loadable((uuid) => uuid !== 'p1');
+    work.setType('p1', 'colophon');
+    work.store.peek('p1')?.markSynced();
+    work.store.release('p1');
+    work.undo();
+
+    expect((await saveStackWork(work)).outcome).toBe('failed');
+    expect(dataAccess.savePassagesWithDeletions).not.toHaveBeenCalled();
+    expect(hasUnsavedStackChanges(work)).toBe(true);
   });
 });
 

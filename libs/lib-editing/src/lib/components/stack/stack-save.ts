@@ -281,6 +281,12 @@ export const saveStackWork = async (
     .dirtyUnheld()
     .filter((uuid) => work.spine.meta(uuid));
   if (unheld.length) await work.store.hydrateMany(unheld);
+  // Sent without them, the save would report nothing to write.
+  const unloaded = unheld.filter((uuid) => !work.store.has(uuid));
+  if (unloaded.length) {
+    console.error('Failed to save passages: could not load', unloaded);
+    return { outcome: 'failed' };
+  }
 
   const passages = dirtyPassages(work);
   const deletedUuids = work.spine.removedSinceSave();
