@@ -729,22 +729,119 @@ describe('PassageStackController bibliography outline', () => {
   });
 });
 
-describe('PassageStackController slash menu', () => {
-  it('builds the menu for the tab its view draws', async () => {
-    const { work } = await hydrated(2);
-    const titles = (tab?: string) => {
-      const view = new PassageStackController({ work, tab });
-      const slash = view
-        .buildEditorExtensions('p0')
-        .find((extension) => extension.name === 'slashCommand');
-      return slash?.options.suggestion
-        .items({ query: 'abbr', editor: { storage: {} } })
-        .map((item: { title: string }) => item.title);
+describe('PassageStackController new entries', () => {
+  /** A translation passage, then notes n.1–n.3, n.2 in two Toh variants. */
+  const notes = () => {
+    const rows = [
+      { uuid: 'p0', label: '1', type: 'translation' as const },
+      { uuid: 'n0', label: 'n.1', type: 'endnotes' as const },
+      { uuid: 'n1a', label: 'n.2', type: 'endnotes' as const, toh: 'toh1' },
+      { uuid: 'n1b', label: 'n.2', type: 'endnotes' as const, toh: 'toh2' },
+      { uuid: 'n2', label: 'n.3', type: 'endnotes' as const },
+    ];
+    const work = createStackWorkDocument({
+      workUuid: 'work-1',
+      loader: new PassageLoader({
+        sources: [source(rows.map((row) => seed(row.uuid, row.label, 'x')))],
+        buffer: 0,
+      }),
+    });
+    work.seedSpine(rows);
+    return {
+      work,
+      controller: new PassageStackController({ work, tab: 'endnotes' }),
     };
+  };
+  const labels = (work: ReturnType<typeof notes>['work']) =>
+    work.spine.entries().map((entry) => entry.label);
 
-    expect(titles('abbreviations')).toEqual(['Abbreviation']);
-    expect(titles('translation')).toEqual([]);
-    expect(titles()).toEqual([]);
+  it('adds an endnote after the current one, numbered as a split would', () => {
+    const { work, controller } = notes();
+
+    expect(controller.insertPassageAfter('n0', 'endnotes')).toBe(true);
+
+    const added = work.spine.uuidAt(2) ?? '';
+    expect(work.spine.meta(added)).toMatchObject({
+      type: 'endnotes',
+      label: 'n.2',
+      tab: 'endnotes',
+    });
+    const doc = work.store.peek(added)?.toJSON();
+    expect(doc?.content?.map((node) => [node.type, node.content])).toEqual([
+      ['paragraph', undefined],
+    ]);
+    expect(labels(work)).toEqual(['1', 'n.1', 'n.2', 'n.3', 'n.3', 'n.4']);
+  });
+
+  it('adds it after every Toh variant of the current note', () => {
+    const { work, controller } = notes();
+
+    controller.insertPassageAfter('n1a', 'endnotes');
+
+    expect(work.spine.uuidAt(3)).toBe('n1b');
+    expect(work.spine.meta(work.spine.uuidAt(4) ?? '')).toMatchObject({
+      label: 'n.3',
+    });
+    expect(work.spine.meta(work.spine.uuidAt(4) ?? '')?.toh).toBeFalsy();
+  });
+
+  it('takes the content given, and is one undo step', () => {
+    const { work, controller } = notes();
+    const content = [
+      { type: 'paragraph', content: [{ type: 'text', text: 'k' }] },
+    ];
+
+    controller.insertPassageAfter('n2', 'endnotes', { content });
+    expect(
+      work.store.peek(work.spine.uuidAt(5) ?? '')?.toJSON().content?.[0]
+        .content,
+    ).toEqual(content[0].content);
+
+    work.undo();
+    expect(work.spine.length).toBe(5);
+    expect(labels(work)).toEqual(['1', 'n.1', 'n.2', 'n.2', 'n.3']);
+  });
+
+  it('refuses a type that belongs to another tab', () => {
+    const { work, controller } = notes();
+
+    expect(controller.insertPassageAfter('n0', 'translation')).toBe(false);
+    expect(controller.insertPassageAfter('n0', 'abbreviations')).toBe(false);
+    expect(work.spine.length).toBe(5);
+  });
+
+  it('changes nothing when read-only', () => {
+    const { work, controller } = notes();
+    controller.setReadOnly(true);
+
+    expect(controller.insertPassageAfter('n0', 'endnotes')).toBe(false);
+    expect(work.spine.length).toBe(5);
+  });
+
+  it('builds the slash menu for the tab its view draws', async () => {
+    const { work, controller } = notes();
+    await work.store.hydrateMany(['n0']);
+    const slash = controller
+      .buildEditorExtensions('n0')
+      .find((extension) => extension.name === 'slashCommand');
+    const passage = slash?.options.suggestion
+      .items({ query: 'passage', editor: { storage: {} } })
+      .find((item: { title: string }) => item.title === 'Passage');
+    const run = jest.fn();
+
+    passage.command({
+      editor: {
+        chain: () => ({ deleteRange: () => ({ run }) }),
+        state: {
+          doc: { childCount: 1 },
+          selection: { $from: { parent: { content: { size: 1 } } } },
+        },
+      },
+      range: { from: 1, to: 2 },
+    });
+
+    expect(work.spine.length).toBe(6);
+    expect(work.spine.meta(work.spine.uuidAt(2) ?? '')?.type).toBe('endnotes');
   });
 });
 

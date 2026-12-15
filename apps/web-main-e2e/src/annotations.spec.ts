@@ -354,11 +354,10 @@ test.describe('Annotations', () => {
     await caretAtEnd(page, toh.uuid);
     await page.keyboard.press('Enter');
     await slashCommand(page, 'passage', 'Passage');
-    await slashCommand(page, 'abbr', 'Abbreviation');
     const rows = page.locator(
       '[data-panel="right"] [data-stack-passage]:visible',
     );
-    await expect(rows).toHaveCount(entries.length + 2);
+    await expect(rows).toHaveCount(entries.length + 1);
     const uuid = (await rows.last().getAttribute('data-stack-passage')) ?? '';
     await expect(row(page, uuid).locator('[type="abbreviation"]')).toHaveText(
       'A',

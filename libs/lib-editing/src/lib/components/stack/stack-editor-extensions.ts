@@ -1,11 +1,12 @@
-import type { Extensions } from '@tiptap/core';
+import type { Extensions, JSONContent } from '@tiptap/core';
+import type { BodyItemType } from '@eightyfourthousand/data-access';
 import { TableOfContentsIcon } from 'lucide-react';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import type { UndoManager, XmlFragment } from 'yjs';
 
 import {
-  AbbreviationCommand,
-  AbbreviationSuggestion,
+  ABBREVIATION_KEY_RANGE,
+  placeholderAbbreviationEntry,
 } from '../editor/extensions/Abbreviation/Abbreviation';
 import { MentionCommandSuggestion } from '../editor/extensions/Mention/MentionCommandSuggestion';
 import { locationForPassageType } from '../shared/types';
@@ -25,7 +26,7 @@ import type { CommandSuggestionItem } from '../editor/extensions/SlashCommand/Su
 
 import { BoundaryKeymap } from './BoundaryKeymap';
 import { buildStackSchemaExtensions } from './stack-extensions';
-import type { StackKeyboardDelegate } from './types';
+import type { StackFocusWhere, StackKeyboardDelegate } from './types';
 
 /*
  * The editing half of the stack's extension set: what a live editor adds to
@@ -33,12 +34,35 @@ import type { StackKeyboardDelegate } from './types';
  * parses and renders, never loads the editor's plugins.
  */
 
+type NewEntry = {
+  type: BodyItemType;
+  content?: JSONContent[];
+  focus?: StackFocusWhere;
+};
+
+/**
+ * How "Passage" starts a new passage in a tab where each passage is one
+ * entry: a fresh one after the current entry, in the form that entry takes.
+ * Splitting would cut an entry in two.
+ */
+const NEW_ENTRY_TABS: Record<string, () => NewEntry> = {
+  [locationForPassageType('abbreviations').tab]: () => ({
+    type: 'abbreviations',
+    content: [placeholderAbbreviationEntry()],
+    focus: ABBREVIATION_KEY_RANGE,
+  }),
+  [locationForPassageType('endnotes').tab]: () => ({ type: 'endnotes' }),
+};
+
 /**
  * The stack's replacement for the translation schema's "Passage" slash item.
+ * In most tabs it splits the passage at the cursor; in a tab of entries it
+ * adds a new entry of the tab's own type.
  */
 const passageSuggestionFor = (
   uuid: string,
   delegate: StackKeyboardDelegate,
+  tab?: string,
 ): CommandSuggestionItem => ({
   title: 'Passage',
   description: 'Start a new passage.',
@@ -46,15 +70,27 @@ const passageSuggestionFor = (
   icon: TableOfContentsIcon,
   command: ({ editor, range }) => {
     editor.chain().deleteRange(range).run();
-    delegate.splitAtSelection(uuid);
+    const entry = tab ? NEW_ENTRY_TABS[tab]?.() : undefined;
+    if (!entry) {
+      delegate.splitAtSelection(uuid);
+      return;
+    }
+    // The empty line the entry was typed on would be left behind.
+    const { $from } = editor.state.selection;
+    if ($from.parent.content.size === 0 && editor.state.doc.childCount > 1) {
+      editor
+        .chain()
+        .deleteRange({ from: $from.before(1), to: $from.after(1) })
+        .run();
+    }
+    const { type, ...options } = entry;
+    delegate.insertPassageAfter(uuid, type, options);
   },
 });
 
 /**
- * The slash menu's passage-creation entries for a tab. Abbreviation creates a
- * passage of the `abbreviations` type, so it is offered only in the tab that
- * type lives in. "Passage" splits the current one into its own type, so it
- * belongs in every tab. Entries that are not passage types are in every tab.
+ * The slash menu's entries for a tab. "Passage" makes the tab's own kind of
+ * passage; the rest are the same in every tab.
  */
 const suggestionsFor = (
   uuid: string,
@@ -62,13 +98,10 @@ const suggestionsFor = (
   tab?: string,
 ): CommandSuggestionItem[] => [
   TextSuggestion,
-  passageSuggestionFor(uuid, delegate),
+  passageSuggestionFor(uuid, delegate, tab),
   Heading1Suggestion,
   Heading2Suggestion,
   Heading3Suggestion,
-  ...(tab === locationForPassageType('abbreviations').tab
-    ? [AbbreviationSuggestion]
-    : []),
   MentionCommandSuggestion,
   BulletListSuggestion,
   NumberListSuggestion,
@@ -91,7 +124,6 @@ export const buildStackEditorExtensions = ({
   ...withMentionAuthoring(buildStackSchemaExtensions()),
   // Commands and plugins are kept out of the schema set so they do not affect
   // how a passage document is parsed or statically rendered.
-  AbbreviationCommand,
   SlashCommand.configure({
     suggestion: getSuggestion(suggestionsFor(uuid, delegate, tab)),
   }),

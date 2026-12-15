@@ -2,6 +2,7 @@ import { Editor, Extensions } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
 import {
   getBookmarks,
+  type BodyItemType,
   type DataClient,
   type GlossaryEntry,
 } from '@eightyfourthousand/data-access';
@@ -13,6 +14,7 @@ import {
   type WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
+import { locationForPassageType } from '../shared/types';
 
 import * as bibliography from './bibliography-structure';
 import { copyGlossaryRow, type GlossaryRowCopy } from './glossary-copy';
@@ -22,6 +24,7 @@ import {
   type GlossaryRowDelete,
 } from './glossary-delete';
 import { placeGlossaryRow } from './glossary-place';
+import { lastVariantIndex } from './stack-endnotes';
 import type { GlossaryWork } from './glossary-work';
 import { bibliographyRowStyle, type StackRowStyle } from './row-classes';
 import { StackHydration } from './stack-hydration';
@@ -605,6 +608,28 @@ export class StackController {
     const result = this.work.split(uuid, pos);
     if (!result) return false;
     this.focusPassage(result.uuid, 'start');
+    return true;
+  };
+
+  /**
+   * Add a passage of `type` after `uuid` and its per-Toh variants, for a tab
+   * whose entries are not cut from one another. Refuses a type of another tab.
+   */
+  insertPassageAfter = (
+    uuid: string,
+    type: BodyItemType,
+    {
+      content,
+      focus = 'start',
+    }: { content?: JSONContent[]; focus?: StackFocusWhere } = {},
+  ) => {
+    if (!this.restructuresRows()) return false;
+    if (locationForPassageType(type).tab !== this.work.spine.meta(uuid)?.tab) {
+      return false;
+    }
+    const index = lastVariantIndex(this.work, uuid);
+    const result = this.work.insert({ type, content }, index + 1);
+    this.focusPassage(result.uuid, focus);
     return true;
   };
 

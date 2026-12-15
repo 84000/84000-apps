@@ -17,15 +17,22 @@ import {
 import { expect, test } from './support/fixtures';
 import { restoreTestWork } from './support/local-stack';
 
-/** The entries every tab offers, around Abbreviation's place after Heading 3. */
-const BEFORE_ABBREVIATION = [
+/** The entries every tab offers, in order. */
+const ENTRIES = [
   'Text',
   'Passage',
   'Heading 1',
   'Heading 2',
   'Heading 3',
+  'Mention',
+  'Bullet List',
+  'Numbered List',
+  'Quote',
 ];
-const AFTER_ABBREVIATION = ['Mention', 'Bullet List', 'Numbered List', 'Quote'];
+
+/** The rows of the right panel's open tab, in order. */
+const rightRows = (page: Page) =>
+  page.locator('[data-panel="right"] [data-stack-passage]:visible');
 
 /** Opens a tab with the caret on a new empty paragraph at the end of a passage. */
 const freshIn = async (
@@ -74,17 +81,7 @@ test.describe('Slash menu', () => {
 
     await fresh(page, twelve.uuid);
     await page.keyboard.type('/');
-    await expect(slashMenuItems(page)).toHaveText([
-      'Text',
-      'Passage',
-      'Heading 1',
-      'Heading 2',
-      'Heading 3',
-      'Mention',
-      'Bullet List',
-      'Numbered List',
-      'Quote',
-    ]);
+    await expect(slashMenuItems(page)).toHaveText(ENTRIES);
     await page.keyboard.type('head');
     await expect(slashMenuItems(page)).toHaveText([
       'Heading 1',
@@ -92,8 +89,8 @@ test.describe('Slash menu', () => {
       'Heading 3',
     ]);
 
-    // Passage, Mention and Abbreviation are checked by ED-STR-01, ED-ANN-03
-    // and ED-ANN-07, which insert them from this menu.
+    // Passage and Mention are checked by ED-STR-01 and ED-ANN-03, and by the
+    // tests below in Endnotes and Abbreviations.
     for (const entry of [
       ['heading', 'Heading 1', ['heading:h1']],
       ['heading', 'Heading 2', ['heading:h2']],
@@ -114,24 +111,72 @@ test.describe('Slash menu', () => {
       (p) => p.type === 'abbreviations',
     );
     expect(abbreviation).toBeDefined();
-    const other = [...BEFORE_ABBREVIATION, ...AFTER_ABBREVIATION];
 
-    for (const [name, open, uuid, expected] of [
-      ['Front', { main: { tab: 'front' } }, summary.uuid, other],
-      ['Endnotes', { right: { tab: 'endnotes' } }, note.uuid, other],
+    for (const [name, open, uuid] of [
+      ['Front', { main: { tab: 'front' } }, summary.uuid],
+      ['Endnotes', { right: { tab: 'endnotes' } }, note.uuid],
       [
         'Abbreviations',
         { right: { tab: 'abbreviations' } },
         abbreviation?.uuid ?? '',
-        [...BEFORE_ABBREVIATION, 'Abbreviation', ...AFTER_ABBREVIATION],
       ],
     ] as const) {
       await test.step(name, async () => {
         await freshIn(page, open, uuid);
         await page.keyboard.type('/');
-        await expect(slashMenuItems(page)).toHaveText(expected);
+        await expect(slashMenuItems(page)).toHaveText(ENTRIES);
       });
     }
+  });
+
+  test('ED-SLH-01 Passage adds an endnote', async ({ page }) => {
+    const note = await passageByLabel('n.9');
+    const next = await passageByLabel('n.10');
+    await freshIn(page, { right: { tab: 'endnotes' } }, note.uuid);
+    const count = await rightRows(page).count();
+
+    await slashCommand(page, 'passage', 'Passage');
+    await expect(rightRows(page)).toHaveCount(count + 1);
+    await page.keyboard.type('A new note.');
+    await save(page);
+
+    const added = (await workPassages()).find(
+      (p) => p.type === 'endnotes' && p.content === 'A new note.',
+    );
+    expect(added).toMatchObject({ label: 'n.10' });
+    expect(added?.sort).toBeGreaterThan(note.sort);
+    expect(added?.sort).toBeLessThan(next.sort);
+    expect((await passageByUuid(note.uuid))?.content).toBe(note.content);
+    expect((await passageByUuid(next.uuid))?.label).toBe('n.11');
+  });
+
+  test('ED-SLH-01 Passage adds an abbreviation', async ({ page }) => {
+    const entries = (await workPassages()).filter(
+      (p) => p.type === 'abbreviations',
+    );
+    const first = entries[0];
+    await freshIn(page, { right: { tab: 'abbreviations' } }, first.uuid);
+
+    await slashCommand(page, 'passage', 'Passage');
+    await expect(rightRows(page)).toHaveCount(entries.length + 1);
+    // The new entry's placeholder key is selected, so typing replaces it.
+    await page.keyboard.type('Z');
+    await save(page);
+
+    const added = (await workPassages()).find(
+      (p) =>
+        p.type === 'abbreviations' && !entries.some((e) => e.uuid === p.uuid),
+    );
+    expect(added?.content).toBe('ZAbbreviation');
+    expect(added?.sort).toBeGreaterThan(first.sort);
+    expect(added?.sort).toBeLessThan(entries[1].sort);
+    const covered = async (type: string) =>
+      (await annotationsOf(added?.uuid ?? ''))
+        .filter((a) => a.type === type)
+        .map((a) => coveredText(added ?? first, a));
+    expect(await covered('abbreviation')).toEqual(['Z']);
+    expect(await covered('has-abbreviation')).toEqual(['Abbreviation']);
+    expect((await passageByUuid(first.uuid))?.content).toBe(first.content);
   });
 
   test('ED-SLH-01 List entries', async ({ page }) => {
