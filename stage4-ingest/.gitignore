@@ -1,0 +1,10 @@
+# Local working files: ingest run outputs and source manuscripts stay out of the repo
+/run/
+/input/
+
+# Python and editor clutter
+__pycache__/
+*.pyc
+*.bak
+.DS_Store
+.env
