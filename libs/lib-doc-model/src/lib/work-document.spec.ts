@@ -30,6 +30,23 @@ describe('WorkDocument structural ops', () => {
       expect(uuidOf(result?.uuid ?? '')).not.toBe('a');
     });
 
+    it('gives the new passage a chosen type and the label a split gives', () => {
+      const typed = build(3);
+      const plain = build(3);
+      const result = typed.split('p0', 0, 'colophon');
+      plain.split('p0', 0);
+
+      expect(typed.spine.meta(result?.uuid ?? '')?.type).toBe('colophon');
+      expect(typed.spine.entries().map((e) => e.label)).toEqual(
+        plain.spine.entries().map((e) => e.label),
+      );
+
+      typed.undo();
+      expect(typed.spine.uuids()).toEqual(['p0', 'p1', 'p2']);
+      typed.redo();
+      expect(typed.spine.meta(result?.uuid ?? '')?.type).toBe('colophon');
+    });
+
     it('renumbers the labels below the split', () => {
       const work = build(3);
       work.split('p0', 0);

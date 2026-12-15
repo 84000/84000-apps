@@ -42,6 +42,22 @@ const blocks = (page: Page, uuid: string) =>
 const rightRows = (page: Page) =>
   page.locator('[data-panel="right"] [data-stack-passage]:visible');
 
+/** Every entry, with a tab's typed passage entries after Passage. */
+const withTypes = (types: string[]) => [
+  ...ENTRIES.slice(0, 2),
+  ...types,
+  ...ENTRIES.slice(2),
+];
+const FRONT_TYPES = ['Acknowledgment', 'Introduction', 'Summary'];
+const TRANSLATION_TYPES = [
+  'Appendix',
+  'Colophon',
+  'Homage',
+  'Prelude',
+  'Prologue',
+  'Translation',
+];
+
 /** Opens a tab with the caret on a new empty paragraph at the end of a passage. */
 const freshIn = async (
   page: Page,
@@ -89,7 +105,7 @@ test.describe('Slash menu', () => {
 
     await fresh(page, twelve.uuid);
     await page.keyboard.type('/');
-    await expect(slashMenuItems(page)).toHaveText(ENTRIES);
+    await expect(slashMenuItems(page)).toHaveText(withTypes(TRANSLATION_TYPES));
     await page.keyboard.type('head');
     await expect(slashMenuItems(page)).toHaveText([
       'Heading 1',
@@ -120,19 +136,25 @@ test.describe('Slash menu', () => {
     );
     expect(abbreviation).toBeDefined();
 
-    for (const [name, open, uuid] of [
-      ['Front', { main: { tab: 'front' } }, summary.uuid],
-      ['Endnotes', { right: { tab: 'endnotes' } }, note.uuid],
+    for (const [name, open, uuid, expected] of [
+      [
+        'Front',
+        { main: { tab: 'front' } },
+        summary.uuid,
+        withTypes(FRONT_TYPES),
+      ],
+      ['Endnotes', { right: { tab: 'endnotes' } }, note.uuid, ENTRIES],
       [
         'Abbreviations',
         { right: { tab: 'abbreviations' } },
         abbreviation?.uuid ?? '',
+        ENTRIES,
       ],
     ] as const) {
       await test.step(name, async () => {
         await freshIn(page, open, uuid);
         await page.keyboard.type('/');
-        await expect(slashMenuItems(page)).toHaveText(ENTRIES);
+        await expect(slashMenuItems(page)).toHaveText(expected);
       });
     }
   });
@@ -190,6 +212,30 @@ test.describe('Slash menu', () => {
     expect(await covered('abbreviation')).toEqual(['Z']);
     expect(await covered('has-abbreviation')).toEqual(['Abbreviation']);
     expect((await passageByUuid(first.uuid))?.content).toBe(first.content);
+  });
+
+  test('ED-SLH-01 Typed passage entries', async ({ page }) => {
+    const twelve = await passageByLabel('1.12');
+    const thirteen = await passageByLabel('1.13');
+    const before = await workPassages();
+
+    await fresh(page, twelve.uuid);
+    await slashCommand(page, 'colophon', 'Colophon');
+    await page.keyboard.type('A new colophon.');
+    await save(page);
+
+    const after = await workPassages();
+    const added = after.find((p) => !before.some((b) => b.uuid === p.uuid));
+    expect(added).toMatchObject({
+      type: 'colophon',
+      label: '1.13',
+      content: 'A new colophon.',
+    });
+    const order = after.map((p) => p.uuid);
+    expect(order.indexOf(added?.uuid ?? '')).toBe(
+      order.indexOf(twelve.uuid) + 1,
+    );
+    expect((await passageByUuid(thirteen.uuid))?.label).toBe('1.14');
   });
 
   test('ED-SLH-01 List entries', async ({ page }) => {
