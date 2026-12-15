@@ -110,7 +110,8 @@ export type StructuralOpKind =
   | 'delete'
   | 'reorder'
   | 'nest'
-  | 'label';
+  | 'label'
+  | 'type';
 
 /**
  * Where to put the caret after an operation is undone or redone.
@@ -129,6 +130,13 @@ export type LabelChange = {
   uuid: string;
   from: string;
   to: string;
+};
+
+/** A passage's type changed by an operation. */
+export type TypeChange = {
+  uuid: string;
+  from: StackRowType;
+  to: StackRowType;
 };
 
 /** A row's parent changed by an operation. Absent means the top level. */

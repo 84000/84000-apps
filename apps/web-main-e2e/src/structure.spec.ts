@@ -293,6 +293,29 @@ test.describe('Passage structure', () => {
       expect(rest(after)).toEqual(rest(before));
     });
 
+    await test.step('undo and redo', async () => {
+      restoreTestWork();
+      const shownType = async (type: string) => {
+        await labelMenuItem(page, twelve.uuid, 'View Attributes');
+        await expect(dialog).toContainText(type);
+        await page.keyboard.press('Escape');
+      };
+      await openAt(page, twelve.uuid);
+      await labelMenuItem(page, twelve.uuid, 'Change type…');
+      await typePicker.click();
+      await page.getByRole('option', { name: 'Colophon' }).click();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await shownType('colophon');
+
+      await caretAtEnd(page, twelve.uuid);
+      await undo(page);
+      await shownType('translation');
+      await caretAtEnd(page, twelve.uuid);
+      await redo(page);
+      await shownType('colophon');
+      await expect(shownLabel(page, twelve.uuid)).toHaveText('1.12');
+    });
+
     await test.step('a header offers header types', async () => {
       const header = await passageByLabel('c.');
       await openAt(page, header.uuid);

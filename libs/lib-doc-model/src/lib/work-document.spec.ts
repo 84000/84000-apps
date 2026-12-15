@@ -289,6 +289,28 @@ describe('WorkDocument structural ops', () => {
 
       work.setType('p1', 'colophon');
       expect(work.store.dirty()).toEqual(['p1']);
+
+      work.store.peek('p1')?.markSynced();
+      work.undo();
+      expect(work.store.dirty()).toEqual(['p1']);
+    });
+
+    it('undoes and redoes the change in one step each', () => {
+      const work = build(2);
+      work.setType('p1', 'colophon');
+
+      expect(work.undo()).toEqual({ uuid: 'p1', where: 'start' });
+      expect(work.spine.meta('p1')).toMatchObject({
+        type: 'translation',
+        label: '2',
+      });
+      expect(work.log.depth).toBe(0);
+
+      expect(work.redo()).toEqual({ uuid: 'p1', where: 'start' });
+      expect(work.spine.meta('p1')).toMatchObject({
+        type: 'colophon',
+        label: '2',
+      });
     });
   });
 

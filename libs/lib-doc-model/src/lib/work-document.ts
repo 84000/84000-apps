@@ -647,6 +647,17 @@ export class WorkDocument {
     this.spine.setType(uuid, type);
     // The type is saved with the passage.
     this.store.peek(uuid)?.markDirty();
+    this.history.record({
+      kind: 'type',
+      content: [],
+      inserted: [],
+      removed: [],
+      moved: [],
+      labels: [],
+      types: [{ uuid, from: meta.type, to: type }],
+      focusAfterUndo: { uuid, where: 'start' },
+      focusAfterRedo: { uuid, where: 'start' },
+    });
 
     this.notify();
     return true;

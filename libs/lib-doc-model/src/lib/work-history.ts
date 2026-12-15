@@ -111,6 +111,7 @@ export class WorkHistory {
       this.store.ensure(change.uuid).replaceContent(change.after);
     });
     this.applyLabels(command.labels, 'to');
+    this.applyTypes(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
     this.markRestoredDirty();
@@ -138,6 +139,7 @@ export class WorkHistory {
       this.store.ensure(change.uuid).replaceContent(change.before);
     });
     this.applyLabels(command.labels, 'from');
+    this.applyTypes(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
     this.markRestoredDirty();
@@ -165,6 +167,14 @@ export class WorkHistory {
         parent: change[side],
       })),
     );
+  }
+
+  /** A passage's type is saved with it, so a changed one is marked to save. */
+  private applyTypes(command: StructuralCommand, side: 'from' | 'to') {
+    (command.types ?? []).forEach((change) => {
+      this.spine.setType(change.uuid, change[side]);
+      this.store.peek(change.uuid)?.markDirty();
+    });
   }
 
   private applyLabels(changes: LabelChange[], side: 'from' | 'to') {

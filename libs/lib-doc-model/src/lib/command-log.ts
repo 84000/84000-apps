@@ -5,6 +5,7 @@ import type {
   ParentChange,
   PassageMeta,
   StructuralOpKind,
+  TypeChange,
 } from './types';
 
 /** A passage's content before and after an operation. `null` means it did not exist. */
@@ -53,6 +54,8 @@ export type StructuralCommand = {
   labels: LabelChange[];
   /** Rows the operation nested under another. */
   parents?: ParentChange[];
+  /** Passages whose type the operation changed. */
+  types?: TypeChange[];
   focusAfterUndo?: FocusTarget;
   focusAfterRedo?: FocusTarget;
 };
