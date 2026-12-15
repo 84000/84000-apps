@@ -137,14 +137,14 @@ const ReferenceGroups = ({
         <Group
           heading="Comment mentions"
           count={mentioning}
-          note="Comments that mention it are left pointing at nothing."
+          note={`Comments that mention ${it} are left pointing at nothing.`}
         />
       )}
       {references.alignments.length > 0 && (
         <Group
           heading="Tibetan alignment"
           count={references.alignments.length}
-          note="Deleted with it."
+          note={`Deleted with ${it}.`}
         >
           <Items
             items={references.alignments}
@@ -166,7 +166,7 @@ const ReferenceGroups = ({
         <Group
           heading="Comment threads"
           count={references.comments.length}
-          note="They lose their place in the text and no longer show beside it."
+          note={`They lose their place in the text and no longer show beside ${it}.`}
         />
       )}
     </>
