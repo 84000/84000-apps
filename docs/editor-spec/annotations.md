@@ -108,8 +108,8 @@ of them.
 ### ED-ANN-07 Abbreviation and has-abbreviation (D)
 
 - Fixture: the five entries in the Abbreviations tab (see ED-TYP-05).
-- Do: in the Abbreviations tab, add a new passage after the "Toh" entry, type
-  `/`, choose Abbreviation, and Save.
+- Do: in the Abbreviations tab, on a new empty paragraph at the end of the
+  "Toh" entry, type `/`, choose Passage, and Save.
 - Screen: the new entry shows the placeholder key "A" and the expansion
   "Abbreviation", styled like the seeded entries.
 - Stored: one new `abbreviations` passage after the "Toh" entry by `sort`, with

@@ -1,4 +1,4 @@
-import { Extension, Node } from '@tiptap/core';
+import { Extension, Node, type JSONContent } from '@tiptap/core';
 import { mergeAttributes } from '@tiptap/react';
 import { CommandSuggestionItem } from '../SlashCommand/SuggestionList';
 import { TableIcon } from 'lucide-react';
@@ -16,6 +16,30 @@ declare module '@tiptap/core' {
   }
 }
 
+/**
+ * A new abbreviation entry, holding placeholders for its key and expansion.
+ * They are not left empty: an empty inline node can't hold the caret, so
+ * typing would land outside it.
+ */
+export const placeholderAbbreviationEntry = (): JSONContent => ({
+  type: 'paragraph',
+  content: [
+    {
+      type: 'abbreviation',
+      content: [{ type: 'text', text: 'A' }],
+      attrs: { uuid: uuidv4() },
+    },
+    {
+      type: 'hasAbbreviation',
+      content: [{ type: 'text', text: 'Abbreviation' }],
+      attrs: { uuid: uuidv4() },
+    },
+  ],
+});
+
+/** The key's placeholder in `placeholderAbbreviationEntry`, to select. */
+export const ABBREVIATION_KEY_RANGE = { from: 2, to: 3 };
+
 export const AbbreviationCommand = Extension.create({
   name: 'abbreviationCommand',
 
@@ -24,21 +48,7 @@ export const AbbreviationCommand = Extension.create({
       insertAbbreviation:
         () =>
         ({ commands }) => {
-          return commands.insertContent({
-            type: 'paragraph',
-            content: [
-              {
-                type: 'abbreviation',
-                content: [{ type: 'text', text: 'A' }],
-                attrs: { uuid: uuidv4() },
-              },
-              {
-                type: 'hasAbbreviation',
-                content: [{ type: 'text', text: 'Abbreviation' }],
-                attrs: { uuid: uuidv4() },
-              },
-            ],
-          });
+          return commands.insertContent(placeholderAbbreviationEntry());
         },
     };
   },

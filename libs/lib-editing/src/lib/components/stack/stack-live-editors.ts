@@ -211,7 +211,7 @@ export class StackLiveEditors {
     // A clicked row is already on screen. Scrolling it would move a passage
     // taller than the viewport, and the click's screen point, resolved to a
     // caret once the editor mounts, would then be over different text.
-    const reveal = typeof where !== 'object';
+    const reveal = typeof where !== 'object' || !('x' in where);
 
     const editor = this.editors.get(uuid);
     if (editor) {
@@ -269,6 +269,11 @@ export class StackLiveEditors {
   }
 
   private placeCaret(editor: Editor, where: StackFocusWhere) {
+    if (typeof where === 'object' && 'from' in where) {
+      // Selected after `focus()`, which would otherwise restore the old one.
+      editor.chain().focus().setTextSelection(where).run();
+      return;
+    }
     if (typeof where === 'object') {
       // A click on a static row: land the caret where the user clicked.
       const coords = editor.view.posAtCoords({ left: where.x, top: where.y });

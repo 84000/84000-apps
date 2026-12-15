@@ -25,6 +25,7 @@ jest.mock('resend', () => ({ Resend: class {} }));
 const delegate: StackKeyboardDelegate = {
   focusRelative: () => false,
   splitAtSelection: () => false,
+  insertPassageAfter: () => false,
   mergeWithPrevious: () => false,
   extendPassageSelection: () => false,
   undo: () => false,

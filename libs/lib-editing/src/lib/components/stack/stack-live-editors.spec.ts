@@ -216,10 +216,23 @@ describe('PassageStackController focused editor', () => {
       editor.destroy();
     });
 
+    it('selects a range once the row mounts', async () => {
+      const { controller } = await hydrated(3);
+      const { editorAt } = viewport(controller);
+
+      controller.focusPassage('p1', { from: 2, to: 4 });
+      const editor = editorAt('p1');
+      controller.registerEditor('p1', editor);
+
+      expect(editor.state.selection).toMatchObject({ from: 2, to: 4 });
+      editor.destroy();
+    });
+
     it.each([
       ['start', 'start'],
       ['end', 'end'],
       ['a document position', 2],
+      ['a range', { from: 2, to: 3 }],
     ] as const)('still scrolls to a row focused at %s', async (_, where) => {
       const { controller } = await hydrated(3);
       const { view } = viewport(controller);

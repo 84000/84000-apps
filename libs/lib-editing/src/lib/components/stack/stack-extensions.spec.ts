@@ -1,4 +1,4 @@
-import { getSchema } from '@tiptap/core';
+import { getSchema, type JSONContent } from '@tiptap/core';
 import { GapCursor } from '@tiptap/pm/gapcursor';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
@@ -25,6 +25,7 @@ import { BoundaryKeymap, secondEnterSplit } from './BoundaryKeymap';
 import { buildStackEditorExtensions } from './stack-editor-extensions';
 import { buildStackSchemaExtensions } from './stack-extensions';
 import { createStackWorkDocument } from './stack-work';
+import type { CommandSuggestionItem } from '../editor/extensions/SlashCommand/SuggestionList';
 import type { StackKeyboardDelegate } from './types';
 
 // See PassageStackController.spec.ts — building the stack schema reaches
@@ -38,6 +39,7 @@ jest.mock('resend', () => ({ Resend: class {} }));
 const delegate = (): StackKeyboardDelegate => ({
   focusRelative: () => false,
   splitAtSelection: () => false,
+  insertPassageAfter: () => false,
   mergeWithPrevious: () => false,
   extendPassageSelection: () => false,
   undo: () => false,
@@ -112,11 +114,11 @@ describe('stack schema extensions', () => {
 });
 
 describe('stack editor extensions', () => {
-  it('adds the slash menu and its abbreviation command on top of the schema', () => {
+  it('adds the slash menu on top of the schema', () => {
     const list = names(editorExtensions());
 
     expect(list).toContain('slashCommand');
-    expect(list).toContain('abbreviationCommand');
+    expect(list).not.toContain('abbreviationCommand');
     expect(list).toContain('collaboration');
     expect(list).toContain('boundaryKeymap');
   });
@@ -171,6 +173,170 @@ describe('stack editor extensions', () => {
   });
 });
 
+describe('slash menu entries by tab', () => {
+  const slashItems = (
+    tab?: string,
+    over: Partial<StackKeyboardDelegate> = {},
+  ) => {
+    const slash = buildStackEditorExtensions({
+      uuid: 'p0',
+      fragment: new Doc().getXmlFragment('content'),
+      undoManager: { destroy: () => undefined } as never,
+      delegate: { ...delegate(), ...over },
+      tab,
+    }).find((e) => e.name === 'slashCommand');
+    const items: CommandSuggestionItem[] = slash?.options.suggestion.items({
+      query: '',
+      editor: { storage: { mention: {} } },
+    });
+    return items;
+  };
+  const titles = (tab?: string) => slashItems(tab).map((item) => item.title);
+
+  /**
+   * An editor over "Entry." and a line holding only "/passage", caret at its
+   * end, that applies the deletes the command asks for. In a quote, the line
+   * is the quote's second, after "Quoted.".
+   */
+  const typedOnOwnLine = (inQuote = false) => {
+    const schema = getSchema(buildStackSchemaExtensions());
+    const line = (text: string) =>
+      schema.node('paragraph', null, [schema.text(text)]);
+    const doc = schema.node('doc', null, [
+      line('Entry.'),
+      inQuote
+        ? schema.node('blockquote', null, [line('Quoted.'), line('/passage')])
+        : line('/passage'),
+    ]);
+    let state = EditorState.create({
+      doc,
+      selection: TextSelection.atEnd(doc),
+    });
+    const editor = {
+      get state() {
+        return state;
+      },
+      chain: () => ({
+        deleteRange: ({ from, to }: { from: number; to: number }) => ({
+          run: () => {
+            state = state.apply(state.tr.delete(from, to));
+            return true;
+          },
+        }),
+      }),
+    };
+    const end = TextSelection.atEnd(doc).from;
+    return { editor, range: { from: end - '/passage'.length, to: end } };
+  };
+
+  /** Run "Passage" in `tab`, recording what it asked the controller for. */
+  const runPassage = (
+    tab?: string,
+    { inQuote = false, inserts = true } = {},
+  ) => {
+    const calls: unknown[][] = [];
+    const items = slashItems(tab, {
+      splitAtSelection: (...args) => (calls.push(['split', ...args]), true),
+      insertPassageAfter: (...args) => (
+        calls.push(['insert', ...args]),
+        inserts
+      ),
+    });
+    const passage = items.find((item) => item.title === 'Passage');
+    const { editor, range } = typedOnOwnLine(inQuote);
+    passage?.command({ editor, range } as never);
+    const lines: string[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.isTextblock) lines.push(node.textContent);
+      return true;
+    });
+    return { calls, lines };
+  };
+
+  it('keeps an empty line inside a quote, and one the insert refused', () => {
+    expect(runPassage('endnotes', { inQuote: true }).lines).toEqual([
+      'Entry.',
+      'Quoted.',
+      '',
+    ]);
+    expect(runPassage('endnotes', { inserts: false }).lines).toEqual([
+      'Entry.',
+      '',
+    ]);
+  });
+
+  it('offers the same entries, in order, in every tab', () => {
+    const entries = [
+      'Text',
+      'Passage',
+      'Heading 1',
+      'Heading 2',
+      'Heading 3',
+      'Mention',
+      'Bullet List',
+      'Numbered List',
+      'Quote',
+    ];
+    for (const tab of [
+      'front',
+      'translation',
+      'endnotes',
+      'abbreviations',
+      undefined,
+    ]) {
+      expect(titles(tab)).toEqual(entries);
+    }
+  });
+
+  it('splits the passage in the Front and Translation tabs', () => {
+    for (const tab of ['front', 'translation', undefined]) {
+      expect(runPassage(tab)).toEqual({
+        calls: [['split', 'p0']],
+        lines: ['Entry.', ''],
+      });
+    }
+  });
+
+  it('adds an empty endnote after the current one in the Endnotes tab', () => {
+    expect(runPassage('endnotes')).toEqual({
+      calls: [['insert', 'p0', 'endnotes', {}]],
+      lines: ['Entry.'],
+    });
+  });
+
+  it('adds an abbreviation with placeholders, the key selected', () => {
+    const { calls, lines } = runPassage('abbreviations');
+    expect(lines).toEqual(['Entry.']);
+    const [[kind, uuid, type, options]] = calls as [
+      [
+        string,
+        string,
+        string,
+        { content: JSONContent[]; focus: { from: number; to: number } },
+      ],
+    ];
+    expect([kind, uuid, type]).toEqual(['insert', 'p0', 'abbreviations']);
+    const doc = getSchema(buildStackSchemaExtensions()).nodeFromJSON({
+      type: 'doc',
+      content: options.content,
+    });
+    const fields: [string, string][] = [];
+    doc.descendants((node) => {
+      if (node.isInline && !node.isText) {
+        fields.push([node.type.name, node.textContent]);
+      }
+      return true;
+    });
+    expect(fields).toEqual([
+      ['abbreviation', 'A'],
+      ['hasAbbreviation', 'Abbreviation'],
+    ]);
+    const { from, to } = options.focus;
+    expect(doc.resolve(from).parent.type.name).toBe('abbreviation');
+    expect(doc.textBetween(from, to)).toBe('A');
+  });
+});
+
 describe('BoundaryKeymap suggestion guard', () => {
   const shortcuts = (delegate: StackKeyboardDelegate) =>
     (
@@ -209,6 +375,7 @@ describe('BoundaryKeymap suggestion guard', () => {
     const delegate: StackKeyboardDelegate = {
       focusRelative: () => (calls.push('focusRelative'), true),
       splitAtSelection: () => (calls.push('split'), true),
+      insertPassageAfter: () => false,
       mergeWithPrevious: () => true,
       extendPassageSelection: () => false,
       undo: () => true,
@@ -229,6 +396,7 @@ describe('BoundaryKeymap suggestion guard', () => {
     const delegate: StackKeyboardDelegate = {
       focusRelative: () => true,
       splitAtSelection: () => (calls.push('split'), true),
+      insertPassageAfter: () => false,
       mergeWithPrevious: () => true,
       extendPassageSelection: () => false,
       undo: () => true,
@@ -284,6 +452,7 @@ describe('BoundaryKeymap Enter and Backspace', () => {
         if (at !== undefined) positions.push(at);
         return true;
       },
+      insertPassageAfter: () => false,
       mergeWithPrevious: () => (calls.push('merge'), true),
       extendPassageSelection: () => false,
       undo: () => true,

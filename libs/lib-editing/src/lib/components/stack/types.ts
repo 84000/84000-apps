@@ -1,7 +1,7 @@
 import type { Editor, Extensions, JSONContent } from '@tiptap/core';
 import type { ComponentType } from 'react';
 import type { UndoManager, XmlFragment } from 'yjs';
-import type { Passage } from '@eightyfourthousand/data-access';
+import type { BodyItemType, Passage } from '@eightyfourthousand/data-access';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
 import type { GlossaryWork } from './glossary-work';
 import type { BeyondPage } from './spine-feed';
@@ -30,12 +30,21 @@ export type StackPassageSeed = {
   charCount: number;
 };
 
+/** A click on a static row, resolved against the editor once it mounts. */
+export type StackFocusPoint = { x: number; y: number };
+
+/** Text to select, such as a placeholder that typing should replace. */
+export type StackFocusRange = { from: number; to: number };
+
 /**
- * Where to put the caret, widened by the one case the doc model has no
- * opinion about: a click on a static row, which arrives as viewport
- * coordinates and is resolved against the editor once it mounts.
+ * Where to put the caret, widened by what the doc model has no opinion about:
+ * a click on a static row, which arrives as viewport coordinates, and a range
+ * to select.
  */
-export type StackFocusWhere = FocusTarget['where'] | { x: number; y: number };
+export type StackFocusWhere =
+  | FocusTarget['where']
+  | StackFocusPoint
+  | StackFocusRange;
 
 export type StackFocusTarget = {
   uuid: string;
@@ -68,6 +77,15 @@ export type StackKeyboardDelegate = {
    * own document — when the caller has worked out a better place to cut.
    */
   splitAtSelection: (uuid: string, at?: number) => boolean;
+  /**
+   * Add a passage of `type` after `uuid` and its per-Toh variants, rather
+   * than splitting, and put the caret at `focus` in it.
+   */
+  insertPassageAfter: (
+    uuid: string,
+    type: BodyItemType,
+    options?: { content?: JSONContent[]; focus?: StackFocusWhere },
+  ) => boolean;
   mergeWithPrevious: (uuid: string) => boolean;
   /** Select whole passages from `uuid` to its neighbour, or one further. */
   extendPassageSelection: (uuid: string, direction: -1 | 1) => boolean;
@@ -198,6 +216,8 @@ export type StackEditorBinding = {
   fragment: XmlFragment;
   undoManager: UndoManager;
   delegate: StackKeyboardDelegate;
+  /** The tab the editor's view draws; undefined for a view of the whole spine. */
+  tab?: string;
 };
 
 /** A live row's editor, as `PassageStack` draws one. */

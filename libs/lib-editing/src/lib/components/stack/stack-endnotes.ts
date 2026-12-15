@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   incrementLabel,
   type PassageDoc,
+  type WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
 
 import { endNoteLinkTransaction } from '../editor/extensions/EndNoteLink/EndNoteLinkMark';
@@ -55,13 +56,17 @@ const slotStart = ({ work }: StackViews, uuid: string) => {
   return index;
 };
 
-/** The index of the last variant in an endnote's slot. */
-const slotEnd = ({ work }: StackViews, uuid: string) => {
+/** The index of the last per-Toh variant in a passage's slot: its own, if none. */
+export const lastVariantIndex = (work: WorkDocument, uuid: string) => {
   const entries = work.spine.entries();
   let index = work.spine.indexOf(uuid);
   while (variants(entries[index], entries[index + 1])) index++;
   return index;
 };
+
+/** The index of the last variant in an endnote's slot. */
+const slotEnd = ({ work }: StackViews, uuid: string) =>
+  lastVariantIndex(work, uuid);
 
 type Placement = { after: string } | { before: string } | { error: string };
 
