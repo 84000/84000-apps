@@ -61,3 +61,26 @@ Every tab that holds passages loads and saves its own passage types.
 - Stored: the D entry's `content` is "D Degé Kangyur (edited)". Its
   `abbreviation` row still covers "D ", and its `has-abbreviation` row covers
   "Degé Kangyur (edited)". The other four entries are unchanged.
+
+### ED-TYP-06 Change a passage's type (D + J)
+
+- Fixture: `1.12` (translation) and `c.` (colophon header).
+- Do: open the menu on `1.12`'s label and choose Change type….
+- Screen: a dialog lists Appendix, Colophon, Homage, Prelude, Prologue and
+  Translation, with Translation marked as current.
+- Do: choose Colophon, Save the dialog, Save, and reload.
+- Screen: `1.12` is still labelled `1.12`, in the Translation tab, between
+  `1.11` and `1.13`.
+- Stored: the passage's `type` is `colophon`; its `label` and `sort` are
+  unchanged, and no other passage changes.
+- Do (fresh fixture): change `1.12` to Colophon, then undo, then redo.
+- Screen: undo puts its type back to translation and redo makes it colophon
+  again, one step each; the label stays `1.12` throughout.
+- Do (fresh fixture): open Change type… on `c.`.
+- Screen: the list holds only header types: Appendix header, Colophon header,
+  Homage header, Prelude header, Prologue header and Translation header.
+- Screen: the Endnotes and Abbreviations tabs' label menus have no Change
+  type…, and the reader's menu has none.
+- Known: labels follow the type's series by convention (`c.N` for a
+  colophon), but a type change keeps the label as it is; editors relabel by
+  hand.

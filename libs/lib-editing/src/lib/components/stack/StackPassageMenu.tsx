@@ -16,9 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@eightyfourthousand/design-system';
 
+import { ChangePassageType } from '../editor/extensions/Passage/ChangePassageType';
 import { EditLabel } from '../editor/extensions/Passage/EditLabel';
 import { EditorOptions } from '../editor/extensions/Passage/EditorOptions';
 import { ShowAnnotations } from '../editor/extensions/Passage/ShowAnnotations';
+import { typeChoicesFor } from '../shared/types';
 import type { StackController } from './StackController';
 
 /** The clicked label, and where it was. */
@@ -106,6 +108,7 @@ export const StackPassageMenu = ({
             <EditorOptions
               uuid={meta.uuid}
               contentType={meta.type as PanelContentType}
+              canChangeType={typeChoicesFor(meta.type).length > 0}
               onSelection={(item) => {
                 setSubject(meta);
                 setDialogType(item);
@@ -125,6 +128,16 @@ export const StackPassageMenu = ({
               key={opened}
               label={subject.label}
               onSave={(label) => controller.setLabel(subject.uuid, label)}
+              close={() => setIsDialogOpen(false)}
+            />
+          )}
+          {dialogType === 'type' && (
+            <ChangePassageType
+              key={opened}
+              label={subject.label}
+              type={subject.type}
+              choices={typeChoicesFor(subject.type)}
+              onSave={(type) => controller.setType(subject.uuid, type)}
               close={() => setIsDialogOpen(false)}
             />
           )}

@@ -636,6 +636,22 @@ export class WorkDocument {
     return true;
   }
 
+  /**
+   * Change one passage's type, leaving its label and place alone. Callers
+   * offer only types of the passage's own tab, so it stays where it is.
+   */
+  setType(uuid: string, type: BodyItemType): boolean {
+    const meta = this.spine.meta(uuid);
+    if (!meta || meta.type === type) return false;
+
+    this.spine.setType(uuid, type);
+    // The type is saved with the passage.
+    this.store.peek(uuid)?.markDirty();
+
+    this.notify();
+    return true;
+  }
+
   // ------------------------------------------------------------- history
 
   /** Record that a passage's own undo manager took a text edit. */

@@ -14,7 +14,7 @@ import {
   type WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
-import { locationForPassageType } from '../shared/types';
+import { locationForPassageType, typeChoicesFor } from '../shared/types';
 
 import * as bibliography from './bibliography-structure';
 import { copyGlossaryRow, type GlossaryRowCopy } from './glossary-copy';
@@ -657,6 +657,12 @@ export class StackController {
   /** Rename one passage. */
   setLabel = (uuid: string, label: string) =>
     !this.readOnly && this.work.setLabel(uuid, label);
+
+  /** Change one passage's type to another its tab holds. */
+  setType = (uuid: string, type: BodyItemType) =>
+    !this.readOnly &&
+    typeChoicesFor(this.work.spine.meta(uuid)?.type).includes(type) &&
+    this.work.setType(uuid, type);
 
   /**
    * Delete a whole passage.

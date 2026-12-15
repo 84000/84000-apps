@@ -1,4 +1,9 @@
-import { locationForPassageType, sectionForPassageType } from './types';
+import {
+  locationForPassageType,
+  passageTypeName,
+  sectionForPassageType,
+  typeChoicesFor,
+} from './types';
 
 describe('sectionForPassageType', () => {
   it.each([
@@ -26,5 +31,55 @@ describe('locationForPassageType', () => {
     [null, 'main', 'translation'],
   ])('places %p in %s/%s', (type, panel, tab) => {
     expect(locationForPassageType(type)).toEqual({ panel, tab });
+  });
+});
+
+describe('typeChoicesFor', () => {
+  it('offers the body types of the front tab', () => {
+    expect(typeChoicesFor('summary')).toEqual([
+      'acknowledgment',
+      'introduction',
+      'summary',
+    ]);
+  });
+
+  it('offers the body types of the translation tab', () => {
+    expect(typeChoicesFor('translation')).toEqual([
+      'appendix',
+      'colophon',
+      'homage',
+      'prelude',
+      'prologue',
+      'translation',
+    ]);
+  });
+
+  it('offers only header types for a header', () => {
+    expect(typeChoicesFor('introductionHeader')).toEqual([
+      'acknowledgmentHeader',
+      'introductionHeader',
+      'summaryHeader',
+    ]);
+  });
+
+  it.each([
+    'endnotes',
+    'endnotesHeader',
+    'abbreviations',
+    'abbreviationsHeader',
+    'unknown',
+    undefined,
+  ])('offers nothing for %p', (type) => {
+    expect(typeChoicesFor(type)).toEqual([]);
+  });
+});
+
+describe('passageTypeName', () => {
+  it.each([
+    ['colophon', 'Colophon'],
+    ['colophonHeader', 'Colophon header'],
+    ['acknowledgment', 'Acknowledgment'],
+  ])('names %p %p', (type, name) => {
+    expect(passageTypeName(type)).toBe(name);
   });
 });

@@ -51,7 +51,8 @@ sees. `sort` is what orders passages in the database.
 
 - Fixture: `1.12`.
 - Do: open the menu on `1.12`'s label.
-- Screen: it offers Copy Link, Edit Label, View Attributes and Delete.
+- Screen: it offers Copy Link, Edit Label, Change type…, View Attributes and
+  Delete. Change type… is covered by ED-TYP-06.
 - Do: choose Copy Link.
 - Screen: the clipboard holds a URL that opens the editor scrolled to `1.12`.
 - Do: choose Edit Label, enter `1.12a`, and Save.

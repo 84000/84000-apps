@@ -86,6 +86,16 @@ describe('dirtyPassages', () => {
     expect(dirtyPassages(work).map((passage) => passage.uuid)).toEqual(['p1']);
   });
 
+  it('sends a type change with the label it had', () => {
+    const work = build();
+    const label = work.spine.meta('p1')?.label;
+    work.setType('p1', 'colophon');
+
+    expect(dirtyPassages(work)).toEqual([
+      expect.objectContaining({ uuid: 'p1', type: 'colophon', label }),
+    ]);
+  });
+
   // toh251 1.2 as seeded: a comment over the second half of a glossary
   // instance renders the instance as two segments sharing its uuid. Exported
   // as-is that is two rows with one primary key, and Postgres rejects the

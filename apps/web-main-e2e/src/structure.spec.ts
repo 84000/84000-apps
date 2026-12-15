@@ -179,7 +179,13 @@ test.describe('Passage structure', () => {
       await expect(async () => {
         await openLabelMenu(page, twelve.uuid);
         await expect(page.getByRole('menuitem')).toHaveText(
-          ['Copy Link', 'Edit Label', 'View Attributes', 'Delete'],
+          [
+            'Copy Link',
+            'Edit Label',
+            'Change type…',
+            'View Attributes',
+            'Delete',
+          ],
           { timeout: 2_000 },
         );
       }).toPass({ timeout: 30_000 });
@@ -236,6 +242,86 @@ test.describe('Passage structure', () => {
     await expect(saveButton(page)).toBeVisible();
     await save(page);
     expect((await passageByUuid(twelve.uuid))?.label).toBe('1.12a');
+  });
+
+  test("ED-TYP-06 Change a passage's type", async ({ page }) => {
+    const eleven = await passageByLabel('1.11');
+    const twelve = await passageByLabel('1.12');
+    const thirteen = await passageByLabel('1.13');
+    const before = await workPassages();
+    const dialog = page.getByRole('dialog');
+    const typePicker = dialog.getByRole('combobox', { name: 'Passage type' });
+
+    await test.step('the choices', async () => {
+      await openAt(page, twelve.uuid);
+      await labelMenuItem(page, twelve.uuid, 'Change type…');
+      await typePicker.click();
+      await expect(page.getByRole('option')).toHaveText([
+        'Appendix',
+        'Colophon',
+        'Homage',
+        'Prelude',
+        'Prologue',
+        'Translation (current)',
+      ]);
+      await page.getByRole('option', { name: 'Colophon' }).click();
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    });
+
+    await test.step('saved and reloaded', async () => {
+      await saveAndReload(page, twelve.uuid);
+      await expect(shownLabel(page, twelve.uuid)).toHaveText('1.12');
+      const order = await page
+        .locator('[data-panel="main"] [data-stack-passage]')
+        .evaluateAll((rows) =>
+          rows.map((r) => r.getAttribute('data-stack-passage')),
+        );
+      const at = order.indexOf(twelve.uuid);
+      expect(order.slice(at - 1, at + 2)).toEqual([
+        eleven.uuid,
+        twelve.uuid,
+        thirteen.uuid,
+      ]);
+      const after = await workPassages();
+      expect(after.find((p) => p.uuid === twelve.uuid)).toMatchObject({
+        type: 'colophon',
+        label: '1.12',
+        sort: twelve.sort,
+      });
+      const rest = (list: StoredPassage[]) =>
+        list.filter((p) => p.uuid !== twelve.uuid);
+      expect(rest(after)).toEqual(rest(before));
+    });
+
+    await test.step('a header offers header types', async () => {
+      const header = await passageByLabel('c.');
+      await openAt(page, header.uuid);
+      await labelMenuItem(page, header.uuid, 'Change type…');
+      await typePicker.click();
+      await expect(page.getByRole('option')).toHaveText([
+        'Appendix header',
+        'Colophon header (current)',
+        'Homage header',
+        'Prelude header',
+        'Prologue header',
+        'Translation header',
+      ]);
+      await page.keyboard.press('Escape');
+    });
+
+    await test.step('not in the Endnotes tab', async () => {
+      const nine = await passageByLabel('n.9');
+      await openEditor(page, { right: { tab: 'endnotes', hash: nine.uuid } });
+      await expect(async () => {
+        await openLabelMenu(page, nine.uuid);
+        await expect(
+          page.getByRole('menuitem', { name: 'Edit Label' }),
+        ).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(
+        page.getByRole('menuitem', { name: 'Change type…' }),
+      ).toHaveCount(0);
+    });
   });
 
   test('ED-STR-05 Labels renumber', async ({ page }) => {
