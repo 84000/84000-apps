@@ -620,7 +620,7 @@ export class WorkDocument {
 
     this.spine.setLabel(uuid, label);
     // The label is saved with the passage.
-    this.store.peek(uuid)?.markDirty();
+    this.store.markDirty(uuid);
     this.history.record({
       kind: 'label',
       content: [],
@@ -628,6 +628,33 @@ export class WorkDocument {
       removed: [],
       moved: [],
       labels: [{ uuid, from: meta.label, to: label }],
+      focusAfterUndo: { uuid, where: 'start' },
+      focusAfterRedo: { uuid, where: 'start' },
+    });
+
+    this.notify();
+    return true;
+  }
+
+  /**
+   * Change one passage's type, leaving its label and place alone. Callers
+   * offer only types of the passage's own tab, so it stays where it is.
+   */
+  setType(uuid: string, type: BodyItemType): boolean {
+    const meta = this.spine.meta(uuid);
+    if (!meta || meta.type === type) return false;
+
+    this.spine.setType(uuid, type);
+    // The type is saved with the passage.
+    this.store.markDirty(uuid);
+    this.history.record({
+      kind: 'type',
+      content: [],
+      inserted: [],
+      removed: [],
+      moved: [],
+      labels: [],
+      types: [{ uuid, from: meta.type, to: type }],
       focusAfterUndo: { uuid, where: 'start' },
       focusAfterRedo: { uuid, where: 'start' },
     });

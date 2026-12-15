@@ -30,6 +30,8 @@ export class PassageDocStore {
   private docs = new Map<string, PassageDoc>();
   private unobservers = new Map<string, () => void>();
   private dirtyUuids = new Set<string>();
+  /** Marked as changed while not held; marked dirty once loaded. */
+  private dirtyWhenLoaded = new Set<string>();
   private listeners = new Set<() => void>();
   private inFlight = new Map<string, Promise<PassageDoc | null>>();
 
@@ -62,14 +64,37 @@ export class PassageDocStore {
     return this.docs.size;
   }
 
-  /** Passages holding local edits that have not been synced. */
+  /**
+   * Passages holding local edits that have not been synced, and those marked
+   * changed while not held, which must be loaded before they can be saved.
+   */
   dirty(): string[] {
-    return [...this.dirtyUuids];
+    return [...this.dirtyUuids, ...this.dirtyWhenLoaded];
   }
 
-  /** Whether any held passage has unsynced edits. */
+  /** Passages marked changed while not held. */
+  dirtyUnheld(): string[] {
+    return [...this.dirtyWhenLoaded];
+  }
+
+  /** Whether any passage has unsynced edits. */
   get isDirty(): boolean {
-    return this.dirtyUuids.size > 0;
+    return this.dirtyUuids.size > 0 || this.dirtyWhenLoaded.size > 0;
+  }
+
+  /**
+   * Mark a passage as needing a save without changing its content, such as
+   * for a change to its label or type. One not held is marked when it is
+   * next loaded, so the change is not lost with the released document.
+   */
+  markDirty(uuid: string) {
+    const doc = this.docs.get(uuid);
+    if (doc) {
+      doc.markDirty();
+      return;
+    }
+    this.dirtyWhenLoaded.add(uuid);
+    this.notify();
   }
 
   // ------------------------------------------------------------ creating
@@ -83,6 +108,8 @@ export class PassageDocStore {
   ensure(uuid: string): PassageDoc {
     const existing = this.docs.get(uuid);
     if (existing) return existing;
+    // Created empty, the caller writes it, which marks it on its own.
+    this.dirtyWhenLoaded.delete(uuid);
 
     const doc = new PassageDoc({
       uuid,
@@ -164,6 +191,13 @@ export class PassageDocStore {
       return held;
     }
 
+    const marked = this.dirtyWhenLoaded.delete(snapshot.uuid);
+    const doc = this.build(snapshot);
+    if (marked) doc.markDirty();
+    return doc;
+  }
+
+  private build(snapshot: PassageSnapshot): PassageDoc {
     if (snapshot.doc) {
       const ydoc = new Doc();
       applyUpdate(ydoc, snapshot.doc);
@@ -232,6 +266,7 @@ export class PassageDocStore {
     this.docs.clear();
     this.unobservers.clear();
     this.dirtyUuids.clear();
+    this.dirtyWhenLoaded.clear();
     this.listeners.clear();
   }
 

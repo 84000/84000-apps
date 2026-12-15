@@ -158,6 +158,20 @@ describe('PassageDocStore', () => {
     });
   });
 
+  // A label or type change to a released passage would otherwise never be
+  // saved: there is no document to mark.
+  it('marks a passage changed while not held once it is loaded', async () => {
+    const store = build(contentSource(['p1']));
+    store.markDirty('p1');
+    expect(store.dirty()).toEqual(['p1']);
+    expect(store.dirtyUnheld()).toEqual(['p1']);
+
+    await store.hydrate('p1');
+    expect(store.peek('p1')?.isDirty).toBe(true);
+    expect(store.dirtyUnheld()).toEqual([]);
+    expect(store.dirty()).toEqual(['p1']);
+  });
+
   it('notifies observers on hydration and release', () => {
     const store = build();
     const listener = jest.fn();

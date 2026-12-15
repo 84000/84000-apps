@@ -347,6 +347,22 @@ describe('PassageStackController structural ops', () => {
     ).toEqual(['1', '1.5', '3']);
   });
 
+  it("changes a passage's type to another of its tab", async () => {
+    const { controller } = await hydrated(3);
+    expect(controller.setType('p1', 'colophon')).toBe(true);
+    expect(controller.getMeta('p1')).toMatchObject({
+      type: 'colophon',
+      label: '2',
+    });
+  });
+
+  it('refuses a type from another tab', async () => {
+    const { controller } = await hydrated(3);
+    expect(controller.setType('p1', 'summary')).toBe(false);
+    expect(controller.setType('p1', 'colophonHeader')).toBe(false);
+    expect(controller.getMeta('p1')?.type).toBe('translation');
+  });
+
   it('deletes a passage and leaves focus on the one that takes its place', async () => {
     const { controller } = await hydrated(3);
     expect(await controller.removePassage('p1')).toBe(true);

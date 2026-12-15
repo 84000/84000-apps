@@ -5,7 +5,7 @@ import {
   passageFromDTO,
   type PassageDTO,
 } from '@eightyfourthousand/data-access';
-import { WorkDocument } from '@eightyfourthousand/lib-doc-model';
+import { PassageLoader, WorkDocument } from '@eightyfourthousand/lib-doc-model';
 
 import {
   applyServerPassages,
@@ -84,6 +84,16 @@ describe('dirtyPassages', () => {
     edit(work, 'p1', 'changed');
 
     expect(dirtyPassages(work).map((passage) => passage.uuid)).toEqual(['p1']);
+  });
+
+  it('sends a type change with the label it had', () => {
+    const work = build();
+    const label = work.spine.meta('p1')?.label;
+    work.setType('p1', 'colophon');
+
+    expect(dirtyPassages(work)).toEqual([
+      expect.objectContaining({ uuid: 'p1', type: 'colophon', label }),
+    ]);
   });
 
   // toh251 1.2 as seeded: a comment over the second half of a glossary
@@ -307,6 +317,81 @@ describe('hasUnsavedStackChanges', () => {
     expect(hasUnsavedStackChanges(work)).toBe(false);
 
     edit(work, 'a', 'changed');
+    expect(hasUnsavedStackChanges(work)).toBe(true);
+  });
+});
+
+describe('saveStackWork after an undo to a released passage', () => {
+  beforeEach(() => {
+    dataAccess.savePassagesWithDeletions.mockReset();
+    dataAccess.getPassageSorts.mockReset();
+    dataAccess.savePassagesWithDeletions.mockResolvedValue({ success: true });
+  });
+
+  /** `build`'s work, with a loader serving each passage's text. */
+  const loadable = (serves: (uuid: string) => boolean = () => true) => {
+    const work = new WorkDocument({
+      workUuid: 'w1',
+      schema,
+      loader: new PassageLoader({
+        sources: [
+          {
+            name: 'test',
+            loadPassages: async (_work, uuids) =>
+              uuids
+                .filter(serves)
+                .map((uuid) => ({ uuid, content: [para(`${uuid} text`)] })),
+          },
+        ],
+      }),
+    });
+    work.seedSpine([
+      { uuid: 'p0', label: '1', type: 'translation' },
+      { uuid: 'p1', label: '2', type: 'translation' },
+    ]);
+    ['p0', 'p1'].forEach((uuid) =>
+      work.store.create(uuid, [para(`${uuid} text`)]),
+    );
+    return work;
+  };
+
+  // Saved, then scrolled out of memory, then undone: the undo has no
+  // document to mark, and used to be left out of the next save.
+  it.each([
+    ['type', (work: WorkDocument) => work.setType('p1', 'colophon')],
+    ['label', (work: WorkDocument) => work.setLabel('p1', '2a')],
+  ])('saves an undone %s change', async (_, change) => {
+    const work = loadable();
+    change(work);
+    work.store.peek('p1')?.markSynced();
+    expect(work.store.release('p1')).toBe(true);
+
+    work.undo();
+    expect(hasUnsavedStackChanges(work)).toBe(true);
+    await saveStackWork(work);
+
+    const sent = dataAccess.savePassagesWithDeletions.mock.calls[0][0]
+      .passages as { uuid: string; type: string; label: string }[];
+    expect(sent).toEqual([
+      expect.objectContaining({
+        uuid: 'p1',
+        type: 'translation',
+        label: '2',
+        content: 'p1 text',
+      }),
+    ]);
+    expect(hasUnsavedStackChanges(work)).toBe(false);
+  });
+
+  it('fails rather than reports nothing when the passage cannot be loaded', async () => {
+    const work = loadable((uuid) => uuid !== 'p1');
+    work.setType('p1', 'colophon');
+    work.store.peek('p1')?.markSynced();
+    work.store.release('p1');
+    work.undo();
+
+    expect((await saveStackWork(work)).outcome).toBe('failed');
+    expect(dataAccess.savePassagesWithDeletions).not.toHaveBeenCalled();
     expect(hasUnsavedStackChanges(work)).toBe(true);
   });
 });

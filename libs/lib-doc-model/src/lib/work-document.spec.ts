@@ -265,6 +265,55 @@ describe('WorkDocument structural ops', () => {
     });
   });
 
+  describe('setType', () => {
+    it('changes the type and keeps the label and position', () => {
+      const work = build(3);
+      expect(work.setType('p1', 'colophon')).toBe(true);
+      expect(work.spine.uuids()).toEqual(['p0', 'p1', 'p2']);
+      expect(work.spine.meta('p1')).toMatchObject({
+        type: 'colophon',
+        label: '2',
+        tab: 'translation',
+      });
+    });
+
+    it('does nothing for the type the passage already has', () => {
+      const work = build(2);
+      expect(work.setType('p0', 'translation')).toBe(false);
+    });
+
+    // The type is saved with the passage, so a change is an edit to save.
+    it('marks the passage as changed', () => {
+      const work = build(2);
+      ['p0', 'p1'].forEach((uuid) => work.store.peek(uuid)?.markSynced());
+
+      work.setType('p1', 'colophon');
+      expect(work.store.dirty()).toEqual(['p1']);
+
+      work.store.peek('p1')?.markSynced();
+      work.undo();
+      expect(work.store.dirty()).toEqual(['p1']);
+    });
+
+    it('undoes and redoes the change in one step each', () => {
+      const work = build(2);
+      work.setType('p1', 'colophon');
+
+      expect(work.undo()).toEqual({ uuid: 'p1', where: 'start' });
+      expect(work.spine.meta('p1')).toMatchObject({
+        type: 'translation',
+        label: '2',
+      });
+      expect(work.log.depth).toBe(0);
+
+      expect(work.redo()).toEqual({ uuid: 'p1', where: 'start' });
+      expect(work.spine.meta('p1')).toMatchObject({
+        type: 'colophon',
+        label: '2',
+      });
+    });
+  });
+
   describe('reorder', () => {
     it('moves a passage and renumbers', () => {
       const work = build(4);

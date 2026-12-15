@@ -275,6 +275,19 @@ export const saveStackWork = async (
     return { outcome: 'failed' };
   }
 
+  // A label or type changed after its passage was released, such as by an
+  // undo, needs the passage's content to be saved with it.
+  const unheld = work.store
+    .dirtyUnheld()
+    .filter((uuid) => work.spine.meta(uuid));
+  if (unheld.length) await work.store.hydrateMany(unheld);
+  // Sent without them, the save would report nothing to write.
+  const unloaded = unheld.filter((uuid) => !work.store.has(uuid));
+  if (unloaded.length) {
+    console.error('Failed to save passages: could not load', unloaded);
+    return { outcome: 'failed' };
+  }
+
   const passages = dirtyPassages(work);
   const deletedUuids = work.spine.removedSinceSave();
   if (!passages.length && !deletedUuids.length) return { outcome: 'none' };
