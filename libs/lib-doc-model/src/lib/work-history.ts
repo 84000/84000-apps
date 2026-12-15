@@ -155,9 +155,9 @@ export class WorkHistory {
       .forEach((uuid) => this.store.peek(uuid)?.markDirty());
   }
 
-  /** A renamed passage is saved with its label. One released is not loaded to mark. */
+  /** A renamed passage is saved with its label. */
   private markRelabeledDirty(command: StructuralCommand) {
-    command.labels.forEach(({ uuid }) => this.store.peek(uuid)?.markDirty());
+    command.labels.forEach(({ uuid }) => this.store.markDirty(uuid));
   }
 
   private applyParents(command: StructuralCommand, side: 'from' | 'to') {
@@ -173,7 +173,7 @@ export class WorkHistory {
   private applyTypes(command: StructuralCommand, side: 'from' | 'to') {
     (command.types ?? []).forEach((change) => {
       this.spine.setType(change.uuid, change[side]);
-      this.store.peek(change.uuid)?.markDirty();
+      this.store.markDirty(change.uuid);
     });
   }
 

@@ -620,7 +620,7 @@ export class WorkDocument {
 
     this.spine.setLabel(uuid, label);
     // The label is saved with the passage.
-    this.store.peek(uuid)?.markDirty();
+    this.store.markDirty(uuid);
     this.history.record({
       kind: 'label',
       content: [],
@@ -646,7 +646,7 @@ export class WorkDocument {
 
     this.spine.setType(uuid, type);
     // The type is saved with the passage.
-    this.store.peek(uuid)?.markDirty();
+    this.store.markDirty(uuid);
     this.history.record({
       kind: 'type',
       content: [],
