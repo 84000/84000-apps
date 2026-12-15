@@ -2,10 +2,7 @@ import type { Extensions, JSONContent } from '@tiptap/core';
 import { TableOfContentsIcon } from 'lucide-react';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import type { UndoManager, XmlFragment } from 'yjs';
-import {
-  BODY_ITEM_TYPES,
-  type BodyItemType,
-} from '@eightyfourthousand/data-access';
+import type { BodyItemType } from '@eightyfourthousand/data-access';
 
 import {
   ABBREVIATION_KEY_RANGE,
@@ -14,8 +11,8 @@ import {
 import { MentionCommandSuggestion } from '../editor/extensions/Mention/MentionCommandSuggestion';
 import {
   locationForPassageType,
-  sectionForPassageType,
-  TAB_FOR_SECTION,
+  passageTypeName,
+  typeChoicesIn,
 } from '../shared/types';
 import { withMentionAuthoring } from './mention-authoring';
 import { SlashCommand } from '../editor/extensions/SlashCommand/SlashCommand';
@@ -100,27 +97,21 @@ const passageSuggestionFor = (
   },
 });
 
-/** Tabs whose slash menu offers a "Passage" entry per type. */
-const TYPED_PASSAGE_TABS = ['front', 'translation'];
-
 /** "Passage", but the new passage takes `type`. */
 const typedPassageSuggestionFor = (
   uuid: string,
   delegate: StackKeyboardDelegate,
   type: BodyItemType,
-): CommandSuggestionItem => {
-  const name = type.charAt(0).toUpperCase() + type.slice(1);
-  return {
-    title: name,
-    description: `Start a new ${type} passage.`,
-    keywords: [type, 'passage'],
-    icon: TableOfContentsIcon,
-    command: ({ editor, range }) => {
-      editor.chain().deleteRange(range).run();
-      delegate.splitAtSelection(uuid, undefined, type);
-    },
-  };
-};
+): CommandSuggestionItem => ({
+  title: passageTypeName(type),
+  description: `Start a new ${type} passage.`,
+  keywords: [type, 'passage'],
+  icon: TableOfContentsIcon,
+  command: ({ editor, range }) => {
+    editor.chain().deleteRange(range).run();
+    delegate.splitAtSelection(uuid, undefined, type);
+  },
+});
 
 /** One entry per body type the tab holds, in the front and translation tabs. */
 const typedPassageSuggestionsFor = (
@@ -128,13 +119,9 @@ const typedPassageSuggestionsFor = (
   delegate: StackKeyboardDelegate,
   tab?: string,
 ): CommandSuggestionItem[] =>
-  tab && TYPED_PASSAGE_TABS.includes(tab)
-    ? BODY_ITEM_TYPES.filter(
-        (type) =>
-          !type.endsWith('Header') &&
-          TAB_FOR_SECTION[sectionForPassageType(type)] === tab,
-      ).map((type) => typedPassageSuggestionFor(uuid, delegate, type))
-    : [];
+  typeChoicesIn(tab).map((type) =>
+    typedPassageSuggestionFor(uuid, delegate, type),
+  );
 
 /**
  * The slash menu's entries for a tab. "Passage" makes the tab's own kind of

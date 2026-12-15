@@ -3,6 +3,7 @@ import {
   passageTypeName,
   sectionForPassageType,
   typeChoicesFor,
+  typeChoicesIn,
 } from './types';
 
 describe('sectionForPassageType', () => {
@@ -34,7 +35,35 @@ describe('locationForPassageType', () => {
   });
 });
 
+describe('typeChoicesIn', () => {
+  it("lists a tab's body types, or its header types", () => {
+    expect(typeChoicesIn('front')).toEqual([
+      'acknowledgment',
+      'introduction',
+      'summary',
+    ]);
+    expect(typeChoicesIn('front', true)).toEqual([
+      'acknowledgmentHeader',
+      'introductionHeader',
+      'summaryHeader',
+    ]);
+  });
+
+  it('lists none outside Front and Translation', () => {
+    for (const tab of ['endnotes', 'abbreviations', 'glossary', undefined]) {
+      expect(typeChoicesIn(tab)).toEqual([]);
+    }
+  });
+});
+
 describe('typeChoicesFor', () => {
+  it('reads a stored type with trailing whitespace', () => {
+    expect(typeChoicesFor('summary ')).toEqual(typeChoicesFor('summary'));
+    expect(typeChoicesFor('introductionHeader ')).toEqual(
+      typeChoicesIn('front', true),
+    );
+  });
+
   it('offers the body types of the front tab', () => {
     expect(typeChoicesFor('summary')).toEqual([
       'acknowledgment',

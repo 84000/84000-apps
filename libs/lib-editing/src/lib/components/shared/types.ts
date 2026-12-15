@@ -149,22 +149,29 @@ export const locationForPassageType = (
 };
 
 /** Tabs whose passages an editor may give another type. */
-const TYPE_CHOICE_TABS: TabName[] = ['front', 'translation'];
+const TYPE_CHOICE_TABS: string[] = ['front', 'translation'];
+
+/**
+ * The body types an editor may choose in `tab`, or its header types. Empty
+ * outside Front and Translation, whose tabs hold one type each.
+ */
+export const typeChoicesIn = (tab?: string, header = false): BodyItemType[] =>
+  tab && TYPE_CHOICE_TABS.includes(tab)
+    ? BODY_ITEM_TYPES.filter(
+        (choice) =>
+          choice.endsWith('Header') === header &&
+          TAB_FOR_SECTION[sectionForPassageType(choice)] === tab,
+      )
+    : [];
 
 /**
  * The types a passage of `type` may be changed to: the body types its tab
  * holds, or that tab's header types for a header. Empty in other tabs.
  */
 export const typeChoicesFor = (type?: string | null): BodyItemType[] => {
+  if (!TAB_FOR_SECTION[sectionForPassageType(type)]) return [];
   const { tab } = locationForPassageType(type);
-  const section = sectionForPassageType(type);
-  if (!TYPE_CHOICE_TABS.includes(tab) || !TAB_FOR_SECTION[section]) return [];
-  const header = (type ?? '').trim().endsWith('Header');
-  return BODY_ITEM_TYPES.filter(
-    (choice) =>
-      choice.endsWith('Header') === header &&
-      TAB_FOR_SECTION[sectionForPassageType(choice)] === tab,
-  );
+  return typeChoicesIn(tab, (type ?? '').trim().endsWith('Header'));
 };
 
 /** A passage type as editors read it: `colophonHeader` is "Colophon header". */
