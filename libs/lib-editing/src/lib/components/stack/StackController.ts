@@ -603,6 +603,13 @@ export class StackController {
       return this.focusMade(bibliography.newBibliographyEntry(this.work, uuid));
     }
     if (!this.restructuresRows()) return false;
+    // A new passage of another tab's type would sit amid this tab's run.
+    if (
+      type &&
+      locationForPassageType(type).tab !== this.work.spine.meta(uuid)?.tab
+    ) {
+      return false;
+    }
     const pos = at ?? this.live.getEditor(uuid)?.state.selection.$from.pos;
     if (pos === undefined) return false;
     const result = this.work.split(uuid, pos, type);

@@ -322,6 +322,12 @@ describe('PassageStackController structural ops', () => {
     expect(work.store.ensure(order[2]).text).toBe(' 1 text');
   });
 
+  it('refuses to split into a type from another tab', async () => {
+    const { controller } = await hydrated(3);
+    expect(controller.splitAtSelection('p1', 8, 'summary')).toBe(false);
+    expect(controller.getOrder()).toHaveLength(3);
+  });
+
   it('splits into a chosen type', async () => {
     const { controller } = await hydrated(3);
     expect(controller.splitAtSelection('p1', 8, 'colophon')).toBe(true);
