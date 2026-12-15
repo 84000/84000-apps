@@ -80,7 +80,8 @@ Every tab that holds passages loads and saves its own passage types.
 - Screen: the list holds only header types: Appendix header, Colophon header,
   Homage header, Prelude header, Prologue header and Translation header.
 - Screen: the Endnotes and Abbreviations tabs' label menus have no Change
-  type…, and the reader's menu has none.
+  type…, and the reader's menu has none. The e2e test checks Endnotes; unit
+  tests cover Abbreviations and the reader.
 - Known: labels follow the type's series by convention (`c.N` for a
   colophon), but a type change keeps the label as it is; editors relabel by
   hand.

@@ -109,6 +109,20 @@ describe('StackPassageMenu change type', () => {
     ]);
   });
 
+  it('marks a stored type with trailing whitespace as current', async () => {
+    const { openDialog } = setup('translation ');
+    await openDialog();
+    expect(
+      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+    ).toBe(true);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Passage type' }),
+    );
+    expect(
+      screen.getByRole('option', { name: 'Translation (current)' }),
+    ).toBeTruthy();
+  });
+
   it('changes the type through the controller', async () => {
     const { openDialog, setType } = setup('translation');
     await openDialog();

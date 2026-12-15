@@ -29,7 +29,9 @@ export const ChangePassageType = ({
   onSave: (type: BodyItemType) => void;
   close: () => void;
 }) => {
-  const [chosen, setChosen] = useState(type);
+  // A few stored types carry trailing whitespace.
+  const current = type.trim();
+  const [chosen, setChosen] = useState(current);
 
   return (
     <DialogContent className="sm:max-w-lg">
@@ -52,7 +54,7 @@ export const ChangePassageType = ({
             {choices.map((choice) => (
               <SelectItem key={choice} value={choice}>
                 {passageTypeName(choice)}
-                {choice === type && ' (current)'}
+                {choice === current && ' (current)'}
               </SelectItem>
             ))}
           </SelectContent>
@@ -66,7 +68,7 @@ export const ChangePassageType = ({
             size="sm"
             type="submit"
             className="px-5"
-            disabled={chosen === type}
+            disabled={chosen === current}
           >
             Save
           </Button>
