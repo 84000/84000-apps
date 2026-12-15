@@ -11,7 +11,17 @@ const LETTER = '[\\p{L}\\p{M}\\p{N}]';
 /** Passage types that are never glossed. */
 const SKIP_TYPE = /Header$|^(acknowledgment|abbreviations)$/;
 /** Annotations whose text is not glossed: cited titles and mantras. */
-const SHELTER_TYPES = new Set(['inline-title', 'mantra']);
+export const GLOSSARY_SHELTER_TYPES: ReadonlySet<string> = new Set([
+  'inline-title',
+  'mantra',
+]);
+
+/** The annotation types matching reads; others can be left out of its input. */
+export const GLOSSARY_INSTANCE_ANNOTATION_TYPES: readonly string[] = [
+  'glossary-instance',
+  ...GLOSSARY_SHELTER_TYPES,
+  'span',
+];
 
 /** A glossary entry of the work: what matching reads. */
 export interface GlossaryInstanceTerm {
@@ -38,7 +48,8 @@ export interface GlossaryInstancePassage {
 /**
  * An annotation matching reads: an existing `glossary-instance` (with the
  * entry's uuid as `glossary`), an `inline-title` or `mantra`, whose text is
- * not glossed, or a foreign-styled `span`. Other types are ignored.
+ * not glossed, or a `span`, which counts only when its content styles the
+ * text foreign. Other types are ignored.
  */
 export interface GlossaryInstanceAnnotation {
   /** The passage's uuid. */
@@ -47,7 +58,20 @@ export interface GlossaryInstanceAnnotation {
   start: number;
   end: number;
   glossary?: string;
+  /** The annotation's content as stored; a `span` needs it. */
+  content?: unknown;
 }
+
+/** Whether an annotation is a `span` that styles its text foreign. */
+const isForeignSpan = (a: { type: string; content?: unknown }): boolean =>
+  a.type === 'span' &&
+  Array.isArray(a.content) &&
+  a.content.some(
+    (c) =>
+      typeof c === 'object' &&
+      c !== null &&
+      (c as Record<string, unknown>)['text-style'] === 'foreign',
+  );
 
 /** What `findGlossaryInstances` reads. */
 export interface GlossaryInstanceInput {
@@ -193,9 +217,9 @@ export function findGlossaryInstances(
   const instances = annotations.filter((a) => a.type === 'glossary-instance');
   const existing = spansByPassage(instances);
   const sheltered = spansByPassage(
-    annotations.filter((a) => SHELTER_TYPES.has(a.type)),
+    annotations.filter((a) => GLOSSARY_SHELTER_TYPES.has(a.type)),
   );
-  const foreign = spansByPassage(annotations.filter((a) => a.type === 'span'));
+  const foreign = spansByPassage(annotations.filter(isForeignSpan));
 
   const remembered = input.rejections ?? [];
   const stored = new Map(passages.map((p) => [p.uuid, p.content]));

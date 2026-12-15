@@ -387,12 +387,20 @@ describe('eft glossary instances find and data-access', () => {
       end: 49,
       content: [{ 'text-style': 'foreign' }],
     };
+    // A span that is not foreign leaves its candidate unflagged.
+    const emphasis = {
+      passage: 'p-3',
+      type: 'span',
+      start: 24,
+      end: 28,
+      content: [{ 'text-style': 'emphasis' }],
+    };
     writeSnapshot(
       snap,
       terms,
       passages,
       ['g-nat\tnature\tp-1\t1.1\t4\t10\tnature\tu1'],
-      [shelter, foreign],
+      [shelter, foreign, emphasis],
     );
     const { candidates } = find(snap, out('run1'));
 
@@ -416,11 +424,18 @@ describe('eft glossary instances find and data-access', () => {
           },
           { ...shelter, passage: uuidOf('p-3') },
           { ...foreign, passage: uuidOf('p-3') },
+          { ...emphasis, passage: uuidOf('p-3') },
         ],
       },
       { many: 150 },
     );
     expect(direct.candidates).toEqual(candidates);
-    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.map((c) => [c.id, c.flags])).toContainEqual([
+      'p-3:43',
+      ['foreign', 'endnote'],
+    ]);
+    expect(candidates.find((c) => c.id === 'p-3:24')?.flags).not.toContain(
+      'foreign',
+    );
   });
 });

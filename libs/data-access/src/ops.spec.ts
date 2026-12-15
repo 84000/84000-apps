@@ -5,7 +5,24 @@ import * as ts from 'typescript';
 const SRC = __dirname;
 const ENTRY = join(SRC, 'ops.ts');
 
-/** The module specifiers a file loads at runtime: type-only imports are erased. */
+/** Whether an import declaration is erased: type-only, as a whole or name by name. */
+const isErased = (node: ts.ImportDeclaration) => {
+  const clause = node.importClause;
+  return (
+    !!clause &&
+    (clause.isTypeOnly ||
+      (!clause.name &&
+        !!clause.namedBindings &&
+        ts.isNamedImports(clause.namedBindings) &&
+        clause.namedBindings.elements.length > 0 &&
+        clause.namedBindings.elements.every((e) => e.isTypeOnly)))
+  );
+};
+
+/**
+ * The module specifiers a file loads at runtime, including dynamic `import()`
+ * and `require()`; type-only imports are erased.
+ */
 function runtimeImports(file: string): string[] {
   const source = ts.createSourceFile(
     file,
@@ -13,37 +30,90 @@ function runtimeImports(file: string): string[] {
     ts.ScriptTarget.Latest,
   );
   const specifiers: string[] = [];
-  for (const node of source.statements) {
+  const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node)) {
-      const clause = node.importClause;
-      const erased =
-        clause &&
-        (clause.isTypeOnly ||
-          (!clause.name &&
-            clause.namedBindings &&
-            ts.isNamedImports(clause.namedBindings) &&
-            clause.namedBindings.elements.length > 0 &&
-            clause.namedBindings.elements.every((e) => e.isTypeOnly)));
-      if (!erased)
+      if (!isErased(node))
         specifiers.push((node.moduleSpecifier as ts.StringLiteral).text);
+    } else if (ts.isExportDeclaration(node)) {
+      const clause = node.exportClause;
+      const erased =
+        node.isTypeOnly ||
+        (!!clause &&
+          ts.isNamedExports(clause) &&
+          clause.elements.length > 0 &&
+          clause.elements.every((e) => e.isTypeOnly));
+      if (node.moduleSpecifier && !erased)
+        specifiers.push((node.moduleSpecifier as ts.StringLiteral).text);
+    } else if (ts.isImportEqualsDeclaration(node)) {
+      const ref = node.moduleReference;
+      if (!node.isTypeOnly && ts.isExternalModuleReference(ref))
+        specifiers.push((ref.expression as ts.StringLiteral).text);
     } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier &&
-      !node.isTypeOnly
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === 'require'))
     ) {
-      specifiers.push((node.moduleSpecifier as ts.StringLiteral).text);
+      const [arg] = node.arguments;
+      specifiers.push(
+        arg && ts.isStringLiteralLike(arg) ? arg.text : '<dynamic>',
+      );
     }
-  }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return specifiers;
 }
 
 const resolveRelative = (from: string, specifier: string) => {
   const base = resolve(dirname(from), specifier);
-  const found = [`${base}.ts`, join(base, 'index.ts')].find(existsSync);
+  const found = [
+    `${base}.ts`,
+    `${base}.tsx`,
+    join(base, 'index.ts'),
+    join(base, 'index.tsx'),
+  ].find(existsSync);
   if (!found)
     throw new Error(`${specifier} from ${relative(SRC, from)} not found`);
   return found;
 };
+
+const ROOT = resolve(SRC, '../../..');
+
+/**
+ * What an entry's graph uses that only a browser or Node defines: its files
+ * type-checked against the ECMAScript library alone, so `window`, `document`
+ * or `process` cannot be found.
+ */
+function hostGlobals(entry: string): string[] {
+  const base = ts.getParsedCommandLineOfConfigFile(
+    join(ROOT, 'tsconfig.base.json'),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
+  );
+  const program = ts.createProgram([entry], {
+    ...base?.options,
+    lib: ['lib.es2022.d.ts'],
+    types: [],
+    skipLibCheck: true,
+    noEmit: true,
+  });
+  return program
+    .getSemanticDiagnostics()
+    .filter(
+      (d) =>
+        d.file?.fileName.startsWith(SRC) &&
+        ([2304, 2552, 2580, 2584, 2591].includes(d.code) ||
+          // `globalThis.document` and the like.
+          ts
+            .flattenDiagnosticMessageText(d.messageText, ' ')
+            .includes('typeof globalThis')),
+    )
+    .map(
+      (d) =>
+        `${relative(SRC, d.file?.fileName ?? '')}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
+    );
+}
 
 /** Every file the entry loads at runtime, and every package it reaches. */
 function moduleGraph(entry: string) {
@@ -77,6 +147,10 @@ describe('the ops entry point', () => {
 
   it('loads no JSX', () => {
     expect(files.filter((f) => !f.endsWith('.ts'))).toEqual([]);
+  });
+
+  it('uses no browser or Node globals', () => {
+    expect(hostGlobals(ENTRY)).toEqual([]);
   });
 
   it('reaches the glossary instance helpers', () => {

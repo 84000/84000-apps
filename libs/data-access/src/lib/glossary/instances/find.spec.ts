@@ -87,6 +87,49 @@ describe('findGlossaryInstances', () => {
     expect(both.summary.onlyTerms).toEqual(['g-nat', 'g-lor']);
   });
 
+  it('gives a span two named entries share one candidate, at the union of their spans', () => {
+    const ids = (only: string[]) =>
+      new Set(find(only).candidates.map((c) => c.id));
+    const both = find(['min', 'mi2']);
+    expect(new Set(both.candidates.map((c) => c.id))).toEqual(
+      new Set([...ids(['min']), ...ids(['mi2'])]),
+    );
+    expect(both.candidates).toHaveLength(2);
+    expect(both.candidates.map((c) => [c.term, c.alsoMatches])).toEqual([
+      ['g-min', ['g-mi2']],
+      ['g-min', ['g-mi2']],
+    ]);
+  });
+
+  it('gives a span held outside the run to the first named entry that matches it', () => {
+    const mind3 = term('mi3', 'mind');
+    const { candidates } = findGlossaryInstances(
+      { ...input, terms: [...input.terms, mind3] },
+      { many: 150, only: ['mi3', 'mi2'] },
+    );
+    expect(candidates.map((c) => [c.id, c.term, c.alsoMatches])).toEqual([
+      ['p-1:14', 'g-mi2', ['g-min', 'g-mi3']],
+      ['p-2:28', 'g-mi2', ['g-min', 'g-mi3']],
+    ]);
+  });
+
+  it('flags a candidate inside a foreign span, and no other span', () => {
+    const span = (style: string) => ({
+      passage: '2',
+      type: 'span',
+      start: 38,
+      end: 44,
+      content: [{ 'text-style': style }],
+    });
+    const flags = (style: string) =>
+      findGlossaryInstances(
+        { ...input, annotations: [...input.annotations, span(style)] },
+        { many: 150, only: ['nat'] },
+      ).candidates.map((c) => c.flags);
+    expect(flags('foreign')).toEqual([['foreign']]);
+    expect(flags('emphasis')).toEqual([[]]);
+  });
+
   it('returns what a whole-work run does when every entry is named', () => {
     expect(find(input.terms.map((t) => t.uuid)).candidates).toEqual(
       find().candidates,

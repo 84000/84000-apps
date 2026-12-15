@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
+  GLOSSARY_SHELTER_TYPES,
   findGlossaryInstances,
   type GlossaryInstanceAnnotation,
   type GlossaryInstanceCandidate,
@@ -9,9 +10,6 @@ import {
 } from '@eightyfourthousand/data-access/ops';
 import { readJsonl, readRows } from './files';
 import { readRejections, rejectionsPath } from './rejections';
-
-/** Annotations whose text is not glossed: cited titles and mantras. */
-const SHELTER_TYPES = new Set(['inline-title', 'mantra']);
 
 /** A glossary entry, as `raw/glossary.jsonl` holds it: what matching reads. */
 export type Term = GlossaryInstanceTerm;
@@ -64,7 +62,12 @@ export function findInstances(
   const termUuid = new Map(terms.map((t) => [t.anchor, t.uuid]));
   const annotations: GlossaryInstanceAnnotation[] = [];
   const add = (
-    row: { passage?: unknown; start?: unknown; end?: unknown },
+    row: {
+      passage?: unknown;
+      start?: unknown;
+      end?: unknown;
+      content?: unknown;
+    },
     type: string,
     glossary?: string,
   ) => {
@@ -76,6 +79,7 @@ export function findInstances(
       start: Number(row.start),
       end: Number(row.end),
       ...(glossary === undefined ? {} : { glossary }),
+      ...(row.content === undefined ? {} : { content: row.content }),
     });
   };
   for (const row of readRows(
@@ -88,14 +92,10 @@ export function findInstances(
     passage: string;
     start: number;
     end: number;
-    content?: Record<string, unknown>[];
+    content?: unknown;
   }>(join(snap, 'annotations/annotations.jsonl'))) {
-    if (SHELTER_TYPES.has(a.type)) add(a, a.type);
-    else if (
-      a.type === 'span' &&
-      (a.content ?? []).some((c) => c['text-style'] === 'foreign')
-    )
-      add(a, 'span');
+    // Instances come from glossary-instances.tsv, with their entries.
+    if (GLOSSARY_SHELTER_TYPES.has(a.type) || a.type === 'span') add(a, a.type);
   }
 
   const file = rejectionsPath(snap, options.rejections);
