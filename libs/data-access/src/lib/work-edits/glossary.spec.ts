@@ -421,12 +421,16 @@ describe('planGlossary', () => {
       expect(savedArgs().saves[0].change).toEqual({});
     });
 
-    it('guards the stored names when a link is kept, so a later rename refuses the save', async () => {
+    it('guards the stored names and authority when a link is kept, so a later rename or relink refuses the save', async () => {
       const op = upsert(bo) as Extract<GlossaryOp, { entry: unknown }>;
       await plan({ ...op, entry: { ...op.entry, definition: '<p>new</p>' } });
       const [saved] = savedArgs().saves;
       expect(Object.keys(saved.change)).toEqual(['definition']);
-      expect(saved.expect?.names).toEqual(linked.names);
+      expect(saved.expect).toEqual({
+        definition: null,
+        names: linked.names,
+        authorityUuid: A,
+      });
     });
 
     it('adds no names guard to an op that links none', async () => {

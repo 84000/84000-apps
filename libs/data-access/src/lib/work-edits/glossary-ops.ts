@@ -84,7 +84,8 @@ const EXPECT_FIELDS: Record<keyof GlossaryExpect, keyof GlossaryEntryExpect> = {
  * A save of a stored entry: only what differs, guarded by the stored values
  * of what it changes and of every field the op's `expect` names, so the save
  * refuses if any of them changes before it commits. A name that links a
- * names row guards the stored names too: the link was checked against them.
+ * names row guards the stored names and authority too: the link was checked
+ * against them.
  */
 const updateSave = (
   entry: GlossaryEntry,
@@ -95,6 +96,7 @@ const updateSave = (
   const guarded: Record<string, unknown> = { ...expect };
   if (after.names?.some((name) => name.nameUuid !== undefined)) {
     guarded['names'] = [...entry.names];
+    guarded['authorityUuid'] = entry.authorityUuid;
   }
   for (const [key, value] of Object.entries(opExpect ?? {})) {
     if (value === undefined) continue;
