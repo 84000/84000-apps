@@ -1,7 +1,11 @@
 'use client';
 
 import type { ReusableName } from '@eightyfourthousand/data-access';
-import { cn, removeDiacritics } from '@eightyfourthousand/lib-utils';
+import {
+  cn,
+  removeDiacritics,
+  removeSoftHyphens,
+} from '@eightyfourthousand/lib-utils';
 import { PlusIcon } from 'lucide-react';
 
 import { tibetanScript } from '../shared/glossary/glossary-languages';
@@ -11,9 +15,9 @@ import type { ReusableNames } from './useReusableNames';
 /** Options listed at most; typing narrows the rest. */
 export const SHOWN_NAME_OPTIONS = 8;
 
-// Case, diacritics and the a-chung's apostrophe aside.
+// Case, diacritics, soft hyphens and the a-chung's apostrophe aside.
 const folded = (text: string) =>
-  removeDiacritics(text.normalize('NFC'))
+  removeDiacritics(removeSoftHyphens(text.normalize('NFC')))
     .replace(/[’‘]/g, "'")
     .toLocaleLowerCase()
     .trim();
@@ -39,6 +43,19 @@ export const nameOptions = (
           folded(name.contentTransformed).includes(wanted))),
   );
 };
+
+// Soft hyphens shown, so names that differ only by them can be told apart.
+const shown = (text: string) =>
+  text.split('\u00AD').flatMap((part, index) =>
+    index
+      ? [
+          <span key={index} className="text-muted-foreground/60">
+            -
+          </span>,
+          part,
+        ]
+      : [part],
+  );
 
 /**
  * The listbox of the add form's combobox: the authority's existing names to
@@ -114,7 +131,7 @@ export const GlossaryNameOptions = ({
                 </span>
               )}
               <span className={name.language === 'en' ? '' : 'italic'}>
-                {name.content}
+                {shown(name.content)}
               </span>
             </li>
           ))}

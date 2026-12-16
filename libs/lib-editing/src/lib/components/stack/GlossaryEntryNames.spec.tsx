@@ -700,6 +700,19 @@ describe('GlossaryEntryNames', () => {
       expect(screen.getByText(/as a new name/).textContent).toContain('THIRTY');
     });
 
+    it('tells apart names that differ only by soft hyphens, and finds them without', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-a', 'kumāra\u00ADbhūta', 'en'),
+        reusable('n-b', 'kumārabhūta', 'en'),
+      ]);
+      await setup();
+      await openAdd(/an alternative/);
+      fireEvent.change(screen.getByLabelText('New English alternatives name'), {
+        target: { value: 'kumarabhuta' },
+      });
+      expect(options()).toEqual(['kumāra-bhūta', 'kumārabhūta']);
+    });
+
     it('narrows Wylie typed with a straight apostrophe, and picks with the keyboard', async () => {
       mockReusable.mockResolvedValue([
         reusable('n-kun', 'kun dga’', 'Bo-Ltn', 'ཀུན་དགའ།'),
