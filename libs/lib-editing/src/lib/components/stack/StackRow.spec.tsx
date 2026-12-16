@@ -77,3 +77,36 @@ describe('StackRow header and footer', () => {
     ).toHaveLength(0);
   });
 });
+
+describe('StackRow contentHidden', () => {
+  it('takes the content out of sight and keeps the header and footer', () => {
+    const { container } = render(
+      <StackRow
+        uuid="p0"
+        label="1"
+        contentHidden
+        header={<span data-testid="header">names</span>}
+      >
+        <p data-testid="content">text</p>
+      </StackRow>,
+    );
+    const content = container.querySelector('[data-testid="content"]');
+    expect(content?.parentElement?.classList).toContain('hidden');
+    expect(
+      container.querySelector('[data-testid="header"]')?.parentElement
+        ?.classList,
+    ).not.toContain('hidden');
+  });
+
+  it('shows the content otherwise', () => {
+    const { container } = render(
+      <StackRow uuid="p0" label="1">
+        <p data-testid="content">text</p>
+      </StackRow>,
+    );
+    expect(
+      container.querySelector('[data-testid="content"]')?.parentElement
+        ?.classList,
+    ).not.toContain('hidden');
+  });
+});

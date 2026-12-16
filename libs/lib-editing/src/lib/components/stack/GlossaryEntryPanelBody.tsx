@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import type { GlossaryEntry } from '@eightyfourthousand/data-access';
 
 import {
@@ -60,6 +61,11 @@ export const GlossaryEntryPanelBody = ({
     (after) => after.authorityUuid ?? entry.authorityUuid,
   );
   const authority = useGlossaryAuthority(authorityUuid);
+  // The row beside the dialog draws this authority's standard definition.
+  const read = authority.status === 'read' ? authority.authority : null;
+  useEffect(() => {
+    if (read) controller.setGlossaryStandard(read.uuid, read.definition);
+  }, [controller, read]);
   // A stored null reads as the entry's own definition, so it shows as custom.
   const rend = shownValue(
     saves,

@@ -68,6 +68,52 @@ const STANDARD_RENDS = new Set([
   'bothWithStandard',
 ]);
 
+/** Whether a definition's text already quotes the standard definition. */
+const quotesStandard = (own: string | null, standard: string | null) =>
+  !!(standard ?? '').trim() &&
+  stripHtml((own ?? '').trim()).includes(stripHtml((standard ?? '').trim()));
+
+/**
+ * What an entry's row shows of the definition: the entry's own (editable),
+ * and the standard one, read-only, before or after it.
+ */
+export type DefinitionLayout = {
+  own: boolean;
+  standard: 'before' | 'after' | null;
+};
+
+/**
+ * How the glossary row lays out the definition so that it reads as
+ * `termDefinition` does: `overrideWithStandard` shows only the standard;
+ * append and prepend (and `both`, as the view treats it) show the standard
+ * beside the entry's own, which stays editable. The standard is left out where
+ * the view adds none: the own text already quotes it, or either side is null.
+ */
+export const definitionLayout = (
+  storedDefinition: string | null,
+  standardDefinition: string | null,
+  rend: string | null,
+): DefinitionLayout => {
+  if (rend === 'overrideWithStandard') {
+    return { own: false, standard: 'before' };
+  }
+  if (!rend || !STANDARD_RENDS.has(rend)) {
+    return { own: true, standard: null };
+  }
+  const own = storedDefinition && stripCommentMarks(storedDefinition);
+  if (
+    own == null ||
+    standardDefinition == null ||
+    quotesStandard(own, standardDefinition)
+  ) {
+    return { own: true, standard: null };
+  }
+  return {
+    own: true,
+    standard: rend === 'appendWithStandard' ? 'after' : 'before',
+  };
+};
+
 /**
  * The definition the view shows, combining the work's and the authority's.
  * Comment marks are unwrapped, as the database's derivation does: comments are
@@ -82,11 +128,7 @@ export const termDefinition = (
     storedDefinition && stripCommentMarks(storedDefinition);
   if (rend === 'overrideWithStandard') return standardDefinition ?? '';
   if (rend && STANDARD_RENDS.has(rend)) {
-    const standard = (standardDefinition ?? '').trim();
-    if (
-      standard &&
-      stripHtml((glossaryDefinition ?? '').trim()).includes(stripHtml(standard))
-    ) {
+    if (quotesStandard(glossaryDefinition, standardDefinition)) {
       return glossaryDefinition ?? '';
     }
     // SQL concatenation with a null operand is null, which the view coalesces to ''.

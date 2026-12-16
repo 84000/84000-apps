@@ -312,6 +312,26 @@ export class StackController {
     this.glossary?.entries.get(uuid) ?? null;
 
   /**
+   * The standard definition of an authority a glossary row's entry uses:
+   * `undefined` until it is read.
+   */
+  getGlossaryStandard = (authorityUuid: string): string | null | undefined =>
+    this.glossary?.standards.get(authorityUuid);
+
+  /** Record an authority's standard definition as read, and redraw the rows. */
+  setGlossaryStandard = (authorityUuid: string, definition: string | null) => {
+    const standards = this.glossary?.standards;
+    if (!standards) return;
+    if (
+      standards.has(authorityUuid) &&
+      standards.get(authorityUuid) === definition
+    )
+      return;
+    standards.set(authorityUuid, definition);
+    this.bump();
+  };
+
+  /**
    * Record an entry the entry panel saved, or chose, as the row's entry. The
    * definition stays as the row last read or saved it: it is the row's guard.
    */

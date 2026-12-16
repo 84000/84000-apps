@@ -20,10 +20,12 @@ jest.mock('resend', () => ({ Resend: class {} }));
 
 const mockPage = jest.fn();
 const mockEntries = jest.fn();
+const mockAuthorities = jest.fn();
 jest.mock('@eightyfourthousand/data-access', () => ({
   ...jest.requireActual('@eightyfourthousand/data-access'),
   getWorkGlossaryTermsPage: (args: unknown) => mockPage(args),
   getGlossaryEntries: (args: unknown) => mockEntries(args),
+  getGlossaryAuthorities: (args: unknown) => mockAuthorities(args),
 }));
 
 const WORK = 'w1';
@@ -72,6 +74,8 @@ const page = (
 beforeEach(() => {
   mockPage.mockReset();
   mockEntries.mockReset();
+  mockAuthorities.mockReset();
+  mockAuthorities.mockResolvedValue([]);
 });
 
 describe('glossaryPages', () => {
@@ -171,6 +175,47 @@ describe('loadGlossaryWork', () => {
     expect(renderGlossaryRow(glossary.work.store.ensure('t1').toJSON())).toBe(
       '<p>t1 defined</p>',
     );
+    glossary.work.destroy();
+  });
+
+  it("reads the authorities' standard definitions with the entries, each once", async () => {
+    mockPage.mockResolvedValue(page([node('t1', 1), node('t2', 2)]));
+    mockEntries.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
+      uuids.map((uuid) => entry(uuid)),
+    );
+    mockAuthorities.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
+      uuids.map((uuid) => ({ uuid, definition: `<p>${uuid} standard</p>` })),
+    );
+    const glossary = await loadGlossaryWork({
+      workUuid: WORK,
+      client,
+      graphql: {} as never,
+    });
+    if (!glossary) throw new Error('not loaded');
+    await glossary.work.hydrateWindow({ start: 0, end: 2 });
+    expect(mockAuthorities).toHaveBeenCalledWith(
+      expect.objectContaining({ uuids: ['a-t1', 'a-t2'] }),
+    );
+    expect(glossary.standards.get('a-t1')).toBe('<p>a-t1 standard</p>');
+    expect(glossary.standards.get('a-t2')).toBe('<p>a-t2 standard</p>');
+    glossary.work.destroy();
+  });
+
+  it('leaves a standard unknown when its read fails, and still reads the entries', async () => {
+    mockPage.mockResolvedValue(page([node('t1', 1)]));
+    mockEntries.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
+      uuids.map((uuid) => entry(uuid)),
+    );
+    mockAuthorities.mockResolvedValue(null);
+    const glossary = await loadGlossaryWork({
+      workUuid: WORK,
+      client,
+      graphql: {} as never,
+    });
+    if (!glossary) throw new Error('not loaded');
+    await glossary.work.hydrateWindow({ start: 0, end: 1 });
+    expect(glossary.entries.has('t1')).toBe(true);
+    expect(glossary.standards.has('a-t1')).toBe(false);
     glossary.work.destroy();
   });
 

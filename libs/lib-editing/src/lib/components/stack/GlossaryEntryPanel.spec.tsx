@@ -94,6 +94,7 @@ const fakeController = ({
       focused = uuid;
       bump();
     },
+    setGlossaryStandard: jest.fn(),
     settleGlossaryEntry: jest.fn((uuid: string, next: GlossaryEntry) => {
       held.set(uuid, next);
       bump();
@@ -200,6 +201,15 @@ describe('GlossaryEntryPanel', () => {
     expect(
       document.querySelector('[data-glossary-entry-standard]')?.textContent,
     ).toContain('The standard Indra.');
+  });
+
+  it("hands the authority's standard definition to the row beside the dialog", async () => {
+    const { controller } = setup();
+    await open(controller);
+    expect(controller.setGlossaryStandard).toHaveBeenCalledWith(
+      'a1',
+      expect.stringContaining('The standard Indra.'),
+    );
   });
 
   it('offers the four definition relations, showing a stored null as custom', async () => {

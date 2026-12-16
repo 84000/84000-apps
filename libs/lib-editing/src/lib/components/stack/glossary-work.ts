@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import {
+  getGlossaryAuthorities,
   getGlossaryEntries,
   getWorkGlossaryTermsPage,
   type DataClient,
@@ -41,6 +42,11 @@ export type GlossaryWork = {
   feed: RowFeed;
   /** The entries as read, by uuid, for rows whose documents are held. */
   entries: Map<string, GlossaryEntry>;
+  /**
+   * The standard definitions of the entries' authorities, by authority uuid.
+   * An authority missing here has not been read.
+   */
+  standards: Map<string, string | null>;
   /** Rows whose last save was refused. */
   conflicts: GlossaryConflicts;
 };
@@ -105,6 +111,7 @@ export const loadGlossaryWork = async ({
   graphql: GraphQLClient;
 }): Promise<GlossaryWork | null> => {
   const entries = new Map<string, GlossaryEntry>();
+  const standards = new Map<string, string | null>();
   // The source reads before the work exists to name it.
   const built: { work?: WorkDocument } = {};
   const work = createStackWork({
@@ -115,6 +122,23 @@ export const loadGlossaryWork = async ({
       read: async (uuids) => {
         const read = await getGlossaryEntries({ client, workUuid, uuids });
         if (!read) return [];
+        // Rows draw the standard beside the entry's own definition, so it is
+        // read with the entries. A failed read leaves it unknown, and rows
+        // show only what they hold.
+        const unread = [
+          ...new Set(
+            read
+              .map((entry) => entry.authorityUuid)
+              .filter((uuid) => !standards.has(uuid)),
+          ),
+        ];
+        const authorities = await getGlossaryAuthorities({
+          client,
+          uuids: unread,
+        });
+        for (const authority of authorities ?? []) {
+          standards.set(authority.uuid, authority.definition);
+        }
         return read.flatMap((entry) => {
           // A held document keeps the entry it was read from.
           if (built.work?.store.has(entry.uuid)) return [];
@@ -135,5 +159,5 @@ export const loadGlossaryWork = async ({
     work.destroy();
     return null;
   }
-  return { work, feed, entries, conflicts: new GlossaryConflicts() };
+  return { work, feed, entries, standards, conflicts: new GlossaryConflicts() };
 };

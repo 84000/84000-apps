@@ -62,6 +62,7 @@ const setup = async () => {
     subscribe: () => () => undefined,
     getVersion: () => 0,
     settleGlossaryEntry: jest.fn(),
+    setGlossaryStandard: jest.fn(),
   } as unknown as StackController;
   render(<GlossaryEntryPanel controller={controller} />);
   await act(async () => {
