@@ -5,6 +5,7 @@ import type {
   PassageRowDTO,
   TohokuCatalogEntry,
 } from '../../types';
+import type { PassageReferences } from '../references';
 
 /**
  * A passage whose label the server changed while renumbering a series, rather
@@ -62,6 +63,12 @@ export type SavePassagesWithDeletionsResult = {
   conflict?: { passageUuids: string[] };
   /** The versions of the passages the save touched. */
   versions?: PassageVersionChange[];
+  /**
+   * For a save that deletes passages, what pointed at them, read before the
+   * delete: the endnote links it deleted, the alignments detached from the
+   * passages, and what it left pointing at nothing.
+   */
+  references?: PassageReferences;
 };
 
 /** A passage row with every column, so a batch upsert nulls nothing. */
