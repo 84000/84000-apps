@@ -35,8 +35,7 @@ import {
   withoutName,
   type PanelName,
 } from './glossary-entry-names';
-import { useCanAdminister } from './useCanAdminister';
-import { isShared, textEditable, useSharedNames } from './useSharedNames';
+import { isShared, useSharedNames } from './useSharedNames';
 
 const keyOf = (name: PanelName, index: number) =>
   name.glossaryUuid ?? `new-${index}`;
@@ -67,7 +66,6 @@ export const GlossaryEntryNames = ({
   readOnly: boolean;
 }) => {
   const shared = useSharedNames(entry);
-  const admin = useCanAdminister();
   // The form open, by group and the name it edits (none to add).
   const [editing, setEditing] = useState<{
     group: string;
@@ -99,9 +97,8 @@ export const GlossaryEntryNames = ({
     <div className="flex flex-col gap-3" data-glossary-entry-names="">
       {shared.status === 'error' && (
         <p className="text-muted-foreground text-xs">
-          {admin
-            ? 'Which names are shared could not be read. Editing a name gives only this entry the new text.'
-            : 'Which names are shared could not be read, so no name’s text can be edited.'}
+          Which names are shared could not be read. Editing a shared name gives
+          only this entry the new text.
         </p>
       )}
       {groups.map((group) => {
@@ -135,10 +132,7 @@ export const GlossaryEntryNames = ({
                 const root = isRootName(names, name);
                 const isEditing =
                   editing?.group === groupKey && editing.name === name;
-                const editable =
-                  !readOnly &&
-                  group.kind !== 'other' &&
-                  textEditable(shared, name, admin);
+                const editable = !readOnly && group.kind !== 'other';
                 const removable = !readOnly && group.kind !== 'main' && !root;
                 const warnings = name.contentTransformed
                   ? warned.get(name.contentTransformed)
@@ -186,11 +180,7 @@ export const GlossaryEntryNames = ({
                             {isShared(shared, name) && (
                               <span
                                 className="rounded bg-muted px-1.5 text-xs"
-                                title={
-                                  admin
-                                    ? 'Another entry or a creator uses this name. Editing it here gives only this entry the new text.'
-                                    : 'Another entry or a creator uses this name, so its text can’t be edited here.'
-                                }
+                                title="Another entry or a creator uses this name. Editing it here gives only this entry the new text."
                                 data-glossary-name-shared=""
                               >
                                 Shared
