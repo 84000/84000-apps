@@ -1,13 +1,14 @@
 /**
  * @jest-environment node
  */
-// Renaming a shared name for one entry only, gated on
-// editor.admin, through `saveGlossaryEntry` against a local Supabase.
+// Renaming a shared name for one entry only, by any
+// user with editor.edit, through `saveGlossaryEntry` against a local Supabase.
 // Skipped unless DATA_ACCESS_LIVE=1, with SUPABASE_URL (local),
 // SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY and SUPABASE_JWT_SECRET.
 //
 // `signedInClient('editor')` holds editor.edit and editor.admin;
-// `signedInClient('translator')` holds editor.edit only. Fixtures are written
+// `signedInClient('translator')` holds editor.edit only; neither role matters
+// for a rename. Fixtures are written
 // with the service client and removed by `Scratch.cleanup`.
 import {
   Scratch,
@@ -129,6 +130,11 @@ describeLive('Renaming shared names', () => {
   const namesOfAuthority = async (authorityUuid: string) =>
     select(db, 'names', 'authority_uuid', [authorityUuid]);
 
+  const editors = (): [string, DataClient][] => [
+    ['admin', admin],
+    ['translator', translator],
+  ];
+
   const save = (
     client: DataClient,
     workUuid: string,
@@ -136,50 +142,62 @@ describeLive('Renaming shared names', () => {
     names: GlossaryEntryName[],
   ) => saveGlossaryEntry({ client, workUuid, before, after: { names } });
 
-  // Criterion 1: an admin renames a shared name; only this entry changes.
-  it('an admin renames a main English name shared by another work and a creator, for this entry only', async () => {
-    const auth = await s.authority();
-    const e = await makeEntry(work, auth, [
-      main('Shared main'),
-      alt('own alt'),
-    ]);
-    const shared = nameOf(e, 'Shared main').nameUuid;
-    const elsewhere = await makeEntry(otherWork, auth, [
-      main('Shared main', { nameUuid: shared }),
-    ]);
-    const creator = await s.creator({
-      workUuid: thirdWork,
-      authorityUuid: auth,
-      nameUuid: shared,
-    });
-    const elsewhereBefore = await readEntry(otherWork, elsewhere.uuid);
+  // Criterion 1: any editor.edit user renames a shared name; only this entry changes.
+  it('an editor renames a main English name shared by another work and a creator, for this entry only, with or without editor.admin', async () => {
+    for (const [role, client] of editors()) {
+      const auth = await s.authority();
+      const e = await makeEntry(work, auth, [
+        main(`Shared main ${role}`),
+        alt('own alt'),
+      ]);
+      const shared = nameOf(e, `Shared main ${role}`).nameUuid;
+      const elsewhere = await makeEntry(otherWork, auth, [
+        main(`Shared main ${role}`, { nameUuid: shared }),
+      ]);
+      const creator = await s.creator({
+        workUuid: thirdWork,
+        authorityUuid: auth,
+        nameUuid: shared,
+      });
+      const elsewhereBefore = await readEntry(otherWork, elsewhere.uuid);
 
-    const result = succeeded(
-      await save(
-        admin,
-        work,
-        e,
-        renamed(e, nameOf(e, 'Shared main').glossaryUuid, 'Renamed main'),
-      ),
-    );
+      const result = succeeded(
+        await save(
+          client,
+          work,
+          e,
+          renamed(
+            e,
+            nameOf(e, `Shared main ${role}`).glossaryUuid,
+            `Renamed main ${role}`,
+          ),
+        ),
+      );
 
-    const after = await readEntry(work, e.uuid);
-    expect(after).toEqual(result.entries[0]);
-    const renamedName = nameOf(after, 'Renamed main');
-    expect(renamedName.glossaryUuid).toBe(
-      nameOf(e, 'Shared main').glossaryUuid,
-    );
-    expect(renamedName.nameUuid).not.toBe(shared);
-    expect(after.names.some((n) => n.content === 'Shared main')).toBe(false);
-    // Everyone else keeps the old row, and its text.
-    expect(await nameRow(shared)).toMatchObject({ content: 'Shared main' });
-    expect(await readEntry(otherWork, elsewhere.uuid)).toEqual(elsewhereBefore);
-    expect((await select(db, 'creators', 'uuid', [creator]))[0]).toMatchObject({
-      name_uuid: shared,
-    });
+      const after = await readEntry(work, e.uuid);
+      expect(after).toEqual(result.entries[0]);
+      const renamedName = nameOf(after, `Renamed main ${role}`);
+      expect(renamedName.glossaryUuid).toBe(
+        nameOf(e, `Shared main ${role}`).glossaryUuid,
+      );
+      expect(renamedName.nameUuid).not.toBe(shared);
+      expect(after.names.some((n) => n.content === `Shared main ${role}`)).toBe(
+        false,
+      );
+      // Everyone else keeps the old row, and its text.
+      expect(await nameRow(shared)).toMatchObject({
+        content: `Shared main ${role}`,
+      });
+      expect(await readEntry(otherWork, elsewhere.uuid)).toEqual(
+        elsewhereBefore,
+      );
+      expect(
+        (await select(db, 'creators', 'uuid', [creator]))[0],
+      ).toMatchObject({ name_uuid: shared });
+    }
   });
 
-  it('an admin renames a shared alternative, Tibetan, Sanskrit and Pali name, each for this entry only', async () => {
+  it('an editor, with or without editor.admin, renames a shared alternative, Tibetan, Sanskrit and Pali name, each for this entry only', async () => {
     const cases: {
       label: string;
       input: GlossaryEntryNameInput;
@@ -206,41 +224,43 @@ describeLive('Renaming shared names', () => {
         to: { content: 'devaputta' },
       },
     ];
-    for (const { label, input, to } of cases) {
-      const auth = await s.authority();
-      const e = await makeEntry(work, auth, [main(`root ${label}`), input]);
-      const before = nameOf(e, input.content);
-      const elsewhere = await makeEntry(otherWork, auth, [
-        main(`other root ${label}`),
-        { ...input, nameUuid: before.nameUuid },
-      ]);
-      const elsewhereBefore = await readEntry(otherWork, elsewhere.uuid);
-      const rowBefore = await nameRow(before.nameUuid);
+    for (const [role, client] of editors())
+      for (const { label, input, to } of cases) {
+        const auth = await s.authority();
+        const e = await makeEntry(work, auth, [main(`root ${label}`), input]);
+        const before = nameOf(e, input.content);
+        const elsewhere = await makeEntry(otherWork, auth, [
+          main(`other root ${label}`),
+          { ...input, nameUuid: before.nameUuid },
+        ]);
+        const elsewhereBefore = await readEntry(otherWork, elsewhere.uuid);
+        const rowBefore = await nameRow(before.nameUuid);
 
-      const result = await save(
-        admin,
-        work,
-        e,
-        renamed(e, before.glossaryUuid, to.content, to.contentTransformed),
-      );
-      expect({ label, success: result.success }).toEqual({
-        label,
-        success: true,
-      });
+        const result = await save(
+          client,
+          work,
+          e,
+          renamed(e, before.glossaryUuid, to.content, to.contentTransformed),
+        );
+        expect({ role, label, success: result.success }).toEqual({
+          role,
+          label,
+          success: true,
+        });
 
-      const after = await readEntry(work, e.uuid);
-      const now = nameOf(after, to.content);
-      expect(now.glossaryUuid).toBe(before.glossaryUuid);
-      expect(now.language).toBe(input.language);
-      if (to.contentTransformed) {
-        expect(now.contentTransformed).toBe(to.contentTransformed);
+        const after = await readEntry(work, e.uuid);
+        const now = nameOf(after, to.content);
+        expect(now.glossaryUuid).toBe(before.glossaryUuid);
+        expect(now.language).toBe(input.language);
+        if (to.contentTransformed) {
+          expect(now.contentTransformed).toBe(to.contentTransformed);
+        }
+        expect(now.nameUuid).not.toBe(before.nameUuid);
+        expect(await nameRow(before.nameUuid)).toEqual(rowBefore);
+        expect(await readEntry(otherWork, elsewhere.uuid)).toEqual(
+          elsewhereBefore,
+        );
       }
-      expect(now.nameUuid).not.toBe(before.nameUuid);
-      expect(await nameRow(before.nameUuid)).toEqual(rowBefore);
-      expect(await readEntry(otherWork, elsewhere.uuid)).toEqual(
-        elsewhereBefore,
-      );
-    }
   });
 
   // Criterion 2: the new text links an existing row by DEV-1001's match.
@@ -355,8 +375,8 @@ describeLive('Renaming shared names', () => {
     });
   });
 
-  // Criterion 3: without editor.admin, a shared name's text is refused at save.
-  it('refuses a non-admin renaming a name shared by another entry, another work or a creator, writing nothing', async () => {
+  // Criterion 3: no admin requirement; a non-admin renames a shared name.
+  it('a non-admin renames a name shared by another entry, another work or a creator, changing only this entry', async () => {
     const cases = ['same work', 'other work', 'creator'] as const;
     for (const sharedBy of cases) {
       const auth = await s.authority();
@@ -365,30 +385,57 @@ describeLive('Renaming shared names', () => {
         alt(`guarded alt ${sharedBy}`),
       ]);
       const guarded = nameOf(e, `guarded ${sharedBy}`);
+      let other: GlossaryEntry | undefined;
+      let creator: string | undefined;
       if (sharedBy === 'creator') {
-        await s.creator({
+        creator = await s.creator({
           workUuid: otherWork,
           authorityUuid: auth,
           nameUuid: guarded.nameUuid,
         });
       } else {
-        await makeEntry(sharedBy === 'same work' ? work : otherWork, auth, [
-          main(`guarded ${sharedBy}`, { nameUuid: guarded.nameUuid }),
-        ]);
+        other = await makeEntry(
+          sharedBy === 'same work' ? work : otherWork,
+          auth,
+          [main(`guarded ${sharedBy}`, { nameUuid: guarded.nameUuid })],
+        );
       }
-      const before = await s.snapshot();
+      const otherBefore = other
+        ? await readEntry(other.workUuid, other.uuid)
+        : undefined;
 
       const result = await save(
         translator,
         work,
         e,
-        renamed(e, guarded.glossaryUuid, `vandalised ${sharedBy}`),
+        renamed(e, guarded.glossaryUuid, `renamed ${sharedBy}`),
       );
-      expect({ sharedBy, result }).toMatchObject({
+      expect({ sharedBy, success: result.success }).toEqual({
         sharedBy,
-        result: { success: false, reason: 'forbidden' },
+        success: true,
       });
-      expect(await s.snapshot()).toEqual(before);
+
+      const after = await readEntry(work, e.uuid);
+      const now = nameOf(after, `renamed ${sharedBy}`);
+      expect(now.glossaryUuid).toBe(guarded.glossaryUuid);
+      expect(now.nameUuid).not.toBe(guarded.nameUuid);
+      expect(nameOf(after, `guarded alt ${sharedBy}`).nameUuid).toBe(
+        nameOf(e, `guarded alt ${sharedBy}`).nameUuid,
+      );
+      // The other users of the old row stay on it, and its text is unchanged.
+      expect(await nameRow(guarded.nameUuid)).toMatchObject({
+        content: `guarded ${sharedBy}`,
+      });
+      if (other && otherBefore) {
+        expect(await readEntry(other.workUuid, other.uuid)).toEqual(
+          otherBefore,
+        );
+      }
+      if (creator) {
+        expect(
+          (await select(db, 'creators', 'uuid', [creator]))[0],
+        ).toMatchObject({ name_uuid: guarded.nameUuid });
+      }
     }
   });
 
@@ -439,7 +486,7 @@ describeLive('Renaming shared names', () => {
     });
   });
 
-  // Criterion 4: Toh 60's case.
+  // Criterion 4: Toh 60's case (run as an admin; the role does not matter).
   it('renaming g.1 and g.2 of one work leaves the other works showing "Ābhāsvara"', async () => {
     const heaven = await s.authority();
     const deity = await s.authority();

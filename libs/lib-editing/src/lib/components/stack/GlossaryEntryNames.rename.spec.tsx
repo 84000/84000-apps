@@ -1,6 +1,6 @@
-// In the entry panel, a user with editor.admin may edit
-// the text of a shared name in any group; others see it as shared and
-// read-only; a failed save says so.
+// In the entry panel, any editor may edit the text of a
+// shared name in any group, admin or not, and still sees it marked Shared; a
+// failed save says so.
 import { type ReactNode, useContext, useSyncExternalStore } from 'react';
 import {
   act,
@@ -191,55 +191,63 @@ beforeEach(() => {
 });
 
 describe('Editing shared names in the entry panel', () => {
-  // Criterion 1: an admin edits any name in any group, shared or not.
-  it('offers an admin an edit button on a shared name in every group', async () => {
-    await setup({ admin: true });
-    for (const n of ALL) {
-      expect({
-        name: n.content,
-        edit: !!screen.queryByRole('button', { name: `Edit ${n.content}` }),
-      }).toEqual({ name: n.content, edit: true });
-    }
-  });
+  // Criterion 1: an editor edits any name in any group, shared or not,
+  // whether or not they can administer.
+  it.each([true, false])(
+    'offers an editor an edit button on a shared name in every group (canAdminister %s)',
+    async (admin) => {
+      await setup({ admin });
+      for (const n of ALL) {
+        expect({
+          name: n.content,
+          edit: !!screen.queryByRole('button', { name: `Edit ${n.content}` }),
+        }).toEqual({ name: n.content, edit: true });
+      }
+    },
+  );
 
-  it('an admin renames a shared main English name, saving only that name’s text', async () => {
-    await setup({ admin: true });
-    await editTo('Ābhāsvara', 'Ābhāsvara (the heaven)');
+  it.each([true, false])(
+    'an editor renames a shared main English name, saving only that name’s text (canAdminister %s)',
+    async (admin) => {
+      await setup({ admin });
+      await editTo('Ābhāsvara', 'Ābhāsvara (the heaven)');
 
-    expect(mockSave).toHaveBeenCalledTimes(1);
-    const names = savedNames();
-    expect(
-      names.find((n) => n.glossaryUuid === MAIN.glossaryUuid),
-    ).toMatchObject({ content: 'Ābhāsvara (the heaven)', language: 'en' });
-    for (const other of ALL.slice(1)) {
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      const names = savedNames();
       expect(
-        names.find((n) => n.glossaryUuid === other.glossaryUuid),
-      ).toMatchObject({ content: other.content });
-    }
-    expect(row('Ābhāsvara (the heaven)')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
+        names.find((n) => n.glossaryUuid === MAIN.glossaryUuid),
+      ).toMatchObject({ content: 'Ābhāsvara (the heaven)', language: 'en' });
+      for (const other of ALL.slice(1)) {
+        expect(
+          names.find((n) => n.glossaryUuid === other.glossaryUuid),
+        ).toMatchObject({ content: other.content });
+      }
+      expect(row('Ābhāsvara (the heaven)')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
 
-  it('an admin renames a shared alternative, Sanskrit and Pali name', async () => {
+  it('an editor, with or without canAdminister, renames a shared alternative, Sanskrit and Pali name', async () => {
     const cases: [GlossaryEntryName, string][] = [
       [ALTERNATIVE, 'shining gods'],
       [SANSKRIT, 'Ābhāsvarā devāḥ'],
       [PALI, 'Ābhassarā devā'],
     ];
-    for (const [n, to] of cases) {
-      cleanup();
-      mockSave.mockClear();
-      await setup({ admin: true });
-      await editTo(n.content, to);
-      expect(mockSave).toHaveBeenCalledTimes(1);
-      expect(
-        savedNames().find((x) => x.glossaryUuid === n.glossaryUuid),
-      ).toMatchObject({ content: to, language: n.language });
-    }
+    for (const admin of [true, false])
+      for (const [n, to] of cases) {
+        cleanup();
+        mockSave.mockClear();
+        await setup({ admin });
+        await editTo(n.content, to);
+        expect(mockSave).toHaveBeenCalledTimes(1);
+        expect(
+          savedNames().find((x) => x.glossaryUuid === n.glossaryUuid),
+        ).toMatchObject({ content: to, language: n.language });
+      }
   });
 
-  it('an admin renames a shared Tibetan name, entered as Wylie', async () => {
-    await setup({ admin: true });
+  it('a non-admin renames a shared Tibetan name, entered as Wylie', async () => {
+    await setup({ admin: false });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: "Edit 'od gsal" }));
     });
@@ -259,23 +267,42 @@ describe('Editing shared names in the entry panel', () => {
     ).toMatch(/^ལྷ/);
   });
 
-  // Criterion 3: without editor.admin, shared names stay read-only.
-  it('shows a non-admin each shared name with the Shared badge and no edit button', async () => {
+  // Criterion 3: no admin requirement. The panel may or may not consult
+  // canAdminister; nothing here depends on it.
+  it('shows a non-admin each shared name with the Shared badge and an edit button', async () => {
     await setup({ admin: false });
     for (const n of ALL) {
       expect({
         name: n.content,
         badge: !!row(n.content).querySelector('[data-glossary-name-shared]'),
         edit: !!screen.queryByRole('button', { name: `Edit ${n.content}` }),
-      }).toEqual({ name: n.content, badge: true, edit: false });
+      }).toEqual({ name: n.content, badge: true, edit: true });
     }
+  });
+
+  it('a non-admin renames a shared name, saving only that name’s text', async () => {
+    await setup({ admin: false });
+    await editTo('radiant gods', 'shining gods');
+
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    const names = savedNames();
+    expect(names).toHaveLength(ALL.length);
+    for (const n of ALL) {
+      expect(
+        names.find((x) => x.glossaryUuid === n.glossaryUuid),
+      ).toMatchObject({
+        content: n === ALTERNATIVE ? 'shining gods' : n.content,
+        language: n.language,
+      });
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a non-admin still edits an unshared name', async () => {
     await setup({ admin: false, shared: [SANSKRIT.nameUuid] });
     expect(
-      screen.queryByRole('button', { name: 'Edit Ābhāsvara deva' }),
-    ).toBeNull();
+      screen.getByRole('button', { name: 'Edit Ābhāsvara deva' }),
+    ).toBeTruthy();
     await editTo('radiant gods', 'shining gods');
     expect(
       savedNames().find((x) => x.glossaryUuid === ALTERNATIVE.glossaryUuid),
@@ -318,16 +345,20 @@ describe('Editing shared names in the entry panel', () => {
     }
   });
 
-  it('an admin rename of a shared name that the save refuses shows an alert', async () => {
+  it('a rename of a shared name that the save refuses shows an alert, for an admin or not', async () => {
     mockSave.mockResolvedValue({
       success: false,
       reason: 'forbidden',
       error: 'not allowed',
       outcomeUnknown: false,
     });
-    await setup({ admin: true });
-    await editTo('Ābhāsvara', 'Ābhāsvara (the heaven)');
-    expect(mockSave).toHaveBeenCalledTimes(1);
-    expect(screen.queryAllByRole('alert').length).toBeGreaterThan(0);
+    for (const admin of [true, false]) {
+      cleanup();
+      mockSave.mockClear();
+      await setup({ admin });
+      await editTo('Ābhāsvara', 'Ābhāsvara (the heaven)');
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      expect(screen.queryAllByRole('alert').length).toBeGreaterThan(0);
+    }
   });
 });
