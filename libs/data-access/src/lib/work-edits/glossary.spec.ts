@@ -9,7 +9,7 @@ import type {
 import type { DataClient } from '../types';
 import { planGlossary } from './glossary';
 import { matchGlossaryNames } from './glossary-names';
-import type { GlossaryOp } from './types';
+import type { GlossaryNameInput, GlossaryOp } from './types';
 
 jest.mock('../glossary/entry/stored', () => ({
   ...jest.requireActual('../glossary/entry/stored'),
@@ -355,6 +355,168 @@ describe('planGlossary', () => {
       nameUuid: linked,
       content: 'sems',
       contentTransformed: 'སེམས།',
+    });
+  });
+
+  describe('a name that gives nameUuid', () => {
+    const N = '5000000a-0000-4000-8000-00000000000b';
+    const linked: GlossaryEntry = {
+      ...stored,
+      names: stored.names.map((n) =>
+        n.glossaryUuid === r(1)
+          ? { ...n, nameUuid: N, nameAuthorityUuid: A }
+          : n,
+      ),
+    };
+    const bo = {
+      language: 'Bo-Ltn',
+      content: 'sems',
+      contentTransformed: 'སེམས',
+      nameUuid: N,
+    };
+    // Loosely typed so a spec can send what the types forbid.
+    const namesWith = (name: Record<string, unknown>) => [
+      { language: 'en', content: 'mind' },
+      name as GlossaryNameInput,
+      { language: 'en', content: 'thought' },
+      { language: 'Sa-Ltn', content: 'citta' },
+    ];
+    const upsert = (
+      name: Record<string, unknown>,
+      authority = A,
+    ): GlossaryOp => ({
+      op: 'upsert-glossary-entry',
+      entry: { uuid: E, authority, names: namesWith(name) },
+    });
+
+    beforeEach(() => {
+      read.mockResolvedValue({ ok: true, entries: [linked] });
+    });
+
+    it.each([[''], ['   '], ['not-a-uuid'], [null], [7]])(
+      'refuses %p as not a uuid, before any read',
+      async (nameUuid) => {
+        const result = await plan(upsert({ ...bo, nameUuid }));
+        expect(errorOf(result)).toMatch(
+          /^Nothing was saved: .* is not a uuid \(names\[1\]\.nameUuid\)$/,
+        );
+        expect(read).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses a malformed uuid in a patch', async () => {
+      const result = await plan({
+        op: 'patch-glossary-entry',
+        uuid: E,
+        set: { names: [{ language: 'en', content: 'mind', nameUuid: '' }] },
+        expect: { names: [] },
+      });
+      expect(errorOf(result)).toMatch(/"" is not a uuid \(names\[0\]/);
+    });
+
+    it('reports the entry unchanged when the row it already uses is sent as stored', async () => {
+      const result = await plan(upsert({ ...bo, nameUuid: N.toUpperCase() }));
+      expect(result.ok && result.changes.entries[0].action).toBe('unchanged');
+      expect(savedArgs().saves[0].change).toEqual({});
+    });
+
+    it('guards the stored names and authority when a link is kept, so a later rename or relink refuses the save', async () => {
+      const op = upsert(bo) as Extract<GlossaryOp, { entry: unknown }>;
+      await plan({ ...op, entry: { ...op.entry, definition: '<p>new</p>' } });
+      const [saved] = savedArgs().saves;
+      expect(Object.keys(saved.change)).toEqual(['definition']);
+      expect(saved.expect).toEqual({
+        definition: null,
+        names: linked.names,
+        authorityUuid: A,
+      });
+    });
+
+    it('adds no names guard to an op that links none', async () => {
+      await plan({
+        op: 'upsert-glossary-entry',
+        entry: {
+          uuid: E,
+          authority: A,
+          definition: '<p>new</p>',
+          names: namesWith({ language: 'Bo-Ltn', content: 'sems' }),
+        },
+      });
+      expect(savedArgs().saves[0].expect).toEqual({ definition: null });
+    });
+
+    it.each([
+      ['content', { content: 'sems pa' }],
+      ['language', { language: 'Sa-Ltn', glossaryUuid: r(1) }],
+      ['script', { contentTransformed: 'སེམས།' }],
+      ['null script', { contentTransformed: null }],
+      ['omitted script', { contentTransformed: undefined }],
+    ])(
+      'refuses the row it already uses with other %s',
+      async (_what, differs) => {
+        const result = await plan(upsert({ ...bo, ...differs }));
+        expect(errorOf(result)).toBe(
+          `Nothing was saved: entry ${E}: Name ${N} has other text (names[1].nameUuid)`,
+        );
+        expect(save).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses the row it already uses when the op changes the authority', async () => {
+      const result = await plan(upsert(bo, B));
+      expect(errorOf(result)).toBe(
+        `Nothing was saved: entry ${E}: Name ${N} belongs to another authority (names[1].nameUuid)`,
+      );
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('refuses other text in a patch, and lets entry-local values change', async () => {
+      const patch = (name: Record<string, unknown>): GlossaryOp => ({
+        op: 'patch-glossary-entry',
+        uuid: E,
+        set: { names: namesWith(name) },
+        expect: {
+          names: linked.names.map(({ language, content }) => ({
+            language: language as string,
+            content,
+          })),
+        },
+      });
+      expect(errorOf(await plan(patch({ ...bo, content: 'sems pa' })))).toMatch(
+        /has other text \(names\[1\]\.nameUuid\)/,
+      );
+      expect(save).not.toHaveBeenCalled();
+
+      const result = await plan(
+        patch({ ...bo, attestation: 'attestedDictionary' }),
+      );
+      expect(result.ok).toBe(true);
+      const [, saved] = savedArgs().saves[0].change.names ?? [];
+      expect(saved).toMatchObject({
+        glossaryUuid: r(1),
+        nameUuid: N,
+        attestation: 'attestedDictionary',
+      });
+    });
+
+    it('leaves a link to another row for the save to check', async () => {
+      const other = '50000000-0000-4000-8000-000000000002';
+      const result = await plan(
+        upsert({ ...bo, content: 'sems pa', nameUuid: other }),
+      );
+      expect(result.ok).toBe(true);
+      const [, saved] = savedArgs().saves[0].change.names ?? [];
+      expect(saved).toMatchObject({ glossaryUuid: r(1), nameUuid: other });
+    });
+
+    it('does not fill a linked name with the script of the row it replaces', async () => {
+      const other = '50000000-0000-4000-8000-000000000002';
+      await plan(
+        upsert({ ...bo, contentTransformed: undefined, nameUuid: other }),
+      );
+      const [, saved] = savedArgs().saves[0].change.names ?? [];
+      expect(saved.contentTransformed).toBeNull();
     });
   });
 

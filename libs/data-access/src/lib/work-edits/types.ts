@@ -92,7 +92,9 @@ export type GlossaryNameInput = {
   glossaryUuid?: string;
   /**
    * An existing names row of the entry's authority to use instead of making
-   * one. Its language, content and script must be sent as stored.
+   * one, or the row the name already uses. Its language, content and script
+   * must be sent as stored, an omitted script being none; a link is never
+   * read as an edit of the row.
    */
   nameUuid?: string;
   language: string;

@@ -107,7 +107,11 @@ A new name gets a new `names` row unless it links one: give `nameUuid` to use
 an existing `names` row of the entry's authority, for instance when importing a
 glossary whose names the authority already has. Send its `language`, `content`
 and `contentTransformed` exactly as stored; a link to a row with other text, or
-under another authority, is refused.
+under another authority, is refused. That holds for the row a name already
+uses too, so a re-run with the same values changes nothing and one with other
+text is refused, never read as an edit. With `nameUuid`, an omitted
+`contentTransformed` means the row has none. To change a name's text, omit
+`nameUuid`.
 
 Fixed values, refused otherwise:
 

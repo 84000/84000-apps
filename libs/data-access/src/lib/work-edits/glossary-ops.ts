@@ -11,7 +11,7 @@ import type {
 import { derivedUuid } from '../passage/derived-uuids';
 import { same } from './expect';
 import { glossaryExpectMismatch } from './glossary-expect';
-import { matchGlossaryNames } from './glossary-names';
+import { keptLinkFault, matchGlossaryNames } from './glossary-names';
 import { entryUuidOf } from './glossary-uuids';
 import type {
   GlossaryEntryReport,
@@ -83,7 +83,9 @@ const EXPECT_FIELDS: Record<keyof GlossaryExpect, keyof GlossaryEntryExpect> = {
 /**
  * A save of a stored entry: only what differs, guarded by the stored values
  * of what it changes and of every field the op's `expect` names, so the save
- * refuses if any of them changes before it commits.
+ * refuses if any of them changes before it commits. A name that links a
+ * names row guards the stored names and authority too: the link was checked
+ * against them.
  */
 const updateSave = (
   entry: GlossaryEntry,
@@ -92,6 +94,10 @@ const updateSave = (
 ): { save: GlossaryEntrySave; changed: boolean } => {
   const { change, expect } = glossaryEntryChange(entry, after);
   const guarded: Record<string, unknown> = { ...expect };
+  if (after.names?.some((name) => name.nameUuid !== undefined)) {
+    guarded['names'] = [...entry.names];
+    guarded['authorityUuid'] = entry.authorityUuid;
+  }
   for (const [key, value] of Object.entries(opExpect ?? {})) {
     if (value === undefined) continue;
     const field = EXPECT_FIELDS[key as keyof GlossaryExpect];
@@ -129,17 +135,27 @@ const report = (
   movedNames: [],
 });
 
-/** Adds a save of a stored entry and its report. */
+/**
+ * Adds a save of a stored entry and its report; a refusal when a name links
+ * the names row it already uses with other text or under another authority.
+ */
 const addUpdate = (
   planned: Planned,
   uuid: string,
   entry: GlossaryEntry,
   after: GlossaryEntryChange,
   opExpect: GlossaryExpect | undefined,
-) => {
+): Refusal | undefined => {
+  const fault = keptLinkFault(
+    entry,
+    after.names ?? [],
+    after.authorityUuid ?? entry.authorityUuid,
+  );
+  if (fault) return refused(`entry ${uuid}: ${fault}`);
   const { save, changed } = updateSave(entry, after, opExpect);
   planned.saves.push(save);
   planned.reports.push(report(uuid, changed ? 'update' : 'unchanged', entry));
+  return undefined;
 };
 
 /**
@@ -230,13 +246,14 @@ export const planOps = (
       }
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
         upsertChange(op, authorityUuid, entry),
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
@@ -248,7 +265,7 @@ export const planOps = (
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
       const { names, definition, ...values } = op.set;
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
@@ -259,6 +276,7 @@ export const planOps = (
         },
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
@@ -270,13 +288,14 @@ export const planOps = (
       }
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
         { authorityUuid: op.authority },
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
