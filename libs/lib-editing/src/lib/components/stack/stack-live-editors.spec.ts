@@ -252,6 +252,52 @@ describe('PassageStackController focused editor', () => {
     });
   });
 
+  describe('rows whose content is out of sight', () => {
+    // An override glossary row shows its standard definition in place of its
+    // own text, which is display:none and could not take the caret.
+    it('are passed over by keyboard navigation', async () => {
+      const { controller } = await hydrated(4);
+      controller.hidesContent = (uuid) => uuid === 'p1' || uuid === 'p2';
+
+      expect(controller.focusRelative('p0', 1, 'start')).toBe(true);
+      expect(controller.getFocusedUuid()).toBe('p3');
+    });
+
+    it('stop navigation at the end of the stack, leaving focus where it was', async () => {
+      const { controller } = await hydrated(3);
+      controller.focusPassage('p0');
+      controller.hidesContent = (uuid) => uuid === 'p1' || uuid === 'p2';
+
+      expect(controller.focusRelative('p0', 1, 'start')).toBe(false);
+      expect(controller.getFocusedUuid()).toBe('p0');
+    });
+
+    it('take no pending focus once hidden by the time their editor mounts', async () => {
+      const { controller } = await hydrated(3);
+      // Asked for before the entry was read, so the row was not yet hidden.
+      controller.focusPassage('p1');
+      controller.hidesContent = (uuid) => uuid === 'p1';
+      const focus = jest.fn();
+      controller.registerEditor('p1', {
+        isEditable: true,
+        setEditable: () => undefined,
+        commands: { focus: () => true, insertContent: () => true },
+        view: { focus },
+      } as never);
+
+      expect(focus).not.toHaveBeenCalled();
+      expect(controller.getFocusedUuid()).toBeNull();
+    });
+
+    it('are not focused directly', async () => {
+      const { controller } = await hydrated(3);
+      controller.hidesContent = (uuid) => uuid === 'p1';
+
+      expect(controller.focusPassage('p1')).toBe(false);
+      expect(controller.getFocusedUuid()).toBeNull();
+    });
+  });
+
   it('lets go of the editor when the focused passage unmounts', async () => {
     const { controller } = await hydrated(3);
     controller.focusPassage('p1');

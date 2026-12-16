@@ -116,16 +116,107 @@ describe('GlossaryRowNames', () => {
 });
 
 describe('glossaryRowChrome', () => {
-  const controller = (rows: string, entry: GlossaryEntry | null) =>
+  const controller = (
+    rows: string,
+    entry: GlossaryEntry | null,
+    standard: string | null | undefined = undefined,
+  ) =>
     ({
       getRows: () => rows,
       getGlossary: () => ({ conflicts: new GlossaryConflicts() }),
       getGlossaryEntry: () => entry,
+      getGlossaryStandard: () => standard,
     }) as unknown as StackController;
+
+  /** The row's chrome drawn, with where the standard definition landed. */
+  const drawn = (
+    rend: string | null,
+    standard: string | null | undefined,
+    definition = ENTRY.definition,
+  ) => {
+    const chrome = glossaryRowChrome(
+      controller(
+        'glossary',
+        { ...ENTRY, definition, definitionRend: rend },
+        standard,
+      ),
+      'e1',
+    );
+    const header = render(<div>{chrome.header}</div>).container;
+    const footer = render(<div>{chrome.footer}</div>).container;
+    const standardIn = (container: HTMLElement) =>
+      container.querySelector('[data-glossary-row-standard]');
+    return {
+      hidden: chrome.contentHidden,
+      inHeader: standardIn(header),
+      inFooter: standardIn(footer),
+    };
+  };
 
   it('draws names above a glossary row', () => {
     const chrome = glossaryRowChrome(controller('glossary', ENTRY), 'e1');
     expect(chrome.header).toBeDefined();
+  });
+
+  it('shows the standard alone, read-only, and hides the own text, for overrideWithStandard', () => {
+    const row = drawn('overrideWithStandard', '<p>A kind of being.</p>');
+    expect(row.hidden).toBe(true);
+    expect(row.inHeader?.textContent).toContain('Standard definition');
+    expect(row.inHeader?.textContent).toContain('A kind of being.');
+    expect(row.inFooter).toBeNull();
+  });
+
+  it('keeps the own text and puts the standard after it for append, before it for prepend', () => {
+    const append = drawn('appendWithStandard', '<p>Standard.</p>');
+    expect(append.hidden).toBe(false);
+    expect(append.inHeader).toBeNull();
+    expect(append.inFooter?.textContent).toContain('Standard.');
+    const prepend = drawn('prependWithStandard', '<p>Standard.</p>');
+    expect(prepend.hidden).toBe(false);
+    expect(prepend.inHeader?.textContent).toContain('Standard.');
+    expect(prepend.inFooter).toBeNull();
+  });
+
+  it('draws no standard for an own definition, nor once the own text quotes it', () => {
+    for (const rend of ['incompatibleWithStandard', null]) {
+      const row = drawn(rend, '<p>Standard.</p>');
+      expect(row).toEqual({ hidden: false, inHeader: null, inFooter: null });
+    }
+    const quoted = drawn('appendWithStandard', '<p>A god.</p>');
+    expect(quoted.inFooter).toBeNull();
+    expect(quoted.hidden).toBe(false);
+  });
+
+  it('shows the own text until the authority is read', () => {
+    const row = drawn('overrideWithStandard', undefined);
+    expect(row).toEqual({ hidden: false, inHeader: null, inFooter: null });
+  });
+
+  it('says so when an override has no standard to show', () => {
+    const row = drawn('overrideWithStandard', null);
+    expect(row.hidden).toBe(true);
+    expect(row.inHeader?.textContent).toContain(
+      'This authority has no standard definition.',
+    );
+  });
+
+  it('draws imported TEI: the asura entry shows its standard, not its own raw TEI', () => {
+    const own =
+      '<note type="definition"> <p>Use standard definition.</p> </note> ';
+    const row = drawn(
+      'overrideWithStandard',
+      '<p>A type of nonhuman being.</p>',
+      own,
+    );
+    expect(row.hidden).toBe(true);
+    expect(row.inHeader?.textContent).toContain('A type of nonhuman being.');
+    expect(row.inHeader?.textContent).not.toContain('Use standard definition.');
+    // A standard stored as TEI draws its text too.
+    const tei = drawn(
+      'prependWithStandard',
+      '<note type="definition"> <p>Imported standard.</p> </note>',
+    );
+    expect(tei.inHeader?.textContent).toContain('Imported standard.');
   });
 
   it('draws nothing around other rows, or an entry not read yet', () => {

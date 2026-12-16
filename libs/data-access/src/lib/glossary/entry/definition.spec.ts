@@ -1,4 +1,8 @@
-import { formatAttestation, termDefinition } from './definition';
+import {
+  definitionLayout,
+  formatAttestation,
+  termDefinition,
+} from './definition';
 
 describe('termDefinition', () => {
   it('follows the rend rules', () => {
@@ -38,6 +42,120 @@ describe('termDefinition', () => {
     expect(termDefinition(stored, 'std', 'appendWithStandard')).toBe(
       `${read} std`,
     );
+  });
+});
+
+describe('definitionLayout', () => {
+  const OWN = '<p>work</p>';
+  const STD = '<p>std</p>';
+
+  it('hides the own text under overrideWithStandard, where the standard stands alone', () => {
+    expect(definitionLayout(OWN, STD, 'overrideWithStandard')).toEqual({
+      own: false,
+      standard: 'before',
+    });
+  });
+
+  it('puts the standard after the own text for append, before it for prepend and both', () => {
+    expect(definitionLayout(OWN, STD, 'appendWithStandard')).toEqual({
+      own: true,
+      standard: 'after',
+    });
+    expect(definitionLayout(OWN, STD, 'prependWithStandard')).toEqual({
+      own: true,
+      standard: 'before',
+    });
+    expect(definitionLayout(OWN, STD, 'bothWithStandard')).toEqual({
+      own: true,
+      standard: 'before',
+    });
+  });
+
+  it('leaves the own text alone for incompatibleWithStandard and null', () => {
+    for (const rend of ['incompatibleWithStandard', null]) {
+      expect(definitionLayout(OWN, STD, rend)).toEqual({
+        own: true,
+        standard: null,
+      });
+    }
+  });
+
+  it('adds no standard where termDefinition adds none', () => {
+    expect(
+      definitionLayout(
+        '<p>see std here</p>',
+        '<i>std</i>',
+        'appendWithStandard',
+      ).standard,
+    ).toBeNull();
+    expect(
+      definitionLayout(null, STD, 'appendWithStandard').standard,
+    ).toBeNull();
+    expect(
+      definitionLayout(OWN, null, 'prependWithStandard').standard,
+    ).toBeNull();
+  });
+
+  it('reads as termDefinition does, for each relation', () => {
+    for (const rend of [
+      null,
+      'incompatibleWithStandard',
+      'overrideWithStandard',
+      'appendWithStandard',
+      'prependWithStandard',
+      'bothWithStandard',
+    ]) {
+      const { own, standard } = definitionLayout(OWN, STD, rend);
+      const shown = [
+        standard === 'before' ? STD : '',
+        own ? OWN : '',
+        standard === 'after' ? STD : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      expect(shown).toBe(termDefinition(OWN, STD, rend));
+    }
+  });
+
+  describe('imported TEI', () => {
+    // Toh 569 g.1 asura: the own definition is raw TEI, the standard HTML.
+    const TEI_OWN =
+      '<note type="definition"> <p>Use standard definition.</p> </note> ';
+    const TEI_STD =
+      '<note type="definition"><p>Use standard definition.</p></note>';
+
+    it('lays out the asura entry as the standard alone', () => {
+      expect(
+        definitionLayout(
+          TEI_OWN,
+          '<p>A type of nonhuman being.</p>',
+          'overrideWithStandard',
+        ),
+      ).toEqual({ own: false, standard: 'before' });
+    });
+
+    it('still finds the standard in own text written as TEI, in either form', () => {
+      for (const standard of [TEI_STD, '<p>Use standard definition.</p>']) {
+        expect(
+          definitionLayout(TEI_OWN, standard, 'appendWithStandard').standard,
+        ).toBeNull();
+        expect(termDefinition(TEI_OWN, standard, 'appendWithStandard')).toBe(
+          TEI_OWN,
+        );
+      }
+    });
+
+    it('adds a TEI standard when the own text does not quote it', () => {
+      expect(
+        definitionLayout('<p>work</p>', TEI_STD, 'appendWithStandard').standard,
+      ).toBe('after');
+      expect(termDefinition(TEI_OWN, TEI_STD, 'prependWithStandard')).toBe(
+        TEI_OWN,
+      );
+      expect(
+        termDefinition('<p>work</p>', TEI_STD, 'prependWithStandard'),
+      ).toBe(`${TEI_STD} <p>work</p>`);
+    });
   });
 });
 

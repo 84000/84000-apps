@@ -18,6 +18,8 @@ import {
   keepMyGlossaryEntry,
   takeTheirGlossaryEntry,
 } from './glossary-save';
+import { glossaryRowLayout } from './glossary-row-layout';
+import { GlossaryRowStandard } from './GlossaryRowStandard';
 import { renderGlossaryRow, type GlossaryWork } from './glossary-work';
 import { useStackWork } from './stack-work-context';
 
@@ -162,7 +164,10 @@ export const GlossaryRowConflict = ({
 
 /**
  * What a glossary row draws around its definition, or nothing for other rows
- * and for entries not read yet.
+ * and for entries not read yet. The row shows the definition as readers see
+ * it: with `overrideWithStandard` the entry's own text is hidden for the
+ * authority's standard one, and with append or prepend the standard one,
+ * read-only, comes after or before it.
  */
 export const glossaryRowChrome = (
   controller: StackController,
@@ -172,10 +177,16 @@ export const glossaryRowChrome = (
   if (controller.getRows() !== 'glossary' || !glossary) return {};
   const entry = controller.getGlossaryEntry(uuid);
   if (!entry) return {};
+  // Until the authority is read the row shows only what it holds.
+  const standard = controller.getGlossaryStandard(entry.authorityUuid);
+  const layout = glossaryRowLayout(entry, standard);
+  const standardRow = <GlossaryRowStandard definition={standard ?? null} />;
   return {
+    contentHidden: !layout.own,
     header: (
       <>
         <GlossaryRowNames entry={entry} />
+        {layout.standard === 'before' && standardRow}
         <GlossaryRowConflict
           glossary={glossary}
           uuid={uuid}
@@ -184,10 +195,13 @@ export const glossaryRowChrome = (
       </>
     ),
     footer: (
-      <GlossaryPassagesLink
-        uuid={entry.uuid}
-        english={englishNameOf(entry)?.content}
-      />
+      <>
+        {layout.standard === 'after' && standardRow}
+        <GlossaryPassagesLink
+          uuid={entry.uuid}
+          english={englishNameOf(entry)?.content}
+        />
+      </>
     ),
   };
 };

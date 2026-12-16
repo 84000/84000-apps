@@ -35,6 +35,7 @@ export const StackRow = ({
   contentStyle,
   header,
   footer,
+  contentHidden,
   children,
 }: {
   uuid: string;
@@ -58,6 +59,8 @@ export const StackRow = ({
   header?: ReactNode;
   /** Drawn below the content and its references. */
   footer?: ReactNode;
+  /** Keep the content out of sight; the header or footer stands in for it. */
+  contentHidden?: boolean;
   children: ReactNode;
 }) => (
   <div
@@ -111,6 +114,7 @@ export const StackRow = ({
           className={cn(
             PASSAGE_CONTENT_CLASS,
             selected && 'relative',
+            contentHidden && 'hidden',
             className,
           )}
           style={contentStyle}

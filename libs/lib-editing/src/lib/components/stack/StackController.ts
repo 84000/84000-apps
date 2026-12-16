@@ -29,6 +29,7 @@ import { lastVariantIndex } from './stack-endnotes';
 import type { GlossaryWork } from './glossary-work';
 import { bibliographyRowStyle, type StackRowStyle } from './row-classes';
 import { StackHydration } from './stack-hydration';
+import { glossaryRowLayout } from './glossary-row-layout';
 import { StackLiveEditors } from './stack-live-editors';
 import { StackPassageSelectionModel } from './stack-passage-selection';
 import { StackRowContent } from './stack-row-content';
@@ -128,6 +129,7 @@ export class StackController {
       work: this.work,
       getOrder: this.getOrder,
       hydrateOne: (uuid) => this.hydration.hydrateOne(uuid),
+      isFocusable: (uuid) => !this.hidesContent(uuid),
       bump: () => this.bump(),
     });
     this.hydration = new StackHydration({
@@ -310,6 +312,39 @@ export class StackController {
   /** A glossary row's entry, once its row has been read. */
   getGlossaryEntry = (uuid: string): GlossaryEntry | null =>
     this.glossary?.entries.get(uuid) ?? null;
+
+  /**
+   * The standard definition of an authority a glossary row's entry uses:
+   * `undefined` until it is read.
+   */
+  getGlossaryStandard = (authorityUuid: string): string | null | undefined =>
+    this.glossary?.standards.get(authorityUuid);
+
+  /**
+   * Whether a row's content is out of sight: a glossary entry whose row shows
+   * the standard definition instead of its own. Focus skips such rows.
+   */
+  hidesContent = (uuid: string): boolean => {
+    const entry = this.getGlossaryEntry(uuid);
+    if (!entry) return false;
+    return !glossaryRowLayout(
+      entry,
+      this.getGlossaryStandard(entry.authorityUuid),
+    ).own;
+  };
+
+  /** Record an authority's standard definition as read, and redraw the rows. */
+  setGlossaryStandard = (authorityUuid: string, definition: string | null) => {
+    const standards = this.glossary?.standards;
+    if (!standards) return;
+    if (
+      standards.has(authorityUuid) &&
+      standards.get(authorityUuid) === definition
+    )
+      return;
+    standards.set(authorityUuid, definition);
+    this.bump();
+  };
 
   /**
    * Record an entry the entry panel saved, or chose, as the row's entry. The
