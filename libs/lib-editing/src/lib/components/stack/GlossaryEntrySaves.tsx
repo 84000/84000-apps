@@ -10,6 +10,7 @@ import { Button } from '@eightyfourthousand/design-system';
 
 import type { StackController } from './StackController';
 import { saveGlossaryEntryPanelChange } from './glossary-entry-panel';
+import { rebasedNames } from './glossary-entry-names';
 
 /** A part of the entry the panel saves on its own. */
 export type GlossaryEntryPanelField =
@@ -141,7 +142,15 @@ export const useGlossaryEntrySaves = (
     if (pending?.status !== 'conflict' || !pending.theirs) return;
     controller.settleGlossaryEntry(pending.uuid, pending.theirs);
     const before = controller.getGlossaryEntry(pending.uuid);
-    if (before) void run(before, pending.field, pending.after);
+    if (!before) return;
+    const after =
+      pending.field === 'names' && pending.after.names
+        ? {
+            ...pending.after,
+            names: rebasedNames(pending.after.names, before.names),
+          }
+        : pending.after;
+    void run(before, pending.field, after);
   }, [controller, pending, run]);
 
   const dismiss = useCallback(() => {

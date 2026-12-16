@@ -171,6 +171,29 @@ export const replacingName = (
   next: PanelName,
 ) => names.map((n) => (n === name ? next : n));
 
+/**
+ * The panel's names put back onto the entry as stored now: each name of a row
+ * the entry still has uses that row's names row, keeping its text, so keeping
+ * the editor's names after someone relinked a row edits it rather than linking
+ * a names row that may be gone.
+ */
+export const rebasedNames = (
+  names: readonly PanelName[],
+  stored: readonly GlossaryEntryName[],
+): PanelName[] => {
+  const rows = new Map(stored.map((n) => [n.glossaryUuid, n]));
+  return names.map((name) => {
+    const row = name.glossaryUuid ? rows.get(name.glossaryUuid) : undefined;
+    return row
+      ? {
+          ...name,
+          nameUuid: row.nameUuid,
+          nameAuthorityUuid: row.nameAuthorityUuid,
+        }
+      : name;
+  });
+};
+
 /** Whether a group's names take an attestation. */
 export const takesAttestation = (group: NameGroup) => group.kind === 'language';
 
