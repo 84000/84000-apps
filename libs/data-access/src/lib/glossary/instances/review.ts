@@ -30,6 +30,20 @@ import { spansByPassage } from './spans';
 
 const SHY = '­';
 
+/**
+ * Tibetan as the checks compare it: composed, without zero-width characters,
+ * and with whitespace between syllables read as a tsheg, as where aligned
+ * segments are joined.
+ */
+const normalizeTibetan = (text: string) =>
+  text
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(
+      /(?<=[\u0F40-\u0FBC])[\s\u0F0B]*\s[\s\u0F0B]*(?=[\u0F40-\u0FBC])/g,
+      '\u0F0B',
+    );
+
 /** An entry of the work, with its Tibetan names. */
 export interface GlossaryInstanceReviewTerm extends GlossaryInstanceTerm {
   tibetan: GlossaryInstanceReviewTibetan[];
@@ -121,6 +135,8 @@ export function buildGlossaryInstanceReview(
   const add = (
     row: Omit<GlossaryInstanceReviewRow, 'id' | 'flags' | 'context'>,
   ) => {
+    // A link to an entry not in the glossary has nowhere to be listed.
+    if (!termByUuid.has(row.entry)) return;
     const id = glossaryInstanceRowId(
       row.passage,
       row.start,
@@ -186,7 +202,9 @@ export function buildGlossaryInstanceReview(
     terms.map((t) => [
       t.uuid,
       tibetanFormsFor(
-        t.tibetan.map((n) => n.script ?? '').filter((s) => s.trim()),
+        t.tibetan
+          .map((n) => normalizeTibetan(n.script ?? ''))
+          .filter((s) => s.trim()),
       ),
     ]),
   );
@@ -196,7 +214,8 @@ export function buildGlossaryInstanceReview(
     const term = termByUuid.get(row.entry);
     const tibetanForms = forms.get(row.entry) ?? [];
     if (tibetanForms.length) {
-      const aligned = tibetan.get(row.passage)?.trim() || null;
+      const aligned =
+        normalizeTibetan(tibetan.get(row.passage) ?? '').trim() || null;
       const { status } = matchTibetan(tibetanForms, aligned);
       if (status === 'not-aligned') flags.add('not-aligned');
       if (status === 'not-found') flags.add('tibetan-not-found');

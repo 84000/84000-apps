@@ -226,6 +226,27 @@ describe('findGlossaryInstances with eachEntry', () => {
     ]);
     expect(summary.byTerm.find((t) => t.term === 'g-Min')?.found).toBe(5);
   });
+
+  it('adds no match beside an instance inside a cited title', () => {
+    const { candidates } = findGlossaryInstances(
+      {
+        terms: [mind, Mind],
+        passages: [passage('1', 'The nature of mind is clear.')],
+        annotations: [
+          {
+            passage: '1',
+            type: 'glossary-instance',
+            start: 14,
+            end: 18,
+            glossary: 'min',
+          },
+          { passage: '1', type: 'inline-title', start: 0, end: 27 },
+        ],
+      },
+      { many: 150, eachEntry: true },
+    );
+    expect(candidates).toEqual([]);
+  });
 });
 
 describe('review views', () => {

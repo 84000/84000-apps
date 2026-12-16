@@ -33,7 +33,8 @@ not yet decided, when the passage's text at the row's span has changed. A row
 removed by decision stays, as removed, while its text is unchanged, even when
 the snapshot no longer has it.
 
-Prints the counts of rows, entries and flags. Needs no network access and no
+Prints the counts of rows, entries and flags, and of existing links to an
+entry not in the work's glossary, which have no row. Needs no network access and no
 credentials.`;
 
 /** Where to write: `out` itself for a `.json` path, else a file inside it. */

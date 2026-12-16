@@ -141,6 +141,15 @@ describe('mergeGlossaryInstanceReview', () => {
     ]);
   });
 
+  it('drops a decided row whose entry is no longer in the glossary', () => {
+    const previous = doc([
+      row('p2', 11, 15, 'gone', 'mind', { decision: remove }),
+      row('p1', 4, 8, 'gone', 'mind', { decision: keep }),
+    ]);
+    const { review } = mergeGlossaryInstanceReview(doc([]), previous, passages);
+    expect(review.rows).toEqual([]);
+  });
+
   it('drops an undecided or kept row the snapshot lost', () => {
     const previous = doc([
       row('p2', 11, 15, 'min', 'mind', { suggestion: { action: 'keep' } }),

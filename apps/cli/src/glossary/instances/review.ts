@@ -8,6 +8,7 @@ import {
   type GlossaryInstanceReviewTibetan,
   type GlossaryInstanceTerm,
 } from '@eightyfourthousand/data-access/ops';
+import { fromEwts } from '@eightyfourthousand/lib-tibetan';
 import { readInstanceSnapshot } from './snapshot';
 
 /** A `raw/glossary.jsonl` record: what matching reads, with the entry's names. */
@@ -28,6 +29,8 @@ export interface ReviewStats {
   entries: number;
   entriesWithoutRows: number;
   flags: { [flag: string]: number };
+  /** Existing links to an entry not in the work's glossary, left out. */
+  unresolved?: number;
   previous?: { carried: number; lapsed: number; kept: number };
 }
 
@@ -42,9 +45,10 @@ const filesUnder = (dir: string): string[] =>
 
 /**
  * Each aligned passage's Tibetan, by anchor, from the snapshot's `tibetan/`
- * files: lines of `[p-<id> <label>] F.12 <tibetan>`.
+ * files: lines of `[p-<id> <label>] F.12 <tibetan>`, joined where an anchor
+ * has more than one.
  */
-export function readAlignedTibetan(snap: string): Map<string, string> {
+function readAlignedTibetan(snap: string): Map<string, string> {
   const dir = join(snap, 'tibetan');
   const out = new Map<string, string>();
   if (!existsSync(dir)) return out;
@@ -52,7 +56,9 @@ export function readAlignedTibetan(snap: string): Map<string, string> {
     for (const line of readFileSync(file, 'utf8').split('\n')) {
       const m = /^\[(\S+?)(?: [^\]]*)?\]\s*(.*)$/.exec(line);
       if (!m) continue;
-      out.set(m[1], m[2].replace(/^F\.\d+(?:[–-]\d+)?\s*/, ''));
+      const text = m[2].replace(/^F\.\d+(?:[–-]\d+)?\s*/, '');
+      const before = out.get(m[1]);
+      out.set(m[1], before === undefined ? text : `${before} ${text}`);
     }
   }
   return out;
@@ -78,7 +84,18 @@ function glossaryMdTibetan(snap: string) {
   return out;
 }
 
-/** An entry's Tibetan names: its `Bo-Ltn` names, else what `glossary.md` lists. */
+/** A name with its script, converted from Wylie where it has none. */
+const withScript = (
+  name: GlossaryInstanceReviewTibetan,
+): GlossaryInstanceReviewTibetan =>
+  name.script?.trim() || !name.wylie?.trim()
+    ? name
+    : { ...name, script: fromEwts(name.wylie) || null };
+
+/**
+ * An entry's Tibetan names: its Tibetan names, else what `glossary.md` lists,
+ * each with a script to search for.
+ */
 function tibetanOf(
   t: GlossaryRecord,
   fallback: Map<string, GlossaryInstanceReviewTibetan>,
@@ -86,13 +103,15 @@ function tibetanOf(
   const names = (t.names ?? [])
     .filter((n) => /^bo/i.test(n.language ?? ''))
     .map((n) =>
-      /ltn/i.test(n.language ?? '')
-        ? { wylie: n.content, script: n.contentTransformed }
-        : { wylie: null, script: n.content },
+      withScript(
+        /ltn/i.test(n.language ?? '')
+          ? { wylie: n.content, script: n.contentTransformed }
+          : { wylie: null, script: n.content },
+      ),
     );
-  if (names.length) return names;
+  if (names.some((n) => n.script?.trim())) return names;
   const md = fallback.get(t.anchor);
-  return md ? [md] : [];
+  return md ? [withScript(md)] : names;
 }
 
 /** The work's uuid and Toh, from the manifest, else the folder's name. */
@@ -162,6 +181,8 @@ export function buildReview(
   for (const r of review.rows)
     for (const f of r.flags) flags[f] = (flags[f] ?? 0) + 1;
   const withRows = new Set(review.rows.map((r) => r.entry));
+  const known = new Set(terms.map((t) => t.uuid));
+  const unresolved = instances.filter((i) => !known.has(i.glossary)).length;
   return {
     review,
     stats: {
@@ -172,6 +193,7 @@ export function buildReview(
       entriesWithoutRows: review.entries.filter((e) => !withRows.has(e.uuid))
         .length,
       flags,
+      ...(unresolved ? { unresolved } : {}),
       ...(merged ? { previous: merged } : {}),
     },
   };

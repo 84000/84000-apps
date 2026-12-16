@@ -30,8 +30,8 @@ const lapse = (
  * A decision lapses when the passage text at its row's span is no longer the
  * row's `text`. An earlier row the new review lacks is kept when it was
  * removed by decision and its text is unchanged (it stays removed), or when
- * its decision lapses (it shows as not yet decided); other earlier rows are
- * dropped.
+ * its decision lapses (it shows as not yet decided), unless its entry is gone;
+ * other earlier rows are dropped.
  */
 export function mergeGlossaryInstanceReview(
   next: GlossaryInstanceReview,
@@ -60,9 +60,11 @@ export function mergeGlossaryInstanceReview(
     return out;
   });
 
+  const entries = new Set(next.entries.map((e) => e.uuid));
   for (const old of before.values()) {
     const { decision } = old;
-    if (!decision) continue;
+    // An entry no longer in the glossary has no row to show or edit.
+    if (!decision || !entries.has(old.entry)) continue;
     const holds = reviewApplies(
       passageBy.get(old.passage),
       old.start,

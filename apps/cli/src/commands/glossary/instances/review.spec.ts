@@ -103,6 +103,40 @@ describe('eft glossary instances review', () => {
     expect(ids(doc)).toEqual(['p-uuid-1:14:18:u-min - tibetan-not-found']);
   });
 
+  it('searches a Wylie-only name as script, across joined segments', () => {
+    const wylieOnly = {
+      ...sems,
+      content: 'sems can',
+      contentTransformed: null,
+    };
+    writeSnapshot(snap, [{ ...mind, names: [wylieOnly] } as Term], [p1, p2]);
+    mkdirSync(join(snap, 'tibetan'));
+    writeFileSync(
+      join(snap, 'tibetan/04-translation.md'),
+      '[p-1 1.1] F.12 སེམས།\n[p-2 1.2] F.12 ཀྱི་སེམས\u200B\n[p-2 1.2] ཅན། ཀྱི།\n',
+    );
+    const { doc } = review(join(root, 'out.json'));
+    expect(doc.entries[0].tibetan).toEqual([
+      { wylie: 'sems can', script: 'སེམས་ཅན' },
+    ]);
+    expect(ids(doc)).toEqual([
+      'p-uuid-1:14:18:u-min - tibetan-not-found',
+      'p-uuid-2:28:32:u-min - ',
+    ]);
+  });
+
+  it('leaves out a link to an entry not in the glossary, and says so', () => {
+    writeSnapshot(
+      snap,
+      [mind],
+      [p1],
+      ['g-gone\tmind\tp-1\t1.1\t14\t18\tmind\tann-1'],
+    );
+    const { doc, stats } = review(join(root, 'out.json'));
+    expect(doc.rows.map((r) => r.entry)).toEqual(['u-min']);
+    expect(stats.unresolved).toBe(1);
+  });
+
   it('keeps a removal applied since, and lapses a decision on changed text', () => {
     writeSnapshot(
       snap,

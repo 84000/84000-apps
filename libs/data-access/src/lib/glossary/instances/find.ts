@@ -295,6 +295,11 @@ export function findGlossaryInstances(
     );
     const kept: Kept[] = [];
     const beside: Kept[] = [];
+    /** Whether house rules keep any link off the hit's span. */
+    const excluded = (h: Hit) =>
+      [sheltered, rejected].some((spans) =>
+        (spans.get(p.uuid) ?? []).some((r) => overlaps(r, h)),
+      );
     for (const h of hits) {
       if ((existing.get(p.uuid) ?? []).some((r) => overlaps(r, h))) {
         if (mine(h)) skipped.annotated += 1;
@@ -302,6 +307,7 @@ export function findGlossaryInstances(
           eachEntry &&
           mine(h) &&
           besideInstance(p.uuid, h) &&
+          !excluded(h) &&
           !beside.some(
             (b) => b.term.uuid === h.term.uuid && b.start === h.start,
           )
