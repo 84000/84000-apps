@@ -116,6 +116,27 @@ describe('matchGlossaryNames', () => {
       rows(matchGlossaryNames(undefined, [{ language: 'en', content: 'x' }])),
     ).toEqual([undefined]);
   });
+
+  it('passes on the existing names row a name links, on a new or matched name', () => {
+    const [fresh] = matchGlossaryNames(undefined, [
+      { language: 'en', content: 'x', nameUuid: r(7) },
+    ]);
+    expect(fresh).toMatchObject({ nameUuid: r(7), content: 'x' });
+    expect(fresh.glossaryUuid).toBeUndefined();
+
+    const [, bo] = matchGlossaryNames(entry, [
+      { language: 'en', content: 'mind' },
+      { language: 'Bo-Ltn', content: 'sems', nameUuid: r(8) },
+    ]);
+    expect(bo).toMatchObject({ glossaryUuid: r(1), nameUuid: r(8) });
+  });
+
+  it('adds no nameUuid to a name that links none', () => {
+    const list = matchGlossaryNames(entry, [
+      { language: 'en', content: 'mind' },
+    ]);
+    expect('nameUuid' in list[0]).toBe(false);
+  });
 });
 
 describe('planGlossary', () => {
@@ -307,6 +328,33 @@ describe('planGlossary', () => {
     expect(savedArgs().saves[0]).toMatchObject({
       uuid: ex,
       change: { authorityUuid: bx },
+    });
+  });
+
+  it('links existing names rows in the save, read in lowercase', async () => {
+    read.mockResolvedValue({ ok: true, entries: [] });
+    const linked = 'abcdef00-0000-4000-8000-00000000000d';
+    await plan({
+      op: 'upsert-glossary-entry',
+      entry: {
+        authority: A,
+        names: [
+          { language: 'en', content: 'mind', termType: 'translationMain' },
+          {
+            language: 'Bo-Ltn',
+            content: 'sems',
+            contentTransformed: 'སེམས།',
+            nameUuid: linked.toUpperCase(),
+          },
+        ],
+      },
+    });
+    const [main, bo] = savedArgs().saves[0].change.names ?? [];
+    expect('nameUuid' in main).toBe(false);
+    expect(bo).toMatchObject({
+      nameUuid: linked,
+      content: 'sems',
+      contentTransformed: 'སེམས།',
     });
   });
 

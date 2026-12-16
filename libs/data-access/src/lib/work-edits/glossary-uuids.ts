@@ -10,8 +10,14 @@ import type {
 const lower = <T extends string | undefined>(uuid: T): T =>
   (uuid?.toLowerCase() ?? uuid) as T;
 
-const lowerNames = <N extends { glossaryUuid?: string }>(names: readonly N[]) =>
-  names.map((name) => ({ ...name, glossaryUuid: lower(name.glossaryUuid) }));
+const lowerNames = <N extends { glossaryUuid?: string; nameUuid?: string }>(
+  names: readonly N[],
+) =>
+  names.map((name) => ({
+    ...name,
+    glossaryUuid: lower(name.glossaryUuid),
+    ...(name.nameUuid ? { nameUuid: lower(name.nameUuid) } : {}),
+  }));
 
 const lowerExpect = (expect: GlossaryExpect | undefined) =>
   expect && { ...expect, authority: lower(expect.authority) };
