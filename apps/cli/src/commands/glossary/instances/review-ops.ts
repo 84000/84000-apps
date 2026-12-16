@@ -34,18 +34,25 @@ An undecided row, a lapsed decision or a suggestion gives nothing, so the
 draft stays as it is there. Keeping one row of a shared span decides only that
 row.
 
-It writes <out-dir>/ops-001.json, ops-002.json and so on, each about --chunk
-edits (50), keeping a passage's edits in one file, after removing the ops
-files an earlier run left there. With nothing to write it writes no files.
+It writes <out-dir>/ops-001.json, ops-002.json and so on, each at most --chunk
+edits (50, also the most it takes), keeping a passage's edits in one file:
+only a passage with more edits than that gets a larger file, of its own. It
+first removes the ops files an earlier run left there. With nothing to write it writes no files.
 Prints the counts of edits, additions, removals and decided rows, and the
 files written. Needs no network access and no credentials.`;
 
 const OPS_FILE = /^ops-\d{3,}\.json$/;
 
+/** The most edits a file holds, a passage's own aside. */
+const MAX_CHUNK = 50;
+
 function run(args: string[], flags: Flags, io: Io): number {
   need(args, 2, 'glossary instances review-ops', USAGE);
   const [document, out] = args;
-  const chunk = Math.max(1, numberFlag(flags, 'chunk', 50));
+  const chunk = Math.min(
+    MAX_CHUNK,
+    Math.max(1, numberFlag(flags, 'chunk', MAX_CHUNK)),
+  );
   if (!existsSync(document))
     throw new Error(`Review document not found: ${document}`);
   const review = JSON.parse(

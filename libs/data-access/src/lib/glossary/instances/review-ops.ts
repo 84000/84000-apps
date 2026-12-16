@@ -7,6 +7,7 @@ import {
 import type { GlossaryInstanceCandidate } from './find';
 import {
   GLOSSARY_INSTANCE_REVIEW_FORMAT,
+  glossaryInstanceRowId,
   isGlossaryInstanceRowDecided,
   type GlossaryInstanceReview,
   type GlossaryInstanceReviewRow,
@@ -70,12 +71,6 @@ export function buildGlossaryInstanceReviewOps(
   const rows = [...review.rows].sort(byPosition);
   const decided = rows.filter(isGlossaryInstanceRowDecided);
 
-  const spanKey = (
-    passage: string,
-    start: number,
-    end: number,
-    entry: string,
-  ) => `${passage}:${start}:${end}:${entry}`;
   // Instances that stay linked: an addition for one of these would duplicate it.
   const staying = new Set(
     rows
@@ -84,7 +79,7 @@ export function buildGlossaryInstanceReviewOps(
           r.annotation !== null &&
           !(isGlossaryInstanceRowDecided(r) && linkedEntry(r) !== r.entry),
       )
-      .map((r) => spanKey(r.passage, r.start, r.end, r.entry)),
+      .map((r) => glossaryInstanceRowId(r.passage, r.start, r.end, r.entry)),
   );
 
   const removals = new Map<string, RemoveAnnotationEdit>();
@@ -101,7 +96,7 @@ export function buildGlossaryInstanceReviewOps(
       });
     if (target === null || (row.annotation !== null && target === row.entry))
       continue;
-    const key = spanKey(row.passage, row.start, row.end, target);
+    const key = glossaryInstanceRowId(row.passage, row.start, row.end, target);
     if (staying.has(key) || additions.has(key)) continue;
     additions.set(key, {
       id: key,
