@@ -35,7 +35,7 @@ import {
   withoutName,
   type PanelName,
 } from './glossary-entry-names';
-import { isShared, textEditable, useSharedNames } from './useSharedNames';
+import { isShared, useSharedNames } from './useSharedNames';
 
 const keyOf = (name: PanelName, index: number) =>
   name.glossaryUuid ?? `new-${index}`;
@@ -97,8 +97,8 @@ export const GlossaryEntryNames = ({
     <div className="flex flex-col gap-3" data-glossary-entry-names="">
       {shared.status === 'error' && (
         <p className="text-muted-foreground text-xs">
-          Which names are shared could not be read, so no name’s text can be
-          edited.
+          Which names are shared could not be read. Editing a shared name gives
+          only this entry the new text.
         </p>
       )}
       {groups.map((group) => {
@@ -132,10 +132,7 @@ export const GlossaryEntryNames = ({
                 const root = isRootName(names, name);
                 const isEditing =
                   editing?.group === groupKey && editing.name === name;
-                const editable =
-                  !readOnly &&
-                  group.kind !== 'other' &&
-                  textEditable(shared, name);
+                const editable = !readOnly && group.kind !== 'other';
                 const removable = !readOnly && group.kind !== 'main' && !root;
                 const warnings = name.contentTransformed
                   ? warned.get(name.contentTransformed)
@@ -146,6 +143,12 @@ export const GlossaryEntryNames = ({
                     className="flex flex-col gap-2 py-3"
                     data-glossary-name={name.content}
                   >
+                    {isEditing && isShared(shared, name) && (
+                      <p className="text-muted-foreground text-xs">
+                        Another entry or a creator uses “{name.content}”. Only
+                        this entry gets the new text; they keep this one.
+                      </p>
+                    )}
                     {isEditing ? (
                       <GlossaryNameForm
                         group={group}
@@ -177,7 +180,7 @@ export const GlossaryEntryNames = ({
                             {isShared(shared, name) && (
                               <span
                                 className="rounded bg-muted px-1.5 text-xs"
-                                title="Another entry or a creator uses this name, so its text can’t be edited here."
+                                title="Another entry or a creator uses this name. Editing it here gives only this entry the new text."
                                 data-glossary-name-shared=""
                               >
                                 Shared

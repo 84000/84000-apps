@@ -822,7 +822,8 @@ are the main English name, the English alternatives, Tibetan, Sanskrit, Pali
 and Chinese, then any other language under its code, alphabetical within each
 group. Every change saves the whole list as `names`, and the save decides what
 it writes. A name whose names row is shared (`getGlossaryEntrySharedNames`)
-keeps its text; until that is read, no text is edited. Tibetan names are
+is marked Shared; editing its text gives only this entry the new text, the
+save deciding from the rows as stored. Tibetan names are
 entered as script or Wylie (`readTibetan`): script gets its Wylie from
 lib-tibetan's `toEwtsWithWarnings`, its warnings shown beside the name; Wylie
 gets its script from `fromEwtsWithWarnings` and is refused when that script

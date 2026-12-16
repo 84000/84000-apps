@@ -53,8 +53,3 @@ export const isShared = (shared: SharedNames, name: PanelName) =>
   !!name.nameUuid &&
   shared.status === 'read' &&
   shared.uuids.has(name.nameUuid);
-
-/** Whether a name's text may be edited here: not while that is unknown. */
-export const textEditable = (shared: SharedNames, name: PanelName) =>
-  !('nameUuid' in name && name.nameUuid) ||
-  (shared.status === 'read' && !shared.uuids.has(name.nameUuid));

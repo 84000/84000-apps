@@ -146,7 +146,11 @@ const usedElsewhere = (at: EntryNames, nameUuid: string) =>
   at.linkedInCall.has(nameUuid) ||
   at.names.has(nameUuid);
 
-/** A name whose text changes: edit its names row, or copy a shared one. */
+/**
+ * A name whose text changes: link the authority's names row that already has
+ * the new text, else edit its own names row in place, or copy a shared one.
+ * The other users of a shared row keep it.
+ */
 const editedText = (
   at: EntryNames,
   name: ElementInput,
@@ -155,6 +159,12 @@ const editedText = (
   const { authorityUuid, names } = at;
   const text = nameText(name);
   const row = must(at.stored.names, was.nameUuid);
+  // A script-only change to a Tibetan name keeps its key, so it edits.
+  const newKey = row.language !== text.language || row.content !== text.content;
+  if (newKey) {
+    const reused = reuseName(at, text);
+    if (reused && reused.nameUuid !== row.uuid) return reused;
+  }
   const shared =
     usedElsewhere(at, was.nameUuid) ||
     (at.entry as GlossaryEntry).names.some(
@@ -162,11 +172,16 @@ const editedText = (
     );
   if (shared) {
     names.report(at.uuid, was, 'copied');
-    return {
+    const plan = {
       nameUuid: names.addInsert(authorityUuid, text, row.internal),
       authorityUuid,
       text,
     };
+    // Later names of the call with this text reuse the copy, as for an add.
+    if (newKey && row.internal !== true) {
+      names.added.set(nameKey({ authorityUuid, ...text }), plan);
+    }
+    return plan;
   }
   const set: NameCols = {};
   const want = textCols(text);

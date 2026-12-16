@@ -112,14 +112,23 @@ const checkElements = (
   return null;
 };
 
-/** Whether `expect` matches what is stored, and covers each change. */
+/** Whether `expect` matches what is stored. */
+const checkStale = (
+  entry: GlossaryEntry,
+  expect: GlossaryEntryExpect | undefined,
+): PlanFailure | null => {
+  const differs = staleExpect(entry, expect);
+  return differs
+    ? stale(`${differs} of entry ${entry.uuid} has changed`)
+    : null;
+};
+
+/** Whether `expect` covers each change. */
 const checkExpect = (
   entry: GlossaryEntry,
   expect: GlossaryEntryExpect | undefined,
   changed: [boolean, keyof GlossaryEntryExpect][],
 ): PlanFailure | null => {
-  const differs = staleExpect(entry, expect);
-  if (differs) return stale(`${differs} of entry ${entry.uuid} has changed`);
   const unexpected = changed.find(
     ([is, key]) => is && expect?.[key] === undefined,
   );
@@ -189,7 +198,10 @@ const planEntry = (
         el.attestationChanged,
     );
 
+  // Stale first: names planned from an old read can look invalid now, as a
+  // link to a names row deleted since.
   const fault =
+    (entry ? checkStale(entry, save.expect) : null) ??
     checkElements(call, save, elements, authorityUuid) ??
     (entry
       ? checkExpect(entry, save.expect, [

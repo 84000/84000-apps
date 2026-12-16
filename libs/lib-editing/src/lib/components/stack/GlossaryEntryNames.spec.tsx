@@ -459,12 +459,12 @@ describe('GlossaryEntryNames', () => {
     expect(held()).not.toContain('added by me');
   });
 
-  it('marks a shared name, which can be removed and attested but not edited', async () => {
+  it('marks a shared name, which can still be edited, removed and attested', async () => {
     await setup({ shared: ['n-Śakra'] });
     expect(
       row('Śakra').querySelector('[data-glossary-name-shared]'),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit Śakra' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Śakra' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove Śakra' })).toBeTruthy();
     expect(screen.getByLabelText('Attestation of Śakra')).toBeTruthy();
     expect(
@@ -472,9 +472,9 @@ describe('GlossaryEntryNames', () => {
     ).toBeNull();
   });
 
-  it('edits no name’s text when shared names could not be read', async () => {
+  it('still edits names when shared names could not be read, and says so', async () => {
     await setup({ shared: null });
-    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Śakra' })).toBeTruthy();
     expect(screen.getByText(/could not be read/)).toBeTruthy();
   });
 

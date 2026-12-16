@@ -5,6 +5,7 @@ import {
   groupTitle,
   hasSameName,
   newName,
+  rebasedNames,
   type NameGroup,
 } from './glossary-entry-names';
 
@@ -198,5 +199,17 @@ describe('groupTitle', () => {
     expect(groupTitle({ kind: 'other', language: null, names: [] })).toBe(
       'No language',
     );
+  });
+});
+
+describe('rebasedNames', () => {
+  it("puts each kept row's stored names row under the editor's text, leaving new names", () => {
+    const edited = { ...MAIN, content: 'Indra (the god)' };
+    const added = newName(groupEntryNames([MAIN])[1], 'Śakra');
+    const stored = { ...MAIN, nameUuid: 'n-shared', nameAuthorityUuid: 'a2' };
+    expect(rebasedNames([edited, added], [stored])).toEqual([
+      { ...edited, nameUuid: 'n-shared', nameAuthorityUuid: 'a2' },
+      added,
+    ]);
   });
 });
