@@ -716,8 +716,19 @@ describe('GlossaryEntryNames', () => {
       expect(screen.queryByRole('listbox')).toBeNull();
       expect(input.getAttribute('aria-expanded')).toBe('false');
 
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'false',
+      );
+      await act(async () => {
+        fireEvent.pointerDown(document.body);
+      });
       fireEvent.change(input, { target: { value: 'kau' } });
       expect(options()).toEqual(['Kauśika']);
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'true',
+      );
     });
 
     it('tells apart names that differ only by soft hyphens, and finds them without', async () => {

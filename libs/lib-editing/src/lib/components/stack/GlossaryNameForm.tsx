@@ -94,7 +94,10 @@ export const GlossaryNameForm = ({
   // Closed by a click elsewhere, until the text changes.
   const [dismissed, setDismissed] = useState(false);
   const open =
-    offering && !dismissed && (options.length > 0 || (!!trimmed && !exact));
+    offering &&
+    !dismissed &&
+    reusable.status !== 'reading' &&
+    (options.length > 0 || (!!trimmed && !exact));
 
   const submit = () => {
     if (!trimmed || (tibetan && !converted?.wylie.trim())) {
@@ -115,8 +118,9 @@ export const GlossaryNameForm = ({
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' && options.length) {
       event.preventDefault();
-      setDismissed(false);
-      setActive((at) => Math.min(at + 1, options.length - 1));
+      // The first press only reopens a closed dropdown.
+      if (dismissed) setDismissed(false);
+      else setActive((at) => Math.min(at + 1, options.length - 1));
     } else if (event.key === 'ArrowUp' && options.length) {
       event.preventDefault();
       setActive((at) => Math.max(at - 1, -1));
