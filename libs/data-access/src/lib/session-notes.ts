@@ -99,7 +99,8 @@ const recordName = (at: Date) =>
 
 /**
  * Records one save of notes and each verdict passed with it. Repeating a failed
- * save is safe: a verdict already written is recorded again, changing nothing.
+ * save loses nothing, though records written before the failure are then
+ * listed twice.
  */
 export const writeSessionNoteRecords = async ({
   client,
@@ -309,6 +310,16 @@ export const readSessionNotes = async ({
   if (!live) return { error: `could not list the session notes of ${toh}` };
   if (!saved.saves) return { error: saved.error };
   if (!recorded.records) return { error: recorded.error };
+  const validVerdicts = recorded.records.every(
+    (v) =>
+      typeof v.value === 'string' &&
+      typeof v.stage === 'string' &&
+      typeof v.filename === 'string' &&
+      typeof v.userUuid === 'string' &&
+      !Number.isNaN(Date.parse(v.timestamp)),
+  );
+  if (!validVerdicts)
+    return { error: `a verdict record of ${toh} is not valid` };
 
   const notes = live.map((path): SessionNote => {
     const filename = path.slice(path.lastIndexOf('/') + 1);

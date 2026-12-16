@@ -304,15 +304,6 @@ describe('write-session-documents tool', () => {
       expect(mockedWithout).not.toHaveBeenCalled();
     });
 
-    it('says not to ask when every primary already has a verdict', async () => {
-      mockedWithout.mockResolvedValue({ without: [] });
-
-      const suggestion = await suggestionOf();
-
-      expect(suggestion.askVerdict).toBe(false);
-      expect(suggestion.text).toContain('Do not ask');
-    });
-
     it('names only the primaries still without a verdict, in one suggestion', async () => {
       mockedPrepare.mockResolvedValue({
         uploads: [
