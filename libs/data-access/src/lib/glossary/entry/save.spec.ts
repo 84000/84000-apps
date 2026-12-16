@@ -120,6 +120,8 @@ type Db = {
   annotations?: { uuid: string; work: string; cites: string[] }[];
   /** The names rows creators use. */
   creatorNames?: string[];
+  /** What the database says deleting entries would remove with them. */
+  removable?: { uuid: string; names: number }[];
 };
 
 /**
@@ -253,6 +255,9 @@ const fakeClient = (
     if (fn === 'apply_glossary_save') {
       applies.push(args);
       return apply(args, applies.length);
+    }
+    if (fn === 'read_removable_authorities') {
+      return { data: db.removable ?? [], error: null };
     }
     throw new Error(`unexpected rpc ${fn}`);
   };
@@ -586,8 +591,78 @@ describe('saveGlossaryEntries', () => {
         names: { inserted: 0, updated: 0 },
         annotations: { deleted: 4 },
       });
+      expect(result.removed).toBeUndefined();
       expect(applies).toEqual([]);
     });
+
+    it('reports the authorities a delete would remove, except one the call also writes', async () => {
+      const e = mind();
+      const db: Db = {
+        entries: [e],
+        removable: [{ uuid: e.authorityUuid, names: 3 }],
+      };
+      const { client } = fakeClient(db);
+      const alone = succeeded(
+        await deleteGlossaryEntry({
+          client,
+          workUuid: W,
+          uuid: E1,
+          dryRun: true,
+        }),
+      );
+      expect(alone.removed).toEqual({
+        authorities: [e.authorityUuid],
+        names: 3,
+      });
+
+      const withCreate = succeeded(
+        await saveGlossaryEntries({
+          client,
+          workUuid: W,
+          saves: [
+            {
+              uuid: E2,
+              create: true,
+              change: {
+                authorityUuid: e.authorityUuid,
+                names: [{ language: 'en', content: 'another', termType: null }],
+              },
+            },
+          ],
+          deletes: [{ uuid: E1 }],
+          dryRun: true,
+        }),
+      );
+      expect(withCreate.removed).toBeUndefined();
+    });
+  });
+
+  it('passes on the authorities an applied delete removed', async () => {
+    const e = mind();
+    const removed = { authorities: [e.authorityUuid], names: 3 };
+    const { client } = fakeClient(
+      { entries: [e] },
+      {
+        apply: () => ({
+          data: {
+            entries: [],
+            deleted: [E1],
+            removed,
+            changes: {
+              glossaries: ZERO.glossaries,
+              glossary_edges: ZERO.glossaryEdges,
+              names: ZERO.names,
+              annotations: ZERO.annotations,
+            },
+          },
+          error: null,
+        }),
+      },
+    );
+    const result = succeeded(
+      await deleteGlossaryEntry({ client, workUuid: W, uuid: E1 }),
+    );
+    expect(result.removed).toEqual(removed);
   });
 
   describe('retries', () => {

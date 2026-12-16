@@ -4,7 +4,12 @@ import { inBatches } from '../../passage/in-batches';
 import type { DataClient } from '../../types';
 import { readReusableNames, type NameKey } from './name-match';
 import { diffNames } from './plan-compare';
-import type { GlossaryRow, NameRow, StoredState } from './plan-types';
+import type {
+  GlossaryRow,
+  NameRow,
+  PlannedSave,
+  StoredState,
+} from './plan-types';
 import {
   glossaryEntryFromDTO,
   type GlossaryEntry,
@@ -13,6 +18,7 @@ import {
   type GlossaryEntryName,
   type GlossaryEntrySave,
   type GlossaryNewAuthority,
+  type GlossaryRemovedAuthorities,
 } from './types';
 
 /**
@@ -41,8 +47,7 @@ export const unwrap = <T>(
 };
 
 type EntriesRead =
-  | { ok: true; entries: GlossaryEntry[] }
-  | { ok: false; error: string };
+  { ok: true; entries: GlossaryEntry[] } | { ok: false; error: string };
 
 /** `read_glossary_entries`: entries of one work by uuid, in `uuids` order. */
 export const readEntries = async (
@@ -391,6 +396,34 @@ export const readStored = async (
       error: thrown instanceof Error ? thrown.message : String(thrown),
     };
   }
+};
+
+/**
+ * The authorities deleting the plan's entries would remove with them, as the
+ * database decides it. One the plan also writes a row for is kept.
+ */
+export const readRemovableAuthorities = async (
+  client: DataClient,
+  { plan, deleted }: PlannedSave,
+): Promise<GlossaryRemovedAuthorities> => {
+  if (!deleted.length) return { authorities: [], names: 0 };
+  const { data, error } = await client.rpc('read_removable_authorities', {
+    p_entries: deleted,
+  });
+  if (error) throw new Error(`reading removable authorities: ${error.message}`);
+  const written = new Set(
+    [
+      ...plan.p_glossaries_insert.map((row) => row.authority_uuid),
+      ...plan.p_glossaries_update.map((row) => row.set.authority_uuid),
+    ].filter(Boolean),
+  );
+  const removable = ((data ?? []) as { uuid: string; names: number }[]).filter(
+    (a) => !written.has(a.uuid),
+  );
+  return {
+    authorities: removable.map((a) => a.uuid),
+    names: removable.reduce((sum, a) => sum + a.names, 0),
+  };
 };
 
 /**

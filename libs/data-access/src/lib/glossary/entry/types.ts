@@ -165,13 +165,18 @@ export type GlossarySaveChanges = {
   annotations: { deleted: number };
 };
 
+/**
+ * Authorities a delete left unused and without a standard definition, removed
+ * with their names rows.
+ */
+export type GlossaryRemovedAuthorities = {
+  authorities: string[];
+  /** How many names rows went with them. */
+  names: number;
+};
+
 export type GlossarySaveFailure =
-  | 'invalid'
-  | 'stale'
-  | 'not-found'
-  | 'exists'
-  | 'forbidden'
-  | 'failed';
+  'invalid' | 'stale' | 'not-found' | 'exists' | 'forbidden' | 'failed';
 
 export type GlossarySaveResult =
   | {
@@ -185,6 +190,8 @@ export type GlossarySaveResult =
       authorities?: GlossaryCreatedAuthority[];
       /** Names rows copied or moved rather than kept or edited; present when there are any. */
       nameRows?: GlossaryNameRowChange[];
+      /** Authorities removed with their deleted entries; present when there are any. */
+      removed?: GlossaryRemovedAuthorities;
     }
   | {
       success: false;
@@ -229,6 +236,7 @@ export type GlossarySaveResultDTO = {
   };
   /** The authorities the save created, with their assigned `xmlId`. */
   authorities?: { uuid: string; xmlId: string }[];
+  removed?: GlossaryRemovedAuthorities;
 };
 
 export const glossaryEntryNameFromDTO = (

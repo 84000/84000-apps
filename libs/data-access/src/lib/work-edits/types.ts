@@ -5,6 +5,7 @@ import type {
   GLOSSARY_MODES,
   GLOSSARY_TERM_TYPES,
   GlossaryEntry,
+  GlossaryRemovedAuthorities,
   GlossarySaveChanges,
 } from '../glossary/entry/types';
 import type { PreviewAnnotationOperation } from '../types';
@@ -69,16 +70,11 @@ export type UpsertPassageOp = {
 };
 
 export type WorkMetadataOp =
-  | UpdateWorkOp
-  | UpsertTitleOp
-  | UpsertFolioAnnotationOp;
+  UpdateWorkOp | UpsertTitleOp | UpsertFolioAnnotationOp;
 
 /** The edits `apply-passage-edits` takes, checked against stored state. */
 export type PassageEditOp =
-  | DeleteTextEdit
-  | AddAnnotationEdit
-  | RemoveAnnotationEdit
-  | InsertPassageEdit;
+  DeleteTextEdit | AddAnnotationEdit | RemoveAnnotationEdit | InsertPassageEdit;
 
 export type PassagesOp = UpsertPassageOp | PassageEditOp;
 
@@ -285,6 +281,8 @@ export type GlossaryChanges = {
     xmlId: string | null;
   }[];
   rows: GlossarySaveChanges;
+  /** Authorities removed with deleted entries, and their names; when there are any. */
+  removed?: GlossaryRemovedAuthorities;
 };
 
 export type WorkEditGroupResult = {
