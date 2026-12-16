@@ -1684,6 +1684,30 @@ describe('planSave', () => {
       }
     });
 
+    it('lets a later name of the call with the new text reuse the copy of a shared row', () => {
+      const e = mind();
+      const result = plan(
+        stateOf([e], { usedOutside: new Set([`${E1}>${n(3)}`]) }),
+        [
+          {
+            uuid: E1,
+            change: {
+              names: [
+                ...edit(e.names, r(2), { content: 'cittam' }),
+                input('cittam', { language: 'Sa-Ltn' }),
+              ],
+            },
+            expect: { names: e.names },
+          },
+        ],
+      );
+      expect(result.plan.p_names_insert).toEqual([
+        expect.objectContaining({ content: 'cittam', language: 'Sa-Ltn' }),
+      ]);
+      const copy = result.plan.p_names_insert[0].uuid;
+      expect(result.plan.p_glossaries_insert[0].name_uuid).toBe(copy);
+    });
+
     it('edits a Tibetan name in place when only its script changes, even with a reusable row', () => {
       const e = mind();
       const sems = nameRow(n(24), 'sems', {

@@ -160,7 +160,8 @@ const editedText = (
   const text = nameText(name);
   const row = must(at.stored.names, was.nameUuid);
   // A script-only change to a Tibetan name keeps its key, so it edits.
-  if (row.language !== text.language || row.content !== text.content) {
+  const newKey = row.language !== text.language || row.content !== text.content;
+  if (newKey) {
     const reused = reuseName(at, text);
     if (reused && reused.nameUuid !== row.uuid) return reused;
   }
@@ -171,11 +172,16 @@ const editedText = (
     );
   if (shared) {
     names.report(at.uuid, was, 'copied');
-    return {
+    const plan = {
       nameUuid: names.addInsert(authorityUuid, text, row.internal),
       authorityUuid,
       text,
     };
+    // Later names of the call with this text reuse the copy, as for an add.
+    if (newKey && row.internal !== true) {
+      names.added.set(nameKey({ authorityUuid, ...text }), plan);
+    }
+    return plan;
   }
   const set: NameCols = {};
   const want = textCols(text);

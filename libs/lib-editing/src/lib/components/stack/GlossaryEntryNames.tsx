@@ -97,10 +97,11 @@ export const GlossaryEntryNames = ({
 
   return (
     <div className="flex flex-col gap-3" data-glossary-entry-names="">
-      {shared.status === 'error' && !admin && (
+      {shared.status === 'error' && (
         <p className="text-muted-foreground text-xs">
-          Which names are shared could not be read, so no name’s text can be
-          edited.
+          {admin
+            ? 'Which names are shared could not be read. Editing a name gives only this entry the new text.'
+            : 'Which names are shared could not be read, so no name’s text can be edited.'}
         </p>
       )}
       {groups.map((group) => {
