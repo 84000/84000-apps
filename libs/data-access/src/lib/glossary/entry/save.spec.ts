@@ -625,7 +625,15 @@ describe('saveGlossaryEntries', () => {
               create: true,
               change: {
                 authorityUuid: e.authorityUuid,
-                names: [{ language: 'en', content: 'another', termType: null }],
+                names: [
+                  {
+                    language: 'en',
+                    content: 'another',
+                    contentTransformed: null,
+                    termType: null,
+                    attestation: null,
+                  },
+                ],
               },
             },
           ],
