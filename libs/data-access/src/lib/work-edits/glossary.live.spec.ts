@@ -397,6 +397,99 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
     );
   });
 
+  describe('a name that links the names row it already uses', () => {
+    /** An entry of work A whose root and Tibetan names are sent with links. */
+    const linked = async (what: string) => {
+      const authority = await s.authority();
+      const root = { language: 'en', content: s.label(`${what} root`) };
+      const wylie = {
+        language: 'Bo-Ltn',
+        content: s.label(`${what} wylie`),
+        contentTransformed: 'སེམས།',
+      };
+      const rootName = await s.name({ authorityUuid: authority, ...root });
+      const wylieName = await s.name({ authorityUuid: authority, ...wylie });
+      const uuid = await s.row({
+        workUuid: workA,
+        authorityUuid: authority,
+        nameUuid: rootName,
+        termType: 'translationMain',
+        definition: 'Definition.',
+      });
+      await s.row({
+        workUuid: workA,
+        authorityUuid: authority,
+        nameUuid: wylieName,
+        rootUuid: uuid,
+      });
+      const upsert = (
+        rootSent: Record<string, unknown> = {},
+        authoritySent = authority,
+      ) => ({
+        op: 'upsert-glossary-entry',
+        entry: {
+          uuid,
+          authority: authoritySent,
+          definition: 'Definition.',
+          names: [
+            { nameUuid: rootName, ...root, ...rootSent },
+            { nameUuid: wylieName, ...wylie },
+          ],
+        },
+      });
+      return { authority, rootName, upsert };
+    };
+
+    /** Refused on a dry run and for real, with every scratch row as it was. */
+    const expectNothingWritten = async (op: unknown, ...mentions: string[]) => {
+      const before = await s.snapshot();
+      for (const dryRun of [true, false]) {
+        expectRefused(await run([op], { dryRun }), 'nameUuid', ...mentions);
+        expect(await s.snapshot()).toEqual(before);
+      }
+    };
+
+    it('reports the entry unchanged when the names are sent as stored', async () => {
+      const { upsert } = await linked('as stored');
+      const before = await s.snapshot();
+      const res = await run([upsert()]);
+      expect(glossary(res).changes.entries[0].action).toBe('unchanged');
+      expect(glossary(res).changes.rows).toEqual(ZERO);
+      expect(await s.snapshot()).toEqual(before);
+    });
+
+    it.each([false, true])(
+      'refuses other text and leaves the names row alone (shared with another work: %s)',
+      async (shared) => {
+        const { authority, rootName, upsert } = await linked('other text');
+        if (shared) {
+          await s.row({
+            workUuid: workB,
+            authorityUuid: authority,
+            nameUuid: rootName,
+          });
+        }
+        await expectNothingWritten(
+          upsert({ content: 'a stale spelling' }),
+          'has other text',
+        );
+      },
+    );
+
+    it('refuses the link when the op moves the entry to another authority', async () => {
+      const { upsert } = await linked('other authority');
+      await expectNothingWritten(
+        upsert({}, await s.authority()),
+        'belongs to another authority',
+      );
+    });
+
+    it('refuses an empty nameUuid rather than adding a names row', async () => {
+      const { upsert } = await linked('empty link');
+      await expectNothingWritten(upsert({ nameUuid: '' }), 'is not a uuid');
+    });
+  });
+
   describe('upsert-glossary-entry', () => {
     it('re-running with derived uuids writes nothing, and updates in place', async () => {
       const headword = s.label('derived headword');
