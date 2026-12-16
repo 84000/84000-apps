@@ -204,6 +204,18 @@ describe('session notes round trip', () => {
     expect(storage.paths('toh345/')).toEqual([]);
   });
 
+  it('reports a verdict record of the wrong shape rather than listing it', async () => {
+    await saveNote(ANN, NOTE_A, [
+      { ...DRAFT, value: 'usable as is', source: 'asked' },
+    ]);
+    const [record] = storage.paths('toh345/sessions/records/verdicts/');
+    storage.put(record, '{}');
+
+    const result = await harnessFor(ANN).read({ stage: 'sessions' });
+
+    expect(result.isError).toBe(true);
+  });
+
   it('reports unreadable records rather than no notes', async () => {
     await saveNote(ANN, NOTE_A);
     const [record] = storage.paths('toh345/sessions/records/saves/');
