@@ -63,7 +63,10 @@ export interface GlossaryInstanceAnnotation {
 }
 
 /** Whether an annotation is a `span` that styles its text foreign. */
-const isForeignSpan = (a: { type: string; content?: unknown }): boolean =>
+export const isForeignSpan = (a: {
+  type: string;
+  content?: unknown;
+}): boolean =>
   a.type === 'span' &&
   Array.isArray(a.content) &&
   a.content.some(
@@ -90,6 +93,11 @@ export interface GlossaryInstanceOptions {
    * longest match wins as in a whole-work run.
    */
   only?: Iterable<string>;
+  /**
+   * Report each entry that matches a shared span as a candidate of its own,
+   * and an entry's match at the exact span of another entry's instance.
+   */
+  eachEntry?: boolean;
 }
 
 /** One proposed instance: a use of an entry's name in a passage. */
@@ -151,6 +159,8 @@ interface Hit extends Span {
 
 interface Kept extends Hit {
   also: Set<string>;
+  /** The first hit of each other entry at the same span. */
+  others: Hit[];
   overlap: boolean;
 }
 
@@ -205,7 +215,7 @@ export function findGlossaryInstances(
   summary: GlossaryInstanceSummary;
 } {
   const { terms, passages, annotations } = input;
-  const { many } = options;
+  const { many, eachEntry } = options;
   const only = options.only ? new Set(options.only) : undefined;
   /** Whether an entry belongs to the run: every entry, or those named. */
   const isMine = (t: GlossaryInstanceTerm) => !only || only.has(t.uuid);
@@ -216,6 +226,14 @@ export function findGlossaryInstances(
 
   const instances = annotations.filter((a) => a.type === 'glossary-instance');
   const existing = spansByPassage(instances);
+  const linked = new Set(
+    instances.map((a) => `${a.passage}:${a.start}:${a.end}:${a.glossary}`),
+  );
+  /** Whether a hit is at the exact span of another entry's instance only. */
+  const besideInstance = (passage: string, h: Hit) =>
+    (existing.get(passage) ?? []).some(
+      (r) => r.start === h.start && r.end === h.end,
+    ) && !linked.has(`${passage}:${h.start}:${h.end}:${h.term.uuid}`);
   const sheltered = spansByPassage(
     annotations.filter((a) => GLOSSARY_SHELTER_TYPES.has(a.type)),
   );
@@ -276,9 +294,19 @@ export function findGlossaryInstances(
       (a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start,
     );
     const kept: Kept[] = [];
+    const beside: Kept[] = [];
     for (const h of hits) {
       if ((existing.get(p.uuid) ?? []).some((r) => overlaps(r, h))) {
         if (mine(h)) skipped.annotated += 1;
+        if (
+          eachEntry &&
+          mine(h) &&
+          besideInstance(p.uuid, h) &&
+          !beside.some(
+            (b) => b.term.uuid === h.term.uuid && b.start === h.start,
+          )
+        )
+          beside.push({ ...h, also: new Set(), others: [], overlap: false });
         continue;
       }
       if ((sheltered.get(p.uuid) ?? []).some((r) => overlaps(r, h))) {
@@ -296,31 +324,20 @@ export function findGlossaryInstances(
       }
       const clash = kept.find((k) => overlaps(k, h));
       if (!clash) {
-        kept.push({ ...h, also: new Set(), overlap: false });
+        kept.push({ ...h, also: new Set(), others: [], overlap: false });
       } else if (clash.start === h.start && clash.end === h.end) {
-        if (clash.term.uuid !== h.term.uuid) clash.also.add(h.term.anchor);
+        if (clash.term.uuid !== h.term.uuid) {
+          clash.also.add(h.term.anchor);
+          if (!clash.others.some((o) => o.term.uuid === h.term.uuid))
+            clash.others.push(h);
+        }
       } else {
         if (mine(h)) skipped.shorter += 1;
         // An overlap of equal length has no clear winner.
         if (clash.end - clash.start === h.end - h.start) clash.overlap = true;
       }
     }
-    for (const match of kept.sort((a, b) => a.start - b.start)) {
-      let k = match;
-      if (!mine(k)) {
-        // A form two entries share is held by the first; an entry of the run
-        // that also matches it still has it.
-        const member = [...k.also].find((a) => scopeByAnchor.has(a));
-        if (!only || member === undefined) continue;
-        k = {
-          ...k,
-          term: scopeByAnchor.get(member) as GlossaryInstanceTerm,
-          also: new Set([
-            k.term.anchor,
-            ...[...k.also].filter((a) => a !== member),
-          ]),
-        };
-      }
+    const report = (k: Kept) => {
       const flags: string[] = [];
       if (k.also.size || k.overlap) flags.push('ambiguous');
       if ((foreign.get(p.uuid) ?? []).some((r) => overlaps(r, k)))
@@ -344,6 +361,37 @@ export function findGlossaryInstances(
           .replaceAll(SHY, ''),
       });
       (stats.get(k.term.anchor) as GlossaryInstanceTermStats).found += 1;
+    };
+    if (eachEntry) {
+      const spans = [...kept, ...beside].sort(
+        (a, b) => a.start - b.start || a.end - b.end,
+      );
+      for (const k of spans) {
+        const group = [k, ...k.others];
+        for (const g of group.filter(mine)) {
+          const also = group.filter((o) => o !== g).map((o) => o.term.anchor);
+          report({ ...g, also: new Set(also), others: [], overlap: k.overlap });
+        }
+      }
+      continue;
+    }
+    for (const match of kept.sort((a, b) => a.start - b.start)) {
+      let k = match;
+      if (!mine(k)) {
+        // A form two entries share is held by the first; an entry of the run
+        // that also matches it still has it.
+        const member = [...k.also].find((a) => scopeByAnchor.has(a));
+        if (!only || member === undefined) continue;
+        k = {
+          ...k,
+          term: scopeByAnchor.get(member) as GlossaryInstanceTerm,
+          also: new Set([
+            k.term.anchor,
+            ...[...k.also].filter((a) => a !== member),
+          ]),
+        };
+      }
+      report(k);
     }
   }
 
