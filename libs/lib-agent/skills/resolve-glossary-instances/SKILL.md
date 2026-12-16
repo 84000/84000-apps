@@ -146,8 +146,6 @@ holds:
 Then summarize it in the conversation and ask the editor to confirm or adjust.
 Decisions live in this conversation, not in a store.
 
-After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
-
 ### 5. Record the decisions
 
 Write `<out>/decisions.json`:
@@ -205,6 +203,8 @@ Download the snapshot once more. Its `annotations/glossary-instances.tsv` should
 hold the instances you added, and `find` should report no remaining candidates
 except the ones the editor declined. Tell the editor what landed, per
 `reference/passage-editing/preview.md`.
+
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
 
 ## Remembered rejections
 

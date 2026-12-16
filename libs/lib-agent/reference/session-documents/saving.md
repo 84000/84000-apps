@@ -128,7 +128,8 @@ State facts about the session. Give no grade or score of your own work, and no
 assessment of the user: others with access to the work read this note.
 
 After saving it, tell the user in one line that you did and where it is, for
-example "Saved a session note to `sessions/toh345_session_20261215-143000_k3x9.md`."
+example "Saved a session note to the work's `sessions` folder as
+`toh345_session_20261215-143000_k3x9.md`."
 If they ask, show it to them or correct it and save it again under the same
 name.
 
@@ -151,8 +152,13 @@ only if all of these hold:
   something was wrong, slow or confusing; a tool failed and blocked them;
 - the work is at a pause: never at the start of a session, never in the middle
   of a task;
-- you have not asked already in this session;
+- you have not asked already in this session: ask at most once a session;
 - the user has not already given a verdict in their own words.
+
+A deliverable is its stage and file name: once a user has a verdict or
+`no answer` recorded for it, they are not asked about it again, in this session
+or a later one, even when its content has been replaced. Another user who saves
+it is asked once themselves; the suggestion tracks this for you.
 
 Ask once for all the deliverables the suggestion names, not once per file, and
 record the answer against each of them.
@@ -165,7 +171,7 @@ Pass verdicts as `verdicts` on the save of the note, one per deliverable:
 |            |                                                                                         |
 | ---------- | --------------------------------------------------------------------------------------- |
 | `stage`    | the deliverable's stage                                                                 |
-| `filename` | the deliverable's filename. Omit both for the session's work when nothing was saved     |
+| `filename` | the deliverable's filename. Omit both for a verdict on the session's work as a whole    |
 | `value`    | `usable as is`, `usable with changes`, `not usable` or `no answer`                      |
 | `source`   | `asked` when the user answered the question, `volunteered` when they said it unprompted |
 | `words`    | for `volunteered`, the user's words that carry the verdict, at most 500 characters      |

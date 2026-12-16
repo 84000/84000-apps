@@ -54,7 +54,8 @@ the result also lists every verdict users gave, with its deliverable, value,
 source, user and time. Read a note by name, with `stage: sessions`, to see what
 an earlier session did, what the user corrected and what it left open.
 `history: true` is refused for `sessions`; the listing already says who saved
-each note and when.
+each note and when. A save is recorded when it is authorized, before the
+upload, so a listed save does not on its own prove the note's upload finished.
 
 ## Absent is not unreadable
 
