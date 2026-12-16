@@ -47,7 +47,8 @@ export const unwrap = <T>(
 };
 
 type EntriesRead =
-  { ok: true; entries: GlossaryEntry[] } | { ok: false; error: string };
+  | { ok: true; entries: GlossaryEntry[] }
+  | { ok: false; error: string };
 
 /** `read_glossary_entries`: entries of one work by uuid, in `uuids` order. */
 export const readEntries = async (
@@ -410,6 +411,8 @@ export const readRemovableAuthorities = async (
   const { data, error } = await client.rpc('read_removable_authorities', {
     p_entries: deleted,
   });
+  // A database without the function removes none.
+  if (error?.code === 'PGRST202') return { authorities: [], names: 0 };
   if (error) throw new Error(`reading removable authorities: ${error.message}`);
   const written = new Set(
     [

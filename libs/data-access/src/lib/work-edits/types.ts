@@ -70,11 +70,16 @@ export type UpsertPassageOp = {
 };
 
 export type WorkMetadataOp =
-  UpdateWorkOp | UpsertTitleOp | UpsertFolioAnnotationOp;
+  | UpdateWorkOp
+  | UpsertTitleOp
+  | UpsertFolioAnnotationOp;
 
 /** The edits `apply-passage-edits` takes, checked against stored state. */
 export type PassageEditOp =
-  DeleteTextEdit | AddAnnotationEdit | RemoveAnnotationEdit | InsertPassageEdit;
+  | DeleteTextEdit
+  | AddAnnotationEdit
+  | RemoveAnnotationEdit
+  | InsertPassageEdit;
 
 export type PassagesOp = UpsertPassageOp | PassageEditOp;
 

@@ -645,7 +645,7 @@ describeLive('glossary entry saves against the database', () => {
     expect(
       await getGlossaryEntry({ client: db, workUuid: workA, uuid: e.uuid }),
     ).toEqual({ status: 'not-found' });
-    // Its names rows and authority stay.
+    // Its names rows and authority stay: other entries use the authority.
     const nameUuids = e.names.map((n) => n.nameUuid);
     expect(await select(db, 'names', 'uuid', nameUuids)).toHaveLength(
       nameUuids.length,

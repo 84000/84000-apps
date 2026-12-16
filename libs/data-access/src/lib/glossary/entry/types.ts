@@ -176,7 +176,12 @@ export type GlossaryRemovedAuthorities = {
 };
 
 export type GlossarySaveFailure =
-  'invalid' | 'stale' | 'not-found' | 'exists' | 'forbidden' | 'failed';
+  | 'invalid'
+  | 'stale'
+  | 'not-found'
+  | 'exists'
+  | 'forbidden'
+  | 'failed';
 
 export type GlossarySaveResult =
   | {
