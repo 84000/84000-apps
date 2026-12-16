@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 
+import { nameKey } from './name-match';
 import type { diffNames } from './plan-compare';
 import { must, pick } from './plan-util';
 import type {
@@ -54,6 +55,8 @@ export class NameOps {
   readonly link = new Map<string, GlossaryPlan['p_names_link'][number]>();
   /** Copies made by a relink, `names uuid > copy uuid`, once per names row. */
   readonly copies = new Map<string, string>();
+  /** Rows inserted for new names, by `nameKey`: later names with that text reuse them. */
+  readonly added = new Map<string, NamePlan>();
   /** The names rows the saves copy or move, once per entry. */
   readonly changes: GlossaryNameRowChange[] = [];
 
@@ -204,6 +207,51 @@ const relinked = (at: EntryNames, was: GlossaryEntryName): NamePlan => {
   return { nameUuid: row.uuid, authorityUuid, text: nameText(row) };
 };
 
+/** A name that links the stored names row `row`, unchanged. */
+const linked = (at: EntryNames, row: NameRow): NamePlan => {
+  at.names.addLink(row);
+  return {
+    nameUuid: row.uuid,
+    authorityUuid: row.authority_uuid,
+    text: nameText(row),
+  };
+};
+
+/**
+ * The names row a name with this text uses, for an entry of `at`'s
+ * authority, when one exists: the oldest public row with the same language
+ * and content (Tibetan by its Wylie), or a row this call already adds for
+ * that text. Adds the link it takes. `undefined` when there is none, or the
+ * call edits that row.
+ */
+export const reuseName = (
+  at: EntryNames,
+  text: NamePlan['text'],
+): NamePlan | undefined => {
+  const key = nameKey({ authorityUuid: at.authorityUuid, ...text });
+  const added = at.names.added.get(key);
+  if (added) return added;
+  const row = at.stored.reusable.get(key);
+  return row && !at.names.update.has(row.uuid) ? linked(at, row) : undefined;
+};
+
+/** A name with no row yet: reuse a names row with its text, or add one. */
+const added = (at: EntryNames, name: ElementInput): NamePlan => {
+  const text = nameText(name);
+  const reused = reuseName(at, text);
+  if (reused) return reused;
+  const plan = {
+    nameUuid: at.names.addInsert(at.authorityUuid, text, null),
+    authorityUuid: at.authorityUuid,
+    text,
+  };
+  at.names.added.set(
+    nameKey({ authorityUuid: at.authorityUuid, ...text }),
+    plan,
+  );
+  return plan;
+};
+
 /**
  * The names row a name of the save ends up using, adding the operations that
  * takes. Its input has been checked against the stored state.
@@ -213,22 +261,9 @@ export const planName = (
   { name, was, link, textChanged }: NameDiff,
 ): NamePlan => {
   if (link) {
-    const linked = at.stored.names.get(name.nameUuid as string) as NameRow;
-    at.names.addLink(linked);
-    return {
-      nameUuid: linked.uuid,
-      authorityUuid: linked.authority_uuid,
-      text: nameText(linked),
-    };
+    return linked(at, at.stored.names.get(name.nameUuid as string) as NameRow);
   }
-  if (!was) {
-    const text = nameText(name);
-    return {
-      nameUuid: at.names.addInsert(at.authorityUuid, text, null),
-      authorityUuid: at.authorityUuid,
-      text,
-    };
-  }
+  if (!was) return added(at, name);
   if (textChanged) return editedText(at, name, was);
   if (at.relink && was.nameAuthorityUuid !== at.authorityUuid) {
     return relinked(at, was);

@@ -1,5 +1,6 @@
 import { isUuid } from '@eightyfourthousand/lib-utils';
 
+import { nameKey } from './name-match';
 import { planSave } from './plan';
 import { checkInput } from './plan-check';
 import type {
@@ -135,6 +136,7 @@ const stateOf = (
     names,
     creatorNames: o.creatorNames ?? new Set(),
     usedOutside: o.usedOutside ?? new Set(),
+    reusable: o.reusable ?? new Map(),
   };
 };
 
@@ -1542,6 +1544,144 @@ describe('planSave', () => {
       );
       expect(result.nameRows).toEqual([
         { entryUuid: E1, nameUuid: n(2), action: 'copied', ...en('shared') },
+      ]);
+    });
+  });
+
+  describe('reusing names rows', () => {
+    /** The stored state with these rows as the ones new names reuse. */
+    const reusing = (entries: GlossaryEntry[], rows: NameRow[]) =>
+      stateOf(entries, {
+        names: rows,
+        reusable: new Map(
+          rows.map((row) => [
+            nameKey({
+              authorityUuid: row.authority_uuid,
+              language: row.language,
+              content: row.content,
+            }),
+            row,
+          ]),
+        ),
+      });
+
+    it('links the row a new name reuses instead of inserting, taking its stored text', () => {
+      const e = mind();
+      const heavens = nameRow(n(20), 'heavens');
+      const mthoRis = nameRow(n(21), 'mtho ris', {
+        language: 'Bo-Ltn',
+        content_transformed: 'མཐོ་རིས།',
+      });
+      const result = plan(reusing([e], [heavens, mthoRis]), [
+        {
+          uuid: E1,
+          change: {
+            names: [
+              ...e.names,
+              input('heavens', { termType: 'translationAlternative' }),
+              bo('mtho ris', 'མཐོ་རིས'),
+              input('svarga', { language: 'Sa-Ltn' }),
+            ],
+          },
+          expect: { names: e.names },
+        },
+      ]);
+      expect(result.plan.p_names_link.map((l) => l.uuid)).toEqual([
+        n(20),
+        n(21),
+      ]);
+      expect(result.plan.p_names_insert).toEqual([
+        expect.objectContaining({ language: 'Sa-Ltn', content: 'svarga' }),
+      ]);
+      expect(
+        result.plan.p_glossaries_insert.map((row) => row.name_uuid),
+      ).toEqual([n(20), n(21), result.plan.p_names_insert[0].uuid]);
+      const tibetan = result.entries[0].names.find((x) => x.nameUuid === n(21));
+      expect(tibetan).toMatchObject({
+        nameAuthorityUuid: A,
+        content: 'mtho ris',
+        contentTransformed: 'མཐོ་རིས།',
+      });
+      expect(result.changes.names).toEqual({ inserted: 1, updated: 0 });
+    });
+
+    it("reuses a row on a create's root, and by the authority the save gives", () => {
+      const ofB = nameRow(n(22), 'heavens', { authority_uuid: B });
+      const result = plan(reusing([], [ofB]), [
+        {
+          uuid: E2,
+          create: true,
+          change: { authorityUuid: B, names: [input('heavens')] },
+        },
+      ]);
+      expect(result.plan.p_names_link.map((l) => l.uuid)).toEqual([n(22)]);
+      expect(result.plan.p_glossaries_insert[0]).toMatchObject({
+        uuid: E2,
+        name_uuid: n(22),
+      });
+      expect(result.plan.p_names_insert).toEqual([]);
+    });
+
+    it('inserts one row for a text the call adds twice', () => {
+      const e = mind();
+      const result = plan(stateOf([e]), [
+        {
+          uuid: E1,
+          change: {
+            names: [
+              ...e.names,
+              input('svarga', { language: 'Sa-Ltn' }),
+              input('svarga', { language: 'Sa-Ltn', attestation: null }),
+            ],
+          },
+          expect: { names: e.names },
+        },
+        {
+          uuid: E2,
+          create: true,
+          change: {
+            authorityUuid: A,
+            names: [input('new'), input('svarga', { language: 'Sa-Ltn' })],
+          },
+        },
+      ]);
+      const svarga = result.plan.p_names_insert.filter(
+        (row) => row.content === 'svarga',
+      );
+      expect(svarga).toHaveLength(1);
+      expect(
+        result.plan.p_glossaries_insert.filter(
+          (row) => row.name_uuid === svarga[0].uuid,
+        ),
+      ).toHaveLength(3);
+    });
+
+    it('does not link a row the call edits, and leaves names with a row as they are', () => {
+      const e = mind();
+      // n(3) is the entry's own 'citta', reusable by its stored text.
+      const citta = nameRow(n(3), 'citta', { language: 'Sa-Ltn' });
+      const result = plan(reusing([e], [citta]), [
+        {
+          uuid: E1,
+          change: {
+            names: [
+              ...edit(e.names, r(2), { content: 'cittam' }),
+              input('citta', { language: 'Sa-Ltn' }),
+            ],
+          },
+          expect: { names: e.names },
+        },
+      ]);
+      expect(result.plan.p_names_update).toEqual([
+        {
+          uuid: n(3),
+          set: { content: 'cittam' },
+          expected: { content: 'citta' },
+        },
+      ]);
+      expect(result.plan.p_names_link).toEqual([]);
+      expect(result.plan.p_names_insert).toEqual([
+        expect.objectContaining({ content: 'citta', language: 'Sa-Ltn' }),
       ]);
     });
   });

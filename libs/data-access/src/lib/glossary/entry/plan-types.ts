@@ -87,6 +87,8 @@ export type StoredState = {
   creatorNames: Set<string>;
   /** `entry uuid > names uuid` for names a `glossaries` row outside the entry uses. */
   usedOutside: Set<string>;
+  /** The names row a new name with this text reuses, by `nameKey`. */
+  reusable: Map<string, NameRow>;
 };
 
 /** Why a plan was refused. */

@@ -757,6 +757,69 @@ describeLive('glossary entry saves against the database', () => {
     expect(stored.names.some((n) => n.content === 'mine')).toBe(false);
   });
 
+  it('links the oldest public names row with the same text instead of adding a row', async () => {
+    const auth = await s.authority();
+    // Oldest first: an internal row, then two public duplicates.
+    await s.name({
+      authorityUuid: auth,
+      language: 'en',
+      content: 'heavens',
+      internal: true,
+    });
+    const oldest = await s.name({
+      authorityUuid: auth,
+      language: 'en',
+      content: 'heavens',
+      internal: false,
+    });
+    await s.name({ authorityUuid: auth, language: 'en', content: 'heavens' });
+    const tibetan = await s.name({
+      authorityUuid: auth,
+      language: 'Bo-Ltn',
+      content: 'mtho ris',
+      contentTransformed: 'མཐོ་རིས།',
+    });
+    const secret = await s.name({
+      authorityUuid: auth,
+      language: 'en',
+      content: 'secret',
+      internal: true,
+    });
+
+    const created = await makeEntry({
+      workUuid: workA,
+      authorityUuid: auth,
+      names: [en('heavens'), bo('mtho ris', 'མཐོ་རིས')],
+    });
+    expect(created.names.map((n) => n.nameUuid)).toEqual([oldest, tibetan]);
+    expect(nameOf(created, 'mtho ris').contentTransformed).toBe('མཐོ་རིས།');
+
+    const result = succeeded(
+      await save(workA, created, {
+        names: [
+          ...created.names,
+          en('secret', { termType: 'translationAlternative' }),
+          en('svarga', { language: 'Sa-Ltn' }),
+        ],
+      }),
+    );
+    expect(result.changes.names).toEqual({ inserted: 2, updated: 0 });
+    const stored = await readEntry(workA, created.uuid);
+    expect(nameOf(stored, 'secret').nameUuid).not.toBe(secret);
+    expect((await nameRow(nameOf(stored, 'secret').nameUuid))['internal']).toBe(
+      null,
+    );
+
+    const again = await makeEntry({
+      workUuid: workB,
+      authorityUuid: auth,
+      names: [en('heavens'), en('svarga', { language: 'Sa-Ltn' })],
+    });
+    expect(nameOf(again, 'svarga').nameUuid).toBe(
+      nameOf(stored, 'svarga').nameUuid,
+    );
+  });
+
   it('refuses a caller without permission as forbidden, writing nothing', async () => {
     if (!anon) {
       console.warn(

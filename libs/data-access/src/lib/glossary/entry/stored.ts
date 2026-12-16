@@ -2,6 +2,7 @@ import { isUuid } from '@eightyfourthousand/lib-utils/string';
 
 import { inBatches } from '../../passage/in-batches';
 import type { DataClient } from '../../types';
+import { readReusableNames, type NameKey } from './name-match';
 import { diffNames } from './plan-compare';
 import type { GlossaryRow, NameRow, StoredState } from './plan-types';
 import {
@@ -233,9 +234,29 @@ const usageCandidates = (
   });
 
 /**
+ * The texts of the names the saves add, with the authority each will have:
+ * a name with one of these texts reuses its names row.
+ */
+const reuseKeys = (
+  saves: readonly GlossaryEntrySave[],
+  entries: Map<string, GlossaryEntry>,
+): NameKey[] =>
+  saves.flatMap((save) => {
+    const entry = save.create ? undefined : entries.get(save.uuid);
+    const authorityUuid = save.change.authorityUuid ?? entry?.authorityUuid;
+    if (!authorityUuid || (!save.create && !entry)) return [];
+    return diffNames(entry, save.change.names ?? []).flatMap(
+      ({ name, was, link }) =>
+        !was && !link && name.language && name.content
+          ? [{ authorityUuid, language: name.language, content: name.content }]
+          : [],
+    );
+  });
+
+/**
  * Reads everything `planSave` needs for these saves and deletes: the entries,
- * their raw rows, the rows and authorities the input names or creates, and who else uses
- * the names rows the save could edit or move.
+ * their raw rows, the rows and authorities the input names or creates, who else uses
+ * the names rows the save could edit or move, and the rows new names reuse.
  */
 export const readStored = async (
   client: DataClient,
@@ -317,6 +338,7 @@ export const readStored = async (
     );
 
     const creatorNames = await readCreatorNames(client, candidateNames);
+    const reusable = await readReusableNames(client, reuseKeys(saves, entries));
 
     const usedOutside = new Set<string>();
     await Promise.all(
@@ -354,6 +376,7 @@ export const readStored = async (
         names,
         creatorNames,
         usedOutside,
+        reusable,
       },
     };
   } catch (thrown) {

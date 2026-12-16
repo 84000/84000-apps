@@ -94,9 +94,11 @@ root cannot be removed. Give a name's `glossaryUuid` to say which stored row it
 is. Otherwise names are matched to the stored ones: the first to the root, the
 rest to a stored name with the same language and content, then to a leftover
 stored name of the same language. A stored name nothing matches is removed; a
-name nothing matches is added. So to change the text of the entry's English
-name, send the list with the new text: that row is edited, or copied first if
-another work shares it, never changed under the other work.
+name nothing matches is added, using the authority's names row with the same
+language and content when there is one (the oldest that is not `internal`)
+rather than a new row. So to change the text of the entry's English name, send
+the list with the new text: that row is edited, or copied first if another
+work shares it, never changed under the other work.
 
 A matched name keeps any stored `termType` or `attestation` you omit, and its
 stored `contentTransformed` while its language and text are unchanged; send
