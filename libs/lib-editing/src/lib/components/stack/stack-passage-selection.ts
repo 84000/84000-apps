@@ -146,27 +146,49 @@ export class StackPassageSelectionModel {
   };
 
   /** Delete the selected passages, as one command. */
-  deletePassageSelection = () => this.replacePassageSelection();
+  deletePassageSelection = (chosen?: string[]) =>
+    this.replacePassageSelection([], chosen);
 
-  /** Replace the selected passages with what the clipboard carries. */
-  pastePassageSelection = ({ html, text }: { html: string; text: string }) => {
+  /** The passages a clipboard carries: its HTML, or else its text. */
+  clipboardPassages = ({
+    html,
+    text,
+  }: {
+    html: string;
+    text: string;
+  }): JSONContent[][] => {
     const blocks = passagesFromHTML(this.work.schema, html);
-    return this.replacePassageSelection(
-      blocks.length ? blocks : passagesFromText(text),
-    );
+    return blocks.length ? blocks : passagesFromText(text);
   };
 
+  /** Replace the selected passages, or the `chosen` ones, with `passages`. */
+  pastePassageSelection = (passages: JSONContent[][], chosen?: string[]) =>
+    passages.length
+      ? this.replacePassageSelection(passages, chosen)
+      : Promise.resolve(false);
+
+  /**
+   * Replace the selected passages, or the `chosen` ones: a selection taken
+   * before an await that may have cleared it, and checked only for still
+   * being in the stack.
+   */
   private async replacePassageSelection(
-    passages: JSONContent[][] = [],
+    passages: JSONContent[][],
+    chosen?: string[],
   ): Promise<boolean> {
-    const uuids = this.selectedUuids();
-    if (!uuids.length) return false;
+    const uuids = chosen ?? this.selectedUuids();
+    const current = () => {
+      if (!chosen) return deepEqual(this.selectedUuids(), uuids);
+      const order = new Set(this.getOrder());
+      return uuids.every((uuid) => order.has(uuid));
+    };
+    if (!uuids.length || !current()) return false;
     // Undo puts back what the delete recorded, which is only what is held.
     // Synchronous when all of it is, as it nearly always is.
     if (!uuids.every((uuid) => this.work.store.has(uuid))) {
       await this.hydrate(uuids);
       // The selection, or the store, may have moved on while they loaded.
-      if (!deepEqual(this.selectedUuids(), uuids)) return false;
+      if (!current()) return false;
       if (!uuids.every((uuid) => this.work.store.has(uuid))) return false;
     }
 

@@ -4,13 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PanelContentType } from '@eightyfourthousand/data-access';
 import type { PassageMeta } from '@eightyfourthousand/lib-doc-model';
 import {
-  Button,
   Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
@@ -21,6 +15,7 @@ import { EditLabel } from '../editor/extensions/Passage/EditLabel';
 import { EditorOptions } from '../editor/extensions/Passage/EditorOptions';
 import { ShowAnnotations } from '../editor/extensions/Passage/ShowAnnotations';
 import { typeChoicesFor } from '../shared/types';
+import { PassageRemovalConfirm } from './PassageRemovalConfirm';
 import type { StackController } from './StackController';
 
 /** The clicked label, and where it was. */
@@ -71,11 +66,6 @@ export const StackPassageMenu = ({
     [onClose],
   );
 
-  const handleDelete = useCallback(() => {
-    if (subject) void controller.removePassage(subject.uuid);
-    setIsDialogOpen(false);
-  }, [controller, subject]);
-
   const rect = target?.rect;
 
   return (
@@ -110,17 +100,24 @@ export const StackPassageMenu = ({
               contentType={meta.type as PanelContentType}
               canChangeType={typeChoicesFor(meta.type).length > 0}
               onSelection={(item) => {
+                onClose();
+                if (item === 'delete') {
+                  void controller
+                    .confirmRemoval([meta.uuid], { always: true })
+                    .then((go) => go && controller.removePassage(meta.uuid));
+                  return;
+                }
                 setSubject(meta);
                 setDialogType(item);
                 setOpened((count) => count + 1);
                 setIsDialogOpen(true);
-                onClose();
               }}
             />
           )}
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <PassageRemovalConfirm controller={controller} />
       {subject && (
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           {dialogType === 'label' && (
@@ -148,33 +145,6 @@ export const StackPassageMenu = ({
               type={subject.type}
               json={controller.getPassageJSON(subject.uuid)}
             />
-          )}
-          {dialogType === 'delete' && (
-            <DialogContent
-              className="max-w-readable w-full font-serif"
-              showCloseButton={false}
-            >
-              <DialogHeader>
-                <DialogTitle>Delete Passage</DialogTitle>
-                <DialogDescription>
-                  This will delete passage {subject.label}
-                  {subject.type === 'endnotes' &&
-                    ' and remove all links to it in the translation'}
-                  . This action cannot be undone after saving.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setIsDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button variant="destructive" onClick={handleDelete}>
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogContent>
           )}
         </Dialog>
       )}

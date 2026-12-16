@@ -279,6 +279,26 @@ export type StackControllerOptions = PassageStackControllerOptions & {
 /** The entity a stack's rows are. */
 export type StackRows = 'passages' | 'bibliography' | 'glossary';
 
+/** How a delete is asked about. */
+export type PassageRemovalOptions = {
+  /** Ask even when nothing points at the passages. */
+  always?: boolean;
+  /**
+   * Whether the delete is still wanted once its references are read: the
+   * selection may have moved on meanwhile. Nothing is asked when it is not.
+   */
+  current?: () => boolean;
+};
+
+/**
+ * Asks whether passages may be deleted. Only a delete that would leave
+ * references is asked about, unless `always`.
+ */
+export type PassageRemovalConfirm = (
+  uuids: string[],
+  options?: PassageRemovalOptions,
+) => Promise<boolean>;
+
 /**
  * Scrolls one mounted view of a stack to a row. `settle` holds the row in
  * place while the rows around it load and take their real heights.

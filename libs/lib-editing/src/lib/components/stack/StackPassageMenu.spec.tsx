@@ -40,6 +40,8 @@ const setup = (type: string) => {
   const controller = {
     getMeta: (uuid: string) => ({ uuid, label: '1.4', type }),
     setType,
+    // The menu mounts the delete warning, which registers itself here.
+    setRemovalConfirm: () => () => undefined,
   } as unknown as StackController;
   const onClose = jest.fn();
   const view = render(

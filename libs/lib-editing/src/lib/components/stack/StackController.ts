@@ -1,5 +1,6 @@
 import { Editor, Extensions } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
+import { deepEqual } from '@eightyfourthousand/lib-utils';
 import {
   getBookmarks,
   type BodyItemType,
@@ -34,6 +35,8 @@ import { StackRowContent } from './stack-row-content';
 import { primeAround, trackTextOrigin } from './stack-work';
 import type {
   PassageExtras,
+  PassageRemovalConfirm,
+  PassageRemovalOptions,
   StackControllerOptions,
   StackEditing,
   StackFocusWhere,
@@ -99,6 +102,8 @@ export class StackController {
   private disposers: (() => void)[] = [];
   private extras?: ReadonlyMap<string, PassageExtras>;
   private glossary?: GlossaryWork;
+  private removalConfirm: PassageRemovalConfirm | null = null;
+  private confirmingRemoval = false;
 
   constructor(options: StackControllerOptions) {
     this.work = options.work;
@@ -826,16 +831,68 @@ export class StackController {
   serializePassageSelection = (): { text: string; html: string } | null =>
     this.selection.serializePassageSelection();
 
-  /** Delete the selected passages, as one command. */
+  /** Delete the selected passages, as one command, once confirmed. */
   deletePassageSelection = async (): Promise<boolean> =>
-    this.restructures() && this.selection.deletePassageSelection();
+    this.replaceSelected((uuids) =>
+      this.selection.deletePassageSelection(uuids),
+    );
 
   /** Replace the selected passages with what the clipboard carries. */
   pastePassageSelection = async (clipboard: {
     html: string;
     text: string;
-  }): Promise<boolean> =>
-    this.restructures() && this.selection.pastePassageSelection(clipboard);
+  }): Promise<boolean> => {
+    const passages = this.selection.clipboardPassages(clipboard);
+    // Nothing usable to paste: not a delete.
+    if (!passages.length) return false;
+    return this.replaceSelected((uuids) =>
+      this.selection.pastePassageSelection(passages, uuids),
+    );
+  };
+
+  /**
+   * Replace the selection once a delete of it is confirmed: as it stood when
+   * asked, since a click in the dialog clears it.
+   */
+  private replaceSelected = async (
+    replace: (uuids: string[]) => Promise<boolean>,
+  ): Promise<boolean> => {
+    const uuids = this.restructures() ? this.selectedUuids() : [];
+    if (!uuids.length) return false;
+    const go = await this.confirmRemoval(uuids, {
+      current: () => deepEqual(this.selectedUuids(), uuids),
+    });
+    return go && this.restructures() && replace(uuids);
+  };
+
+  /**
+   * Set what asks before passages are deleted, until the returned function
+   * unsets it. With none set, deletes go ahead.
+   */
+  setRemovalConfirm = (confirm: PassageRemovalConfirm) => {
+    this.removalConfirm = confirm;
+    return () => {
+      if (this.removalConfirm === confirm) this.removalConfirm = null;
+    };
+  };
+
+  /**
+   * Whether deleting these passages may go ahead. One question at a time: a
+   * delete asked for while one is open is refused.
+   */
+  confirmRemoval = async (
+    uuids: string[],
+    options?: PassageRemovalOptions,
+  ): Promise<boolean> => {
+    if (!this.removalConfirm) return true;
+    if (this.confirmingRemoval) return false;
+    this.confirmingRemoval = true;
+    try {
+      return await this.removalConfirm(uuids, options);
+    } finally {
+      this.confirmingRemoval = false;
+    }
+  };
 
   // ------------------------------------------------------------ undo/redo
 
