@@ -34,4 +34,24 @@ describe('readTibetan', () => {
     expect(read.typed).toBe('wylie');
     expect(read.refusal).toContain('Correct the Wylie');
   });
+
+  it('refuses script mixed with Latin letters', () => {
+    const read = readTibetan('སངས་ rgyas');
+    expect(read.typed).toBe('script');
+    expect(read.refusal).toContain('not both');
+  });
+
+  it('writes single spaces in Wylie generated from script', () => {
+    expect(readTibetan('སངས་  རྒྱས།').wylie).not.toMatch(/\s{2}/);
+  });
+
+  it('warns when capitals spell other letters, and not for lower case', () => {
+    const read = readTibetan("Sha ri'i bu");
+    expect(read.refusal).toBeNull();
+    expect(read.warnings.join(' ')).toContain('Capital letters');
+    expect(read.warnings.join(' ')).toContain(
+      readTibetan("sha ri'i bu").script,
+    );
+    expect(readTibetan("sha ri'i bu").warnings).toEqual([]);
+  });
 });
