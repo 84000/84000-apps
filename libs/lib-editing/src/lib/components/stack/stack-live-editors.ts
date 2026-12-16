@@ -96,10 +96,17 @@ export class StackLiveEditors {
     if (this.pendingFocus?.uuid === uuid) {
       const { where } = this.pendingFocus;
       this.pendingFocus = null;
-      this.focusEditor(editor, where);
-      if (this.keyBuffer) {
-        editor.commands.insertContent(this.keyBuffer);
+      // The row's content may have gone out of sight since focus was asked
+      // for, as a glossary entry read after it turns out to be an override.
+      if (this.isFocusable(uuid)) {
+        this.focusEditor(editor, where);
+        if (this.keyBuffer) {
+          editor.commands.insertContent(this.keyBuffer);
+          this.keyBuffer = '';
+        }
+      } else {
         this.keyBuffer = '';
+        if (this.focusedUuid === uuid) this.focusedUuid = null;
       }
     }
 

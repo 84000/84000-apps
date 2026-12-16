@@ -2,6 +2,7 @@ import type { DataClient } from '../types';
 import {
   authoritySearchWords,
   getGlossaryAuthorities,
+  getGlossaryAuthorityDefinitions,
   searchGlossaryAuthorities,
 } from './authority';
 
@@ -264,6 +265,38 @@ describe('getGlossaryAuthorities', () => {
     const { client } = fakeClient(TABLES, 'in:uuid');
     expect(
       await getGlossaryAuthorities({ client, uuids: ['a-other'] }),
+    ).toBeNull();
+    error.mockRestore();
+  });
+});
+
+describe('getGlossaryAuthorityDefinitions', () => {
+  it('reads definitions without names, leaving out unknown authorities', async () => {
+    const { client, calls } = fakeClient(TABLES);
+    const read = await getGlossaryAuthorityDefinitions({
+      client,
+      uuids: ['a-other', 'missing', 'a-manjusri', 'a-other'],
+    });
+    expect([...(read ?? [])]).toEqual([
+      ['a-manjusri', '<p>The Mañjuśrī.</p>'],
+      ['a-other', '<p>The Avalokiteśvara.</p>'],
+    ]);
+    expect(calls.map((call) => call.table)).toEqual(['authorities']);
+  });
+
+  it('reads nothing for no uuids', async () => {
+    const { client, calls } = fakeClient(TABLES);
+    expect(
+      await getGlossaryAuthorityDefinitions({ client, uuids: [] }),
+    ).toEqual(new Map());
+    expect(calls).toEqual([]);
+  });
+
+  it('is null when the read fails', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => null);
+    const { client } = fakeClient(TABLES, 'in:uuid');
+    expect(
+      await getGlossaryAuthorityDefinitions({ client, uuids: ['a-other'] }),
     ).toBeNull();
     error.mockRestore();
   });

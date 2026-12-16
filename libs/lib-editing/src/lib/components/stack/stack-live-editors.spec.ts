@@ -272,6 +272,23 @@ describe('PassageStackController focused editor', () => {
       expect(controller.getFocusedUuid()).toBe('p0');
     });
 
+    it('take no pending focus once hidden by the time their editor mounts', async () => {
+      const { controller } = await hydrated(3);
+      // Asked for before the entry was read, so the row was not yet hidden.
+      controller.focusPassage('p1');
+      controller.hidesContent = (uuid) => uuid === 'p1';
+      const focus = jest.fn();
+      controller.registerEditor('p1', {
+        isEditable: true,
+        setEditable: () => undefined,
+        commands: { focus: () => true, insertContent: () => true },
+        view: { focus },
+      } as never);
+
+      expect(focus).not.toHaveBeenCalled();
+      expect(controller.getFocusedUuid()).toBeNull();
+    });
+
     it('are not focused directly', async () => {
       const { controller } = await hydrated(3);
       controller.hidesContent = (uuid) => uuid === 'p1';

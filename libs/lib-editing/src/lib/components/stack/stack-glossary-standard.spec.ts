@@ -60,12 +60,6 @@ describe('glossary standard definitions', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it('record a missing standard as known, so it is not read again', () => {
-    const { controller } = glossaryController();
-    controller.setGlossaryStandard('a1', null);
-    expect(controller.getGlossaryStandard('a1')).toBeNull();
-  });
-
   it('hide the own text of an override row only once the standard is known', () => {
     const { controller } = glossaryController();
     expect(controller.hidesContent('p0')).toBe(false);

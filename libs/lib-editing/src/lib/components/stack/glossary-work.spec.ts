@@ -212,9 +212,8 @@ describe('loadGlossaryWork', () => {
     mockAuthorities.mockClear();
     glossary.work.store.release('t1');
     await glossary.work.hydrateWindow({ start: 0, end: 3 });
-    expect(mockAuthorities).not.toHaveBeenCalledWith(
-      expect.objectContaining({ uuids: expect.arrayContaining(['shared']) }),
-    );
+    expect(mockEntries).toHaveBeenCalled();
+    expect(mockAuthorities).not.toHaveBeenCalled();
     glossary.work.destroy();
   });
 

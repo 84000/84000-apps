@@ -132,10 +132,9 @@ export const loadGlossaryWork = async ({
               .filter((uuid) => !standards.has(uuid)),
           ),
         ];
-        const definitions = await getGlossaryAuthorityDefinitions({
-          client,
-          uuids: unread,
-        });
+        const definitions = unread.length
+          ? await getGlossaryAuthorityDefinitions({ client, uuids: unread })
+          : null;
         // An authority that is gone has no standard to show.
         if (definitions) {
           for (const uuid of unread) {
