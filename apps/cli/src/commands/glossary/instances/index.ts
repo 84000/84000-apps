@@ -2,11 +2,13 @@ import { groupUsage, type Command } from '../../../command';
 import { instancesFindCommand } from './find';
 import { instancesOpsCommand } from './ops';
 import { instancesReviewCommand } from './review';
+import { instancesReviewOpsCommand } from './review-ops';
 
 const commands: Command[] = [
   instancesFindCommand,
   instancesOpsCommand,
   instancesReviewCommand,
+  instancesReviewOpsCommand,
 ];
 
 /** `eft glossary instances`: link a work's glossary terms in its text. */
