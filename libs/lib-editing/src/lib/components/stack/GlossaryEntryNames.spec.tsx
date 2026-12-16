@@ -505,7 +505,7 @@ describe('GlossaryEntryNames', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Edit brgya byin' }));
     });
     const input = screen.getByLabelText(
-      'Tibetan name in script',
+      'Tibetan name in script or Wylie',
     ) as HTMLInputElement;
     expect(input.value).toBe('བརྒྱ་བྱིན།');
     fireEvent.change(input, { target: { value: 'སེམས།' } });
@@ -526,7 +526,7 @@ describe('GlossaryEntryNames', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /a Tibetan name/ }));
     });
-    fireEvent.change(screen.getByLabelText('Tibetan name in script'), {
+    fireEvent.change(screen.getByLabelText('Tibetan name in script or Wylie'), {
       target: { value: 'སེམས།' },
     });
     await act(async () => {
@@ -541,7 +541,7 @@ describe('GlossaryEntryNames', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /a Tibetan name/ }));
     });
-    fireEvent.change(screen.getByLabelText('Tibetan name in script'), {
+    fireEvent.change(screen.getByLabelText('Tibetan name in script or Wylie'), {
       target: { value: 'སེམས།' },
     });
     expect(
@@ -557,6 +557,65 @@ describe('GlossaryEntryNames', () => {
     });
   });
 
+  it('enters a Tibetan name as Wylie, its script shown and saved', async () => {
+    await setup();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /a Tibetan name/ }));
+    });
+    fireEvent.change(screen.getByLabelText('Tibetan name in script or Wylie'), {
+      target: { value: '  mtho ris  ' },
+    });
+    expect(
+      document.querySelector('[data-glossary-name-script]')?.textContent,
+    ).toContain('མཐོ་རིས།');
+    expect(document.querySelector('[data-glossary-name-wylie]')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    });
+    expect(savedNames().at(-1)).toMatchObject({
+      language: 'Bo-Ltn',
+      content: 'mtho ris',
+      contentTransformed: 'མཐོ་རིས།',
+    });
+  });
+
+  it('refuses Wylie it cannot spell in script, saving nothing', async () => {
+    await setup();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /a Tibetan name/ }));
+    });
+    fireEvent.change(screen.getByLabelText('Tibetan name in script or Wylie'), {
+      target: { value: 'mtho qqq' },
+    });
+    expect(document.querySelector('[data-glossary-name-script]')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Correct the Wylie',
+    );
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('gives a stored Tibetan name without script its script when edited', async () => {
+    await setup({ names: [MAIN, name('sems', 'Bo-Ltn')] });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Edit sems' }));
+    });
+    const input = screen.getByLabelText(
+      'Tibetan name in script or Wylie',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('sems');
+    fireEvent.change(input, { target: { value: 'sems can' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    expect(savedNames().find((n) => n.language === 'Bo-Ltn')).toMatchObject({
+      content: 'sems can',
+      contentTransformed: 'སེམས་ཅན།',
+    });
+  });
+
   it('shows conversion warnings beside the name, and still saves it', async () => {
     const odd = toEwtsWithWarnings('ཀཨི', { finalShad: 'drop' });
     const [warning] = odd.warnings;
@@ -565,7 +624,7 @@ describe('GlossaryEntryNames', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /a Tibetan name/ }));
     });
-    fireEvent.change(screen.getByLabelText('Tibetan name in script'), {
+    fireEvent.change(screen.getByLabelText('Tibetan name in script or Wylie'), {
       target: { value: 'ཀཨི' },
     });
     expect(
