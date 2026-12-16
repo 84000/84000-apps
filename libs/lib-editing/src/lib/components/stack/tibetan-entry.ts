@@ -19,11 +19,14 @@ export type TibetanEntry = {
   refusal: string | null;
 };
 
-const LATIN = /[A-Za-z]/;
+const LATIN = /\p{Script=Latin}/u;
 
-/** A warning for Wylie whose capitals spell other letters than its lower case. */
+/**
+ * A warning for Wylie whose capital consonants spell Sanskrit letters (Sh is
+ * ཥ) where the lower case is a Tibetan one. Capital vowels and M are left be.
+ */
 const capitals = (text: string, script: string): string[] => {
-  const lower = text.toLowerCase();
+  const lower = text.replace(/[TDNS]/g, (c) => c.toLowerCase());
   if (lower === text) return [];
   const read = fromEwtsWithWarnings(lower, { finalShad: 'add' });
   return read.warnings.length || read.tibetan === script

@@ -39,6 +39,7 @@ describe('readTibetan', () => {
     const read = readTibetan('སངས་ rgyas');
     expect(read.typed).toBe('script');
     expect(read.refusal).toContain('not both');
+    expect(readTibetan('སངས་རྒྱས་ ā').refusal).toContain('not both');
   });
 
   it('writes single spaces in Wylie generated from script', () => {
@@ -53,5 +54,11 @@ describe('readTibetan', () => {
       readTibetan("sha ri'i bu").script,
     );
     expect(readTibetan("sha ri'i bu").warnings).toEqual([]);
+  });
+
+  it('does not warn about capital vowels or M in Sanskrit', () => {
+    for (const text of ['oM', 'hUM', 'shrI', 'nA ga']) {
+      expect(readTibetan(text).warnings).toEqual([]);
+    }
   });
 });
