@@ -146,6 +146,8 @@ holds:
 Then summarize it in the conversation and ask the editor to confirm or adjust.
 Decisions live in this conversation, not in a store.
 
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
+
 ### 5. Record the decisions
 
 Write `<out>/decisions.json`:

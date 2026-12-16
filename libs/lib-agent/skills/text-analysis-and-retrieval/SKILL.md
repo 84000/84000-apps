@@ -152,3 +152,5 @@ returns. Without this the record is only on one machine, and Stage 1 has
 nothing to read. The save is not complete until every PUT has succeeded: do
 not report the stage as saved when an upload failed or the client could not
 make the PUT.
+
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.

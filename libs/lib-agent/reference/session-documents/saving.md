@@ -85,3 +85,95 @@ history entry says no summary was recorded.
 Record the name you know, and omit the version if you do not know it reliably.
 An agent does not always know its own model version. Do not guess it, and do not
 withhold the save over it.
+
+## Session notes
+
+After substantial work on a text, end with a session note: a short markdown
+file saved under the work, not under a stage. It records what happened in the
+session, and the user's verdict when they gave one, so the next session on the
+text can read it.
+
+Save it with `write-session-documents`, `stage: sessions`, as
+`toh#_session_<YYYYMMDD-HHMMSS>_<xxxx>.md`: the UTC time and four random letters
+or digits, chosen the first time you save a note in the conversation. Reuse
+that name for every later save in the conversation; saving again replaces the
+note and archives the earlier copy. Who saved it and when are recorded by the
+server, so the name is only a label. Pass the session's verdicts with the save
+(see below); a verdict written only in the note's text is not recorded. A save
+to `sessions` returns no suggestion.
+
+The note opens with a fixed header:
+
+```markdown
+# Session note: toh#
+
+- Date: <YYYY-MM-DD>
+- Skills: <the skill or skills used>
+- Plugin: <plugin name> <version>
+- Model: <your model, as for `model` above>
+- Deliverables: <stage>/<filename>, one per deliverable saved this session, or none
+```
+
+Then these headings, in this order, each holding events of a line or two, or
+`None.`:
+
+- `## Done`: what was done.
+- `## Corrected by the user`: what the user corrected or redirected, in their
+  words where you can.
+- `## Redone`: what had to be redone.
+- `## Failed`: what failed or could not be done, tools included.
+- `## Open`: what is left open.
+
+State facts about the session. Give no grade or score of your own work, and no
+assessment of the user: others with access to the work read this note.
+
+After saving it, tell the user in one line that you did and where it is, for
+example "Saved a session note to `sessions/toh345_session_20261215-143000_k3x9.md`."
+If they ask, show it to them or correct it and save it again under the same
+name.
+
+## The verdict question
+
+The question is one sentence: was the deliverable usable as is, usable with
+changes, or not usable? It is how we learn how users judge the work, and it
+must never become a nag. When in doubt, don't ask.
+
+A save that includes a stage's primary deliverable returns a `suggestion`. Its
+`askVerdict` says whether to ask, and `deliverables` names the ones the user
+has no verdict or `no answer` recorded for. Never ask when `askVerdict` is
+false: the user has already answered for these deliverables, in this session
+or an earlier one, or the record could not be checked. When it is true, ask
+only if all of these hold:
+
+- one of these just happened: a deliverable was saved or handed over; the user
+  is wrapping up after substantial work on the text; the user corrected the
+  same thing twice or redid your work; the user said in their own words that
+  something was wrong, slow or confusing; a tool failed and blocked them;
+- the work is at a pause: never at the start of a session, never in the middle
+  of a task;
+- you have not asked already in this session;
+- the user has not already given a verdict in their own words.
+
+Ask once for all the deliverables the suggestion names, not once per file, and
+record the answer against each of them.
+
+A session that saved no deliverable gets no suggestion. The same conditions
+apply, and the question is about the session's work as a whole.
+
+Pass verdicts as `verdicts` on the save of the note, one per deliverable:
+
+|            |                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------- |
+| `stage`    | the deliverable's stage                                                                 |
+| `filename` | the deliverable's filename. Omit both for the session's work when nothing was saved     |
+| `value`    | `usable as is`, `usable with changes`, `not usable` or `no answer`                      |
+| `source`   | `asked` when the user answered the question, `volunteered` when they said it unprompted |
+| `words`    | for `volunteered`, the user's words that carry the verdict, at most 500 characters      |
+
+- If the user skips or declines the question, record `no answer` (`asked`) and
+  don't ask again. Only a recorded `no answer` stops the question in a later
+  session, so save the note before the session ends.
+- If the user gives a verdict unprompted, record it as `volunteered` with their
+  words, and don't ask. After a complaint, record what they said; don't follow
+  it with the question.
+- Don't offer to send feedback to the team. The verdict goes with the note.

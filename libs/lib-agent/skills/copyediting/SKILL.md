@@ -74,6 +74,8 @@ What to read, and what each outcome means, is in `copyediting/deliverables`.
 URLs, the PUT that carries the bytes, what a re-run does, and what to do when
 the client cannot make an outbound request.
 
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
+
 What this stage supplies:
 
 |         |                                                                                  |

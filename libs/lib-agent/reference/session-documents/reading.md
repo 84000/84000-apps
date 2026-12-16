@@ -45,6 +45,17 @@ An entry is recorded when the save was authorized, before the files are
 uploaded, so it does not on its own confirm that every upload finished. A
 history that cannot be read comes back as an error, never as an empty one.
 
+## Session notes
+
+Session notes about the work live in its `sessions` folder, beside the stages.
+A call that names no stage leaves them out. Call with the `toh` and
+`stage: sessions` to list them: each note comes with who saved it and when, and
+the result also lists every verdict users gave, with its deliverable, value,
+source, user and time. Read a note by name, with `stage: sessions`, to see what
+an earlier session did, what the user corrected and what it left open.
+`history: true` is refused for `sessions`; the listing already says who saved
+each note and when.
+
 ## Absent is not unreadable
 
 The two come back as different errors, and the difference decides what to do:
