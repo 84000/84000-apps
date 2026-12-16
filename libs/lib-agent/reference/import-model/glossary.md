@@ -103,6 +103,12 @@ stored `contentTransformed` while its language and text are unchanged; send
 `null` to clear one. A `Bo-Ltn` name whose text is new or changed needs
 `contentTransformed`, the Tibetan script.
 
+A new name gets a new `names` row unless it links one: give `nameUuid` to use
+an existing `names` row of the entry's authority, for instance when importing a
+glossary whose names the authority already has. Send its `language`, `content`
+and `contentTransformed` exactly as stored; a link to a row with other text, or
+under another authority, is refused.
+
 Fixed values, refused otherwise:
 
 - `attestation`: `attestedSource`, `attestedDictionary`, `attestedApproximate`,

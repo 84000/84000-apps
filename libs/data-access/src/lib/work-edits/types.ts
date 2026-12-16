@@ -90,6 +90,11 @@ export type PassagesOp = UpsertPassageOp | PassageEditOp;
  */
 export type GlossaryNameInput = {
   glossaryUuid?: string;
+  /**
+   * An existing names row of the entry's authority to use instead of making
+   * one. Its language, content and script must be sent as stored.
+   */
+  nameUuid?: string;
   language: string;
   content: string;
   /** The Tibetan script, for `Bo-Ltn` names. */
@@ -106,7 +111,7 @@ export type GlossaryExpect = {
   /** An unset mode reads as `match`. */
   glossMode?: (typeof GLOSSARY_MODES)[number] | null;
   /** Every stored name, in any order, each matched on the fields given. */
-  names?: Omit<GlossaryNameInput, 'glossaryUuid'>[];
+  names?: Omit<GlossaryNameInput, 'glossaryUuid' | 'nameUuid'>[];
 };
 
 /** An authority an upsert creates with its entry. */

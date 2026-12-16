@@ -14,6 +14,7 @@ const nameInput = (
 ): GlossaryEntryNameInput => ({
   ...(was ? { glossaryUuid: was.glossaryUuid } : {}),
   ...(name.glossaryUuid ? { glossaryUuid: name.glossaryUuid } : {}),
+  ...(name.nameUuid ? { nameUuid: name.nameUuid } : {}),
   language: name.language,
   content: name.content,
   // The stored script belongs to the stored text: a changed name needs its own.

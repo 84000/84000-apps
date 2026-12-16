@@ -48,6 +48,12 @@ const glossaryNameSchema = z.object({
     .describe(
       "The entry's row this name is. Omit to match by text: the first name to the root, the rest by language and content, then by language.",
     ),
+  nameUuid: z
+    .uuid()
+    .optional()
+    .describe(
+      "An existing names row of the entry's authority to use instead of creating a new one. Send its language, content and contentTransformed exactly as stored; a link whose text differs is refused.",
+    ),
   ...glossaryNameFields,
 });
 
