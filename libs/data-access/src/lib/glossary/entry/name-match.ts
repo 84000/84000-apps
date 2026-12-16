@@ -1,4 +1,4 @@
-import { inBatches } from '../../passage/in-batches';
+import { readKeyset } from '../../read/paging';
 import type { DataClient } from '../../types';
 import type { NameRow } from './plan-types';
 import { pick } from './plan-util';
@@ -28,12 +28,20 @@ export const nameKey = ({
   content: string;
 }) => JSON.stringify([authorityUuid, language, content]);
 
-type MatchRow = NameRow & { created_at: string };
+type MatchRow = NameRow & { created_at: string | null };
 
 const COLUMNS =
   'uuid,authority_uuid,language,content,content_transformed,internal,created_at';
-/** Rows one request returns at most (PostgREST's `max_rows`). */
-const PAGE = 1000;
+
+/** Oldest first, a row without a creation time last; then by uuid. */
+const byAge = (a: MatchRow, b: MatchRow) => {
+  if (a.created_at !== b.created_at) {
+    if (a.created_at === null) return 1;
+    if (b.created_at === null) return -1;
+    return a.created_at < b.created_at ? -1 : 1;
+  }
+  return a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0;
+};
 
 /**
  * Of rows sharing a key, the one a name reuses: the oldest, never an
@@ -42,17 +50,7 @@ const PAGE = 1000;
 export const pickReusable = (
   rows: readonly MatchRow[],
 ): NameRow | undefined => {
-  const [oldest] = rows
-    .filter((row) => row.internal !== true)
-    .sort((a, b) =>
-      a.created_at === b.created_at
-        ? a.uuid < b.uuid
-          ? -1
-          : 1
-        : a.created_at < b.created_at
-          ? -1
-          : 1,
-    );
+  const [oldest] = rows.filter((row) => row.internal !== true).sort(byAge);
   return (
     oldest &&
     pick(oldest, [
@@ -67,6 +65,45 @@ export const pickReusable = (
 };
 
 /**
+ * Every names row of one authority in one language. Matched in JS rather
+ * than with a `content` filter: PostgREST lists don't escape quotes.
+ */
+const readRows = (
+  client: DataClient,
+  authorityUuid: string,
+  language: string,
+): Promise<MatchRow[]> =>
+  readKeyset<MatchRow>({
+    build: () =>
+      client
+        .from('names')
+        .select(COLUMNS)
+        .eq('authority_uuid', authorityUuid)
+        .eq('language', language),
+    idColumn: 'uuid',
+    what: 'names',
+  });
+
+/** For each text among `rows`, the row a name with it reuses, by `nameKey`. */
+const reusableByKey = (rows: readonly MatchRow[]): Map<string, NameRow> => {
+  const byKey = new Map<string, MatchRow[]>();
+  for (const row of rows) {
+    const k = nameKey({
+      authorityUuid: row.authority_uuid,
+      language: row.language,
+      content: row.content,
+    });
+    byKey.set(k, [...(byKey.get(k) ?? []), row]);
+  }
+  const reusable = new Map<string, NameRow>();
+  for (const [k, group] of byKey) {
+    const row = pickReusable(group);
+    if (row) reusable.set(k, row);
+  }
+  return reusable;
+};
+
+/**
  * For each key, the names row a name with that text reuses, by `nameKey`;
  * keys with none are absent. Throws when it can't read.
  */
@@ -74,46 +111,17 @@ export const readReusableNames = async (
   client: DataClient,
   keys: readonly NameKey[],
 ): Promise<Map<string, NameRow>> => {
-  // One query per authority and language, over its contents.
-  const groups = new Map<string, { key: NameKey; contents: Set<string> }>();
+  const wanted = new Set(keys.map(nameKey));
+  const groups = new Map<string, NameKey>();
   for (const key of keys) {
-    const group = JSON.stringify([key.authorityUuid, key.language]);
-    const found = groups.get(group);
-    if (found) found.contents.add(key.content);
-    else groups.set(group, { key, contents: new Set([key.content]) });
+    groups.set(JSON.stringify([key.authorityUuid, key.language]), key);
   }
-
-  const byKey = new Map<string, MatchRow[]>();
-  for (const { key, contents } of groups.values()) {
-    for (const batch of inBatches([...contents])) {
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await client
-          .from('names')
-          .select(COLUMNS)
-          .eq('authority_uuid', key.authorityUuid)
-          .eq('language', key.language)
-          .in('content', batch)
-          .order('uuid')
-          .range(from, from + PAGE - 1);
-        if (error) throw new Error(`reading names: ${error.message}`);
-        const rows = (data ?? []) as MatchRow[];
-        for (const row of rows) {
-          const k = nameKey({
-            authorityUuid: row.authority_uuid,
-            language: row.language,
-            content: row.content,
-          });
-          byKey.set(k, [...(byKey.get(k) ?? []), row]);
-        }
-        if (rows.length < PAGE) break;
-      }
-    }
-  }
-
-  const reusable = new Map<string, NameRow>();
-  for (const [k, rows] of byKey) {
-    const row = pickReusable(rows);
-    if (row) reusable.set(k, row);
-  }
+  const rows = await Promise.all(
+    [...groups.values()].map((key) =>
+      readRows(client, key.authorityUuid, key.language),
+    ),
+  );
+  const reusable = reusableByKey(rows.flat());
+  for (const k of reusable.keys()) if (!wanted.has(k)) reusable.delete(k);
   return reusable;
 };

@@ -13,7 +13,7 @@ type Row = {
   content: string;
   content_transformed: string | null;
   internal: boolean | null;
-  created_at: string;
+  created_at: string | null;
 };
 
 const row = (uuid: string, content: string, o: Partial<Row> = {}): Row => ({
@@ -48,8 +48,8 @@ const fakeClient = (table: Row[], { error }: { error?: string } = {}) => {
         rows = rows.filter((r) => values.includes(r[column]));
         return builder;
       },
-      range: (start: number, end: number) => {
-        rows = rows.slice(start, end + 1);
+      limit: (count: number) => {
+        rows = rows.slice(0, count);
         return builder;
       },
       then: (resolve: (value: unknown) => unknown) =>
@@ -84,6 +84,27 @@ describe('pickReusable', () => {
       ])?.uuid,
     ).toBe(n(3));
     expect(pickReusable([row(n(1), 'x', { internal: true })])).toBeUndefined();
+  });
+
+  it('puts a row without a creation time last', () => {
+    expect(
+      pickReusable([
+        row(n(1), 'x', { created_at: null }),
+        row(n(2), 'x', { created_at: '2026-12-01T00:00:00Z' }),
+      ])?.uuid,
+    ).toBe(n(2));
+  });
+
+  it('matches a text with quotes, commas and parentheses', async () => {
+    const odd = 'Approved rendering "Jetavana, (Park)" applied';
+    const { client } = fakeClient([row(n(1), odd)]);
+    const found = await readReusableNames(client, [
+      { authorityUuid: A, language: 'en', content: odd },
+    ]);
+    expect(
+      found.get(nameKey({ authorityUuid: A, language: 'en', content: odd }))
+        ?.uuid,
+    ).toBe(n(1));
   });
 
   it('returns the row without its creation time', () => {
@@ -131,13 +152,9 @@ describe('readReusableNames', () => {
     });
     // One query per authority and language.
     expect(queries).toEqual([
-      {
-        authority_uuid: A,
-        language: 'en',
-        content: ['heavens', 'secret', 'absent'],
-      },
-      { authority_uuid: A, language: 'Bo-Ltn', content: ['mtho ris'] },
-      { authority_uuid: B, language: 'en', content: ['heavens'] },
+      { authority_uuid: A, language: 'en' },
+      { authority_uuid: A, language: 'Bo-Ltn' },
+      { authority_uuid: B, language: 'en' },
     ]);
   });
 
@@ -153,6 +170,6 @@ describe('readReusableNames', () => {
       readReusableNames(client, [
         { authorityUuid: A, language: 'en', content: 'heavens' },
       ]),
-    ).rejects.toThrow('reading names: boom');
+    ).rejects.toThrow('Failed reading draft names');
   });
 });

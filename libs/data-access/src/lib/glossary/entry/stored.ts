@@ -337,8 +337,10 @@ export const readStored = async (
       ).map((row) => [row.uuid, row]),
     );
 
-    const creatorNames = await readCreatorNames(client, candidateNames);
-    const reusable = await readReusableNames(client, reuseKeys(saves, entries));
+    const [creatorNames, reusable] = await Promise.all([
+      readCreatorNames(client, candidateNames),
+      readReusableNames(client, reuseKeys(saves, entries)),
+    ]);
 
     const usedOutside = new Set<string>();
     await Promise.all(
