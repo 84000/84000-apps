@@ -359,7 +359,7 @@ describe('planGlossary', () => {
   });
 
   describe('a name that gives nameUuid', () => {
-    const N = '50000000-0000-4000-8000-000000000001';
+    const N = '5000000a-0000-4000-8000-00000000000b';
     const linked: GlossaryEntry = {
       ...stored,
       names: stored.names.map((n) =>
@@ -419,6 +419,27 @@ describe('planGlossary', () => {
       const result = await plan(upsert({ ...bo, nameUuid: N.toUpperCase() }));
       expect(result.ok && result.changes.entries[0].action).toBe('unchanged');
       expect(savedArgs().saves[0].change).toEqual({});
+    });
+
+    it('guards the stored names when a link is kept, so a later rename refuses the save', async () => {
+      const op = upsert(bo) as Extract<GlossaryOp, { entry: unknown }>;
+      await plan({ ...op, entry: { ...op.entry, definition: '<p>new</p>' } });
+      const [saved] = savedArgs().saves;
+      expect(Object.keys(saved.change)).toEqual(['definition']);
+      expect(saved.expect?.names).toEqual(linked.names);
+    });
+
+    it('adds no names guard to an op that links none', async () => {
+      await plan({
+        op: 'upsert-glossary-entry',
+        entry: {
+          uuid: E,
+          authority: A,
+          definition: '<p>new</p>',
+          names: namesWith({ language: 'Bo-Ltn', content: 'sems' }),
+        },
+      });
+      expect(savedArgs().saves[0].expect).toEqual({ definition: null });
     });
 
     it.each([
