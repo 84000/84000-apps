@@ -234,8 +234,8 @@ const usageCandidates = (
   });
 
 /**
- * The texts of the names the saves add, with the authority each will have:
- * a name with one of these texts reuses its names row.
+ * The texts of the names the saves add or rename, with the authority each
+ * will have: a name with one of these texts reuses its names row.
  */
 const reuseKeys = (
   saves: readonly GlossaryEntrySave[],
@@ -246,8 +246,8 @@ const reuseKeys = (
     const authorityUuid = save.change.authorityUuid ?? entry?.authorityUuid;
     if (!authorityUuid || (!save.create && !entry)) return [];
     return diffNames(entry, save.change.names ?? []).flatMap(
-      ({ name, was, link }) =>
-        !was && !link && name.language && name.content
+      ({ name, was, link, textChanged }) =>
+        ((!was && !link) || textChanged) && name.language && name.content
           ? [{ authorityUuid, language: name.language, content: name.content }]
           : [],
     );

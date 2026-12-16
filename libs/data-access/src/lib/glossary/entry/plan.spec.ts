@@ -1656,6 +1656,73 @@ describe('planSave', () => {
       ).toHaveLength(3);
     });
 
+    it("links the row a renamed name's new text reuses, shared or not, and leaves the old row", () => {
+      const e = mind();
+      const cittam = nameRow(n(23), 'cittam', { language: 'Sa-Ltn' });
+      const rename: GlossaryEntrySave = {
+        uuid: E1,
+        change: { names: edit(e.names, r(2), { content: 'cittam' }) },
+        expect: { names: e.names },
+      };
+      for (const usedOutside of [
+        new Set<string>(),
+        new Set([`${E1}>${n(3)}`]),
+      ]) {
+        const state = reusing([e], [cittam]);
+        const result = plan({ ...state, usedOutside }, [rename]);
+        expect(result.plan.p_names_insert).toEqual([]);
+        expect(result.plan.p_names_update).toEqual([]);
+        expect(result.plan.p_names_link.map((l) => l.uuid)).toEqual([n(23)]);
+        expect(result.plan.p_glossaries_update).toEqual([
+          {
+            uuid: r(2),
+            set: { name_uuid: n(23) },
+            expected: { name_uuid: n(3) },
+          },
+        ]);
+        expect(result.nameRows).toEqual([]);
+      }
+    });
+
+    it('edits a Tibetan name in place when only its script changes, even with a reusable row', () => {
+      const e = mind();
+      const sems = nameRow(n(24), 'sems', {
+        language: 'Bo-Ltn',
+        content_transformed: 'སེམས།',
+      });
+      const result = plan(reusing([e], [sems]), [
+        {
+          uuid: E1,
+          change: {
+            names: edit(e.names, r(1), { contentTransformed: 'སེམས་' }),
+          },
+          expect: { names: e.names },
+        },
+      ]);
+      expect(result.plan.p_names_link).toEqual([]);
+      expect(result.plan.p_names_update).toEqual([
+        expect.objectContaining({
+          uuid: n(2),
+          set: { content_transformed: 'སེམས་' },
+        }),
+      ]);
+    });
+
+    it('refuses as stale, not invalid, names read before their row was relinked and deleted', () => {
+      const e = mind();
+      // The panel read r(2) on n(30), since relinked to n(3) and n(30) deleted.
+      const read = edit(e.names, r(2), { nameUuid: n(30) });
+      expect(
+        refusal(stateOf([e]), [
+          {
+            uuid: E1,
+            change: { names: edit(read, r(2), { content: 'cittam' }) },
+            expect: { names: read },
+          },
+        ]),
+      ).toMatchObject({ reason: 'stale' });
+    });
+
     it('does not link a row the call edits, and leaves names with a row as they are', () => {
       const e = mind();
       // n(3) is the entry's own 'citta', reusable by its stored text.
