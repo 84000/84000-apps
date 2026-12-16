@@ -520,6 +520,41 @@ describe('planGlossary', () => {
     });
   });
 
+  describe('an added name the authority already has a row for', () => {
+    const added = (script: string): GlossaryOp => ({
+      op: 'upsert-glossary-entry',
+      entry: {
+        uuid: E,
+        authority: A,
+        names: [
+          { language: 'en', content: 'mind' },
+          { language: 'Bo-Ltn', content: 'yid', contentTransformed: script },
+        ],
+      },
+    });
+    const reused = name(r(9), 'Bo-Ltn', 'yid', { contentTransformed: 'ཡིད།' });
+
+    beforeEach(() => {
+      save.mockResolvedValue({
+        ...ok,
+        entries: [{ ...stored, names: [stored.names[0], reused] }],
+      });
+    });
+
+    it('is refused when the row has other script than the one sent', async () => {
+      const result = await plan(added('ཡིད'));
+      expect(errorOf(result)).toBe(
+        `Nothing was saved: entry ${E}: Name ${reused.nameUuid} has this text with the script ཡིད།; send that, or link the row with nameUuid (names[1].contentTransformed)`,
+      );
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(savedArgs().dryRun).toBe(true);
+    });
+
+    it('is planned when the script is the row’s', async () => {
+      expect((await plan(added('ཡིད།'))).ok).toBe(true);
+    });
+  });
+
   it('derives the same entry and authority uuids on a re-run', async () => {
     read.mockResolvedValue({ ok: true, entries: [] });
     const op: GlossaryOp = {

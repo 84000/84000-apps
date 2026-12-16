@@ -398,7 +398,7 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
   });
 
   describe('a new entry whose names the authority already has', () => {
-    it('reuses the rows without nameUuid, keeping their stored script', async () => {
+    const seed = async () => {
       const authority = await s.authority();
       const english = { language: 'en', content: s.label('reused root') };
       const wylie = { language: 'Bo-Ltn', content: s.label('reused wylie') };
@@ -411,32 +411,54 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
         ...wylie,
         contentTransformed: 'སེམས།',
       });
-      const op = {
+      const op = (script: string) => ({
         op: 'upsert-glossary-entry',
         entry: {
           authority,
-          names: [english, { ...wylie, contentTransformed: 'སེམས' }],
+          names: [english, { ...wylie, contentTransformed: script }],
         },
-      };
+      });
+      return { authority, englishName, wylieName, op };
+    };
+    const names = (authority: string) =>
+      select(db, 'names', 'authority_uuid', [authority]);
 
-      for (const dryRun of [true, false]) {
-        const res = await run([op], { dryRun });
+    it('reuses the rows without nameUuid, and a re-run changes nothing', async () => {
+      const { authority, englishName, wylieName, op } = await seed();
+      const before = await names(authority);
+
+      for (const [dryRun, action] of [
+        [true, 'create'],
+        [false, 'create'],
+        [false, 'unchanged'],
+      ] as const) {
+        const res = await run([op('སེམས།')], { dryRun });
         expect(res.success).toBe(true);
         const { entries, rows } = glossary(res).changes;
+        expect(entries[0].action).toBe(action);
         expect(rows.names).toEqual({ inserted: 0, updated: 0 });
-        expect(
-          entries[0].after.names.map((n: Any) => [
-            n.nameUuid,
-            n.contentTransformed,
-          ]),
-        ).toEqual([
-          [englishName, null],
-          [wylieName, 'སེམས།'],
+        expect(entries[0].after.names.map((n: Any) => n.nameUuid)).toEqual([
+          englishName,
+          wylieName,
         ]);
       }
-      expect(
-        await select(db, 'names', 'authority_uuid', [authority]),
-      ).toHaveLength(2);
+      expect(await names(authority)).toEqual(before);
+    });
+
+    it('refuses a name whose row has other script, writing nothing', async () => {
+      const { authority, wylieName, op } = await seed();
+      const before = await s.snapshot();
+      const rowsBefore = await names(authority);
+
+      for (const dryRun of [true, false]) {
+        const res = await run([op('སེམས')], { dryRun });
+        expect(res.success).toBe(false);
+        expect(res.error).toContain(
+          `Name ${wylieName} has this text with the script སེམས།`,
+        );
+      }
+      expect(await s.snapshot()).toEqual(before);
+      expect(await names(authority)).toEqual(rowsBefore);
     });
   });
 

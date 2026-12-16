@@ -105,8 +105,9 @@ stored `contentTransformed` while its language and text are unchanged; send
 `null` to clear one. A `Bo-Ltn` name whose text is new or changed needs
 `contentTransformed`, the Tibetan script.
 
-An added name reuses a row by its language and content alone, and takes that
-row's `contentTransformed` whatever you sent. To choose the row yourself, give
+An added name reuses a row by its language and content alone. If that row's
+`contentTransformed` is not the one you sent, the op is refused and names the
+row: send the script as stored, or link the row with `nameUuid`. To choose the row yourself, give
 `nameUuid`: an existing `names` row of the entry's authority, for instance one
 of several with the same text, or when a wrong match should refuse the op
 rather than add a row. Send its `language`, `content` and `contentTransformed`
