@@ -138,7 +138,7 @@ export const GlossaryNameForm = ({
             role: 'combobox',
             'aria-autocomplete': 'list' as const,
             'aria-expanded': options.length > 0,
-            'aria-controls': listId,
+            'aria-controls': options.length ? listId : undefined,
             'aria-activedescendant':
               active >= 0 && options[active] ? optionId(active) : undefined,
           })}
