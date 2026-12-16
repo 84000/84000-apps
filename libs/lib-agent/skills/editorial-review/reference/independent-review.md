@@ -171,8 +171,9 @@ round's order, then round two's:
   numbered the finding in that round.
 - **Item in saved report** is the finding's number in the saved findings index,
   or `withdrawn`. Withdrawing, adding or re-sorting a finding renumbers the
-  items after it, so the two numbers can differ; the saved one must match the saved findings index, so that a
-  row can be matched to an editor's verdict on the same finding.
+  items after it, so the two numbers can differ. The saved one must match the
+  saved findings index, so that a row can be matched to the finding it
+  describes in the saved report.
 - **Reason and evidence** are the reviewer's, for `disputed` and
   `not checkable` rows.
 - **Response** is `corrected`, `withdrawn`, `kept` and its one-line reason, or
