@@ -10,7 +10,6 @@ import { PlusIcon } from 'lucide-react';
 
 import { tibetanScript } from '../shared/glossary/glossary-languages';
 import { hasSameName, type NameGroup } from './glossary-entry-names';
-import type { ReusableNames } from './useReusableNames';
 
 /** Options listed at most; typing narrows the rest. */
 export const SHOWN_NAME_OPTIONS = 8;
@@ -58,11 +57,10 @@ const shown = (text: string) =>
   );
 
 /**
- * The listbox of the add form's combobox: the authority's existing names to
+ * The dropdown of the add form's combobox: the authority's existing names to
  * pick instead of typing a new one, and the typed text as a new name.
  */
 export const GlossaryNameOptions = ({
-  read,
   options,
   more,
   listId,
@@ -74,7 +72,6 @@ export const GlossaryNameOptions = ({
   onPick,
   onAddNew,
 }: {
-  read: ReusableNames;
   /** The options shown. */
   options: readonly ReusableName[];
   /** How many more match than are shown. */
@@ -91,22 +88,19 @@ export const GlossaryNameOptions = ({
   onAddNew: () => void;
 }) => (
   <div className="flex flex-col gap-1" data-glossary-name-options="">
-    {read.status === 'error' && (
-      <p className="text-muted-foreground text-xs">
-        The authority’s names could not be read. A name with the text of one of
-        them still links it when saved.
-      </p>
-    )}
     {!!options.length && (
       <>
-        <p className="text-muted-foreground text-xs" id={`${listId}-label`}>
+        <p
+          className="text-muted-foreground px-2 pt-1 text-xs"
+          id={`${listId}-label`}
+        >
           This authority’s names
         </p>
         <ul
           id={listId}
           role="listbox"
           aria-labelledby={`${listId}-label`}
-          className="-mx-2 flex flex-col"
+          className="flex flex-col"
         >
           {options.map((name, index) => (
             <li
@@ -137,7 +131,7 @@ export const GlossaryNameOptions = ({
           ))}
         </ul>
         {more > 0 && (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground px-2 text-xs">
             {more} more: type to narrow them.
           </p>
         )}
@@ -147,8 +141,10 @@ export const GlossaryNameOptions = ({
       <button
         type="button"
         disabled={disabled}
+        // Keep the focus in the input.
+        onMouseDown={(event) => event.preventDefault()}
         onClick={onAddNew}
-        className="hover:bg-muted focus-visible:bg-muted -mx-2 flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm disabled:cursor-default disabled:opacity-60"
+        className="hover:bg-muted focus-visible:bg-muted flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm disabled:cursor-default disabled:opacity-60"
         data-glossary-name-add-new=""
       >
         <PlusIcon className="size-3.5" />

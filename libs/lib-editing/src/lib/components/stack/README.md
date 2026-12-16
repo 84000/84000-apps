@@ -827,7 +827,7 @@ entered as script or Wylie (`readTibetan`): script gets its Wylie from
 lib-tibetan's `toEwtsWithWarnings`, its warnings shown beside the name; Wylie
 gets its script from `fromEwtsWithWarnings` and is refused when that script
 would not read back as the same Wylie, so a name never stores Latin as its
-script. Adding a name lists the authority's existing names in the group's
+script. Adding a name lists, in a dropdown under the field, the authority's existing names in the group's
 language (`getReusableNames`, `GlossaryNameOptions`); picking one links its
 names row, and a typed name that matches one is linked by the save.
 

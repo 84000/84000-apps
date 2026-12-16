@@ -700,6 +700,26 @@ describe('GlossaryEntryNames', () => {
       expect(screen.getByText(/as a new name/).textContent).toContain('THIRTY');
     });
 
+    it('lists the names in a dropdown outside the form, closed by a click elsewhere', async () => {
+      mockReusable.mockResolvedValue([reusable('n-a', 'Kauśika', 'en')]);
+      await setup();
+      await openAdd(/an alternative/);
+      const input = screen.getByLabelText('New English alternatives name');
+      const form = document.querySelector('[data-glossary-name-form]');
+      const list = screen.getByRole('listbox');
+      expect(form?.contains(list)).toBe(false);
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+
+      await act(async () => {
+        fireEvent.pointerDown(document.body);
+      });
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+
+      fireEvent.change(input, { target: { value: 'kau' } });
+      expect(options()).toEqual(['Kauśika']);
+    });
+
     it('tells apart names that differ only by soft hyphens, and finds them without', async () => {
       mockReusable.mockResolvedValue([
         reusable('n-a', 'kumāra\u00ADbhūta', 'en'),
@@ -799,7 +819,8 @@ describe('GlossaryEntryNames', () => {
       mockReusable.mockResolvedValue(null);
       await openAdd(/an alternative/);
       expect(
-        document.querySelector('[data-glossary-name-options]')?.textContent,
+        document.querySelector('[data-glossary-name-options-error]')
+          ?.textContent,
       ).toContain('could not be read');
     });
   });
