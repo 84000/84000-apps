@@ -44,6 +44,12 @@ export {
 } from './lib/tools/harness';
 export { createSessionTools } from './lib/tools/sessions';
 export {
+  GLOSSARY_INSTANCE_REVIEW_RESOURCE_URI,
+  GLOSSARY_INSTANCE_REVIEW_TOOL_NAMES,
+  createGlossaryInstanceReviewResource,
+  createGlossaryInstanceReviewTools,
+} from './lib/tools/glossary-instance-review';
+export {
   createSnapshotTools,
   createWorkSnapshotCache,
   createWorkSnapshotSource,

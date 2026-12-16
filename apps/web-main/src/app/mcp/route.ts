@@ -5,6 +5,7 @@ import {
   createCommentReadTools,
   createCommentWriteTools,
   createFeedbackTools,
+  createGlossaryInstanceReviewTools,
   createMcpHandler,
   createHarnessTools,
   createOpenPolicyEditorTool,
@@ -84,7 +85,8 @@ export async function POST(req: Request) {
   //
   // The snapshot tools, over work drafts and the eTexts, are listed for
   // manager and above, the roles that hold `editor.read`; api-graphql checks
-  // the permission on every call, with the caller's own token. One source per
+  // the permission on every call, with the caller's own token. The
+  // glossary-instance review tools follow the same gate. One source per
   // request, shared by every tool group that reads snapshots; the layer bundles
   // ride the same gate and are checked per layer.
   const authorization = req.headers.get('authorization') ?? '';
@@ -99,6 +101,9 @@ export async function POST(req: Request) {
       glossaryInstancesSource: 'draft',
     }),
     ...(canReadDraft ? createCommentReadTools(auth.client) : []),
+    ...(canReadDraft
+      ? createGlossaryInstanceReviewTools(auth.client, auth.userId)
+      : []),
     ...createHarnessTools(auth.client),
     createOpenPolicyEditorTool(auth.client),
     ...createSessionTools(auth.client, auth.userId),

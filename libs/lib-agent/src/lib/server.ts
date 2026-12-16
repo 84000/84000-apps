@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { McpHandlerOptions } from './types';
@@ -34,12 +35,19 @@ export function createMcpHandler(options: McpHandlerOptions) {
         annotations,
         _meta,
         handler,
+        strictInput,
       } = tool;
       server.registerTool(
         name,
         {
           description,
-          inputSchema,
+          // The SDK takes an object schema as readily as a shape; the cast
+          // keeps the handler typed against the shape it was written for.
+          inputSchema: strictInput
+            ? (z.strictObject(
+                inputSchema as z.ZodRawShape,
+              ) as unknown as typeof inputSchema)
+            : inputSchema,
           outputSchema,
           annotations,
           _meta,

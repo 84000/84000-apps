@@ -1,6 +1,7 @@
 import {
   isGlossaryInstanceRowDecided,
   type GlossaryInstanceReview,
+  type GlossaryInstanceReviewAction,
   type GlossaryInstanceReviewEntry,
   type GlossaryInstanceReviewFlag,
   type GlossaryInstanceReviewRow,
@@ -77,3 +78,45 @@ export const glossaryInstanceViewCounts = (
       glossaryInstanceViewItems(review, v).length,
     ]),
   );
+
+/** A review's counts: no row text, so they may be shown to a model. */
+export interface GlossaryInstanceReviewCounts {
+  rows: number;
+  entries: number;
+  decided: number;
+  undecided: number;
+  /** Decided rows by action. */
+  decisions: Record<GlossaryInstanceReviewAction, number>;
+  /** Rows carrying a suggestion. */
+  suggested: number;
+  /** Each view's count, by view name. */
+  views: Record<string, number>;
+}
+
+/** Counts rows, decisions, suggestions and each view of a review. */
+export function glossaryInstanceReviewCounts(
+  review: GlossaryInstanceReview,
+): GlossaryInstanceReviewCounts {
+  const decisions: Record<GlossaryInstanceReviewAction, number> = {
+    keep: 0,
+    remove: 0,
+    move: 0,
+  };
+  let suggested = 0;
+  for (const row of review.rows) {
+    if (row.suggestion) suggested++;
+    if (row.decision && isGlossaryInstanceRowDecided(row)) {
+      decisions[row.decision.action]++;
+    }
+  }
+  const decided = decisions.keep + decisions.remove + decisions.move;
+  return {
+    rows: review.rows.length,
+    entries: review.entries.length,
+    decided,
+    undecided: review.rows.length - decided,
+    decisions,
+    suggested,
+    views: glossaryInstanceViewCounts(review),
+  };
+}
