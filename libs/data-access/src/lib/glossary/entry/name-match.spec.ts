@@ -1,5 +1,10 @@
 import type { DataClient } from '../../types';
-import { nameKey, pickReusable, readReusableNames } from './name-match';
+import {
+  getReusableNames,
+  nameKey,
+  pickReusable,
+  readReusableNames,
+} from './name-match';
 
 const A = '30000000-0000-4000-8000-000000000001';
 const B = '30000000-0000-4000-8000-000000000002';
@@ -171,5 +176,43 @@ describe('readReusableNames', () => {
         { authorityUuid: A, language: 'en', content: 'heavens' },
       ]),
     ).rejects.toThrow('Failed reading draft names');
+  });
+});
+
+describe('getReusableNames', () => {
+  it("lists one row per text of the authority's names in a language, the one a save links, by text", async () => {
+    const { client, queries } = fakeClient([
+      row(n(1), 'heavens', { created_at: '2026-12-15T00:00:00Z' }),
+      row(n(2), 'heavens', { created_at: '2024-01-01T00:00:00Z' }),
+      row(n(3), 'abode of gods'),
+      row(n(4), 'secret', { internal: true }),
+      row(n(5), 'heaven', { authority_uuid: B }),
+      row(n(6), 'svarga', { language: 'Sa-Ltn' }),
+    ]);
+    expect(
+      await getReusableNames({ client, authorityUuid: A, language: 'en' }),
+    ).toEqual([
+      {
+        uuid: n(3),
+        language: 'en',
+        content: 'abode of gods',
+        contentTransformed: null,
+      },
+      {
+        uuid: n(2),
+        language: 'en',
+        content: 'heavens',
+        contentTransformed: null,
+      },
+    ]);
+    expect(queries).toEqual([{ authority_uuid: A, language: 'en' }]);
+  });
+
+  it('is null when the read fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { client } = fakeClient([], { error: 'boom' });
+    expect(
+      await getReusableNames({ client, authorityUuid: A, language: 'en' }),
+    ).toBeNull();
   });
 });

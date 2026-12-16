@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type KeyboardEvent } from 'react';
+import type { ReusableName } from '@eightyfourthousand/data-access';
 import { Button } from '@eightyfourthousand/design-system';
 import { cn } from '@eightyfourthousand/lib-utils';
 import { CheckIcon, XIcon } from 'lucide-react';
@@ -11,7 +12,9 @@ import {
   type NameGroup,
   type PanelName,
 } from './glossary-entry-names';
+import { GlossaryNameOptions } from './GlossaryNameOptions';
 import { readTibetan } from './tibetan-entry';
+import { useReusableNames } from './useReusableNames';
 
 const TIBETAN = 'Bo-Ltn';
 
@@ -23,20 +26,27 @@ export type EnteredName = {
 
 /**
  * The text of a name being added or edited. A Tibetan name is entered as
- * script or Wylie, the other shown as it is generated.
+ * script or Wylie, the other shown as it is generated. Adding a name offers
+ * the authority's existing names in the group's language to pick instead.
  */
 export const GlossaryNameForm = ({
   group,
   name,
+  authorityUuid,
   disabled,
   onSubmit,
+  onPick,
   onCancel,
 }: {
   group: NameGroup;
   /** The name being edited, or none to add one. */
   name?: PanelName;
+  /** The entry's authority, whose names an added name may reuse. */
+  authorityUuid: string;
   disabled: boolean;
   onSubmit: (entered: EnteredName, warnings: string[]) => void;
+  /** Adds an existing name of the authority. */
+  onPick?: (name: ReusableName) => void;
   onCancel: () => void;
 }) => {
   const tibetan = group.language === TIBETAN;
@@ -51,6 +61,8 @@ export const GlossaryNameForm = ({
   const entered: EnteredName = converted
     ? { content: converted.wylie, contentTransformed: converted.script }
     : { content: trimmed, contentTransformed: null };
+  const offering = !name && !!onPick;
+  const reusable = useReusableNames(authorityUuid, group.language, offering);
 
   const submit = () => {
     if (!trimmed || (tibetan && !converted?.wylie.trim())) {
@@ -135,6 +147,20 @@ export const GlossaryNameForm = ({
         </p>
       )}
       {converted && <NameWarnings warnings={converted.warnings} />}
+      {offering && (
+        <GlossaryNameOptions
+          group={group}
+          read={reusable}
+          typed={text}
+          exact={
+            reusable.status === 'read' &&
+            reusable.names.some((n) => n.content === entered.content)
+          }
+          disabled={disabled}
+          onPick={(picked) => onPick?.(picked)}
+          onAddNew={submit}
+        />
+      )}
       {refused && (
         <p role="alert" className="text-destructive text-xs">
           {refused}

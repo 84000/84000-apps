@@ -1,6 +1,7 @@
 import type {
   GlossaryEntryName,
   GlossaryEntryNameInput,
+  ReusableName,
 } from '@eightyfourthousand/data-access';
 
 import { nameLanguageLabel } from '../shared/glossary/glossary-languages';
@@ -139,6 +140,19 @@ export const newName = (
 ): GlossaryEntryNameInput => ({
   language: group.language ?? '',
   ...enteredText({ content, contentTransformed }),
+  termType: group.kind === 'alternatives' ? ALTERNATIVE : null,
+  attestation: null,
+});
+
+/** An existing names row added to a group, linked as stored. */
+export const pickedName = (
+  group: NameGroup,
+  name: ReusableName,
+): GlossaryEntryNameInput => ({
+  language: name.language,
+  content: name.content,
+  contentTransformed: name.contentTransformed,
+  nameUuid: name.uuid,
   termType: group.kind === 'alternatives' ? ALTERNATIVE : null,
   attestation: null,
 });

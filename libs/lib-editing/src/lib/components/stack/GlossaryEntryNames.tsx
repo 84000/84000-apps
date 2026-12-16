@@ -28,6 +28,7 @@ import {
   groupTitle,
   isRootName,
   newName,
+  pickedName,
   replacingName,
   takesAttestation,
   withName,
@@ -146,6 +147,7 @@ export const GlossaryEntryNames = ({
                       <GlossaryNameForm
                         group={group}
                         name={name}
+                        authorityUuid={entry.authorityUuid}
                         disabled={disabled}
                         onCancel={() => setEditing(null)}
                         onSubmit={(entered, found) => {
@@ -236,7 +238,11 @@ export const GlossaryEntryNames = ({
               (adding ? (
                 <GlossaryNameForm
                   group={group}
+                  authorityUuid={entry.authorityUuid}
                   disabled={disabled}
+                  onPick={(picked) =>
+                    save(withName(names, pickedName(group, picked)))
+                  }
                   onCancel={() => setEditing(null)}
                   onSubmit={(entered, found) => {
                     remember(entered, found);

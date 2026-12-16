@@ -7,7 +7,8 @@ import { pick } from './plan-util';
  * Matching a name's text to the `names` row it should reuse. A name whose
  * authority, language and content are already a row links that row instead
  * of adding another. This reads, for each text, the row to reuse; the
- * planner links it with `reuseName` (see `plan-names.ts`).
+ * planner links it with `reuseName` (see `plan-names.ts`), and the panel
+ * offers the same rows to pick from.
  */
 
 /** What a names row is matched on. Tibetan matches on its Wylie `content`. */
@@ -124,4 +125,48 @@ export const readReusableNames = async (
   const reusable = reusableByKey(rows.flat());
   for (const k of reusable.keys()) if (!wanted.has(k)) reusable.delete(k);
   return reusable;
+};
+
+/** A names row a new name may reuse. */
+export type ReusableName = {
+  uuid: string;
+  language: string;
+  /** The Wylie, for a Tibetan name. */
+  content: string;
+  /** The Tibetan script, for a Tibetan name. */
+  contentTransformed: string | null;
+};
+
+const collator = new Intl.Collator('en-US');
+
+/**
+ * The names an entry of `authorityUuid` may reuse in `language`: one row per
+ * text, the one a save would link, by text. Null when the read fails.
+ */
+export const getReusableNames = async ({
+  client,
+  authorityUuid,
+  language,
+}: {
+  client: DataClient;
+  authorityUuid: string;
+  language: string;
+}): Promise<ReusableName[] | null> => {
+  try {
+    const rows = await readRows(client, authorityUuid, language);
+    return [...reusableByKey(rows).values()]
+      .map((row) => ({
+        uuid: row.uuid,
+        language,
+        content: row.content,
+        contentTransformed: row.content_transformed,
+      }))
+      .sort((a, b) => collator.compare(a.content, b.content));
+  } catch (error) {
+    console.error(
+      `Error reading names of authority ${authorityUuid} in ${language}:`,
+      error,
+    );
+    return null;
+  }
 };
