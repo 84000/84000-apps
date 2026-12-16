@@ -45,6 +45,9 @@ const hashText = async (text: string) => {
     .join('');
 };
 
+/** The chain's start when there is no live document. */
+const NO_DOCUMENT = { text: '', revision: 0 };
+
 /** A stored review: its parsed JSON, its revision and its exact text. */
 export interface StoredGlossaryInstanceReview {
   document: unknown;
@@ -100,19 +103,19 @@ export type GlossaryInstanceReviewStore =
   | { error: string };
 
 /**
- * A save that claimed its revision may not have reached the live document
- * (it failed, or is still in flight). Its claim holds its content, so the
- * live document is brought up to it: the same bytes the save itself writes.
- * Returns the revision the live document now holds.
+ * Brings the live document up to the newest claim in the chain that starts
+ * at `from` (the live content, or none): each claim holds the bytes its save
+ * writes, so a save that claimed but did not land, or landed late over a
+ * newer one, is completed. Returns the revision the live document now holds.
  */
 const catchUp = async (
   client: DataClient,
   toh: TohokuCatalogEntry,
-  live: StoredGlossaryInstanceReview,
+  from: { text: string; revision: number },
 ): Promise<{ revision: number } | { error: string }> => {
   const path = glossaryInstanceReviewPath(toh);
   const folder = glossaryInstanceReviewRevisionsFolder(toh);
-  let current = live;
+  let current = from;
   // Each pass follows one claim made from the content now live.
   for (;;) {
     const base = await hashText(current.text);
@@ -175,8 +178,9 @@ const keepUnclaimedBase = async (
  * The revision is claimed first with a create-only write to the append-only
  * archive, keyed by revision and the content it replaces, so of two saves
  * naming the same revision only one can claim it. The live document is
- * written after; a save that claimed but did not land is completed by the
- * next save that finds its claim.
+ * written after, then brought up to any later claim; a save that claimed but
+ * did not land is completed by the next save that finds its claim. A read
+ * between a late write and its catch-up can see the older revision.
  */
 export const storeGlossaryInstanceReview = async ({
   client,
@@ -224,8 +228,7 @@ export const storeGlossaryInstanceReview = async ({
         })
       ).exists;
     if (taken) {
-      if (!live) return { conflict: true, revision };
-      const caught = await catchUp(client, toh, live);
+      const caught = await catchUp(client, toh, live ?? NO_DOCUMENT);
       if ('error' in caught) return caught;
       return { conflict: true, revision: caught.revision };
     }
@@ -243,5 +246,8 @@ export const storeGlossaryInstanceReview = async ({
       error: `Revision ${revision} was recorded but ${path} was not updated (${written.error}); the next save completes it.`,
     };
   }
+  // A save that claimed the next revision while this one was in flight may
+  // have landed first; this write would have rolled it back, so restore it.
+  await catchUp(client, toh, { text, revision });
   return { revision };
 };

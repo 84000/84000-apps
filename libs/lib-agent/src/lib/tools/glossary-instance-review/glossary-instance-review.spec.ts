@@ -304,7 +304,51 @@ describe('read and save', () => {
     expect(json).toMatchObject({ reason: 'conflict', revision: 4 });
     expect(storage.get(LIVE)).toBe(landed);
   });
+
+  it('restores a later revision its own late write would roll back', async () => {
+    const save = () =>
+      call('save-glossary-instance-review', {
+        toh: 'toh60',
+        revision: 3,
+        document: seed(),
+      });
+    await save();
+    const fourth = storage.get(LIVE) as string;
+    // Another save claimed revision 5 from this content while this one was
+    // still writing it.
+    storage = new FakeStorage();
+    storage.put(LIVE, JSON.stringify(seed()));
+    const fifth = JSON.stringify({ ...JSON.parse(fourth), revision: 5 });
+    storage.put(`${REVISIONS}000000005-${await hash8(fourth)}.json`, fifth);
+    const { json } = await save();
+    expect(json).toMatchObject({ revision: 4 });
+    expect(storage.get(LIVE)).toBe(fifth);
+  });
+
+  it('completes a first save that claimed but never landed', async () => {
+    storage = new FakeStorage();
+    const first = JSON.stringify({ ...seed(), revision: 1 });
+    storage.put(`${REVISIONS}000000001-${await hash8('')}.json`, first);
+    const { json } = await call('save-glossary-instance-review', {
+      toh: 'toh60',
+      revision: 0,
+      document: seed(),
+    });
+    expect(json).toMatchObject({ reason: 'conflict', revision: 1 });
+    expect(storage.get(LIVE)).toBe(first);
+  });
 });
+
+/** The claim key's hash of the content a revision replaced. */
+async function hash8(text: string) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest).slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 describe('suggest-glossary-instances', () => {
   it('sets suggestions and leaves decisions and notes as they were', async () => {
