@@ -21,12 +21,14 @@ jest.mock('resend', () => ({ Resend: class {} }));
 const mockSave = jest.fn();
 const mockShared = jest.fn();
 const mockRead = jest.fn();
+const mockReusable = jest.fn();
 jest.mock('@eightyfourthousand/data-access', () => ({
   ...jest.requireActual('@eightyfourthousand/data-access'),
   createBrowserClient: () => ({}),
   saveGlossaryEntry: (args: unknown) => mockSave(args),
   getGlossaryEntry: (args: unknown) => mockRead(args),
   getGlossaryEntrySharedNames: (args: unknown) => mockShared(args),
+  getReusableNames: (args: unknown) => mockReusable(args),
 }));
 
 const name = (
@@ -147,6 +149,8 @@ beforeEach(() => {
   mockSave.mockReset();
   mockShared.mockReset();
   mockRead.mockReset();
+  mockReusable.mockReset();
+  mockReusable.mockResolvedValue([]);
   mockSave.mockImplementation(
     async ({ after }: { after: { names: GlossaryEntryName[] } }) => ({
       success: true,
@@ -654,5 +658,181 @@ describe('GlossaryEntryNames', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(document.querySelectorAll('select')).toHaveLength(0);
     expect(row('brgya byin').textContent).toContain('Attested Source');
+  });
+
+  describe("picking the authority's names", () => {
+    const reusable = (
+      uuid: string,
+      content: string,
+      language: string,
+      contentTransformed: string | null = null,
+    ) => ({ uuid, content, language, contentTransformed });
+
+    const openAdd = async (label: RegExp) => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: label }));
+      });
+    };
+
+    const options = () =>
+      [...document.querySelectorAll('[data-reusable-name]')].map(
+        (option) => option.textContent,
+      );
+
+    it("lists the authority's names in the group's language that the entry lacks, narrowed by typing", async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-heavens', 'heavens', 'en'),
+        reusable('n-heaven', 'heaven of the thirty-three', 'en'),
+        reusable('n-lord', 'lord of gods', 'en'),
+        // The entry's main name, in another group.
+        reusable('n-Indra', 'Indra', 'en'),
+      ]);
+      await setup();
+      await openAdd(/an alternative/);
+      expect(mockReusable).toHaveBeenCalledWith(
+        expect.objectContaining({ authorityUuid: 'a1', language: 'en' }),
+      );
+      expect(options()).toEqual(['heavens', 'heaven of the thirty-three']);
+      fireEvent.change(screen.getByLabelText('New English alternatives name'), {
+        target: { value: 'THIRTY' },
+      });
+      expect(options()).toEqual(['heaven of the thirty-three']);
+      expect(screen.getByText(/as a new name/).textContent).toContain('THIRTY');
+    });
+
+    it('lists the names in a dropdown outside the form, closed by a click elsewhere', async () => {
+      mockReusable.mockResolvedValue([reusable('n-a', 'Kauśika', 'en')]);
+      await setup();
+      await openAdd(/an alternative/);
+      const input = screen.getByLabelText('New English alternatives name');
+      const form = document.querySelector('[data-glossary-name-form]');
+      const list = screen.getByRole('listbox');
+      expect(form?.contains(list)).toBe(false);
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+
+      await act(async () => {
+        fireEvent.pointerDown(document.body);
+      });
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'false',
+      );
+      await act(async () => {
+        fireEvent.pointerDown(document.body);
+      });
+      fireEvent.change(input, { target: { value: 'kau' } });
+      expect(options()).toEqual(['Kauśika']);
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'true',
+      );
+    });
+
+    it('tells apart names that differ only by soft hyphens, and finds them without', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-a', 'kumāra\u00ADbhūta', 'en'),
+        reusable('n-b', 'kumārabhūta', 'en'),
+      ]);
+      await setup();
+      await openAdd(/an alternative/);
+      fireEvent.change(screen.getByLabelText('New English alternatives name'), {
+        target: { value: 'kumarabhuta' },
+      });
+      expect(options()).toEqual(['kumāra-bhūta', 'kumārabhūta']);
+    });
+
+    it('narrows Wylie typed with a straight apostrophe, and picks with the keyboard', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-kun', 'kun dga’', 'Bo-Ltn', 'ཀུན་དགའ།'),
+      ]);
+      await setup();
+      await openAdd(/a Tibetan name/);
+      const input = screen.getByLabelText('Tibetan name in script or Wylie');
+      fireEvent.change(input, { target: { value: "kun dga'" } });
+      expect(options()).toEqual(['ཀུན་དགའ།kun dga’']);
+      expect(input.getAttribute('role')).toBe('combobox');
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'true',
+      );
+      await act(async () => {
+        fireEvent.keyDown(input, { key: 'Enter' });
+      });
+      expect(savedNames().at(-1)).toMatchObject({
+        nameUuid: 'n-kun',
+        content: 'kun dga’',
+      });
+    });
+
+    it('links a picked name as stored, with no new row', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-mtho', 'mtho ris', 'Bo-Ltn', 'མཐོ་རིས།'),
+      ]);
+      await setup();
+      await openAdd(/a Tibetan name/);
+      fireEvent.change(
+        screen.getByLabelText('Tibetan name in script or Wylie'),
+        {
+          target: { value: 'mtho' },
+        },
+      );
+      await act(async () => {
+        fireEvent.click(
+          document.querySelector('[data-reusable-name="n-mtho"]') as Element,
+        );
+      });
+      expect(savedNames().at(-1)).toEqual({
+        language: 'Bo-Ltn',
+        content: 'mtho ris',
+        contentTransformed: 'མཐོ་རིས།',
+        nameUuid: 'n-mtho',
+        termType: null,
+        attestation: null,
+      });
+    });
+
+    it('adds typed text as a new name, and offers that only when it is no existing name', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-svarga', 'svarga', 'Sa-Ltn'),
+      ]);
+      await setup();
+      await openAdd(/a Sanskrit name/);
+      const input = screen.getByLabelText('New Sanskrit name');
+      fireEvent.change(input, { target: { value: 'svarga' } });
+      expect(document.querySelector('[data-glossary-name-add-new]')).toBeNull();
+      fireEvent.change(input, { target: { value: 'svargaloka' } });
+      await act(async () => {
+        fireEvent.click(
+          document.querySelector('[data-glossary-name-add-new]') as Element,
+        );
+      });
+      const added = savedNames().at(-1);
+      expect(added).toMatchObject({
+        language: 'Sa-Ltn',
+        content: 'svargaloka',
+      });
+      expect(added).not.toHaveProperty('nameUuid');
+    });
+
+    it('offers nothing when editing a name, and says so when the names cannot be read', async () => {
+      await setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Śakra' }));
+      });
+      expect(mockReusable).not.toHaveBeenCalled();
+      expect(document.querySelector('[data-glossary-name-options]')).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      });
+      mockReusable.mockResolvedValue(null);
+      await openAdd(/an alternative/);
+      expect(
+        document.querySelector('[data-glossary-name-options-error]')
+          ?.textContent,
+      ).toContain('could not be read');
+    });
   });
 });
