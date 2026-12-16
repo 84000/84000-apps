@@ -397,6 +397,49 @@ describeLive('glossary ops in applyWorkEdits against the database', () => {
     );
   });
 
+  describe('a new entry whose names the authority already has', () => {
+    it('reuses the rows without nameUuid, keeping their stored script', async () => {
+      const authority = await s.authority();
+      const english = { language: 'en', content: s.label('reused root') };
+      const wylie = { language: 'Bo-Ltn', content: s.label('reused wylie') };
+      const englishName = await s.name({
+        authorityUuid: authority,
+        ...english,
+      });
+      const wylieName = await s.name({
+        authorityUuid: authority,
+        ...wylie,
+        contentTransformed: 'སེམས།',
+      });
+      const op = {
+        op: 'upsert-glossary-entry',
+        entry: {
+          authority,
+          names: [english, { ...wylie, contentTransformed: 'སེམས' }],
+        },
+      };
+
+      for (const dryRun of [true, false]) {
+        const res = await run([op], { dryRun });
+        expect(res.success).toBe(true);
+        const { entries, rows } = glossary(res).changes;
+        expect(rows.names).toEqual({ inserted: 0, updated: 0 });
+        expect(
+          entries[0].after.names.map((n: Any) => [
+            n.nameUuid,
+            n.contentTransformed,
+          ]),
+        ).toEqual([
+          [englishName, null],
+          [wylieName, 'སེམས།'],
+        ]);
+      }
+      expect(
+        await select(db, 'names', 'authority_uuid', [authority]),
+      ).toHaveLength(2);
+    });
+  });
+
   describe('a name that links the names row it already uses', () => {
     /** An entry of work A whose root and Tibetan names are sent with links. */
     const linked = async (what: string) => {
