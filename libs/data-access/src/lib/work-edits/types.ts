@@ -91,8 +91,8 @@ export type PassagesOp = UpsertPassageOp | PassageEditOp;
 export type GlossaryNameInput = {
   glossaryUuid?: string;
   /**
-   * An existing names row of the entry's authority to use instead of making
-   * one, or the row the name already uses. Its language, content and script
+   * An existing names row of the entry's authority to use, or the row the
+   * name already uses; without it an added name reuses a row with its text. Its language, content and script
    * must be sent as stored, an omitted script being none; a link is never
    * read as an edit of the row.
    */

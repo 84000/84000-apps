@@ -105,11 +105,13 @@ stored `contentTransformed` while its language and text are unchanged; send
 `null` to clear one. A `Bo-Ltn` name whose text is new or changed needs
 `contentTransformed`, the Tibetan script.
 
-A new name gets a new `names` row unless it links one: give `nameUuid` to use
-an existing `names` row of the entry's authority, for instance when importing a
-glossary whose names the authority already has. Send its `language`, `content`
-and `contentTransformed` exactly as stored; a link to a row with other text, or
-under another authority, is refused. That holds for the row a name already
+An added name reuses a row by its language and content alone, and takes that
+row's `contentTransformed` whatever you sent. To choose the row yourself, give
+`nameUuid`: an existing `names` row of the entry's authority, for instance one
+of several with the same text, or when a wrong match should refuse the op
+rather than add a row. Send its `language`, `content` and `contentTransformed`
+exactly as stored; a link to a row with other text, or under another
+authority, is refused. That holds for the row a name already
 uses too, so a re-run with the same values changes nothing and one with other
 text is refused, never read as an edit. With `nameUuid`, an omitted
 `contentTransformed` means the row has none. To change a name's text, omit

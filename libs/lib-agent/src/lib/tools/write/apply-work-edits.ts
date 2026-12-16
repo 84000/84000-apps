@@ -52,7 +52,7 @@ const glossaryNameSchema = z.object({
     .uuid()
     .optional()
     .describe(
-      "An existing names row of the entry's authority to use instead of creating a new one, or the row the name already uses. Send its language, content and contentTransformed exactly as stored (an omitted contentTransformed reads as none); a link whose text differs is refused, never read as an edit. Omit nameUuid to edit a name's text.",
+      "A names row of the entry's authority to use, or the row the name already uses. Without it an added name reuses the authority's oldest row with the same language and content, or gets a new row. Send its language, content and contentTransformed exactly as stored (an omitted contentTransformed reads as none); a link whose text differs is refused, never read as an edit. Omit nameUuid to edit a name's text.",
     ),
   ...glossaryNameFields,
 });
