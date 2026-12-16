@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from 'react';
 import {
-  definitionLayout,
   englishNameOf,
   type GlossaryEntry,
   type GlossaryEntryName,
@@ -19,6 +18,7 @@ import {
   keepMyGlossaryEntry,
   takeTheirGlossaryEntry,
 } from './glossary-save';
+import { glossaryRowLayout } from './glossary-row-layout';
 import { GlossaryRowStandard } from './GlossaryRowStandard';
 import { renderGlossaryRow, type GlossaryWork } from './glossary-work';
 import { useStackWork } from './stack-work-context';
@@ -179,10 +179,7 @@ export const glossaryRowChrome = (
   if (!entry) return {};
   // Until the authority is read the row shows only what it holds.
   const standard = controller.getGlossaryStandard(entry.authorityUuid);
-  const layout =
-    standard === undefined
-      ? { own: true, standard: null }
-      : definitionLayout(entry.definition, standard, entry.definitionRend);
+  const layout = glossaryRowLayout(entry, standard);
   const standardRow = <GlossaryRowStandard definition={standard ?? null} />;
   return {
     contentHidden: !layout.own,

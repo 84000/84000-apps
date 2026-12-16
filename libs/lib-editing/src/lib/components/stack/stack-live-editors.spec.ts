@@ -252,6 +252,35 @@ describe('PassageStackController focused editor', () => {
     });
   });
 
+  describe('rows whose content is out of sight', () => {
+    // An override glossary row shows its standard definition in place of its
+    // own text, which is display:none and could not take the caret.
+    it('are passed over by keyboard navigation', async () => {
+      const { controller } = await hydrated(4);
+      controller.hidesContent = (uuid) => uuid === 'p1' || uuid === 'p2';
+
+      expect(controller.focusRelative('p0', 1, 'start')).toBe(true);
+      expect(controller.getFocusedUuid()).toBe('p3');
+    });
+
+    it('stop navigation at the end of the stack, leaving focus where it was', async () => {
+      const { controller } = await hydrated(3);
+      controller.focusPassage('p0');
+      controller.hidesContent = (uuid) => uuid === 'p1' || uuid === 'p2';
+
+      expect(controller.focusRelative('p0', 1, 'start')).toBe(false);
+      expect(controller.getFocusedUuid()).toBe('p0');
+    });
+
+    it('are not focused directly', async () => {
+      const { controller } = await hydrated(3);
+      controller.hidesContent = (uuid) => uuid === 'p1';
+
+      expect(controller.focusPassage('p1')).toBe(false);
+      expect(controller.getFocusedUuid()).toBeNull();
+    });
+  });
+
   it('lets go of the editor when the focused passage unmounts', async () => {
     const { controller } = await hydrated(3);
     controller.focusPassage('p1');

@@ -30,6 +30,7 @@ export class StackLiveEditors {
   private readonly work: WorkDocument;
   private readonly getOrder: () => string[];
   private readonly hydrateOne: (uuid: string) => Promise<void>;
+  private readonly isFocusable: (uuid: string) => boolean;
   private readonly bump: () => void;
 
   private editors = new Map<string, Editor>();
@@ -48,11 +49,14 @@ export class StackLiveEditors {
     work: WorkDocument;
     getOrder: () => string[];
     hydrateOne: (uuid: string) => Promise<void>;
+    /** Whether a row's content can take the caret; it may be out of sight. */
+    isFocusable: (uuid: string) => boolean;
     bump: () => void;
   }) {
     this.work = host.work;
     this.getOrder = host.getOrder;
     this.hydrateOne = host.hydrateOne;
+    this.isFocusable = host.isFocusable;
     this.bump = host.bump;
   }
 
@@ -203,7 +207,7 @@ export class StackLiveEditors {
 
   focusPassage(uuid: string, where: StackFocusWhere = 'start') {
     const index = this.getOrder().indexOf(uuid);
-    if (index < 0) return false;
+    if (index < 0 || !this.isFocusable(uuid)) return false;
 
     this.focusedUuid = uuid;
     this.recenterLive(uuid);
@@ -233,8 +237,12 @@ export class StackLiveEditors {
   focusRelative = (uuid: string, direction: -1 | 1, where: 'start' | 'end') => {
     const order = this.getOrder();
     const index = order.indexOf(uuid);
-    const target = order[index + direction];
-    if (index < 0 || !target) return false;
+    if (index < 0) return false;
+    // Rows whose content is out of sight are passed over.
+    let next = index + direction;
+    while (order[next] && !this.isFocusable(order[next])) next += direction;
+    const target = order[next];
+    if (!target) return false;
     return this.focusPassage(target, where);
   };
 

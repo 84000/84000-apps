@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { GraphQLClient } from '@eightyfourthousand/client-graphql';
 import {
-  getGlossaryAuthorities,
+  getGlossaryAuthorityDefinitions,
   getGlossaryEntries,
   getWorkGlossaryTermsPage,
   type DataClient,
@@ -132,12 +132,15 @@ export const loadGlossaryWork = async ({
               .filter((uuid) => !standards.has(uuid)),
           ),
         ];
-        const authorities = await getGlossaryAuthorities({
+        const definitions = await getGlossaryAuthorityDefinitions({
           client,
           uuids: unread,
         });
-        for (const authority of authorities ?? []) {
-          standards.set(authority.uuid, authority.definition);
+        // An authority that is gone has no standard to show.
+        if (definitions) {
+          for (const uuid of unread) {
+            standards.set(uuid, definitions.get(uuid) ?? null);
+          }
         }
         return read.flatMap((entry) => {
           // A held document keeps the entry it was read from.

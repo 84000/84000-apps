@@ -190,6 +190,34 @@ export const getGlossaryAuthorities = async ({
 };
 
 /**
+ * The standard definitions of authorities, by uuid, without their names. An
+ * authority that does not exist is left out. Null when the read fails.
+ */
+export const getGlossaryAuthorityDefinitions = async ({
+  client,
+  uuids,
+}: {
+  client: DataClient;
+  uuids: readonly string[];
+}): Promise<Map<string, string | null> | null> => {
+  const definitions = new Map<string, string | null>();
+  try {
+    for (const batch of inBatches([...new Set(uuids)])) {
+      const { data, error } = await client
+        .from('authorities')
+        .select('uuid,definition')
+        .in('uuid', batch);
+      if (error) throw new Error(error.message);
+      for (const row of data ?? []) definitions.set(row.uuid, row.definition);
+    }
+    return definitions;
+  } catch (error) {
+    console.error('Failed to read authority definitions:', error);
+    return null;
+  }
+};
+
+/**
  * Authorities whose headword, or any of whose names in any language (Wylie
  * or Tibetan script included), has every word of the query as a word or the
  * start of one. Diacritics and case are ignored.

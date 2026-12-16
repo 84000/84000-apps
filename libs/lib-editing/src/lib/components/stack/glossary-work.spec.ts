@@ -25,7 +25,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   ...jest.requireActual('@eightyfourthousand/data-access'),
   getWorkGlossaryTermsPage: (args: unknown) => mockPage(args),
   getGlossaryEntries: (args: unknown) => mockEntries(args),
-  getGlossaryAuthorities: (args: unknown) => mockAuthorities(args),
+  getGlossaryAuthorityDefinitions: (args: unknown) => mockAuthorities(args),
 }));
 
 const WORK = 'w1';
@@ -75,7 +75,7 @@ beforeEach(() => {
   mockPage.mockReset();
   mockEntries.mockReset();
   mockAuthorities.mockReset();
-  mockAuthorities.mockResolvedValue([]);
+  mockAuthorities.mockResolvedValue(new Map());
 });
 
 describe('glossaryPages', () => {
@@ -178,13 +178,22 @@ describe('loadGlossaryWork', () => {
     glossary.work.destroy();
   });
 
-  it("reads the authorities' standard definitions with the entries, each once", async () => {
-    mockPage.mockResolvedValue(page([node('t1', 1), node('t2', 2)]));
-    mockEntries.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
-      uuids.map((uuid) => entry(uuid)),
+  it("reads the authorities' standard definitions with the entries, each authority once", async () => {
+    mockPage.mockResolvedValue(
+      page([node('t1', 1), node('t2', 2), node('t3', 3)]),
     );
-    mockAuthorities.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
-      uuids.map((uuid) => ({ uuid, definition: `<p>${uuid} standard</p>` })),
+    // t1 and t2 share an authority; t3's is gone.
+    mockEntries.mockImplementation(async ({ uuids }: { uuids: string[] }) =>
+      uuids.map((uuid) => ({
+        ...entry(uuid),
+        authorityUuid: uuid === 't3' ? 'gone' : 'shared',
+      })),
+    );
+    mockAuthorities.mockImplementation(
+      async ({ uuids }: { uuids: string[] }) =>
+        new Map(
+          uuids.includes('shared') ? [['shared', '<p>standard</p>']] : [],
+        ),
     );
     const glossary = await loadGlossaryWork({
       workUuid: WORK,
@@ -192,12 +201,20 @@ describe('loadGlossaryWork', () => {
       graphql: {} as never,
     });
     if (!glossary) throw new Error('not loaded');
-    await glossary.work.hydrateWindow({ start: 0, end: 2 });
+    await glossary.work.hydrateWindow({ start: 0, end: 3 });
+    expect(mockAuthorities).toHaveBeenCalledTimes(1);
     expect(mockAuthorities).toHaveBeenCalledWith(
-      expect.objectContaining({ uuids: ['a-t1', 'a-t2'] }),
+      expect.objectContaining({ uuids: ['shared', 'gone'] }),
     );
-    expect(glossary.standards.get('a-t1')).toBe('<p>a-t1 standard</p>');
-    expect(glossary.standards.get('a-t2')).toBe('<p>a-t2 standard</p>');
+    expect(glossary.standards.get('shared')).toBe('<p>standard</p>');
+    expect(glossary.standards.get('gone')).toBeNull();
+    // Another window reads only authorities not read yet.
+    mockAuthorities.mockClear();
+    glossary.work.store.release('t1');
+    await glossary.work.hydrateWindow({ start: 0, end: 3 });
+    expect(mockAuthorities).not.toHaveBeenCalledWith(
+      expect.objectContaining({ uuids: expect.arrayContaining(['shared']) }),
+    );
     glossary.work.destroy();
   });
 

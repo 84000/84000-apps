@@ -738,7 +738,8 @@ entry's own text hidden (`StackRow`'s `contentHidden`), for
 `overrideWithStandard`; after the editable own text for append, before it for
 prepend. The entry panel hands the standard of the authority it reads to
 `setGlossaryStandard`, so a relink redraws the row. Until an authority is
-read, the row shows only the entry's own text.
+read, the row shows only the entry's own text. A row whose own text is hidden
+takes no focus (`hidesContent`): keyboard navigation passes over it.
 
 Its controller is built with `rows: 'glossary'`. A definition is edited in
 place with the bibliography's inline marks and bubble menu: rows are never
