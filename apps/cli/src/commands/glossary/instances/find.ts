@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
   need,
   numberFlag,
+  textFlag,
   type Command,
   type Flags,
   type Io,
@@ -32,15 +33,6 @@ that is glossary-rejections.json in the work's folder, two levels above
 Writes <out-dir>/candidates.jsonl, one proposed instance per line, and
 <out-dir>/summary.json, and prints the summary without its per-term counts.
 Needs no network access and no credentials.`;
-
-/** A flag's text value; refuses a missing or empty one, or the next flag read as its value. */
-function textFlag(flags: Flags, name: string): string | undefined {
-  const value = flags.get(name);
-  if (value === undefined) return undefined;
-  if (value === true || value === '' || value.startsWith('--'))
-    throw new Error(`--${name} needs a value.`);
-  return value;
-}
 
 function run(args: string[], flags: Flags, io: Io): number {
   need(args, 2, 'glossary instances find', USAGE);
