@@ -252,7 +252,7 @@ const newestFirst = (a: { timestamp: string }, b: { timestamp: string }) =>
   Date.parse(b.timestamp) - Date.parse(a.timestamp);
 
 /** Every save of notes to a work, newest first. */
-export const readNoteSaves = async ({
+const readNoteSaves = async ({
   client,
   toh,
 }: {

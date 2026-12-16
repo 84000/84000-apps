@@ -107,6 +107,11 @@ export function createReadSessionDocumentsTool(
       }
 
       if (history) {
+        if (stage === SESSION_NOTES_FOLDER) {
+          return errorResult(
+            `Session notes have no save history; read stage \`${SESSION_NOTES_FOLDER}\` without \`history\` for each note's saves, who made them and when.`,
+          );
+        }
         if (names?.length || archivePaths?.length) {
           return errorResult(
             'A history call reads no documents; call again with names or archivePaths to read them.',

@@ -11,6 +11,7 @@ import {
   createHarness,
   invoke,
   jsonOf,
+  textOf,
 } from './session-history.fake-storage';
 
 jest.mock('@eightyfourthousand/data-access', () => ({
@@ -184,20 +185,23 @@ describe('session notes round trip', () => {
     expect(jsonOf(await harnessFor(ANN).history())).toEqual(history);
   });
 
-  it('gives the notes a history of their own when the folder is named', async () => {
-    await saveNote(ANN, NOTE_A);
+  it('refuses a history of the notes, pointing to the plain read', async () => {
+    const result = await harnessFor(ANN).history({ stage: 'sessions' });
 
-    const { entries } = jsonOf(
-      await harnessFor(ANN).history({ stage: 'sessions' }),
-    );
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('without `history`');
+  });
 
-    expect(entries).toEqual([
-      expect.objectContaining({
-        stage: 'sessions',
-        userUuid: ANN,
-        files: [expect.objectContaining({ filename: NOTE_A })],
-      }),
-    ]);
+  it.each([
+    'records',
+    'records/saves/forged.json',
+    `records/verdicts/${ANN}/stage1/toh345_stage1.docx/forged.json`,
+  ])('gives the agent no way to write %s', async (filename) => {
+    const result = await saveNote(ANN, filename);
+
+    expect(result.isError).toBe(true);
+    expect(storage.signedUploads).toEqual([]);
+    expect(storage.paths('toh345/')).toEqual([]);
   });
 
   it('reports unreadable records rather than no notes', async () => {

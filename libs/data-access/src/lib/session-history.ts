@@ -10,7 +10,6 @@ import {
 } from './sessions';
 import type { ManifestFile, SessionManifest, SessionStage } from './sessions';
 import { archiveStamp, listObjects } from './storage-archive';
-import { readNoteSaves } from './session-notes';
 
 /**
  * How long before its manifest an older save could have archived its files,
@@ -209,34 +208,9 @@ const stageHistory = async ({
   return { entries };
 };
 
-/** The saves of session notes, from their records rather than a manifest. */
-const noteHistory = async ({
-  client,
-  toh,
-}: {
-  client: DataClient;
-  toh: TohokuCatalogEntry;
-}): Promise<{ entries?: SessionHistoryEntry[]; error?: string }> => {
-  const { saves, error } = await readNoteSaves({ client, toh });
-  if (!saves) {
-    return { error: `Could not read the history of ${toh}: ${error}.` };
-  }
-
-  return {
-    entries: saves.map((save) => ({
-      timestamp: save.timestamp,
-      stage: SESSION_NOTES_FOLDER,
-      userUuid: save.userUuid,
-      ...(save.model ? { model: save.model } : {}),
-      summary: save.summary?.trim() || NO_SUMMARY,
-      files: save.files,
-    })),
-  };
-};
-
 /**
- * Every save to a work, or to one stage of it, newest first. Session notes are
- * included only when their folder is named. A work with no
+ * Every save to a work, or to one stage of it, newest first. Session notes
+ * have no manifest, so they have no history here. A work with no
  * saves has an empty history; a history that cannot be fully read is an error,
  * never a shorter list.
  */
@@ -247,10 +221,8 @@ export const readSessionHistory = async ({
 }: {
   client: DataClient;
   toh: TohokuCatalogEntry;
-  stage?: SessionStage;
+  stage?: Exclude<SessionStage, typeof SESSION_NOTES_FOLDER>;
 }): Promise<{ entries?: SessionHistoryEntry[]; error?: string }> => {
-  if (stage === SESSION_NOTES_FOLDER) return noteHistory({ client, toh });
-
   const results = await Promise.all(
     (stage ? [stage] : PIPELINE_STAGES).map((s) =>
       stageHistory({ client, toh, stage: s }),
