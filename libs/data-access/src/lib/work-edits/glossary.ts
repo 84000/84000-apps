@@ -2,6 +2,7 @@ import { NO_CHANGES, saveGlossaryEntries } from '../glossary/entry/save';
 import { readEntries } from '../glossary/entry/stored';
 import type { GlossarySaveResult } from '../glossary/entry/types';
 import type { DataClient } from '../types';
+import { invalidNameUuid } from './glossary-names';
 import { planOps } from './glossary-ops';
 import { entryUuidOf, lowerUuids } from './glossary-uuids';
 import type {
@@ -79,6 +80,9 @@ export const planGlossary = async ({
     warnings: [],
     error,
   });
+
+  const invalid = invalidNameUuid(ops);
+  if (invalid) return fail(`Nothing was saved: ${invalid}`);
 
   ops = ops.map(lowerUuids);
   workUuid = workUuid.toLowerCase();

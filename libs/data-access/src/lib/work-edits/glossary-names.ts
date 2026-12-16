@@ -1,9 +1,13 @@
+import { isUuid } from '@eightyfourthousand/lib-utils';
+
+import { sameText } from '../glossary/entry/plan-compare';
 import type {
   GlossaryEntry,
+  GlossaryEntryChange,
   GlossaryEntryName,
   GlossaryEntryNameInput,
 } from '../glossary/entry/types';
-import type { GlossaryNameInput } from './types';
+import type { GlossaryNameInput, GlossaryOp } from './types';
 
 /** Matching an op's names to the stored names rows of the entry. */
 
@@ -14,14 +18,18 @@ const nameInput = (
 ): GlossaryEntryNameInput => ({
   ...(was ? { glossaryUuid: was.glossaryUuid } : {}),
   ...(name.glossaryUuid ? { glossaryUuid: name.glossaryUuid } : {}),
-  ...(name.nameUuid ? { nameUuid: name.nameUuid } : {}),
+  ...(name.nameUuid !== undefined ? { nameUuid: name.nameUuid } : {}),
   language: name.language,
   content: name.content,
-  // The stored script belongs to the stored text: a changed name needs its own.
+  // The stored script belongs to the stored text: a changed name needs its
+  // own, and a linked name is compared with the linked row's.
   contentTransformed:
     name.contentTransformed !== undefined
       ? name.contentTransformed
-      : was && was.language === name.language && was.content === name.content
+      : name.nameUuid === undefined &&
+          was &&
+          was.language === name.language &&
+          was.content === name.content
         ? was.contentTransformed
         : null,
   termType:
@@ -77,4 +85,56 @@ export const matchGlossaryNames = (
     }
   }
   return names.map((name, i) => nameInput(name, matched.get(i)));
+};
+
+/** The names an op lists, when it lists any. */
+const namesOf = (op: GlossaryOp): readonly GlossaryNameInput[] =>
+  op.op === 'upsert-glossary-entry'
+    ? op.entry.names
+    : op.op === 'patch-glossary-entry'
+      ? (op.set.names ?? [])
+      : [];
+
+/**
+ * Why the ops are refused when a name gives a `nameUuid` that is not a uuid,
+ * the empty string included: a link that is asked for is never dropped.
+ */
+export const invalidNameUuid = (
+  ops: readonly GlossaryOp[],
+): string | undefined => {
+  for (const op of ops) {
+    for (const [i, { nameUuid }] of namesOf(op).entries()) {
+      if (nameUuid === undefined) continue;
+      if (typeof nameUuid !== 'string' || !isUuid(nameUuid.toLowerCase())) {
+        return `${JSON.stringify(nameUuid)} is not a uuid (names[${i}].nameUuid)`;
+      }
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Why a link to the names row a stored name already uses is refused: the row
+ * belongs to another authority than the entry's after the op, or the name's
+ * text is not the row's. Such a link changes nothing, so the save checks only
+ * links to other rows.
+ */
+export const keptLinkFault = (
+  entry: GlossaryEntry,
+  names: NonNullable<GlossaryEntryChange['names']>,
+  authorityUuid: string,
+): string | undefined => {
+  const stored = new Map(entry.names.map((name) => [name.glossaryUuid, name]));
+  for (const [i, name] of names.entries()) {
+    const was = name.glossaryUuid ? stored.get(name.glossaryUuid) : undefined;
+    if (!was || name.nameUuid !== was.nameUuid) continue;
+    const at = `(names[${i}].nameUuid)`;
+    if (was.nameAuthorityUuid !== authorityUuid) {
+      return `Name ${was.nameUuid} belongs to another authority ${at}`;
+    }
+    if (!sameText(name, was)) {
+      return `Name ${was.nameUuid} has other text ${at}`;
+    }
+  }
+  return undefined;
 };

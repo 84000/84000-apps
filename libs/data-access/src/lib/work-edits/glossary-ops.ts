@@ -11,7 +11,7 @@ import type {
 import { derivedUuid } from '../passage/derived-uuids';
 import { same } from './expect';
 import { glossaryExpectMismatch } from './glossary-expect';
-import { matchGlossaryNames } from './glossary-names';
+import { keptLinkFault, matchGlossaryNames } from './glossary-names';
 import { entryUuidOf } from './glossary-uuids';
 import type {
   GlossaryEntryReport,
@@ -129,17 +129,27 @@ const report = (
   movedNames: [],
 });
 
-/** Adds a save of a stored entry and its report. */
+/**
+ * Adds a save of a stored entry and its report; a refusal when a name links
+ * the names row it already uses with other text or under another authority.
+ */
 const addUpdate = (
   planned: Planned,
   uuid: string,
   entry: GlossaryEntry,
   after: GlossaryEntryChange,
   opExpect: GlossaryExpect | undefined,
-) => {
+): Refusal | undefined => {
+  const fault = keptLinkFault(
+    entry,
+    after.names ?? [],
+    after.authorityUuid ?? entry.authorityUuid,
+  );
+  if (fault) return refused(`entry ${uuid}: ${fault}`);
   const { save, changed } = updateSave(entry, after, opExpect);
   planned.saves.push(save);
   planned.reports.push(report(uuid, changed ? 'update' : 'unchanged', entry));
+  return undefined;
 };
 
 /**
@@ -230,13 +240,14 @@ export const planOps = (
       }
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
         upsertChange(op, authorityUuid, entry),
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
@@ -248,7 +259,7 @@ export const planOps = (
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
       const { names, definition, ...values } = op.set;
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
@@ -259,6 +270,7 @@ export const planOps = (
         },
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
@@ -270,13 +282,14 @@ export const planOps = (
       }
       const mismatch = glossaryExpectMismatch(entry, op.expect);
       if (mismatch) return refused(mismatch);
-      addUpdate(
+      const fault = addUpdate(
         planned,
         uuid,
         entry,
         { authorityUuid: op.authority },
         op.expect,
       );
+      if (fault) return fault;
       continue;
     }
 
