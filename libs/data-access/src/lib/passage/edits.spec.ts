@@ -494,3 +494,65 @@ describe('applyEditsToPassages add-annotation uuids', () => {
     expect(uuidVersion(fresh.uuid)).toBe(4);
   });
 });
+
+describe('applyEditsToPassages inserts filled in the same call', () => {
+  const NEW = '22222222-2222-4222-8222-222222222222';
+  const head: PassageEdit = {
+    op: 'insert-passage',
+    before: 'p1',
+    content: '',
+  };
+  const marker = (toh?: string[]): PassageEdit => ({
+    op: 'add-annotation',
+    passageUuid: NEW,
+    kind: 'mention',
+    start: 0,
+    data: { entity: 'folio-1', linkType: 'folio', text: 'F.1.a' },
+    ...(toh ? { toh } : {}),
+  });
+  const insertRun = (edits: PassageEdit[]) =>
+    applyEditsToPassages({
+      workUuid: WORK,
+      passages: [passage()],
+      annotations: new Map([['p1', annotationDtos]]),
+      edits: [head, ...edits],
+      newPassageUuids: new Map([[head, NEW]]),
+    });
+
+  it('adds to the inserted passage under the uuid it was given', () => {
+    const result = insertRun([marker(['toh772'])]);
+
+    expect(result.error).toBeUndefined();
+    expect(result.anchors).toEqual({ [NEW]: { before: 'p1' } });
+    expect(result.passages.map((p) => p.uuid)).toEqual([NEW]);
+    expect(result.rawAnnotations[NEW]).toEqual([
+      expect.objectContaining({
+        type: 'mention',
+        start: 0,
+        end: 0,
+        toh: 'toh772',
+        passage_uuid: NEW,
+      }),
+    ]);
+  });
+
+  it('derives the same uuids when planned twice', () => {
+    const once = insertRun([marker(['toh772'])]);
+    const twice = insertRun([marker(['toh772'])]);
+    expect(twice.rawAnnotations).toEqual(once.rawAnnotations);
+  });
+
+  it('stores no toh for an add without one, or with an empty list', () => {
+    for (const toh of [undefined, []]) {
+      const [row] = insertRun([marker(toh)]).rawAnnotations[NEW];
+      expect(row.toh).toBeUndefined();
+    }
+  });
+
+  it('treats the same marker in another toh view as a different annotation', () => {
+    const result = insertRun([marker(['toh772']), marker(['toh907'])]);
+    const rows = result.rawAnnotations[NEW];
+    expect(rows.map((row) => row.toh)).toEqual(['toh772', 'toh907']);
+    expect(rows[0].uuid).not.toBe(rows[1].uuid);
+  });
+});
