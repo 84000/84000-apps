@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DataClient, SessionStage } from '@eightyfourthousand/data-access';
 import {
+  SESSION_NOTES_FOLDER,
   SESSION_STAGES,
   hasPermission,
   invalidArchivePaths,
@@ -8,6 +9,7 @@ import {
   listSessionDocuments,
   readSessionDocuments,
   readSessionHistory,
+  readSessionNotes,
   sessionPath,
   sessionToh,
 } from '@eightyfourthousand/data-access';
@@ -20,7 +22,9 @@ const inputSchema = {
   stage: z
     .enum(SESSION_STAGES)
     .optional()
-    .describe('Limit to one stage. Omit to cover every stage of the work.'),
+    .describe(
+      `Limit to one stage. Omit to cover every stage of the work; \`${SESSION_NOTES_FOLDER}\` (the session notes) is covered only when named.`,
+    ),
   names: z
     .array(z.string())
     .optional()
@@ -54,7 +58,8 @@ export function createReadSessionDocumentsTool(
   return {
     name: 'read-session-documents',
     description:
-      'Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records, glossary reports. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Pass `history: true` for a dated history of every save to the work, with the reason each was made, and read an earlier version by its archive path. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.',
+      'Read the working documents of a translation session — Stage 0 records, Stage 1 drafts, Stage 2 review reports, copyedit reviews, collation reports, alignment records, glossary reports. Call with a toh to list what has been saved for that work; add a stage and names to read specific documents. Pass `history: true` for a dated history of every save to the work, with the reason each was made, and read an earlier version by its archive path. Markdown and JSON come back as text; a .docx comes back as a download URL to fetch. Read the previous stage from here rather than assuming a local file survives from an earlier session.' +
+      ` Name stage \`${SESSION_NOTES_FOLDER}\` to list the work's session notes with who saved each and when, and every verdict recorded with them; a read that names no stage leaves the notes out.`,
     inputSchema,
     annotations: {
       title: 'Read Session Documents',
@@ -133,6 +138,25 @@ export function createReadSessionDocumentsTool(
       }
 
       if (!names?.length && !archivePaths?.length) {
+        if (stage === SESSION_NOTES_FOLDER) {
+          const { notes, verdicts, error } = await readSessionNotes({
+            client,
+            toh,
+          });
+          if (!notes || !verdicts) {
+            return errorResult(
+              `Could not read the session notes of ${toh} (${error}). It may well have some; do not treat it as having none.`,
+            );
+          }
+          return jsonResult({
+            toh,
+            stage,
+            documents: notes.map((note) => note.path),
+            notes,
+            verdicts,
+          });
+        }
+
         const paths = await listSessionDocuments({ client, toh, stage });
         if (!paths) {
           return errorResult(`Could not list the documents for ${toh}.`);

@@ -5,14 +5,26 @@ import {
   listSessionDocuments,
   readSessionDocuments,
   readSessionHistory,
+  readSessionNotes,
 } from '@eightyfourthousand/data-access';
 
 jest.mock('@eightyfourthousand/data-access', () => ({
   SESSION_STAGES: ['stage0', 'stage1'],
+  SESSION_NOTES_FOLDER: 'sessions',
+  SESSION_RECORDS_NAME: 'records',
+  SESSION_VERDICTS: [
+    'usable as is',
+    'usable with changes',
+    'not usable',
+    'no answer',
+  ],
+  VERDICT_SOURCES: ['asked', 'volunteered'],
+  VERDICT_WORDS_LIMIT: 500,
   hasPermission: jest.fn(),
   listSessionDocuments: jest.fn(),
   readSessionDocuments: jest.fn(),
   readSessionHistory: jest.fn(),
+  readSessionNotes: jest.fn(),
   invalidArchivePaths: ({ toh, paths }: { toh: string; paths: string[] }) =>
     paths.filter((p) => !p.startsWith(`archive/${toh}/`) || p.includes('..')),
   invalidSessionFilenames: (filenames: string[]) =>
@@ -36,6 +48,7 @@ const mockedHasPermission = jest.mocked(hasPermission);
 const mockedList = jest.mocked(listSessionDocuments);
 const mockedRead = jest.mocked(readSessionDocuments);
 const mockedHistory = jest.mocked(readSessionHistory);
+const mockedNotes = jest.mocked(readSessionNotes);
 
 describe('read-session-documents tool', () => {
   const client = {} as DataClient;
@@ -71,6 +84,14 @@ describe('read-session-documents tool', () => {
       toh: 'toh345',
       documents: ['toh345/stage0/toh345_stage0.md'],
     });
+  });
+
+  it('leaves the session notes out of a read that names no stage', async () => {
+    mockedList.mockResolvedValue([]);
+
+    await call({ toh: 'toh345' });
+
+    expect(mockedNotes).not.toHaveBeenCalled();
   });
 
   it('reports a failed listing rather than an empty work', async () => {
