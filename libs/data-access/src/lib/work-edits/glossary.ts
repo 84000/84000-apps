@@ -2,7 +2,7 @@ import { NO_CHANGES, saveGlossaryEntries } from '../glossary/entry/save';
 import { readEntries } from '../glossary/entry/stored';
 import type { GlossarySaveResult } from '../glossary/entry/types';
 import type { DataClient } from '../types';
-import { invalidNameUuid } from './glossary-names';
+import { droppedScriptFault, invalidNameUuid } from './glossary-names';
 import { planOps } from './glossary-ops';
 import { entryUuidOf, lowerUuids } from './glossary-uuids';
 import type {
@@ -113,6 +113,8 @@ export const planGlossary = async ({
 
   const dry = await save(true);
   if (!dry.success) return fail(failureMessage(dry));
+  const dropped = droppedScriptFault(planned.saves, dry.entries);
+  if (dropped) return fail(`Nothing was saved: ${dropped}`);
   const changes: GlossaryChanges = {
     ...empty(),
     entries: planned.reports,

@@ -94,20 +94,25 @@ root cannot be removed. Give a name's `glossaryUuid` to say which stored row it
 is. Otherwise names are matched to the stored ones: the first to the root, the
 rest to a stored name with the same language and content, then to a leftover
 stored name of the same language. A stored name nothing matches is removed; a
-name nothing matches is added. So to change the text of the entry's English
-name, send the list with the new text: that row is edited, or copied first if
-another work shares it, never changed under the other work.
+name nothing matches is added, using the authority's names row with the same
+language and content when there is one (the oldest that is not `internal`)
+rather than a new row. So to change the text of the entry's English name, send
+the list with the new text: that row is edited, or copied first if another
+work shares it, never changed under the other work.
 
 A matched name keeps any stored `termType` or `attestation` you omit, and its
 stored `contentTransformed` while its language and text are unchanged; send
 `null` to clear one. A `Bo-Ltn` name whose text is new or changed needs
 `contentTransformed`, the Tibetan script.
 
-A new name gets a new `names` row unless it links one: give `nameUuid` to use
-an existing `names` row of the entry's authority, for instance when importing a
-glossary whose names the authority already has. Send its `language`, `content`
-and `contentTransformed` exactly as stored; a link to a row with other text, or
-under another authority, is refused. That holds for the row a name already
+An added name reuses a row by its language and content alone. If that row's
+`contentTransformed` is not the one you sent, the op is refused and names the
+row: send the script as stored, or link the row with `nameUuid`. To choose the row yourself, give
+`nameUuid`: an existing `names` row of the entry's authority, for instance one
+of several with the same text, or when a wrong match should refuse the op
+rather than add a row. Send its `language`, `content` and `contentTransformed`
+exactly as stored; a link to a row with other text, or under another
+authority, is refused. That holds for the row a name already
 uses too, so a re-run with the same values changes nothing and one with other
 text is refused, never read as an edit. With `nameUuid`, an omitted
 `contentTransformed` means the row has none. To change a name's text, omit

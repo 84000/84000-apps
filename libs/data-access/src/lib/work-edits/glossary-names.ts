@@ -6,6 +6,7 @@ import type {
   GlossaryEntryChange,
   GlossaryEntryName,
   GlossaryEntryNameInput,
+  GlossaryEntrySave,
 } from '../glossary/entry/types';
 import type { GlossaryNameInput, GlossaryOp } from './types';
 
@@ -134,6 +135,33 @@ export const keptLinkFault = (
     }
     if (!sameText(name, was)) {
       return `Name ${was.nameUuid} has other text ${at}`;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Why a save's result is refused: a name took a names row the authority
+ * already had for its text, whose script is not the one sent. Linking it
+ * would drop the sent script, and the same op sent again would then read as
+ * an edit of the row.
+ */
+export const droppedScriptFault = (
+  saves: readonly GlossaryEntrySave[],
+  entries: readonly GlossaryEntry[],
+): string | undefined => {
+  const after = new Map(entries.map((entry) => [entry.uuid, entry]));
+  for (const { uuid, change } of saves) {
+    for (const [i, name] of (change.names ?? []).entries()) {
+      const rows = (after.get(uuid)?.names ?? []).filter(
+        (row) => row.language === name.language && row.content === name.content,
+      );
+      const sent = name.contentTransformed ?? null;
+      if (rows.length && !rows.some((row) => row.contentTransformed === sent)) {
+        const [{ nameUuid, contentTransformed: has }] = rows;
+        const script = has === null ? 'no script' : `the script ${has}`;
+        return `entry ${uuid}: Name ${nameUuid} has this text with ${script}; send that, or link the row with nameUuid (names[${i}].contentTransformed)`;
+      }
     }
   }
   return undefined;
