@@ -77,6 +77,9 @@ export const GlossaryEntryNames = ({
   const pending = saves.pending?.field === 'names' ? saves.pending : null;
   const names: PanelName[] = pending?.after.names ?? entry.names;
   const groups = groupEntryNames(names);
+  const usedNameUuids = new Set(
+    names.flatMap((n) => ('nameUuid' in n && n.nameUuid ? [n.nameUuid] : [])),
+  );
   const disabled = !saves.canSave;
 
   const save = (next: PanelName[]) => {
@@ -148,6 +151,7 @@ export const GlossaryEntryNames = ({
                         group={group}
                         name={name}
                         authorityUuid={entry.authorityUuid}
+                        usedNameUuids={usedNameUuids}
                         disabled={disabled}
                         onCancel={() => setEditing(null)}
                         onSubmit={(entered, found) => {
@@ -239,6 +243,7 @@ export const GlossaryEntryNames = ({
                 <GlossaryNameForm
                   group={group}
                   authorityUuid={entry.authorityUuid}
+                  usedNameUuids={usedNameUuids}
                   disabled={disabled}
                   onPick={(picked) =>
                     save(withName(names, pickedName(group, picked)))

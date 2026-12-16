@@ -684,6 +684,8 @@ describe('GlossaryEntryNames', () => {
         reusable('n-heavens', 'heavens', 'en'),
         reusable('n-heaven', 'heaven of the thirty-three', 'en'),
         reusable('n-lord', 'lord of gods', 'en'),
+        // The entry's main name, in another group.
+        reusable('n-Indra', 'Indra', 'en'),
       ]);
       await setup();
       await openAdd(/an alternative/);
@@ -696,6 +698,29 @@ describe('GlossaryEntryNames', () => {
       });
       expect(options()).toEqual(['heaven of the thirty-three']);
       expect(screen.getByText(/as a new name/).textContent).toContain('THIRTY');
+    });
+
+    it('narrows Wylie typed with a straight apostrophe, and picks with the keyboard', async () => {
+      mockReusable.mockResolvedValue([
+        reusable('n-kun', 'kun dga’', 'Bo-Ltn', 'ཀུན་དགའ།'),
+      ]);
+      await setup();
+      await openAdd(/a Tibetan name/);
+      const input = screen.getByLabelText('Tibetan name in script or Wylie');
+      fireEvent.change(input, { target: { value: "kun dga'" } });
+      expect(options()).toEqual(['ཀུན་དགའ།kun dga’']);
+      expect(input.getAttribute('role')).toBe('combobox');
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+      expect(screen.getByRole('option').getAttribute('aria-selected')).toBe(
+        'true',
+      );
+      await act(async () => {
+        fireEvent.keyDown(input, { key: 'Enter' });
+      });
+      expect(savedNames().at(-1)).toMatchObject({
+        nameUuid: 'n-kun',
+        content: 'kun dga’',
+      });
     });
 
     it('links a picked name as stored, with no new row', async () => {

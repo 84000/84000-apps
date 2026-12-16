@@ -12,7 +12,11 @@ import {
   type NameGroup,
   type PanelName,
 } from './glossary-entry-names';
-import { GlossaryNameOptions } from './GlossaryNameOptions';
+import {
+  GlossaryNameOptions,
+  nameOptions,
+  SHOWN_NAME_OPTIONS,
+} from './GlossaryNameOptions';
 import { readTibetan } from './tibetan-entry';
 import { useReusableNames } from './useReusableNames';
 
@@ -33,6 +37,7 @@ export const GlossaryNameForm = ({
   group,
   name,
   authorityUuid,
+  usedNameUuids,
   disabled,
   onSubmit,
   onPick,
@@ -43,6 +48,8 @@ export const GlossaryNameForm = ({
   name?: PanelName;
   /** The entry's authority, whose names an added name may reuse. */
   authorityUuid: string;
+  /** Names rows the entry uses, which are not offered. */
+  usedNameUuids: ReadonlySet<string>;
   disabled: boolean;
   onSubmit: (entered: EnteredName, warnings: string[]) => void;
   /** Adds an existing name of the authority. */
@@ -63,6 +70,20 @@ export const GlossaryNameForm = ({
     : { content: trimmed, contentTransformed: null };
   const offering = !name && !!onPick;
   const reusable = useReusableNames(authorityUuid, group.language, offering);
+  const matching =
+    offering && reusable.status === 'read'
+      ? nameOptions(group, reusable.names, text, usedNameUuids)
+      : [];
+  const options = matching.slice(0, SHOWN_NAME_OPTIONS);
+  // The option the arrow keys are on, or -1.
+  const [active, setActive] = useState(-1);
+  const listId = `${id}-options`;
+  const optionId = (index: number) => `${id}-option-${index}`;
+  const exact =
+    reusable.status === 'read' &&
+    reusable.names.some(
+      (n) => n.content.normalize('NFC') === entered.content.normalize('NFC'),
+    );
 
   const submit = () => {
     if (!trimmed || (tibetan && !converted?.wylie.trim())) {
@@ -81,9 +102,16 @@ export const GlossaryNameForm = ({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'ArrowDown' && options.length) {
       event.preventDefault();
-      submit();
+      setActive((at) => Math.min(at + 1, options.length - 1));
+    } else if (event.key === 'ArrowUp' && options.length) {
+      event.preventDefault();
+      setActive((at) => Math.max(at - 1, -1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (options[active]) onPick?.(options[active]);
+      else submit();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -106,6 +134,14 @@ export const GlossaryNameForm = ({
               : `${name ? 'Edit' : 'New'} ${groupTitle(group)} name`
           }
           placeholder={tibetan ? 'Tibetan script or Wylie' : 'Name'}
+          {...(offering && {
+            role: 'combobox',
+            'aria-autocomplete': 'list' as const,
+            'aria-expanded': options.length > 0,
+            'aria-controls': listId,
+            'aria-activedescendant':
+              active >= 0 && options[active] ? optionId(active) : undefined,
+          })}
           className={cn(
             'border-input bg-background placeholder:text-muted-foreground flex h-10 w-full rounded-md border px-3 text-sm focus-visible:outline-none disabled:opacity-50',
             converted?.typed === 'script' && 'font-tibetan text-base',
@@ -113,6 +149,7 @@ export const GlossaryNameForm = ({
           onChange={(event) => {
             setText(event.target.value);
             setRefused(null);
+            setActive(-1);
           }}
           onKeyDown={onKeyDown}
         />
@@ -149,13 +186,14 @@ export const GlossaryNameForm = ({
       {converted && <NameWarnings warnings={converted.warnings} />}
       {offering && (
         <GlossaryNameOptions
-          group={group}
           read={reusable}
+          options={options}
+          more={matching.length - options.length}
+          listId={listId}
+          optionId={optionId}
+          active={active}
           typed={text}
-          exact={
-            reusable.status === 'read' &&
-            reusable.names.some((n) => n.content === entered.content)
-          }
+          exact={exact}
           disabled={disabled}
           onPick={(picked) => onPick?.(picked)}
           onAddNew={submit}
