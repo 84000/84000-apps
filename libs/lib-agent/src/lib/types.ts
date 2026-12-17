@@ -12,6 +12,11 @@ export interface McpToolDefinition<
   name: string;
   description: string;
   inputSchema: T;
+  /**
+   * Refuse arguments the schema does not name, rather than dropping them, so
+   * a key the tool must never take cannot be slipped in beside the others.
+   */
+  strictInput?: boolean;
   outputSchema?: U;
   annotations?: ToolAnnotations;
   /**
