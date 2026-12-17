@@ -17,7 +17,7 @@ export type OptionChoicesProps = {
 };
 
 const OPTION_STYLE =
-  'flex cursor-pointer gap-3 rounded-md border px-3 py-2 ring-offset-background has-[:checked]:border-primary has-[:checked]:bg-muted has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2';
+  'flex cursor-pointer gap-3 rounded-md border px-3 py-2 ring-offset-background hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-muted has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2';
 
 /** A radio the size of one line, on the first line; the card shows focus. */
 const RADIO_STYLE = 'size-4 shrink-0 accent-primary focus-visible:outline-none';

@@ -12,7 +12,7 @@ export const SendStatus = ({ state }: { state: SendState }) => (
   <p
     role="status"
     className={cn(
-      'text-sm max-sm:basis-full max-sm:text-end',
+      'text-sm max-sm:order-last max-sm:basis-full max-sm:text-center',
       state === 'idle' && 'sr-only',
       state === 'failed' && 'text-error',
     )}

@@ -9,7 +9,11 @@ export const DecisionsSendButton = ({
   state: SendState;
   onSend: () => void;
 }) => (
-  <Button disabled={state === 'sending'} onClick={onSend}>
+  <Button
+    className="w-full sm:w-auto"
+    disabled={state === 'sending'}
+    onClick={onSend}
+  >
     Send to Claude
   </Button>
 );

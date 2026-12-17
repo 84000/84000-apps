@@ -49,14 +49,14 @@ export const SuggestionNote = ({
       <Button
         variant="outline"
         size="sm"
-        className="row-span-2 self-start"
+        className="self-center max-sm:order-last max-sm:col-start-2 max-sm:justify-self-start"
         disabled={!action && !option}
         onClick={onAccept}
       >
         Accept suggestion
       </Button>
       {suggestion.reason && (
-        <p className="col-start-2 whitespace-pre-wrap text-sm text-darkgray">
+        <p className="col-span-2 col-start-2 whitespace-pre-wrap text-sm text-darkgray">
           <ScriptText text={suggestion.reason} />
         </p>
       )}

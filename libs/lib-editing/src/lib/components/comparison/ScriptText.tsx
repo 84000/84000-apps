@@ -44,7 +44,11 @@ export const ScriptText = ({ text, marks, changes }: ScriptTextProps) => {
     splitByRanges(start, end, runs).map((piece) => {
       const part = text.slice(piece.start, piece.end);
       return piece.range ? (
-        <span key={piece.start} lang="bo" className="font-tibetan text-[1.2em]">
+        <span
+          key={piece.start}
+          lang="bo"
+          className="font-tibetan text-[1.2em] font-normal"
+        >
           {part}
         </span>
       ) : (

@@ -51,7 +51,7 @@ export const ComparisonPager = ({
       >
         <ChevronLeftIcon />
       </Button>
-      <span className="min-w-24 text-center text-sm tabular-nums">
+      <span className="px-1 text-sm tabular-nums">
         {first}–{last} of {total}
       </span>
       <Button
