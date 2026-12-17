@@ -189,7 +189,7 @@ export const ComparisonView = ({
               )}
               badge={
                 differences?.identical && (
-                  <Badge variant="secondary">Identical</Badge>
+                  <Badge variant="outline">Identical</Badge>
                 )
               }
               footer={

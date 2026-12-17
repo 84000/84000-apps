@@ -13,7 +13,9 @@ export const ItemCommentField = ({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>Comment</Label>
+      <Label htmlFor={id} className="text-xs font-semibold">
+        Comment
+      </Label>
       <textarea
         id={id}
         rows={2}

@@ -30,10 +30,10 @@ export const CellTextEditor = ({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <Label htmlFor={id}>
+        <Label htmlFor={id} className="text-xs font-semibold">
           <ScriptText text={label} />
         </Label>
-        {edited && <Badge variant="secondary">Edited</Badge>}
+        {edited && <Badge variant="outline">Edited</Badge>}
         {edited && (
           <Button
             variant="ghost"

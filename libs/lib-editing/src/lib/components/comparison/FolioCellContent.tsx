@@ -18,15 +18,15 @@ export const FolioCellContent = ({ text, children }: FolioCellContentProps) => {
       return <MutedText role="status">Loading Tibetan…</MutedText>;
     case 'not-found':
       return (
-        <MutedText>
+        <p className="text-sm text-error">
           Source not found: <span>{text.reference}</span>
-        </MutedText>
+        </p>
       );
     case 'unavailable':
       return (
-        <MutedText>
+        <p className="text-sm text-error">
           Could not load the source: <span>{text.reference}</span>
-        </MutedText>
+        </p>
       );
   }
 };

@@ -4,7 +4,7 @@
  * app-only folio tool, sending decisions back as a message.
  */
 import { App, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
-import { MutedText } from '@eightyfourthousand/design-system/core';
+import { Card, MutedText } from '@eightyfourthousand/design-system/core';
 import { ComparisonView } from '@eightyfourthousand/lib-editing/comparison';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -47,14 +47,16 @@ const status = (text: string) =>
 
 const refused = (problems: string[]) =>
   render(
-    <div role="alert" className="flex flex-col gap-2 p-4 text-sm">
-      <p className="font-semibold">The comparison set was refused.</p>
+    <Card role="alert" className="m-4 flex flex-col gap-2 p-4 text-sm">
+      <p className="font-semibold text-error">
+        The comparison set was refused.
+      </p>
       <ul className="list-disc ps-5">
         {problems.map((problem, index) => (
           <li key={index}>{problem}</li>
         ))}
       </ul>
-    </div>,
+    </Card>,
   );
 
 async function main() {

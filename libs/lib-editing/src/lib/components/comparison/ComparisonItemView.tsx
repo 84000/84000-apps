@@ -45,7 +45,7 @@ export const ComparisonItemView = ({
     className="flex scroll-mt-2 flex-col gap-4 rounded-lg border bg-background p-3 sm:p-4"
   >
     <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span className="font-semibold tabular-nums">{position}</span>
+      <span className="tabular-nums text-darkgray">{position}</span>
       {item.label && (
         <span className="font-semibold">
           <ScriptText text={item.label} />
@@ -82,9 +82,9 @@ export const ComparisonItemView = ({
               className="flex min-w-0 flex-col gap-2"
             >
               {label && (
-                <MutedText className="text-xs">
+                <div className="text-xs font-semibold">
                   <ScriptText text={label} />
-                </MutedText>
+                </div>
               )}
               {cell(column)}
             </div>
