@@ -23,6 +23,7 @@ describe('ComparisonView differences', () => {
   it('marks what was removed in the first column and added in the second', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           diff: ['a', 'b'],
@@ -51,6 +52,7 @@ describe('ComparisonView differences', () => {
   it('says an item is identical when only spaces differ, marking nothing', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           diff: ['a', 'b'],
@@ -75,6 +77,7 @@ describe('ComparisonView differences', () => {
     const missing: FolioReference = { toh: 'toh1', folio: 9, side: 'a' };
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           diff: ['b', 'a'],
@@ -117,6 +120,7 @@ describe('ComparisonView differences', () => {
   it('marks nothing when the set names no diff', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           items: [item(1, { a: { text: 'one' }, b: { text: 'two' } })],

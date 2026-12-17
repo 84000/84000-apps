@@ -15,6 +15,7 @@ describe('ComparisonView', () => {
   it('shows each item with its cells under the column labels, in column order', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           title: 'Chapter 1',
           columns: [...columns, { id: 'fr', label: 'French' }],
@@ -52,10 +53,12 @@ describe('ComparisonView', () => {
   });
 
   it('shows every option of an options cell with its label, text and note', () => {
-    render(<ComparisonView set={set(1)} folioSource={noFolios} />);
+    render(
+      <ComparisonView onSend={jest.fn()} set={set(1)} folioSource={noFolios} />,
+    );
 
     const english = within(groups('Item 1')[1]);
-    expect(english.getAllByRole('listitem')).toHaveLength(2);
+    expect(english.getAllByRole('radio')).toHaveLength(3);
     for (const text of ['Literal', 'English 1', 'Free', 'Other 1', 'looser']) {
       expect(english.getByText(text)).toBeTruthy();
     }
@@ -64,6 +67,7 @@ describe('ComparisonView', () => {
   it('sets every run of Tibetan in the Tibetan face, inside English too', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           title: 'On བྱང་ཆུབ',
           columns,
@@ -93,6 +97,7 @@ describe('ComparisonView', () => {
   it('marks every occurrence of each phrase, and ignores one that is absent', () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           items: [
@@ -121,6 +126,7 @@ describe('ComparisonView', () => {
     const markup = '<b>bold</b><script>window.hacked=1</script><img src=x>';
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           title: markup,
           columns: [{ id: 'en', label: markup }],
@@ -143,7 +149,13 @@ describe('ComparisonView', () => {
   });
 
   it('pages ten items at a time', () => {
-    render(<ComparisonView set={set(23)} folioSource={noFolios} />);
+    render(
+      <ComparisonView
+        onSend={jest.fn()}
+        set={set(23)}
+        folioSource={noFolios}
+      />,
+    );
 
     const previous = screen.getByRole('button', { name: 'Previous page' });
     const next = screen.getByRole('button', { name: 'Next page' });
@@ -182,6 +194,7 @@ describe('ComparisonView', () => {
     );
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           items: [
@@ -208,6 +221,7 @@ describe('ComparisonView', () => {
   it('says so when the folios cannot be loaded', async () => {
     render(
       <ComparisonView
+        onSend={jest.fn()}
         set={{
           columns,
           items: [

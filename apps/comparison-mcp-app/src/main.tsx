@@ -1,7 +1,7 @@
 /**
  * The comparison MCP App: connects to the host, asks for fullscreen, waits
  * for the comparison set the agent sent, then mounts the view over the
- * app-only folio tool.
+ * app-only folio tool, sending decisions back as a message.
  */
 import { App, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
 import { MutedText } from '@eightyfourthousand/design-system/core';
@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { requestFullscreen } from './display-mode';
 import { createComparisonOpening, type Opening } from './comparison-opening';
 import { createMcpFolioSource } from './mcp-folio-source';
+import { createMessageSender } from './send-message';
 
 /** The view's height when the host sets no height of its own. */
 const DEFAULT_HEIGHT = 640;
@@ -92,6 +93,7 @@ async function main() {
           className="h-full"
           set={opened.set}
           folioSource={createMcpFolioSource(app)}
+          onSend={createMessageSender(app)}
         />,
       );
   }
