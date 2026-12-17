@@ -1,18 +1,32 @@
 import { createWriteSessionDocumentsTool } from './write-session-documents';
 import type { DataClient } from '@eightyfourthousand/data-access';
 import {
+  deliverablesWithoutVerdict,
   hasPermission,
   prepareSessionUploads,
   resolveToh,
   writeSessionManifest,
+  writeSessionNoteRecords,
 } from '@eightyfourthousand/data-access';
 
 jest.mock('@eightyfourthousand/data-access', () => ({
   SESSION_STAGES: ['stage0', 'stage1'],
+  SESSION_NOTES_FOLDER: 'sessions',
+  SESSION_RECORDS_NAME: 'records',
+  SESSION_VERDICTS: [
+    'usable as is',
+    'usable with changes',
+    'not usable',
+    'no answer',
+  ],
+  VERDICT_SOURCES: ['asked', 'volunteered'],
+  VERDICT_WORDS_LIMIT: 500,
   SESSION_SUMMARY_LIMIT: 500,
   hasPermission: jest.fn(),
   prepareSessionUploads: jest.fn(),
   writeSessionManifest: jest.fn(),
+  writeSessionNoteRecords: jest.fn(),
+  deliverablesWithoutVerdict: jest.fn(),
   resolveToh: jest.fn(),
   invalidSessionFilenames: (filenames: string[]) =>
     filenames.filter((n) => !n || n.includes('/') || n === '..'),
@@ -37,6 +51,8 @@ const mockedHasPermission = jest.mocked(hasPermission);
 const mockedPrepare = jest.mocked(prepareSessionUploads);
 const mockedManifest = jest.mocked(writeSessionManifest);
 const mockedResolveToh = jest.mocked(resolveToh);
+const mockedRecords = jest.mocked(writeSessionNoteRecords);
+const mockedWithout = jest.mocked(deliverablesWithoutVerdict);
 
 const upload = {
   path: 'toh345/stage1/toh345_stage1.docx',
@@ -71,6 +87,12 @@ describe('write-session-documents tool', () => {
     mockedResolveToh.mockResolvedValue([
       { workUuid: 'work-uuid' },
     ] as unknown as Awaited<ReturnType<typeof resolveToh>>);
+    mockedWithout.mockImplementation(async ({ deliverables }) => ({
+      without: deliverables,
+    }));
+    mockedRecords.mockResolvedValue({
+      path: 'toh345/sessions/records/saves/x.json',
+    });
   });
 
   it('refuses without harness.edit', async () => {
@@ -90,6 +112,11 @@ describe('write-session-documents tool', () => {
       stage: 'stage1',
       uploads: [upload],
       manifestPath: 'toh345/stage1/manifest.json',
+      suggestion: {
+        askVerdict: true,
+        deliverables: [{ stage: 'stage1', filename: 'toh345_stage1.docx' }],
+        text: expect.stringContaining('stage1/toh345_stage1.docx'),
+      },
     });
   });
 
@@ -261,5 +288,208 @@ describe('write-session-documents tool', () => {
     expect(mockedManifest).toHaveBeenCalledWith(
       expect.objectContaining({ at }),
     );
+  });
+
+  describe('the verdict suggestion', () => {
+    const suggestionOf = async (overrides = {}) =>
+      JSON.parse(((await call(overrides)).content[0] as { text: string }).text)
+        .suggestion;
+
+    it('is absent when the save has no primary deliverable', async () => {
+      expect(
+        await suggestionOf({
+          files: [{ filename: 'notes.md', role: 'supporting' }],
+        }),
+      ).toBeUndefined();
+      expect(mockedWithout).not.toHaveBeenCalled();
+    });
+
+    it('names only the primaries still without a verdict, in one suggestion', async () => {
+      mockedPrepare.mockResolvedValue({
+        uploads: [
+          { ...upload, path: 'toh345/stage1/a.docx', filename: 'a.docx' },
+          { ...upload, path: 'toh345/stage1/b.docx', filename: 'b.docx' },
+        ],
+      });
+      mockedWithout.mockResolvedValue({
+        without: [{ stage: 'stage1', filename: 'b.docx' }],
+      });
+
+      const suggestion = await suggestionOf({
+        files: [
+          { filename: 'a.docx', role: 'primary' },
+          { filename: 'b.docx', role: 'primary' },
+        ],
+      });
+
+      expect(suggestion.askVerdict).toBe(true);
+      expect(suggestion.deliverables).toEqual([
+        { stage: 'stage1', filename: 'b.docx' },
+      ]);
+    });
+
+    it('says not to ask, and still saves, when the records cannot be read', async () => {
+      mockedWithout.mockResolvedValue({ error: 'storage down' });
+
+      const result = await call();
+
+      expect(result.isError).toBeFalsy();
+      expect(
+        JSON.parse((result.content[0] as { text: string }).text).suggestion
+          .askVerdict,
+      ).toBe(false);
+    });
+
+    it('still saves when the lookup throws', async () => {
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {
+        /* silence */
+      });
+      mockedWithout.mockRejectedValue(new Error('boom'));
+
+      const result = await call();
+
+      expect(result.isError).toBeFalsy();
+      expect(
+        JSON.parse((result.content[0] as { text: string }).text).suggestion
+          .askVerdict,
+      ).toBe(false);
+      logged.mockRestore();
+    });
+  });
+
+  describe('a session note', () => {
+    const note = 'toh345_session_20261215-120000_a1b2.md';
+    const noteUpload = {
+      ...upload,
+      path: `toh345/sessions/${note}`,
+      filename: note,
+      contentType: 'text/markdown',
+    };
+    const save = (overrides = {}) =>
+      call({ stage: 'sessions', files: [{ filename: note }], ...overrides });
+
+    beforeEach(() => {
+      mockedPrepare.mockResolvedValue({ uploads: [noteUpload] });
+    });
+
+    it('writes records, not a manifest, and returns no suggestion', async () => {
+      const result = await save({
+        files: [{ filename: note, role: 'primary' }],
+      });
+      const body = JSON.parse((result.content[0] as { text: string }).text);
+
+      expect(body.suggestion).toBeUndefined();
+      expect(body.recordPath).toBe('toh345/sessions/records/saves/x.json');
+      expect(mockedManifest).not.toHaveBeenCalled();
+      expect(mockedRecords).toHaveBeenCalledWith(
+        expect.objectContaining({ userUuid: 'user-uuid', verdicts: [] }),
+      );
+    });
+
+    it('records each verdict, a session-wide one against the note', async () => {
+      await save({
+        verdicts: [
+          {
+            stage: 'stage1',
+            filename: 'toh345_stage1.docx',
+            value: 'usable with changes',
+            source: 'asked',
+          },
+          { value: 'no answer', source: 'asked' },
+        ],
+      });
+
+      expect(mockedRecords).toHaveBeenCalledWith(
+        expect.objectContaining({
+          verdicts: [
+            {
+              stage: 'stage1',
+              filename: 'toh345_stage1.docx',
+              value: 'usable with changes',
+              source: 'asked',
+            },
+            {
+              stage: 'sessions',
+              filename: note,
+              value: 'no answer',
+              source: 'asked',
+            },
+          ],
+        }),
+      );
+    });
+
+    it.each([
+      [
+        'on a stage save',
+        { stage: 'stage1', files: [{ filename: 'x.docx' }] },
+        'stage `sessions`',
+      ],
+      [
+        'volunteered without words',
+        {
+          verdicts: [{ value: 'not usable', source: 'volunteered' }],
+        },
+        'words',
+      ],
+      [
+        'with overlong words',
+        {
+          verdicts: [
+            {
+              value: 'not usable',
+              source: 'volunteered',
+              words: 'x'.repeat(501),
+            },
+          ],
+        },
+        '500',
+      ],
+      [
+        'naming a stage but no file',
+        {
+          verdicts: [{ stage: 'stage1', value: 'no answer', source: 'asked' }],
+        },
+        'both',
+      ],
+      [
+        'with several notes in one save',
+        {
+          files: [{ filename: note }, { filename: 'other.md' }],
+          verdicts: [{ value: 'no answer', source: 'asked' }],
+        },
+        'one note',
+      ],
+      [
+        'under the records folder name',
+        { files: [{ filename: 'records' }] },
+        'records',
+      ],
+    ])(
+      'refuses verdicts %s before authorizing anything',
+      async (_, overrides, message) => {
+        const result = await save({
+          verdicts: [{ value: 'no answer', source: 'asked' }],
+          ...overrides,
+        });
+
+        expect(result.isError).toBe(true);
+        expect((result.content[0] as { text: string }).text).toContain(message);
+        expect(mockedPrepare).not.toHaveBeenCalled();
+      },
+    );
+
+    it('surfaces a failed record write', async () => {
+      mockedRecords.mockResolvedValue({
+        error: 'Could not record; save again',
+      });
+
+      const result = await save();
+
+      expect(result.isError).toBe(true);
+      expect((result.content[0] as { text: string }).text).toContain(
+        'save again',
+      );
+    });
   });
 });

@@ -2,8 +2,9 @@ import type { DataClient, TohokuCatalogEntry } from './types';
 import {
   MANIFEST_FILENAME,
   SESSIONS_ARCHIVE_PREFIX,
+  PIPELINE_STAGES,
   SESSIONS_BUCKET,
-  SESSION_STAGES,
+  SESSION_NOTES_FOLDER,
   readSessionDocument,
   sessionPath,
 } from './sessions';
@@ -208,7 +209,8 @@ const stageHistory = async ({
 };
 
 /**
- * Every save to a work, or to one stage of it, newest first. A work with no
+ * Every save to a work, or to one stage of it, newest first. Session notes
+ * have no manifest, so they have no history here. A work with no
  * saves has an empty history; a history that cannot be fully read is an error,
  * never a shorter list.
  */
@@ -219,10 +221,10 @@ export const readSessionHistory = async ({
 }: {
   client: DataClient;
   toh: TohokuCatalogEntry;
-  stage?: SessionStage;
+  stage?: Exclude<SessionStage, typeof SESSION_NOTES_FOLDER>;
 }): Promise<{ entries?: SessionHistoryEntry[]; error?: string }> => {
   const results = await Promise.all(
-    (stage ? [stage] : SESSION_STAGES).map((s) =>
+    (stage ? [stage] : PIPELINE_STAGES).map((s) =>
       stageHistory({ client, toh, stage: s }),
     ),
   );

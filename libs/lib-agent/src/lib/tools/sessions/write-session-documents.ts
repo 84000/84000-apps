@@ -5,8 +5,11 @@ import type {
   SessionStage,
 } from '@eightyfourthousand/data-access';
 import {
+  SESSION_NOTES_FOLDER,
+  SESSION_RECORDS_NAME,
   SESSION_STAGES,
   SESSION_SUMMARY_LIMIT,
+  VERDICT_WORDS_LIMIT,
   hasPermission,
   invalidSessionFilenames,
   prepareSessionUploads,
@@ -15,9 +18,16 @@ import {
   sessionPath,
   sessionToh,
   writeSessionManifest,
+  writeSessionNoteRecords,
 } from '@eightyfourthousand/data-access';
 import type { McpToolDefinition } from '../../types';
 import { jsonResult, errorResult } from '../read/util';
+import {
+  resolveVerdicts,
+  verdictSuggestion,
+  verdictsSchema,
+} from './session-verdicts';
+import type { VerdictArgument } from './session-verdicts';
 
 /** The SDK infers tool arguments loosely, so the handler restates their shape. */
 type WriteFileInput = { filename: string; role: 'primary' | 'supporting' };
@@ -26,7 +36,9 @@ const inputSchema = {
   toh: z.string().describe('Tohoku number of the work, e.g. "toh345".'),
   stage: z
     .enum(SESSION_STAGES)
-    .describe('The stage these documents belong to.'),
+    .describe(
+      `The stage these documents belong to, or \`${SESSION_NOTES_FOLDER}\` for a session note about the work.`,
+    ),
   files: z
     .array(
       z.object({
@@ -60,6 +72,7 @@ const inputSchema = {
     .describe(
       `What this save changed and what prompted it, in one or two sentences, at most ${SESSION_SUMMARY_LIMIT} characters. Shown in the work's save history.`,
     ),
+  verdicts: verdictsSchema,
 };
 
 /**
@@ -73,6 +86,10 @@ const inputSchema = {
  * timestamp and work on it come from the verified token, the server clock and
  * the catalogue instead of from the agent. The agent's `summary` is recorded on
  * it as display text only.
+ *
+ * A session note has no manifest: its save and verdicts are recorded as
+ * records of their own. A save with a primary deliverable returns a
+ * suggestion about the note and the verdict question.
  */
 export function createWriteSessionDocumentsTool(
   client: DataClient,
@@ -81,7 +98,8 @@ export function createWriteSessionDocumentsTool(
   return {
     name: 'write-session-documents',
     description:
-      'Save a translation session\'s working documents to storage. This authorizes the writes and returns one upload URL per file, each valid for two hours — PUT the file\'s bytes to its url with the content type given, e.g. `curl -X PUT -H "Content-Type: <contentType>" --data-binary @<file> "<uploadUrl>"`. Any revision being replaced is archived first. A manifest recording the work, who saved the set, when, and with what model is written for you, along with your summary of what changed and why.',
+      'Save a translation session\'s working documents to storage. This authorizes the writes and returns one upload URL per file, each valid for two hours — PUT the file\'s bytes to its url with the content type given, e.g. `curl -X PUT -H "Content-Type: <contentType>" --data-binary @<file> "<uploadUrl>"`. Any revision being replaced is archived first. A manifest recording the work, who saved the set, when, and with what model is written for you, along with your summary of what changed and why.' +
+      `\n\nSubstantial work on a text ends with a session note: save it with stage \`${SESSION_NOTES_FOLDER}\` as \`toh#_session_<YYYYMMDD-HHMMSS>_<xxxx>.md\` (UTC time and four random letters or digits, chosen at the first save and reused for the conversation), with the session's verdicts. A save with a primary deliverable returns a \`suggestion\` saying whether to ask the user the one verdict question (usable as is, usable with changes, or not usable?). Ask about deliverables only when it says so; a session that saved none may ask once about its work as a whole, as the saving reference says. Ask at a pause, at most once a session; never at the start of a session, mid-task, or after the user gave a verdict in their own words (record that as \`volunteered\`, with their words up to ${VERDICT_WORDS_LIMIT} characters). A skipped or declined question is recorded as \`no answer\`. The saving reference has the note's format and the full rules.`,
     inputSchema,
     annotations: {
       title: 'Write Session Documents',
@@ -96,11 +114,13 @@ export function createWriteSessionDocumentsTool(
         stage,
         model,
         summary: requestedSummary,
+        verdicts: requestedVerdicts,
       } = args as {
         toh: string;
         stage: SessionStage;
         model?: { name: string; version?: string };
         summary?: string;
+        verdicts?: VerdictArgument[];
       };
       const files = args.files as WriteFileInput[];
 
@@ -145,6 +165,22 @@ export function createWriteSessionDocumentsTool(
           `${reserved.join(', ')} is written for you and cannot be uploaded; pass the run's details instead.`,
         );
       }
+
+      if (
+        stage === SESSION_NOTES_FOLDER &&
+        filenames.includes(SESSION_RECORDS_NAME)
+      ) {
+        return errorResult(
+          `"${SESSION_RECORDS_NAME}" holds the server's records of session notes; name the note something else.`,
+        );
+      }
+
+      const checked = resolveVerdicts({
+        verdicts: requestedVerdicts ?? [],
+        stage,
+        filenames,
+      });
+      if ('refusal' in checked) return errorResult(checked.refusal);
 
       const duplicates = filenames.filter(
         (name, i) => filenames.indexOf(name) !== i,
@@ -195,6 +231,38 @@ export function createWriteSessionDocumentsTool(
       const workUuid =
         resolutions.length === 1 ? resolutions[0].workUuid : undefined;
 
+      if (stage === SESSION_NOTES_FOLDER) {
+        const recorded = await writeSessionNoteRecords({
+          client,
+          toh,
+          workUuid,
+          files: manifestFiles.map((file) => {
+            const archived = uploaded.uploads?.find(
+              (u) => u.filename === file.filename,
+            )?.archivedPath;
+            return {
+              ...file,
+              ...(archived ? { previousVersionPath: archived } : {}),
+            };
+          }),
+          model,
+          summary,
+          verdicts: checked.verdicts,
+          userUuid: userId,
+          at,
+        });
+        if (!recorded.path) {
+          return errorResult(recorded.error ?? 'Could not record the save.');
+        }
+        return jsonResult({
+          toh,
+          stage,
+          uploads: uploaded.uploads,
+          recordPath: recorded.path,
+          verdictsRecorded: checked.verdicts.length,
+        });
+      }
+
       const manifest = await writeSessionManifest({
         client,
         toh,
@@ -210,11 +278,25 @@ export function createWriteSessionDocumentsTool(
         return errorResult(manifest.error ?? 'Could not write the manifest.');
       }
 
+      const primaries = manifestFiles
+        .filter((file) => file.role === 'primary')
+        .map((file) => ({ stage, filename: file.filename }));
+
       return jsonResult({
         toh,
         stage,
         uploads: uploaded.uploads,
         manifestPath: manifest.path,
+        ...(primaries.length
+          ? {
+              suggestion: await verdictSuggestion({
+                client,
+                toh,
+                userUuid: userId,
+                primaries,
+              }),
+            }
+          : {}),
       });
     },
   };

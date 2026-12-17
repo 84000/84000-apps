@@ -27,8 +27,22 @@ export const SESSION_STAGES = [
   'copyedit',
   'glossary-instances',
   'glossary-qa',
+  'sessions',
 ] as const;
 export type SessionStage = (typeof SESSION_STAGES)[number];
+
+/**
+ * The work-level folder for session notes. It sits in the stage list so the
+ * same tools save and read it, but it is no pipeline stage: a note has no
+ * manifest (its who, when and verdicts are separate server-written records),
+ * and a read that names no stage leaves it out.
+ */
+export const SESSION_NOTES_FOLDER = 'sessions' satisfies SessionStage;
+
+/** The stages proper: every folder but the session notes. */
+export const PIPELINE_STAGES = SESSION_STAGES.filter(
+  (stage) => stage !== SESSION_NOTES_FOLDER,
+);
 
 /** The name a manifest is always written under, one per work and stage. */
 export const MANIFEST_FILENAME = 'manifest.json';
@@ -118,7 +132,11 @@ export const invalidArchivePaths = ({
     );
   });
 
-/** Lists the live document paths for a work, or for one stage of it. */
+/**
+ * Lists the live document paths for a work, or for one stage of it. The session
+ * notes are listed only when their folder is named, and then without the
+ * records kept beside them.
+ */
 export const listSessionDocuments = async ({
   client,
   toh,
@@ -132,6 +150,11 @@ export const listSessionDocuments = async ({
     client,
     bucket: SESSIONS_BUCKET,
     prefix: sessionPrefix({ toh, stage }),
+    ...(stage === SESSION_NOTES_FOLDER
+      ? { maxDepth: 1 }
+      : stage
+        ? {}
+        : { skip: [sessionPrefix({ toh, stage: SESSION_NOTES_FOLDER })] }),
   });
 
 export type SessionDocument = {
