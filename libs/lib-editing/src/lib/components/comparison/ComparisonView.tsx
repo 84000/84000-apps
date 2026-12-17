@@ -16,10 +16,11 @@ import {
 import { ComparisonCellView } from './ComparisonCellView';
 import { COLUMN_GRID, ComparisonItemView } from './ComparisonItemView';
 import { ComparisonPager } from './ComparisonPager';
-import { DecisionsSendButton, type SendState } from './DecisionsSendButton';
+import { DecisionsSendButton } from './DecisionsSendButton';
 import { ItemCommentField } from './ItemCommentField';
 import { itemDifferences } from './item-differences';
 import { ScriptText } from './ScriptText';
+import { type SendState, SendStatus } from './SendStatus';
 import { SuggestionNote } from './SuggestionNote';
 import { useFolioTexts } from './use-folio-texts';
 
@@ -122,27 +123,30 @@ export const ComparisonView = ({
     <div className={cn('flex min-h-0 flex-col bg-muted/30 text-sm', className)}>
       <header className="flex flex-col gap-2 border-b bg-background px-4 py-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="me-auto font-semibold">
+          <h1 className="me-auto text-base font-semibold">
             {title ? <ScriptText text={title} /> : 'Comparison'}
           </h1>
-          <ComparisonPager
-            items={items}
-            page={page}
-            pageSize={COMPARISON_PAGE_SIZE}
-            onPage={(next) => {
-              setTarget(undefined);
-              setPage(next);
-            }}
-            onJump={(position) => {
-              setTarget({ position });
-              setPage(Math.floor((position - 1) / COMPARISON_PAGE_SIZE));
-            }}
-          />
-          <DecisionsSendButton state={sendState} onSend={() => void send()} />
+          <div className="ms-auto flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:w-auto">
+            <SendStatus state={sendState} />
+            <ComparisonPager
+              items={items}
+              page={page}
+              pageSize={COMPARISON_PAGE_SIZE}
+              onPage={(next) => {
+                setTarget(undefined);
+                setPage(next);
+              }}
+              onJump={(position) => {
+                setTarget({ position });
+                setPage(Math.floor((position - 1) / COMPARISON_PAGE_SIZE));
+              }}
+            />
+            <DecisionsSendButton state={sendState} onSend={() => void send()} />
+          </div>
         </div>
         <div
           className={cn(
-            'hidden gap-4 px-4 text-xs font-semibold text-muted-foreground sm:grid',
+            'hidden gap-x-6 px-4 text-xs font-semibold text-muted-foreground sm:grid',
             COLUMN_GRID[columns.length],
           )}
         >

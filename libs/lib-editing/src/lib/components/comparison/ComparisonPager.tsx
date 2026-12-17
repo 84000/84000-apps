@@ -39,7 +39,10 @@ export const ComparisonPager = ({
   const pages = Math.ceil(total / pageSize);
 
   return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center gap-2">
+    <nav
+      aria-label="Pages"
+      className="flex w-full items-center gap-2 sm:w-auto"
+    >
       <Button
         variant="outline"
         size="icon"
@@ -49,7 +52,7 @@ export const ComparisonPager = ({
       >
         <ChevronLeftIcon />
       </Button>
-      <MutedText className="tabular-nums">
+      <MutedText className="min-w-24 text-center tabular-nums">
         {first}–{last} of {total}
       </MutedText>
       <Button
@@ -62,7 +65,11 @@ export const ComparisonPager = ({
         <ChevronRightIcon />
       </Button>
       <Select value="" onValueChange={(value) => onJump(Number(value))}>
-        <SelectTrigger size="sm" aria-label="Go to item" className="w-48">
+        <SelectTrigger
+          size="sm"
+          aria-label="Go to item"
+          className="flex-1 sm:w-48 sm:flex-none"
+        >
           <SelectValue placeholder="Go to item" />
         </SelectTrigger>
         <SelectContent>
