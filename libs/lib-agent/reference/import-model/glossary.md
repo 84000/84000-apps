@@ -82,7 +82,10 @@ and `names`, and send `authorityUuid` as `authority`; leave out `uuid` and
   creator also uses is copied, and the copy moves; the others keep theirs.
 
 - `delete-glossary-entry` — delete the entry and this work's
-  `glossary-instance` annotations citing it. Its names rows and authority stay.
+  `glossary-instance` annotations citing it. Its authority is removed too,
+  with its names rows, when nothing else uses it (no other entry in any work,
+  creator or published glossary) and it has no standard definition; the
+  result's `removed` lists them. Otherwise its names rows and authority stay.
   `{ "op": "delete-glossary-entry", "uuid": "…" }`, `expect` optional.
 
 `patch`, `relink` and `delete` refuse a uuid that is not an entry of the work.

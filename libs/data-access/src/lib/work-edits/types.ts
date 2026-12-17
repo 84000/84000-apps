@@ -5,6 +5,7 @@ import type {
   GLOSSARY_MODES,
   GLOSSARY_TERM_TYPES,
   GlossaryEntry,
+  GlossaryRemovedAuthorities,
   GlossarySaveChanges,
 } from '../glossary/entry/types';
 import type { PreviewAnnotationOperation } from '../types';
@@ -285,6 +286,8 @@ export type GlossaryChanges = {
     xmlId: string | null;
   }[];
   rows: GlossarySaveChanges;
+  /** Authorities removed with deleted entries, and their names; when there are any. */
+  removed?: GlossaryRemovedAuthorities;
 };
 
 export type WorkEditGroupResult = {

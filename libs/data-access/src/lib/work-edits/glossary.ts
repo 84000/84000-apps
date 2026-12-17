@@ -41,6 +41,7 @@ const fillChanges = (
   }
   changes.authorities = result.authorities ?? [];
   changes.rows = result.changes;
+  if (result.removed) changes.removed = result.removed;
 };
 
 const failureMessage = (

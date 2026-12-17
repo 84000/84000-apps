@@ -6,7 +6,11 @@ import { planSave } from './plan';
 import { checkInput } from './plan-check';
 import { ENTRY_FIELDS, unchangedField } from './plan-compare';
 import type { PlanFailure, PlannedSave } from './plan-types';
-import { countCitingAnnotations, readStored } from './stored';
+import {
+  countCitingAnnotations,
+  readRemovableAuthorities,
+  readStored,
+} from './stored';
 import {
   glossaryEntryFromDTO,
   type GlossaryCreatedAuthority,
@@ -17,6 +21,7 @@ import {
   type GlossaryEntryNameInput,
   type GlossaryEntrySave,
   type GlossaryNewAuthority,
+  type GlossaryRemovedAuthorities,
   type GlossarySaveChanges,
   type GlossarySaveFailure,
   type GlossarySaveResult,
@@ -151,6 +156,7 @@ const resultFromDTO = (
     planned,
     new Map((dto.authorities ?? []).map((a) => [a.uuid, a.xmlId])),
   ),
+  ...(dto.removed?.authorities.length ? { removed: dto.removed } : {}),
 });
 
 /** A dry run's result: the plan's entries and counts, nothing applied. */
@@ -161,10 +167,12 @@ const dryRunResult = async (
 ): Promise<GlossarySaveResult> => {
   const rows = planned.plan.p_entry_deletes.flatMap((d) => d.rows);
   let annotations: number;
+  let removed: GlossaryRemovedAuthorities;
   try {
     annotations = await countCitingAnnotations(client, workUuid, rows);
+    removed = await readRemovableAuthorities(client, planned);
   } catch (thrown) {
-    console.error('Error counting glossary instances:', thrown);
+    console.error('Error reading what a delete removes:', thrown);
     return failure('failed', `Nothing was saved: ${message(thrown)}`);
   }
   return {
@@ -174,6 +182,7 @@ const dryRunResult = async (
     deleted: planned.deleted,
     changes: { ...planned.changes, annotations: { deleted: annotations } },
     ...planDetail(planned),
+    ...(removed.authorities.length ? { removed } : {}),
   };
 };
 
@@ -346,7 +355,8 @@ export const createGlossaryEntry = async ({
 
 /**
  * Deletes one entry: every row and edge of it, and the glossary instances
- * citing it in this work. Names and authorities stay.
+ * citing it in this work. Its authority goes too, with its names, when nothing
+ * else uses it and it has no standard definition; otherwise both stay.
  */
 export const deleteGlossaryEntry = async ({
   client,
