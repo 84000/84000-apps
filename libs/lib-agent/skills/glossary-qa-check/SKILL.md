@@ -274,5 +274,7 @@ before you write. Save the report with
 `primary`. The new definitions reach readers when the work
 is next published.
 
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
+
 Tell the editor what landed, what did not, and what is theirs to do: stale
 entries to re-run, stray values to fix in the editor, entries with no candidate.

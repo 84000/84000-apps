@@ -78,3 +78,5 @@ returns. The `.docx` is the only upload that is not plain text, and it is the
 file the editor opens: a Stage 1 that saved the markdown record and lost the
 Word document has not saved its deliverable, however complete the manifest
 looks. The save is not complete until every PUT has succeeded.
+
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.

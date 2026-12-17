@@ -94,6 +94,8 @@ every stage: the call, the upload URLs and the PUT that carries the bytes, what
 happens on a re-run, and what to do when the client cannot make an outbound
 request.
 
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
+
 The `.docx` is the only upload here that is not plain text, and it is the one the
 editor actually opens. Give its PUT particular attention: a Stage 2 that saved
 two markdown records and lost the Word document has not saved its deliverable,

@@ -204,6 +204,8 @@ hold the instances you added, and `find` should report no remaining candidates
 except the ones the editor declined. Tell the editor what landed, per
 `reference/passage-editing/preview.md`.
 
+After substantial work on the text, end with a session note, and ask the user the verdict question only as `reference/session-documents/saving.md` says.
+
 ## Remembered rejections
 
 A span the editor rejected is not a glossary term instance, whichever entry it
