@@ -99,6 +99,7 @@ export const SearchButton = ({
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [hasResults, setHasResults] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [useRegex, setUseRegex] = useState(false);
   const [results, setResults] = useState<SearchResults>();
@@ -164,16 +165,24 @@ export const SearchButton = ({
       if (!searchQuery || !workUuid || !toh) {
         setResults(undefined);
         setHasResults(false);
+        setSearchFailed(false);
         return;
       }
 
       setSearching(true);
-      const nextResults = await search({
-        text: searchQuery,
-        uuid: workUuid,
-        toh,
-        useRegex,
-      });
+      let nextResults: SearchResults | undefined;
+      try {
+        // A failed query resolves to undefined; a failed Server Action rejects.
+        nextResults = await search({
+          text: searchQuery,
+          uuid: workUuid,
+          toh,
+          useRegex,
+        });
+      } catch (error) {
+        console.error('Search failed:', error);
+      }
+      setSearchFailed(!nextResults);
       setHasResults(
         !!nextResults &&
           (nextResults.passages.length > 0 ||
@@ -236,6 +245,7 @@ export const SearchButton = ({
   if (open !== prevOpen) {
     setPrevOpen(open);
     setResults(undefined);
+    setSearchFailed(false);
     setSearchQuery('');
     setUseRegex(false);
     setActiveOccurrenceIndexState(0);
@@ -524,6 +534,10 @@ export const SearchButton = ({
                       ),
                   )}
                 </Tabs>
+              ) : searching ? null : searchFailed ? (
+                <div role="alert" className="mt-4 text-destructive">
+                  Search failed. Please try again.
+                </div>
               ) : (
                 <div className="mt-4 text-secondary-foreground">
                   No results found.
