@@ -38,7 +38,7 @@ export const CellTextEditor = ({
           <Button
             variant="ghost"
             size="xs"
-            className="ms-auto"
+            className="-me-2.5 ms-auto"
             onClick={() => {
               onChange(undefined);
               field.current?.focus();

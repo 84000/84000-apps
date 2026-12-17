@@ -17,7 +17,10 @@ export type OptionChoicesProps = {
 };
 
 const OPTION_STYLE =
-  'flex cursor-pointer gap-3 rounded-md border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-muted';
+  'flex cursor-pointer gap-3 rounded-md border px-3 py-2 ring-offset-background has-[:checked]:border-primary has-[:checked]:bg-muted has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2';
+
+/** A radio the size of one line, on the first line; the card shows focus. */
+const RADIO_STYLE = 'size-4 shrink-0 accent-primary focus-visible:outline-none';
 
 /**
  * An options cell as choices: one option, or none of these, and a way to
@@ -54,7 +57,11 @@ export const OptionChoices = ({
                 aria-label={option.label || undefined}
                 aria-labelledby={option.label ? undefined : text}
                 aria-describedby={described}
-                className="mt-1 accent-primary"
+                className={cn(
+                  RADIO_STYLE,
+                  'self-start',
+                  !option.label && 'mt-0.5',
+                )}
                 checked={choice.option === option.id}
                 onChange={() => onChoose({ option: option.id })}
               />
@@ -66,7 +73,7 @@ export const OptionChoices = ({
           <input
             type="radio"
             name={name}
-            className="accent-primary"
+            className={RADIO_STYLE}
             checked={choice.none === true}
             onChange={() => onChoose({ none: true })}
           />
@@ -75,8 +82,8 @@ export const OptionChoices = ({
       </div>
       <Button
         variant="ghost"
-        size="sm"
-        className="self-start"
+        size="xs"
+        className="-ms-2.5 self-start"
         disabled={!chosen}
         onClick={() => {
           onChoose({});

@@ -47,7 +47,7 @@ export const EditableTextCell = ({
         <Button
           variant="ghost"
           size="xs"
-          className="self-start"
+          className="-ms-2.5 self-start"
           onClick={() => setEditor('opened')}
         >
           <PencilIcon />
