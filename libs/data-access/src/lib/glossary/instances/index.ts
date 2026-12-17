@@ -3,6 +3,7 @@ export * from './edits';
 export * from './find';
 export * from './review';
 export * from './review-merge';
+export * from './review-ops';
 export * from './review-types';
 export * from './review-views';
 export * from './spans';
