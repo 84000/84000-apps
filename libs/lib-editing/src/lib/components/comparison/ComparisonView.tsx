@@ -159,7 +159,7 @@ export const ComparisonView = ({
       </header>
       <div
         ref={body}
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4"
       >
         {shown.map((item, index) => {
           const position = start + index + 1;
@@ -194,20 +194,24 @@ export const ComparisonView = ({
               }
               footer={
                 <>
-                  {item.suggestion && (
-                    <SuggestionNote
-                      suggestion={item.suggestion}
-                      actions={actions}
-                      options={optionsOf(item)}
-                      onAccept={() => accept(item)}
-                    />
-                  )}
-                  {actions.length > 0 && (
-                    <ActionToggles
-                      actions={actions}
-                      action={decision.action}
-                      onPick={(action) => decide(item.id, { action })}
-                    />
+                  {(item.suggestion || actions.length > 0) && (
+                    <div className="flex flex-col gap-2">
+                      {item.suggestion && (
+                        <SuggestionNote
+                          suggestion={item.suggestion}
+                          actions={actions}
+                          options={optionsOf(item)}
+                          onAccept={() => accept(item)}
+                        />
+                      )}
+                      {actions.length > 0 && (
+                        <ActionToggles
+                          actions={actions}
+                          action={decision.action}
+                          onPick={(action) => decide(item.id, { action })}
+                        />
+                      )}
+                    </div>
                   )}
                   <ItemCommentField
                     comment={decision.comment}

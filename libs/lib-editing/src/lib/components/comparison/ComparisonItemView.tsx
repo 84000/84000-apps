@@ -1,4 +1,5 @@
 import { MutedText } from '@eightyfourthousand/design-system/core';
+import { cn } from '@eightyfourthousand/lib-utils';
 import type { ReactNode } from 'react';
 import type { ComparisonColumn, ComparisonItem } from './comparison-set';
 import { ScriptText } from './ScriptText';
@@ -41,7 +42,7 @@ export const ComparisonItemView = ({
   <article
     id={`item-${position}`}
     aria-label={`Item ${position}`}
-    className="flex scroll-mt-2 flex-col gap-3 rounded-lg border bg-background p-4"
+    className="flex scroll-mt-2 flex-col gap-4 rounded-lg border bg-background p-3 sm:p-4"
   >
     <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <span className="font-semibold tabular-nums">{position}</span>
@@ -57,11 +58,18 @@ export const ComparisonItemView = ({
         </MutedText>
       )}
     </header>
-    <div className={`grid gap-4 ${COLUMN_GRID[columns.length]}`}>
+    <div className={cn('grid gap-4 sm:gap-x-6', COLUMN_GRID[columns.length])}>
       {columns.map((column) => {
         const label = item.cells[column.id]?.label;
         return (
-          <div key={column.id} className="flex min-w-0 flex-col gap-1">
+          <div
+            key={column.id}
+            className={cn(
+              'flex min-w-0 flex-col gap-1',
+              // Below sm, a column with no cell would leave its label alone.
+              !item.cells[column.id] && 'hidden sm:flex',
+            )}
+          >
             <div
               aria-hidden
               className="text-xs font-semibold text-muted-foreground sm:hidden"
@@ -85,7 +93,7 @@ export const ComparisonItemView = ({
       })}
     </div>
     {item.fields?.length ? (
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3">
+      <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-3 gap-y-1 border-t pt-3">
         {item.fields.map((field, index) => (
           <div key={index} className="contents">
             <dt className="text-muted-foreground">
