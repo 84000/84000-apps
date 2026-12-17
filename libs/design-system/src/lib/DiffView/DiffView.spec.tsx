@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { DiffView, diffLines } from './DiffView';
+import { DiffView, diffLines, diffUnits } from './DiffView';
 
 const compact = (oldText: string, newText: string) =>
   diffLines(oldText, newText).map(
@@ -35,6 +35,23 @@ describe('diffLines', () => {
     expect(compact('a\n', '')).toEqual(['-a']);
     expect(compact('a\n', 'a')).toEqual([' a']);
     expect(compact('', '')).toEqual([]);
+  });
+});
+
+describe('diffUnits', () => {
+  it('diffs any units, not only lines', () => {
+    expect(
+      diffUnits(
+        ['the', 'quick', 'brown', 'fox'],
+        ['the', 'quick', 'red', 'fox'],
+      ),
+    ).toEqual([
+      { type: 'unchanged', text: 'the' },
+      { type: 'unchanged', text: 'quick' },
+      { type: 'removed', text: 'brown' },
+      { type: 'added', text: 'red' },
+      { type: 'unchanged', text: 'fox' },
+    ]);
   });
 });
 

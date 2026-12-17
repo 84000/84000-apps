@@ -1,15 +1,15 @@
 import { cn } from '@eightyfourthousand/lib-utils';
 import type { ReactNode } from 'react';
 
-/** One line of a line diff: only in the old text, only in the new, or in both. */
+/** One line (or unit) of a diff: only in the old text, only in the new, or in both. */
 export interface DiffLine {
   type: 'removed' | 'added' | 'unchanged';
   text: string;
 }
 
 /**
- * Past this many lines-squared in the changed middle, the diff stops looking
- * for common lines there and shows the old middle removed and the new added.
+ * Past this many units-squared in the changed middle, the diff stops looking
+ * for common units there and shows the old middle removed and the new added.
  */
 const MAX_CELLS = 4_000_000;
 
@@ -20,13 +20,12 @@ const toLines = (text: string) =>
 const line = (type: DiffLine['type']) => (text: string) => ({ type, text });
 
 /**
- * A line diff of `oldText` to `newText`, in order: a longest common
- * subsequence of lines after trimming the common head and tail. A trailing
- * newline is ignored.
+ * A diff of two sequences of units (lines, words, syllables), in order: a
+ * longest common subsequence after trimming the common head and tail. Each
+ * part carries its unit; removed and unchanged parts follow `a`'s order,
+ * added and unchanged parts `b`'s.
  */
-export const diffLines = (oldText: string, newText: string): DiffLine[] => {
-  const a = toLines(oldText);
-  const b = toLines(newText);
+export const diffUnits = (a: string[], b: string[]): DiffLine[] => {
   let start = 0;
   while (start < a.length && start < b.length && a[start] === b[start]) {
     start++;
@@ -76,6 +75,13 @@ export const diffLines = (oldText: string, newText: string): DiffLine[] => {
     ...a.slice(endA).map(line('unchanged')),
   ];
 };
+
+/**
+ * A line diff of `oldText` to `newText`, in order (see {@link diffUnits}). A
+ * trailing newline is ignored.
+ */
+export const diffLines = (oldText: string, newText: string): DiffLine[] =>
+  diffUnits(toLines(oldText), toLines(newText));
 
 /** Props for {@link DiffView}. */
 export interface DiffViewProps {
