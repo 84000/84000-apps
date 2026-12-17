@@ -13,10 +13,18 @@
       }
     },
     "dev": {
-      "dependsOn": ["copy-assets", "policy-editor-mcp-app:build"]
+      "dependsOn": [
+        "copy-assets",
+        "policy-editor-mcp-app:build",
+        "comparison-mcp-app:build"
+      ]
     },
     "build": {
-      "dependsOn": ["copy-assets", "policy-editor-mcp-app:build"]
+      "dependsOn": [
+        "copy-assets",
+        "policy-editor-mcp-app:build",
+        "comparison-mcp-app:build"
+      ]
     }
   }
 }

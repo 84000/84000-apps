@@ -1,0 +1,40 @@
+{
+  "name": "comparison-mcp-app",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/comparison-mcp-app/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "test": {
+      "dependsOn": ["build"]
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "production",
+        "^production",
+        "!{projectRoot}/generated/**/*",
+        "{workspaceRoot}/apps/policy-editor-mcp-app/src/self-contained.ts",
+        "{workspaceRoot}/libs/design-system/src/lib/assets/fonts/MonlamUniOuChan2.woff2",
+        {
+          "externalDependencies": [
+            "vite",
+            "vite-plugin-singlefile",
+            "tailwindcss",
+            "@tailwindcss/postcss",
+            "tw-animate-css",
+            "@modelcontextprotocol/ext-apps"
+          ]
+        }
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/apps/comparison-mcp-app",
+        "{projectRoot}/generated"
+      ],
+      "options": {
+        "command": "vite build --config apps/comparison-mcp-app/vite.config.mjs"
+      }
+    }
+  }
+}

@@ -68,6 +68,10 @@ describe('lib-editing/policy-editor', () => {
     expect(await bundleErrors('policy-editor.ts')).toEqual([]);
   }, 60_000);
 
+  it('bundles the comparison entry under the same rules', async () => {
+    expect(await bundleErrors('comparison.ts')).toEqual([]);
+  }, 60_000);
+
   it('the same check rejects the main entry, so it is not vacuous', async () => {
     const texts = (await bundleErrors('index.ts')).map((error) => error.text);
 
