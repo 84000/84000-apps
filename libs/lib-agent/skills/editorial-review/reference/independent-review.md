@@ -1,46 +1,27 @@
-# The independent review of an editorial review report
+# Independent review
 
-Before an editorial review report is saved, a reviewer with a fresh context checks its
-findings against the sources and reports to you, the author, as a code reviewer
-reports on a change. You check each objection against the source yourself and
-correct the report where the reviewer is right. The editor receives the
-corrected report in its usual format, and a saved record of what the review
-found and what you did about it.
+A reviewer checks the report’s findings against the sources. You, the author,
+verify each objection, revise the report where necessary and record the outcome.
 
-This file is the mechanism. Where it sits in the working order is in the skill.
+Review every report after verifying all three local files and before saving or
+delivering them. Never save a preliminary copy. If the review cannot be
+completed, follow _When the review fails_.
 
-## When it runs
+## Choosing the review method
 
-On every editorial review run, without the editor asking for it: after the three
-deliverables are written to local files and have passed the workflow's
-verification pass, and before anything is saved to storage or given to the
-editor. Only the reviewed version is saved. Never save an unreviewed copy of the
-report, the `.docx` or the findings index first, even to keep it safe.
+Choose without asking the editor.
 
-The review never blocks a run. If it cannot be completed, the report is saved as
-written and the record says why (_When the review fails_, below).
+- **Separate agent.** Launch `editorial-report-reviewer` if available. It may
+  appear as `84000-translator-tools:editorial-report-reviewer`.
+- **Same-session pass.** Run the checks yourself if your client cannot launch
+  agents, the reviewer is missing from the list or the tool reports that the
+  agent does not exist.
 
-## How it runs
-
-- **A separate agent.** If you have a tool that launches a separate agent, use
-  it to launch the `editorial-report-reviewer` agent this plugin ships (it may be listed
-  as `84000-translator-tools:editorial-report-reviewer`). The record calls this a
-  `separate agent` review.
-- **A same-session pass.** Otherwise, run the same checks yourself as a
-  separate pass (_The same-session pass_, below). The record calls this a
-  `same-session pass`.
-
-Decide which before launching: look at the agents your launch tool offers. If
-`editorial-report-reviewer` is not among them, or a launch is refused because no such
-agent exists, the client cannot run this review as a separate agent: run the
-same-session pass. Any other launch error is a failed launch (_When the review
-fails_, below).
-
-Do not ask the editor which to use.
+Treat any other launch error as a failed launch (_When the review fails_).
 
 ## Launching the reviewer
 
-The launch message names the work, the files and the round, and nothing else:
+Include only the following in the launch message:
 
 - the work's Toh and title;
 - the absolute paths of the report (`toh#_stage2.md`) and the findings index
@@ -54,9 +35,8 @@ The launch message names the work, the files and the round, and nothing else:
 - in round two, a list of the findings you corrected or added since round one,
   by Section and Item as the index now numbers them.
 
-It contains no summary of the findings, no argument for them and no hint about
-which to look at. The reviewer's definition says what to check; your account of
-the findings is what it is there to check independently of.
+Include no summary, argument or hint about which findings deserve attention.
+Only in round two do you specify which findings to check.
 
 ## Rounds
 
@@ -127,7 +107,7 @@ A same-session pass has one round only: nothing is reviewed a second time.
 
 ## When the review fails
 
-If the reviewer cannot be launched, fails, or returns nothing usable in round
+If the launch fails, the reviewer fails or it returns nothing usable in round
 one (no rows, or no row that names a finding in the index), save the report as
 written. The record says `not completed` and why, in one line, and has no rows.
 The delivery message says the same. Rows that name no finding in the index are
@@ -149,7 +129,9 @@ Save the record with the three deliverables, in the same
 range, where the report's own filenames carry that range). You save it, not the
 reviewer. Write it to `84000/deliverables/<toh>/` beside the deliverables.
 
-It opens with a table:
+Open with a summary table. Report coverage and status counts separately for
+each round, using that round's findings index. If a finding appears in both
+rounds, count it once per round under the status it received then.
 
 |                    |                                                                                                                                            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -167,13 +149,10 @@ round's order, then round two's:
 | Section | Item as reviewed | Item in saved report | Round | Status | Reason and evidence | Response |
 | ------- | ---------------- | -------------------- | ----- | ------ | ------------------- | -------- |
 
-- **Section** and **Item as reviewed** are as the index the reviewer was given
-  numbered the finding in that round.
-- **Item in saved report** is the finding's number in the saved findings index,
-  or `withdrawn`. Withdrawing, adding or re-sorting a finding renumbers the
-  items after it, so the two numbers can differ. The saved one must match the
-  saved findings index, so that a row can be matched to the finding it
-  describes in the saved report.
+- **Section** and **Item as reviewed** identify the finding in the index
+  supplied to the reviewer that round.
+- **Item in saved report** must match the final findings index after
+  renumbering. Enter `withdrawn` if you removed the finding.
 - **Reason and evidence** are the reviewer's, for `disputed` and
   `not checkable` rows.
 - **Response** is `corrected`, `withdrawn`, `kept` and its one-line reason, or
@@ -196,8 +175,8 @@ The message that delivers the report says:
 
 - whether a review ran and how (`separate agent`, `same-session pass`, or
   `not completed` and why), and how many rounds;
-- the counts: findings checked out of how many, any not reached, each status
-  and each response;
+- for each round, findings checked out of the total, any not reached and the
+  count of each status, followed by the overall response counts;
 - by Section and Item in the saved report, any finding kept although the review
   disputed it;
 - the reviewer's warning of wider problems, if it gave one;

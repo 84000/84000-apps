@@ -55,9 +55,8 @@ proceeding on assumptions:
 - [ ] The `docx` skill, for generating the primary `toh#_stage2.docx`
       deliverable. This is Claude's general document skill, not one this plugin
       ships
-- [ ] A tool that launches a separate agent, for the `editorial-report-reviewer` agent
-      this plugin ships. Without one the review runs as a same-session pass;
-      see _Independent review before saving_ below
+- [ ] Check whether you can launch `editorial-report-reviewer`. If unavailable,
+      use a same-session pass. See _Independent review before saving_ below.
 
 ## Storage
 
@@ -112,19 +111,19 @@ you to confirm one is intended.
 
 ## Independent review before saving
 
-Every editorial review run has its report reviewed before it is saved, without the
-editor asking. The step adds to the working order of `editorial-review/workflow`
-and changes nothing in it: it runs after the three deliverables are written to
-local files and have passed the verification pass, and before they are saved
-to storage or given to the editor. Only the reviewed version is saved.
+Always review the report after writing and verifying all three local files,
+before saving them to storage or delivering them to the editor. Follow
+`reference/independent-review.md` for the full procedure.
 
-1. If you have a tool that launches a separate agent, launch the
-   `editorial-report-reviewer` agent with the work, the files and the round, and nothing
-   else. Otherwise run the same checks yourself as a separate pass.
+1. Launch `editorial-report-reviewer`. In the first message, identify only
+   the work, the files and the round number.
+   If your client lacks a launch tool or the agent is unavailable, run the
+   same checks yourself in a single same-session pass.
 2. Check each objection against the source yourself, then correct, withdraw or
    keep the finding. Correct the report so it carries no trace of the review.
-3. If you corrected or added findings, a second round covers only those. There
-   are at most two rounds.
+3. If a separate agent reviewed the report and you corrected or added
+   findings, launch it once more. List only those findings for the agent
+   to check. There is no third round.
 4. Write the review record, `toh#_stage2_check.md` (with the range in its name
    where the report's files carry one), and save it with the three deliverables
    (_Saving_ above).
@@ -132,11 +131,10 @@ to storage or given to the editor. Only the reviewed version is saved.
    counts, name any finding kept although the review disputed it, and say the
    record is saved.
 
-The review never blocks a run: if the reviewer cannot be launched, fails or
-returns nothing usable, save the report as written and say so in the record and
-the delivery message. `reference/independent-review.md` is the mechanism: the
-launch message, the rounds, your responses, the same-session pass, the record's
-format and what the editor is told.
+The review never blocks delivery. If the launch fails for another reason,
+the reviewer fails or the reply is unusable, save the report as written.
+Explain the failure in the record and delivery message. If round two fails,
+keep the results of round one.
 
 ## Whole-text checks over the snapshot
 
