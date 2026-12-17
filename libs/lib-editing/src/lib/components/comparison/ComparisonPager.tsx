@@ -1,6 +1,5 @@
 import {
   Button,
-  MutedText,
   Select,
   SelectContent,
   SelectItem,
@@ -52,9 +51,9 @@ export const ComparisonPager = ({
       >
         <ChevronLeftIcon />
       </Button>
-      <MutedText className="min-w-24 text-center tabular-nums">
+      <span className="min-w-24 text-center text-sm tabular-nums">
         {first}–{last} of {total}
-      </MutedText>
+      </span>
       <Button
         variant="outline"
         size="icon"

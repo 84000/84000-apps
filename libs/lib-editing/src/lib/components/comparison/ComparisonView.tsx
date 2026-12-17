@@ -146,7 +146,7 @@ export const ComparisonView = ({
         </div>
         <div
           className={cn(
-            'hidden gap-x-6 px-4 text-xs font-semibold text-muted-foreground sm:grid',
+            'hidden gap-x-6 px-4 text-xs font-semibold text-darkgray sm:grid',
             COLUMN_GRID[columns.length],
           )}
         >

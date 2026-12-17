@@ -1,4 +1,4 @@
-import { Button, MutedText } from '@eightyfourthousand/design-system/core';
+import { Button } from '@eightyfourthousand/design-system/core';
 import { SparklesIcon } from 'lucide-react';
 import type {
   ComparisonAction,
@@ -37,12 +37,9 @@ export const SuggestionNote = ({
       aria-label="Suggestion"
       className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-2"
     >
-      <SparklesIcon
-        aria-hidden
-        className="size-4 self-center text-muted-foreground"
-      />
+      <SparklesIcon aria-hidden className="size-4 self-center text-darkgray" />
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 self-center">
-        <span className="text-muted-foreground">Suggested</span>
+        <span className="text-darkgray">Suggested</span>
         {suggested && (
           <span className="font-medium">
             <ScriptText text={suggested} />
@@ -59,9 +56,9 @@ export const SuggestionNote = ({
         Accept suggestion
       </Button>
       {suggestion.reason && (
-        <MutedText className="col-start-2 whitespace-pre-wrap">
+        <p className="col-start-2 whitespace-pre-wrap text-sm text-darkgray">
           <ScriptText text={suggestion.reason} />
-        </MutedText>
+        </p>
       )}
     </aside>
   );

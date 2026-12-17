@@ -1,4 +1,3 @@
-import { MutedText } from '@eightyfourthousand/design-system/core';
 import { cn } from '@eightyfourthousand/lib-utils';
 import type { ReactNode } from 'react';
 import type { ComparisonColumn, ComparisonItem } from './comparison-set';
@@ -53,9 +52,9 @@ export const ComparisonItemView = ({
       )}
       {badge}
       {item.note && (
-        <MutedText className="w-full whitespace-pre-wrap">
+        <p className="w-full whitespace-pre-wrap text-sm text-darkgray">
           <ScriptText text={item.note} />
-        </MutedText>
+        </p>
       )}
     </header>
     <div className={cn('grid gap-4 sm:gap-x-6', COLUMN_GRID[columns.length])}>
@@ -72,7 +71,7 @@ export const ComparisonItemView = ({
           >
             <div
               aria-hidden
-              className="text-xs font-semibold text-muted-foreground sm:hidden"
+              className="text-xs font-semibold text-darkgray sm:hidden"
             >
               <ScriptText text={column.label} />
             </div>
@@ -96,7 +95,7 @@ export const ComparisonItemView = ({
       <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-3 gap-y-1 border-t pt-3">
         {item.fields.map((field, index) => (
           <div key={index} className="contents">
-            <dt className="text-muted-foreground">
+            <dt className="text-darkgray">
               <ScriptText text={field.label} />
             </dt>
             <dd className="whitespace-pre-wrap break-words">

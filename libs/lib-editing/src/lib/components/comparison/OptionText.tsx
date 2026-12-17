@@ -1,4 +1,3 @@
-import { MutedText } from '@eightyfourthousand/design-system/core';
 import type { ComparisonOption } from './comparison-set';
 import { ScriptText } from './ScriptText';
 
@@ -23,9 +22,9 @@ export const OptionText = ({
       <ScriptText text={option.text} />
     </div>
     {option.note && (
-      <MutedText id={noteId} className="whitespace-pre-wrap">
+      <p id={noteId} className="whitespace-pre-wrap text-sm text-darkgray">
         <ScriptText text={option.note} />
-      </MutedText>
+      </p>
     )}
   </div>
 );
