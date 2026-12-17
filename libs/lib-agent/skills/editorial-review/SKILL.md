@@ -1,6 +1,6 @@
 ---
 name: editorial-review
-description: Run Stage 2 of the 84000 AI translation pipeline — review a draft translation of a canonical Tibetan work against the Tibetan source and the house standards, and produce a structured review report for a research editor, saved as toh#_stage2.docx, toh#_stage2.md, and toh#_stage2_findings.md. Use when an editor asks to review, check, or assess a draft translation, whether it came from Stage 1 or from a human translator or team, or names Stage 2 of the pipeline. Not for producing a translation — that is Stage 1, the first-draft-translation skill — not for Stage 0 text analysis and retrieval, and not for copyediting an edited text for house style, which is the copyediting skill.
+description: Run Stage 2 of the 84000 AI translation pipeline — review a draft translation of a canonical Tibetan work against the Tibetan source and the house standards, and produce a structured review report for a research editor, saved as toh#_stage2.docx, toh#_stage2.md, and toh#_stage2_findings.md after an independent reviewer has checked its findings. Use when an editor asks to review, check, or assess a draft translation, whether it came from Stage 1 or from a human translator or team, or names Stage 2 of the pipeline. Not for producing a translation — that is Stage 1, the first-draft-translation skill — not for Stage 0 text analysis and retrieval, and not for copyediting an edited text for house style, which is the copyediting skill.
 allowed-tools: Skill(docx)
 ---
 
@@ -55,6 +55,8 @@ proceeding on assumptions:
 - [ ] The `docx` skill, for generating the primary `toh#_stage2.docx`
       deliverable. This is Claude's general document skill, not one this plugin
       ships
+- [ ] Check whether you can launch `editorial-report-reviewer`. If unavailable,
+      use a same-session pass. See _Independent review before saving_ below.
 
 ## Storage
 
@@ -81,11 +83,12 @@ is a different skill's work, and re-deriving it discards findings and translator
 answers no rerun will reproduce.
 
 **Saving.** Save all three deliverables to storage once the local files are
-written and complete. Without this the report is only on one machine. Call
-`write-session-documents`, passing the work's `toh`, `stage: stage2`, the files
-with `toh#_stage2.docx` as `primary` — it is the report the editor works from —
-and `toh#_stage2.md` and `toh#_stage2_findings.md` as `supporting`, and your
-`model`; then PUT each file to the upload URL it returns.
+written and complete and the independent review below has run. Without this the
+report is only on one machine. Call `write-session-documents`, passing the
+work's `toh`, `stage: stage2`, the files with `toh#_stage2.docx` as `primary` —
+it is the report the editor works from — and `toh#_stage2.md`,
+`toh#_stage2_findings.md` and the review record `toh#_stage2_check.md` as
+`supporting`, and your `model`; then PUT each file to the upload URL it returns.
 `reference/session-documents/saving.md` is the mechanism, and it is the same for
 every stage: the call, the upload URLs and the PUT that carries the bytes, what
 happens on a re-run, and what to do when the client cannot make an outbound
@@ -106,6 +109,33 @@ and downloads, chapter findings and other working files where
 report is recoverable — but _Not this_ in `editorial-review/workflow` still asks
 you to confirm one is intended.
 
+## Independent review before saving
+
+Always review the report after writing and verifying all three local files,
+before saving them to storage or delivering them to the editor. Follow
+`reference/independent-review.md` for the full procedure.
+
+1. Launch `editorial-report-reviewer`. In the first message, identify only
+   the work, the files and the round number.
+   If your client lacks a launch tool or the agent is unavailable, run the
+   same checks yourself in a single same-session pass.
+2. Check each objection against the source yourself, then correct, withdraw or
+   keep the finding. Correct the report so it carries no trace of the review.
+3. If a separate agent reviewed the report and you corrected or added
+   findings, launch it once more. List only those findings for the agent
+   to check. There is no third round.
+4. Write the review record, `toh#_stage2_check.md` (with the range in its name
+   where the report's files carry one), and save it with the three deliverables
+   (_Saving_ above).
+5. In the message that delivers the report, say how the review ran, give its
+   counts, name any finding kept although the review disputed it, and say the
+   record is saved.
+
+The review never blocks delivery. If the launch fails for another reason,
+the reviewer fails or the reply is unusable, save the report as written.
+Explain the failure in the record and delivery message. If round two fails,
+keep the results of round one.
+
 ## Whole-text checks over the snapshot
 
 When the work is held in the studio, `reference/whole-work-analysis/` shows how
@@ -123,5 +153,7 @@ handle the URL, which is a credential. Without a shell, use the `work-*` tools.
 
 - **Do not edit the Stage 1 draft in storage**, or save anything under `stage1`.
   Stage 2 writes only its own stage.
+- **Do not save a report before its review** has run or been recorded as
+  `not completed`, and do not add review marks to the report.
 - **Do not report the stage as saved** when an upload failed or the client could
   not make the PUT. A manifest exists either way; the file does not.
