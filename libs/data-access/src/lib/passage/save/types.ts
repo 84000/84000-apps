@@ -97,7 +97,10 @@ export type AnnotationWriteRow = {
  * follows, or, when it is first in its section, the one it precedes. Null
  * when neither exists; the passage's own sort then places it.
  */
-export type NewPassageAnchor = { after: string } | { before: string } | null;
+export type NewPassageAnchor = PassageAnchor | null;
+
+/** A saved passage to place another one directly after or before. */
+export type PassageAnchor = { after: string } | { before: string };
 
 /** A step that failed, and why. */
 export type StepError = { error: string };
