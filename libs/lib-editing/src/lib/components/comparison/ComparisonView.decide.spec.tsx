@@ -109,7 +109,7 @@ describe('ComparisonView: deciding', () => {
     ]);
   });
 
-  it("edits a text cell's text in an editable column, and resets it", async () => {
+  it("edits a text cell's text in place, saves it and resets it", async () => {
     open({
       columns,
       editable: ['en'],
@@ -117,40 +117,116 @@ describe('ComparisonView: deciding', () => {
     });
 
     expect(inItem(1).queryByRole('textbox', { name: 'English' })).toBeNull();
+    expect(button(1, 'Edit English').textContent).toBe('');
     fireEvent.click(button(1, 'Edit English'));
     expect(textbox(1, 'English').value).toBe('Agent text');
     expect(document.activeElement).toBe(textbox(1, 'English'));
-    expect(inItem(1).queryByText('Edited')).toBeNull();
+    expect(
+      inItem(1).queryByText('Agent text', { ignore: 'textarea' }),
+    ).toBeNull();
+    expect(
+      inItem(1).queryByRole('button', { name: 'Edit English' }),
+    ).toBeNull();
 
     fireEvent.change(textbox(1, 'English'), { target: { value: 'Mine' } });
+    fireEvent.click(button(1, 'Save'));
+    expect(inItem(1).queryByRole('textbox', { name: 'English' })).toBeNull();
+    expect(inItem(1).getByText('Mine')).toBeTruthy();
     expect(inItem(1).getByText('Edited')).toBeTruthy();
-    fireEvent.click(button(1, 'Reset English'));
-    expect(textbox(1, 'English').value).toBe('Agent text');
-    expect(inItem(1).queryByText('Edited')).toBeNull();
-
-    await send();
-    expect(sentDecisions()).toEqual([]);
-    fireEvent.change(textbox(1, 'English'), { target: { value: 'Mine' } });
+    expect(document.activeElement).toBe(button(1, 'Edit English'));
     await send();
     expect(sentDecisions()).toEqual([{ id: 'i1', edits: { en: 'Mine' } }]);
+
+    expect(button(1, 'Reset English').textContent).toBe('');
+    fireEvent.click(button(1, 'Reset English'));
+    expect(inItem(1).getByText('Agent text')).toBeTruthy();
+    expect(inItem(1).queryByText('Edited')).toBeNull();
+    await send();
+    expect(sentDecisions()).toEqual([]);
   });
 
-  it("edits the chosen option's text, keeping each option's edit", async () => {
+  it('cancels back to what was shown, and saves identical text unmarked', async () => {
+    open({
+      columns,
+      editable: ['en'],
+      items: [item(1, { cells: { en: { text: 'Agent text' } } })],
+    });
+
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), { target: { value: 'Typed' } });
+    fireEvent.click(button(1, 'Cancel'));
+    expect(inItem(1).getByText('Agent text')).toBeTruthy();
+    expect(inItem(1).queryByText('Edited')).toBeNull();
+
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), { target: { value: 'Saved' } });
+    fireEvent.click(button(1, 'Save'));
+    fireEvent.click(button(1, 'Edit English'));
+    expect(textbox(1, 'English').value).toBe('Saved');
+    fireEvent.change(textbox(1, 'English'), { target: { value: 'Later' } });
+    fireEvent.click(button(1, 'Cancel'));
+    expect(inItem(1).getByText('Saved')).toBeTruthy();
+    expect(inItem(1).getByText('Edited')).toBeTruthy();
+
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), {
+      target: { value: 'Agent text' },
+    });
+    fireEvent.click(button(1, 'Save'));
+    expect(inItem(1).queryByText('Edited')).toBeNull();
+    expect(
+      inItem(1).queryByRole('button', { name: 'Reset English' }),
+    ).toBeNull();
+    await send();
+    expect(sentDecisions()).toEqual([]);
+  });
+
+  it("edits the chosen option's text in place, keeping each option's edit", async () => {
     open(set(1, { editable: ['en'] }));
 
+    expect(
+      inItem(1).queryByRole('button', { name: 'Edit English' }),
+    ).toBeNull();
+    fireEvent.click(radio(1, 'Literal'));
+    expect(
+      inItem(1).getAllByRole('button', { name: 'Edit English' }),
+    ).toHaveLength(1);
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), { target: { value: 'Mine' } });
+    // Left open when another option is chosen: kept as if saved.
+    fireEvent.click(radio(1, 'Free'));
     expect(inItem(1).queryByRole('textbox', { name: 'English' })).toBeNull();
     fireEvent.click(radio(1, 'Literal'));
-    fireEvent.change(textbox(1, 'English'), { target: { value: 'Mine' } });
-    fireEvent.click(radio(1, 'Free'));
-    expect(textbox(1, 'English').value).toBe('Other 1');
-    fireEvent.click(radio(1, 'Literal'));
-    expect(textbox(1, 'English').value).toBe('Mine');
+    expect(inItem(1).getByText('Mine')).toBeTruthy();
     expect(inItem(1).getByText('Edited')).toBeTruthy();
 
     await send();
     expect(sentDecisions()).toEqual([
       { id: 'i1', option: 'a', edits: { en: 'Mine' } },
     ]);
+  });
+
+  it('marks differences against the saved text', () => {
+    open({
+      columns,
+      editable: ['en'],
+      diff: ['bo', 'en'],
+      items: [
+        item(1, {
+          cells: { bo: { text: 'same words' }, en: { text: 'other words' } },
+        }),
+      ],
+    });
+
+    expect(inItem(1).queryByText('Identical')).toBeNull();
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), {
+      target: { value: 'same words' },
+    });
+    fireEvent.click(button(1, 'Save'));
+    expect(inItem(1).getByText('Identical')).toBeTruthy();
+    fireEvent.click(button(1, 'Reset English'));
+    expect(inItem(1).queryByText('Identical')).toBeNull();
   });
 
   it('edits nothing loaded from a folio or in a column not listed', () => {
@@ -178,6 +254,7 @@ describe('ComparisonView: deciding', () => {
     open(set(12, { editable: ['en'], actions: [{ id: 'ok', label: 'OK' }] }));
 
     fireEvent.click(radio(2, 'Free'));
+    fireEvent.click(button(2, 'Edit English'));
     fireEvent.change(textbox(2, 'English'), { target: { value: 'Edited 2' } });
     fireEvent.click(button(3, 'OK'));
     fireEvent.change(textbox(4, 'Comment'), { target: { value: ' Unsure ' } });
@@ -186,7 +263,7 @@ describe('ComparisonView: deciding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
 
     expect(radio(2, 'Free').checked).toBe(true);
-    expect(textbox(2, 'English').value).toBe('Edited 2');
+    expect(inItem(2).getByText('Edited 2')).toBeTruthy();
     expect(button(3, 'OK').getAttribute('aria-pressed')).toBe('true');
     expect(textbox(4, 'Comment').value).toBe(' Unsure ');
 

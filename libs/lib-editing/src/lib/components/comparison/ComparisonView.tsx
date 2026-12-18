@@ -12,6 +12,7 @@ import {
   type ComparisonSet,
   type FolioSource,
   isOptionsCell,
+  isTextCell,
 } from './comparison-set';
 import { ComparisonCellView } from './ComparisonCellView';
 import { COLUMN_GRID, ComparisonItemView } from './ComparisonItemView';
@@ -22,7 +23,7 @@ import { itemDifferences } from './item-differences';
 import { ScriptText } from './ScriptText';
 import { type SendState, SendStatus } from './SendStatus';
 import { SuggestionNote } from './SuggestionNote';
-import { useFolioTexts } from './use-folio-texts';
+import { type CellText, useFolioTexts } from './use-folio-texts';
 
 /** How many items one page shows. */
 const COMPARISON_PAGE_SIZE = 10;
@@ -163,8 +164,21 @@ export const ComparisonView = ({
       >
         {shown.map((item, index) => {
           const position = start + index + 1;
-          const differences = itemDifferences(set.diff, item, textOf);
           const decision = decisions[item.id] ?? {};
+          // Differences are marked against the text the cell shows.
+          const differences = itemDifferences(
+            set.diff,
+            (id): CellText | undefined => {
+              const cell = item.cells[id];
+              const edit =
+                editable.includes(id) && isTextCell(cell)
+                  ? decision.textEdits?.[id]
+                  : undefined;
+              return edit !== undefined
+                ? { status: 'text', text: edit }
+                : textOf(cell);
+            },
+          );
           return (
             <ComparisonItemView
               key={item.id}

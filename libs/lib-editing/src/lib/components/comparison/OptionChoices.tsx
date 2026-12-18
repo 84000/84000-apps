@@ -1,6 +1,6 @@
 import { Button } from '@eightyfourthousand/design-system/core';
 import { cn } from '@eightyfourthousand/lib-utils';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import type { ComparisonOption } from './comparison-set';
 import { OptionText } from './OptionText';
 
@@ -14,6 +14,8 @@ export type OptionChoicesProps = {
   name: string;
   choice: OptionChoice;
   onChoose: (choice: OptionChoice) => void;
+  /** Shown in place of the chosen option's text, e.g. to edit it. */
+  chosenText?: (option: ComparisonOption) => ReactNode;
 };
 
 const OPTION_STYLE =
@@ -31,6 +33,7 @@ export const OptionChoices = ({
   name,
   choice,
   onChoose,
+  chosenText,
 }: OptionChoicesProps) => {
   const group = useRef<HTMLDivElement>(null);
   const chosen = choice.option !== undefined || choice.none === true;
@@ -65,7 +68,9 @@ export const OptionChoices = ({
                 checked={choice.option === option.id}
                 onChange={() => onChoose({ option: option.id })}
               />
-              <OptionText option={option} textId={text} noteId={note} />
+              <OptionText option={option} textId={text} noteId={note}>
+                {choice.option === option.id ? chosenText?.(option) : undefined}
+              </OptionText>
             </label>
           );
         })}

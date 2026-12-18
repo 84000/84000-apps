@@ -5,11 +5,10 @@ import {
   isOptionsCell,
   isTextCell,
 } from './comparison-set';
-import { CellTextEditor } from './CellTextEditor';
-import { EditableTextCell } from './EditableTextCell';
 import { FolioCellContent } from './FolioCellContent';
+import { InPlaceText } from './InPlaceText';
 import { OptionChoices } from './OptionChoices';
-import type { TextChanges } from './ScriptText';
+import { ScriptText, type TextChanges } from './ScriptText';
 import { TextCellContent } from './TextCellContent';
 import type { CellText } from './use-folio-texts';
 
@@ -43,42 +42,45 @@ export const ComparisonCellView = ({
   onDecide,
 }: ComparisonCellViewProps) => {
   if (isOptionsCell(cell)) {
-    const chosen = cell.options.find(({ id }) => id === decision.option);
     return (
-      <>
-        <OptionChoices
-          options={cell.options}
-          name={name}
-          choice={decision}
-          onChoose={({ option, none }) => onDecide({ option, none })}
-        />
-        {editable && chosen && (
-          <CellTextEditor
-            label={column.label}
-            original={chosen.text}
-            text={decision.optionEdits?.[chosen.id]}
-            onChange={(edited) => {
-              const optionEdits = { ...decision.optionEdits };
-              if (edited === undefined) delete optionEdits[chosen.id];
-              else optionEdits[chosen.id] = edited;
-              onDecide({ optionEdits });
-            }}
-          />
-        )}
-      </>
+      <OptionChoices
+        options={cell.options}
+        name={name}
+        choice={decision}
+        onChoose={({ option, none }) => onDecide({ option, none })}
+        chosenText={
+          editable
+            ? (chosen) => (
+                <InPlaceText
+                  label={column.label}
+                  original={chosen.text}
+                  text={decision.optionEdits?.[chosen.id]}
+                  onChange={(edited) => {
+                    const optionEdits = { ...decision.optionEdits };
+                    if (edited === undefined) delete optionEdits[chosen.id];
+                    else optionEdits[chosen.id] = edited;
+                    onDecide({ optionEdits });
+                  }}
+                >
+                  {(shown) => <ScriptText text={shown} />}
+                </InPlaceText>
+              )
+            : undefined
+        }
+      />
     );
   }
   if (!text) return null;
-  const content = (loaded: string) => (
+  const content = (shown: string) => (
     <TextCellContent
-      text={loaded}
+      text={shown}
       marks={isTextCell(cell) ? cell.marks : undefined}
       changes={changes}
     />
   );
   if (editable && isTextCell(cell)) {
     return (
-      <EditableTextCell
+      <InPlaceText
         label={column.label}
         original={cell.text}
         text={decision.textEdits?.[column.id]}
@@ -89,8 +91,8 @@ export const ComparisonCellView = ({
           onDecide({ textEdits });
         }}
       >
-        {content(cell.text)}
-      </EditableTextCell>
+        {content}
+      </InPlaceText>
     );
   }
   return <FolioCellContent text={text}>{content}</FolioCellContent>;
