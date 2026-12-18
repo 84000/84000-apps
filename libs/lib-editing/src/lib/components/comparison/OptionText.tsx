@@ -19,7 +19,7 @@ export const OptionText = ({
   /** Shown in place of the option's text. */
   children?: ReactNode;
 }) => (
-  <div className="flex min-w-0 flex-col">
+  <div className="flex min-w-0 flex-1 flex-col">
     {option.label && (
       <div className="text-xs font-semibold">
         <ScriptText text={option.label} />

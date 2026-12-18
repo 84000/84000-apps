@@ -71,7 +71,8 @@ export const InPlaceText = ({
 
   if (open) {
     return (
-      <div className="flex flex-col gap-2">
+      // mt-1 keeps the box's focus ring clear of a label just above it.
+      <div className="mt-1 flex flex-col gap-2">
         <textarea
           aria-label={label}
           rows={3}
