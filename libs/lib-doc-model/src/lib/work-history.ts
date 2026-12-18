@@ -113,6 +113,7 @@ export class WorkHistory {
     this.applyLabels(command.labels, 'to');
     this.applyTypes(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
+    if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
     this.markRestoredDirty();
   }
@@ -141,6 +142,7 @@ export class WorkHistory {
     this.applyLabels(command.labels, 'from');
     this.applyTypes(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
+    if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
     this.markRestoredDirty();
   }
@@ -153,6 +155,11 @@ export class WorkHistory {
     this.spine
       .restoredSinceSave()
       .forEach((uuid) => this.store.peek(uuid)?.markDirty());
+  }
+
+  /** A moved passage is saved by moving it. */
+  private markMovedDirty(command: StructuralCommand) {
+    command.moved.forEach(({ uuid }) => this.store.markDirty(uuid));
   }
 
   /** A renamed passage is saved with its label. */

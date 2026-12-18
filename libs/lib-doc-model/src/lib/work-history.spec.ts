@@ -72,10 +72,10 @@ describe('WorkDocument undo', () => {
     expect(shape(work)).toEqual(before);
   });
 
-  it('undoes a reorder', () => {
+  it('undoes a move', () => {
     const work = build(4);
     const before = shape(work);
-    work.reorder('p3', 0);
+    work.movePassages(['p3'], { uuid: 'p0', edge: 'before' });
     work.undo();
     expect(shape(work)).toEqual(before);
   });
