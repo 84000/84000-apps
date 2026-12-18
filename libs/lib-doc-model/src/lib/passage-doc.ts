@@ -104,6 +104,7 @@ export class PassageDoc {
   private textOrigins: Set<unknown>;
   private listeners = new Set<() => void>();
   private nodeCache: PMNode | null = null;
+  private knownCommentAnnotations = new Set<string>();
 
   constructor(options: PassageDocOptions) {
     this.uuid = options.uuid;
@@ -152,6 +153,7 @@ export class PassageDoc {
     }
     this.undoManager.clear();
     this.dirty = false;
+    this.knownCommentAnnotations = commentMarkUuids(this.toNode());
     this.notify();
   }
 
@@ -186,6 +188,7 @@ export class PassageDoc {
     }
     this.undoManager.clear();
     this.dirty = false;
+    this.knownCommentAnnotations = commentMarkUuids(this.toNode());
     this.notify();
   }
 
@@ -332,6 +335,33 @@ export class PassageDoc {
   }
 
   /**
+   * Comment anchor uuids known to have been loaded from or persisted to the
+   * server for this passage. Sent on save so deliberate mark removals delete
+   * their anchors while concurrently-added anchors survive.
+   */
+  loadedCommentAnnotations(): string[] {
+    return [...this.knownCommentAnnotations];
+  }
+
+  /**
+   * Replace the tracked set of server-known comment anchor uuids after a save
+   * succeeds, so newly-saved marks can be deleted on a later save.
+   */
+  recordSyncedCommentAnnotations(uuids: Iterable<string>) {
+    this.knownCommentAnnotations = new Set(uuids);
+  }
+
+  /** Record a comment anchor persisted outside the passage save (e.g. static commenting). */
+  addKnownCommentAnnotation(uuid: string) {
+    this.knownCommentAnnotations.add(uuid);
+  }
+
+  /** Forget a comment anchor removed outside the passage save. */
+  removeKnownCommentAnnotation(uuid: string) {
+    this.knownCommentAnnotations.delete(uuid);
+  }
+
+  /**
    * Clear the dirty flag, after the caller has sent this document's state and
    * had it acknowledged. Given the `version` read when the state was sent, a
    * document changed since stays dirty.
@@ -437,3 +467,15 @@ export class PassageDoc {
     }
   }
 }
+
+const commentMarkUuids = (root: PMNode): Set<string> => {
+  const uuids = new Set<string>();
+  root.descendants((node) => {
+    for (const mark of node.marks) {
+      if (mark.type.name === 'comment' && typeof mark.attrs?.uuid === 'string' && mark.attrs.uuid) {
+        uuids.add(mark.attrs.uuid);
+      }
+    }
+  });
+  return uuids;
+};
