@@ -492,10 +492,6 @@ export class StackController {
   hasSizeFor = (uuid: string) => this.content.hasSizeFor(uuid);
 
   /**
-   * Static HTML for a row that doesn't carry a live editor, or null when the
-   * passage has not been hydrated.
-   */
-  /**
    * Whether the row is a blank passage a reader may hide: a passage row in a
    * read-only view, with no label and no text. An editor always shows it.
    */
@@ -509,6 +505,10 @@ export class StackController {
   private blankable = (meta: PassageMeta) =>
     this.readOnly && this.rows === 'passages' && hasNoLabel(meta.label);
 
+  /**
+   * Static HTML for a row that doesn't carry a live editor, or null when the
+   * passage has not been hydrated.
+   */
   getStaticHTML = (uuid: string): string | null =>
     this.content.getStaticHTML(uuid);
 

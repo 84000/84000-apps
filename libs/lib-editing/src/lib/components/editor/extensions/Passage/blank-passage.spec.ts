@@ -67,6 +67,11 @@ describe('blankPassageRules', () => {
       expect(rule).toContain(':not([data-toh], [data-toh] *)');
       expect(rule).toContain('display: none');
     });
+    // The Compare column and reference links show in every mode.
+    rules.forEach((rule) => {
+      expect(rule).toContain('.passage-compare-source:not(.hidden)');
+      expect(rule).toContain('[data-passage-reference]');
+    });
     // Focus mode hides folio and endnote markers, so neither keeps a passage.
     expect(rules[1]).toContain(".mention-link:not([entity-type='folio'])");
     expect(rules[1]).not.toContain('.end-note-link');

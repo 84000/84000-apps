@@ -36,6 +36,7 @@ export const createPassageNodeView: NodeViewRenderer = ({ node, editor }) => {
     if (n.attrs.invalid) wrapper.setAttribute('data-invalid', 'true');
     else wrapper.removeAttribute('data-invalid');
     // Only a reader may hide a blank passage; an editor must show it.
+    // Editability is read when the view is built or updated.
     const blank =
       !editor.isEditable &&
       isBlankPassage({ label: n.attrs.label, text: n.textContent });

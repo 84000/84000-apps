@@ -26,18 +26,24 @@ export const isBlankPassage = ({
   text: string;
 }) => hasNoLabel(label) && !text.trim();
 
-/** Media a passage can draw; ProseMirror's separator `img` draws nothing. */
-const MEDIA = 'img:not(.ProseMirror-separator), audio, video';
+/**
+ * What a row draws whatever the settings: media (ProseMirror's separator `img`
+ * draws nothing), the Tibetan beside it in Compare, and links from passages
+ * that refer to it.
+ */
+const ALWAYS =
+  'img:not(.ProseMirror-separator), audio, video, ' +
+  '.passage-compare-source:not(.hidden), [data-passage-reference]';
 
 /**
- * What a blank passage can draw. Its text is empty, so only atoms remain.
- * design-system `components.css` repeats these lists for when no Toh rule is
- * drawn; keep them in step.
+ * What a blank passage can draw: its atoms, since it has no text, and the
+ * above. design-system `components.css` repeats these lists for when no Toh
+ * rule is drawn; keep them in step.
  */
-const MARKERS = `.mention-link, .end-note-link, ${MEDIA}`;
+const MARKERS = `.mention-link, .end-note-link, ${ALWAYS}`;
 
 /** What focus mode still draws: it hides folio and endnote markers. */
-const FOCUS_MARKERS = `.mention-link:not([entity-type='folio']), ${MEDIA}`;
+const FOCUS_MARKERS = `.mention-link:not([entity-type='folio']), ${ALWAYS}`;
 
 /**
  * The rules that hide a blank passage when every marker in it is hidden,
