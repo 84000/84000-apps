@@ -1,6 +1,6 @@
 import { Button } from '@eightyfourthousand/design-system/core';
 import { cn } from '@eightyfourthousand/lib-utils';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import type { ComparisonOption } from './comparison-set';
 import { OptionText } from './OptionText';
 
@@ -14,6 +14,11 @@ export type OptionChoicesProps = {
   name: string;
   choice: OptionChoice;
   onChoose: (choice: OptionChoice) => void;
+  /**
+   * Shown in place of the chosen option's label and text, e.g. to edit the
+   * text; given the label to place.
+   */
+  chosenText?: (option: ComparisonOption, label: ReactNode) => ReactNode;
 };
 
 const OPTION_STYLE =
@@ -31,6 +36,7 @@ export const OptionChoices = ({
   name,
   choice,
   onChoose,
+  chosenText,
 }: OptionChoicesProps) => {
   const group = useRef<HTMLDivElement>(null);
   const chosen = choice.option !== undefined || choice.none === true;
@@ -45,17 +51,19 @@ export const OptionChoices = ({
         {options.map((option, index) => {
           const text = `${name}-text-${index}`;
           const note = option.note ? `${name}-note-${index}` : undefined;
-          // Named by the label, or by the text when there is no label.
-          const described = option.label
-            ? [text, note].filter(Boolean).join(' ')
-            : note;
+          // Named by the label, or by the text when there is no label;
+          // described by the text unless it stands in for editing controls.
+          const editing = choice.option === option.id && chosenText;
+          const described =
+            option.label && !editing
+              ? [text, note].filter(Boolean).join(' ')
+              : note;
           return (
             <label key={option.id} className={OPTION_STYLE}>
               <input
                 type="radio"
                 name={name}
-                aria-label={option.label || undefined}
-                aria-labelledby={option.label ? undefined : text}
+                aria-label={option.label || option.text}
                 aria-describedby={described}
                 className={cn(
                   RADIO_STYLE,
@@ -65,7 +73,9 @@ export const OptionChoices = ({
                 checked={choice.option === option.id}
                 onChange={() => onChoose({ option: option.id })}
               />
-              <OptionText option={option} textId={text} noteId={note} />
+              <OptionText option={option} textId={text} noteId={note}>
+                {editing ? (label) => editing(option, label) : undefined}
+              </OptionText>
             </label>
           );
         })}

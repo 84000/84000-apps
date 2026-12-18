@@ -1,4 +1,3 @@
-import type { ComparisonCell, ComparisonItem } from './comparison-set';
 import type { TextChanges } from './ScriptText';
 import { textDifferences } from './text-differences';
 import type { CellText } from './use-folio-texts';
@@ -9,18 +8,17 @@ export type ItemDifferences =
   | { identical: false; changes: Record<string, TextChanges> };
 
 /**
- * The differences between an item's two `diff` cells, when both hold text
- * (sent, or loaded from a folio); `undefined` otherwise.
+ * The differences between an item's two `diff` columns, when both hold text
+ * (sent, saved by the user, or loaded from a folio); `undefined` otherwise.
  */
 export function itemDifferences(
   diff: [string, string] | undefined,
-  item: ComparisonItem,
-  textOf: (cell?: ComparisonCell) => CellText | undefined,
+  textOf: (columnId: string) => CellText | undefined,
 ): ItemDifferences | undefined {
   if (!diff) return undefined;
   const [a, b] = diff;
-  const textA = textOf(item.cells[a]);
-  const textB = textOf(item.cells[b]);
+  const textA = textOf(a);
+  const textB = textOf(b);
   if (textA?.status !== 'text' || textB?.status !== 'text') return undefined;
   const found = textDifferences(textA.text, textB.text);
   if (found.identical) return found;
