@@ -102,6 +102,15 @@ export function numberFlag(flags: Flags, name: string, fallback: number) {
   return n;
 }
 
+/** A flag's text value; refuses a missing or empty one, or the next flag read as its value. */
+export function textFlag(flags: Flags, name: string): string | undefined {
+  const value = flags.get(name);
+  if (value === undefined) return undefined;
+  if (value === true || value === '' || value.startsWith('--'))
+    throw new Error(`--${name} needs a value.`);
+  return value;
+}
+
 /** Fail with the usage when fewer than `count` arguments are given. */
 export function need(
   args: string[],
