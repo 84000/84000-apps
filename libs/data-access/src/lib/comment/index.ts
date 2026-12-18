@@ -1,4 +1,5 @@
 export * from './anchors';
+export * from './anchor-write';
 export * from './batch';
 export * from './threads';
 export * from './write';

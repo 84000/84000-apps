@@ -138,6 +138,7 @@ describe('isCommentEntityType', () => {
     ['passage', true],
     ['bibliography', true],
     ['glossary', true],
+    ['work', true],
     ['authority', false],
     ['', false],
     [undefined, false],
