@@ -405,6 +405,7 @@ export const NavigationProvider = ({
     () => ({
       uuid,
       editable,
+      commentsPanel,
       imprint,
       panels,
       toh,
@@ -433,6 +434,7 @@ export const NavigationProvider = ({
     [
       uuid,
       editable,
+      commentsPanel,
       imprint,
       panels,
       toh,

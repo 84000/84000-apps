@@ -5,11 +5,13 @@ import { ySyncPluginKey } from '@tiptap/y-tiptap';
 
 import { MentionAdvancedOverlay } from '../editor/extensions/Mention/MentionAdvancedOverlay';
 import { BibliographyBubbleMenu, TranslationBubbleMenu } from '../editor/menus';
+import { useNavigation } from '../shared/NavigationContext';
 import { BibliographyRowMenu } from './BibliographyRowMenu';
 import { GlossaryEntryPanel } from './GlossaryEntryPanel';
 import { GlossaryRowMenu } from './GlossaryRowMenu';
 import { StackPassageEditor } from './StackPassageEditor';
 import { StackPassageMenu } from './StackPassageMenu';
+import { StaticCommentMenu } from './StaticCommentMenu';
 import { buildBibliographyEditorExtensions } from './bibliography-editor-extensions';
 import { buildGlossaryEditorExtensions } from './glossary-editor-extensions';
 import { buildStackEditorExtensions } from './stack-editor-extensions';
@@ -27,15 +29,18 @@ const StackEditingMenus = ({
   controller,
   editor,
   target,
+  containerRef,
   onClose,
 }: StackEditingMenusProps) => {
+  const { commentsPanel } = useNavigation();
   const focused = controller.getFocusedUuid() ?? 'none';
   const focusedMeta = controller.getMeta(controller.getFocusedUuid() ?? '');
   const focusedKind = focusedMeta ? rowKindOf(focusedMeta.type) : null;
-  // A reader may look at an entry, but not edit it.
+  // A reader may look at a glossary entry, and a studio reader may comment on
+  // static passages, without editing either.
   if (controller.isReadOnly()) {
-    return (
-      controller.getRows() === 'glossary' && (
+    if (controller.getRows() === 'glossary') {
+      return (
         <>
           <GlossaryRowMenu
             controller={controller}
@@ -44,8 +49,17 @@ const StackEditingMenus = ({
           />
           <GlossaryEntryPanel controller={controller} />
         </>
-      )
-    );
+      );
+    }
+    if (controller.getRows() === 'passages' && commentsPanel && containerRef) {
+      return (
+        <StaticCommentMenu
+          controller={controller}
+          containerRef={containerRef}
+        />
+      );
+    }
+    return null;
   }
   return (
     <>

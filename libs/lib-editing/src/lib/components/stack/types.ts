@@ -1,5 +1,5 @@
 import type { Editor, Extensions, JSONContent } from '@tiptap/core';
-import type { ComponentType } from 'react';
+import type { ComponentType, RefObject } from 'react';
 import type { UndoManager, XmlFragment } from 'yjs';
 import type { BodyItemType, Passage } from '@eightyfourthousand/data-access';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
@@ -240,6 +240,8 @@ export type StackEditingMenusProps = {
   editor: Editor | null;
   /** The row whose label menu is open. */
   target: StackPassageMenuTarget | null;
+  /** The stack's root container, for read-only selection menus. */
+  containerRef?: RefObject<HTMLDivElement | null>;
   onClose: () => void;
 };
 
