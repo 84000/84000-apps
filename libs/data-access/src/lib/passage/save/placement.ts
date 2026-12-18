@@ -1,6 +1,6 @@
 import type { DataClient, Passage, PassageRowDTO } from '../../types';
 import { getPassageSorts } from '../read';
-import type { NewPassageAnchor, StepError } from './types';
+import type { NewPassageAnchor, PassageAnchor, StepError } from './types';
 
 /** Where a group of new passages goes: after a passage, before one, or neither. */
 const groupKey = (passage: Passage, anchor: NewPassageAnchor | undefined) => {
@@ -12,19 +12,20 @@ const groupKey = (passage: Passage, anchor: NewPassageAnchor | undefined) => {
 type Group = { anchor: NewPassageAnchor; passages: Passage[] };
 
 /**
- * Make room for new passages by the saved passage each sits next to, and
- * choose their sorts.
+ * Make room for new and moved passages by the saved passage each sits next
+ * to, and choose their sorts.
  *
  * A sort alone is ambiguous when several passages are created together: two
  * new passages after P, or one after P and one after its neighbour Q, can send
  * the same sorts. Grouping by the passage they follow (or, first in their
- * section, precede) is not. Groups are placed lowest first, each re-reading
- * its anchor because an earlier group's shift can move it, and never below
- * where the previous group ended, since anchors can share a sort.
+ * section, precede) is not. Within a group, passages keep the order they are
+ * listed in. Groups are placed lowest first, each re-reading its anchor
+ * because an earlier group's shift can move it, and never below where the
+ * previous group ended, since anchors can share a sort.
  * `shift_passage_sorts` only checks that one slot is free, so room for a
- * group is made one slot at a time.
+ * group is made one slot at a time. A moved passage leaves a gap behind.
  */
-const placeNewPassages = async ({
+const placePassages = async ({
   client,
   passages,
   anchors,
@@ -41,8 +42,6 @@ const placeNewPassages = async ({
     group.passages.push(passage);
     groups.set(key, group);
   });
-  // Within a group the client's sorts give the order; ties keep its order.
-  groups.forEach((group) => group.passages.sort((a, b) => a.sort - b.sort));
 
   const anchorUuid = (anchor: NewPassageAnchor) =>
     anchor ? ('after' in anchor ? anchor.after : anchor.before) : null;
@@ -109,29 +108,42 @@ const placeNewPassages = async ({
 };
 
 /**
- * Make room for new passages before their rows are inserted, and return the
- * sorts the save assigned. Anchored placement applies only when `anchors`
- * covers every new passage; otherwise each shifts at its own sort, highest
- * first, and keeps it.
+ * Make room for new passages before their rows are inserted, and for moved
+ * passages at their destination, and return the sorts the save assigned.
+ * Anchored placement applies only when `anchors` covers every new passage;
+ * otherwise each shifts at its own sort, highest first, and keeps it. A save
+ * that moves passages must anchor every new one.
  */
-export const makeRoomForNewPassages = async ({
+export const makeRoomForPassages = async ({
   client,
-  newPassages,
+  passages,
+  newUuids,
   anchors,
+  moves = {},
 }: {
   client: DataClient;
-  newPassages: Passage[];
+  /** The save's passages, in the order the caller listed them. */
+  passages: Passage[];
+  /** The ones the save creates. */
+  newUuids: Set<string>;
   anchors?: Record<string, NewPassageAnchor>;
+  moves?: Record<string, PassageAnchor>;
 }): Promise<{ placedSorts: Map<string, number> } | StepError> => {
-  if (
-    newPassages.length &&
-    anchors &&
-    newPassages.every((passage) => passage.uuid in anchors)
-  ) {
-    const placed = await placeNewPassages({
+  const newPassages = passages.filter((passage) => newUuids.has(passage.uuid));
+  const moving = Object.keys(moves).length > 0;
+  const anchored = newPassages.every(
+    (passage) => !!anchors && passage.uuid in anchors,
+  );
+  if (moving && !anchored) {
+    return { error: 'A save that moves passages must anchor every new one' };
+  }
+  if ((moving || newPassages.length) && anchored) {
+    const placed = await placePassages({
       client,
-      passages: newPassages,
-      anchors,
+      passages: passages.filter(
+        (passage) => newUuids.has(passage.uuid) || passage.uuid in moves,
+      ),
+      anchors: { ...anchors, ...moves },
     });
     if ('error' in placed) return placed;
     return { placedSorts: placed.sorts };
@@ -156,12 +168,11 @@ export const makeRoomForNewPassages = async ({
  * The passages with the sorts to save them at, and the stored sorts of the
  * existing ones after any shift.
  *
- * A save places new passages; it never moves an existing one. An existing
- * passage keeps the sort the server holds, whatever the client sent: a client
- * that saved before a shift, or before a failed save that shifted, still
- * holds the old sort, and writing it back would tie the passage with its
- * neighbour. Moving an existing passage needs an explicit move operation; a
- * changed `sort` on one is ignored.
+ * Placed passages, new and moved, take the sort placement gave them. Any
+ * other existing passage keeps the sort the server holds, whatever the client
+ * sent: a client that saved before a shift, or before a failed save that
+ * shifted, still holds the old sort, and writing it back would tie the
+ * passage with its neighbour. Moving one takes an explicit move.
  */
 export const sortsAfterShift = async ({
   client,

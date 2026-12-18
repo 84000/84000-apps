@@ -1,4 +1,5 @@
 import type { DataClient, Passage } from '../../types';
+import { editorTabOf } from './moves';
 import type { StepError } from './types';
 
 /** Below PostgREST's row cap, so a short page always means the last one. */
@@ -10,6 +11,8 @@ export type LabelRow = {
   sort: number;
   label: string;
   toh: unknown;
+  /** Its type, read only to keep each tab's series apart. */
+  type?: string;
 };
 
 /**
@@ -24,7 +27,7 @@ export const readLabelIndex = async (
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { data, error } = await client
       .from('passages')
-      .select('uuid, sort, label, toh')
+      .select('uuid, sort, label, toh, type')
       .eq('work_uuid', workUuid)
       .not('label', 'is', null)
       .neq('label', '')
@@ -41,6 +44,7 @@ export const readLabelIndex = async (
         sort: row.sort as number,
         label: (row.label as string | null) ?? '',
         toh: row.toh ?? null,
+        type: row.type as string,
       }),
     );
     if ((data?.length ?? 0) < PAGE_SIZE) return { data: rows };
@@ -259,25 +263,106 @@ export const planLabels = ({
   return { final: changedSince(before, remaining) };
 };
 
+/** The stand-in a moved passage leaves at its old place, for renumbering. */
+const leftBehind = (uuid: string) => `moved-from:${uuid}`;
+
+/**
+ * The labels a save changes in one work, given its stored label index read
+ * after the save's shifts and the saved passages at their final sorts. See
+ * `planSaveLabels`.
+ */
+export const planWorkLabels = ({
+  index: stored,
+  toSave,
+  newUuids,
+  movedUuids,
+  deletedUuids,
+  clientRenumberedUuids,
+}: {
+  index: LabelRow[];
+  toSave: Passage[];
+  newUuids: Set<string>;
+  movedUuids: Set<string>;
+  deletedUuids: Set<string>;
+  clientRenumberedUuids: Set<string>;
+}): LabelPlan => {
+  const plan: LabelPlan = { final: new Map() };
+  const index = new Map(stored.map((row) => [row.uuid, row]));
+  const storedLabels = new Map(stored.map((row) => [row.uuid, row.label]));
+  const left = toSave.flatMap((passage) => {
+    const row = index.get(passage.uuid);
+    if (!movedUuids.has(passage.uuid) || !row) return [];
+    return [{ ...row, uuid: leftBehind(passage.uuid) }];
+  });
+  left.forEach((row) => {
+    index.set(row.uuid, row);
+    storedLabels.set(row.uuid, row.label);
+  });
+  // A passage's type may change in the same save, but never its tab.
+  const typeOf = new Map(
+    toSave.map((passage) => [passage.uuid, passage.type as string]),
+  );
+  toSave.forEach((passage) =>
+    index.set(passage.uuid, {
+      uuid: passage.uuid,
+      sort: passage.sort,
+      label: passage.label ?? '',
+      toh: passage.toh ?? index.get(passage.uuid)?.toh ?? null,
+    }),
+  );
+  const gone = new Set([...deletedUuids, ...left.map((row) => row.uuid)]);
+  const tabs = new Map<string, LabelRow[]>();
+  index.forEach((row) => {
+    const type = typeOf.get(row.uuid) ?? row.type;
+    const tab = type ? editorTabOf(type) : '';
+    const rows = tabs.get(tab) ?? [];
+    rows.push(row);
+    tabs.set(tab, rows);
+  });
+  tabs.forEach((rows) => {
+    const here = new Set(rows.map((row) => row.uuid));
+    planLabels({
+      index: rows,
+      inserts: toSave.filter(
+        (passage) =>
+          here.has(passage.uuid) &&
+          (newUuids.has(passage.uuid) || movedUuids.has(passage.uuid)),
+      ),
+      deletedUuids: new Set([...gone].filter((uuid) => here.has(uuid))),
+      clientRenumberedUuids,
+      storedLabels,
+    }).final.forEach((label, uuid) => plan.final.set(uuid, label));
+  });
+  return plan;
+};
+
 /**
  * The labels a save changes, on its own passages and on the rest of their
  * series. `toSave` holds the saved passages at their final sorts; only works
- * where a labelled passage is inserted or deleted are read.
+ * where a labelled passage is inserted, moved or deleted are read. A move is
+ * renumbered as a delete at its old place and an insert at its new one, so it
+ * must be planned after the save's shifts: the stored sort of a moved passage
+ * is then its old place. Each editor tab's labels are a series of their own,
+ * so a change in one tab never renumbers another.
  */
 export const planSaveLabels = async ({
   client,
   toSave,
   newUuids,
+  movedUuids = new Set(),
   deleted,
 }: {
   client: DataClient;
   toSave: Passage[];
   newUuids: Set<string>;
+  movedUuids?: Set<string>;
   deleted: { uuid: string; label: string; work_uuid: string }[];
 }): Promise<{ data: LabelPlan } | StepError> => {
+  const placed = (passage: Passage) =>
+    newUuids.has(passage.uuid) || movedUuids.has(passage.uuid);
   const works = new Set([
     ...toSave
-      .filter((passage) => newUuids.has(passage.uuid) && passage.label)
+      .filter((passage) => placed(passage) && passage.label)
       .map((passage) => passage.workUuid),
     ...deleted.filter((row) => row.label).map((row) => row.work_uuid),
   ]);
@@ -287,29 +372,18 @@ export const planSaveLabels = async ({
   for (const workUuid of works) {
     const read = await readLabelIndex(client, workUuid);
     if ('error' in read) return read;
-    const index = new Map(read.data.map((row) => [row.uuid, row]));
-    const storedLabels = new Map(read.data.map((row) => [row.uuid, row.label]));
-    const inWork = toSave.filter((passage) => passage.workUuid === workUuid);
-    inWork.forEach((passage) =>
-      index.set(passage.uuid, {
-        uuid: passage.uuid,
-        sort: passage.sort,
-        label: passage.label ?? '',
-        toh: passage.toh ?? index.get(passage.uuid)?.toh ?? null,
-      }),
-    );
-    const work = planLabels({
-      index: [...index.values()],
-      inserts: inWork.filter((passage) => newUuids.has(passage.uuid)),
+    planWorkLabels({
+      index: read.data,
+      toSave: toSave.filter((passage) => passage.workUuid === workUuid),
+      newUuids,
+      movedUuids,
       deletedUuids: new Set(
         deleted
           .filter((row) => row.work_uuid === workUuid)
           .map((row) => row.uuid),
       ),
       clientRenumberedUuids,
-      storedLabels,
-    });
-    work.final.forEach((label, uuid) => plan.final.set(uuid, label));
+    }).final.forEach((label, uuid) => plan.final.set(uuid, label));
   }
   return { data: plan };
 };

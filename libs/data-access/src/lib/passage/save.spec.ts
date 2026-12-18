@@ -269,7 +269,7 @@ class FakeQueryBuilder {
   private opName(): string {
     if (this.table === 'passages') {
       if (this.columns === 'uuid, sort') return 'select:passages:sorts';
-      if (this.columns === 'uuid, sort, label, toh') {
+      if (this.columns === 'uuid, sort, label, toh, type') {
         return 'select:passages:labels';
       }
       if (this.columns === 'uuid, sort, label, work_uuid') {
@@ -986,6 +986,124 @@ describe('savePassagesWithDeletions placing new passages', () => {
       'r:173',
       's:176',
     ]);
+  });
+});
+
+describe('savePassagesWithDeletions moving passages', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const row = (
+    uuid: string,
+    sort: number,
+    label = '',
+    type = 'translation',
+  ): PassageRowDTO => ({
+    uuid,
+    work_uuid: 'work-1',
+    content: uuid,
+    label,
+    sort,
+    type,
+  });
+  const sent = (from: PassageRowDTO, label = from.label ?? ''): Passage => ({
+    uuid: from.uuid,
+    workUuid: 'work-1',
+    content: from.content,
+    label,
+    sort: from.sort,
+    type: from.type as Passage['type'],
+    annotations: [],
+  });
+
+  /** Every row after the save, in stored order, as `uuid:label`. */
+  const order = (state: FakeState) => {
+    const rows = new Map(state.passages.map((r) => [r.uuid, r]));
+    state.passageUpserts.flat().forEach((r) => rows.set(r.uuid, r));
+    state.labelUpserts.flat().forEach(({ uuid, label }) => {
+      const stored = rows.get(uuid);
+      if (stored) rows.set(uuid, { ...stored, label });
+    });
+    return [...rows.values()]
+      .sort((a, b) => a.sort - b.sort)
+      .map((r) => `${r.uuid}:${r.label}`);
+  };
+
+  const four = () =>
+    createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('c', 3, '3'),
+        row('d', 4, '4'),
+      ],
+    });
+
+  it('moves a passage and renumbers both places in one commit', async () => {
+    const state = four();
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0]).toMatchObject({
+      p_passages: [expect.objectContaining({ uuid: 'a', label: '3' })],
+      p_delete_passages: [],
+    });
+  });
+
+  it('places new and moved passages on one anchor in the order listed', async () => {
+    const state = four();
+    const created: Passage = { ...sent(row('n', 9, '2')), content: 'new' };
+    await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [created, sent(state.passages[3], '3')],
+      anchors: { n: { after: 'a' } },
+      moves: { d: { after: 'a' } },
+    });
+
+    expect(order(state)).toEqual(['a:1', 'n:2', 'd:3', 'b:4', 'c:5']);
+  });
+
+  it.each([
+    ['into another tab', { a: { after: 'e' } }],
+    ['anchored on a passage that is not stored', { a: { after: 'x' } }],
+  ])('refuses a move %s before shifting anything', async (_name, moves) => {
+    const state = four();
+    state.passages.push(row('e', 9, '1', 'endnotes'));
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0])],
+      moves,
+    });
+
+    expect(result.success).toBe(false);
+    expect(state.ops).not.toContain('rpc:shift_passage_sorts');
+    expect(state.commits).toHaveLength(0);
+  });
+
+  it('moves nothing when the commit fails after the shift', async () => {
+    const state = four();
+    state.failOn = { 'rpc:apply_passage_save': 'boom' };
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[3], '1')],
+      moves: { d: { before: 'a' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(state.ops).toContain('rpc:shift_passage_sorts');
+    expect(order(state)).toEqual(['a:1', 'b:2', 'c:3', 'd:4']);
   });
 });
 
