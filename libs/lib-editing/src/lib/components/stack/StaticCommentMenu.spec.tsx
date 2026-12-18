@@ -148,4 +148,72 @@ describe('StaticCommentMenu', () => {
     expect(doc.loadedCommentAnnotations()).toEqual(['ann-1']);
     expect(controller.getStaticHTML('p1')).toContain('comment="thread-1"');
   });
+
+  it('refuses to comment on a dirty in-memory passage in read-only mode', async () => {
+    const user = userEvent.setup();
+    const controller = buildController();
+    controller.work.store.peek('p1')?.markDirty();
+
+    render(<Harness controller={controller} />);
+    act(() => selectWord('Buddha'));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Comment on selection' }),
+    );
+    await writeInComposer('On unsaved text.', 'Add a comment…');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+
+    expect(mockCreateComment).not.toHaveBeenCalled();
+    expect(mockCreateCommentAnchor).not.toHaveBeenCalled();
+  });
+
+  it('keeps the comment and opens the panel if createCommentAnchor fails', async () => {
+    const user = userEvent.setup();
+    const controller = buildController();
+    mockCreateComment.mockResolvedValue({
+      success: true,
+      comment: { uuid: 'thread-unanchored' },
+    });
+    mockCreateCommentAnchor.mockResolvedValue({
+      success: false,
+      error: 'range error',
+    });
+
+    render(<Harness controller={controller} />);
+    act(() => selectWord('Buddha'));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Comment on selection' }),
+    );
+    await writeInComposer('Fallback note.', 'Add a comment…');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+
+    await waitFor(() => expect(mockCreateCommentAnchor).toHaveBeenCalled());
+    expect(mockRefreshComments).toHaveBeenCalled();
+    expect(mockSetFocusedComment).toHaveBeenCalledWith('thread-unanchored');
+    expect(controller.work.store.peek('p1')!.isDirty).toBe(false);
+    expect(controller.getStaticHTML('p1')).not.toContain('thread-unanchored');
+  });
+
+  it('aborts without creating an anchor when createComment fails', async () => {
+    const user = userEvent.setup();
+    const controller = buildController();
+    mockCreateComment.mockResolvedValue({
+      success: false,
+      error: 'denied',
+    });
+
+    render(<Harness controller={controller} />);
+    act(() => selectWord('Buddha'));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Comment on selection' }),
+    );
+    await writeInComposer('Will fail.', 'Add a comment…');
+    await user.click(screen.getByRole('button', { name: 'Comment' }));
+
+    await waitFor(() => expect(mockCreateComment).toHaveBeenCalled());
+    expect(mockCreateCommentAnchor).not.toHaveBeenCalled();
+    expect(mockRefreshComments).not.toHaveBeenCalled();
+  });
 });

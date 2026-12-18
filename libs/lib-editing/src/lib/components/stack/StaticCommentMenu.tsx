@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   CommentComposer,
   closeComposerMentionList,
+  isInCommentComposerPopup,
 } from '../shared/comments';
 import { useNavigation } from '../shared/NavigationContext';
 import type { StackController } from './StackController';
@@ -141,9 +142,28 @@ export const StaticCommentMenu = ({
     [readSelection],
   );
 
+  const finishAndFocus = (commentUuid: string) => {
+    openRef.current = false;
+    setOpen(false);
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+    refreshComments();
+    setFocusedComment(commentUuid);
+    updatePanel({
+      name: 'left',
+      state: { open: true, tab: 'comments', hash: commentUuid },
+    });
+  };
+
   const submit = async (content: string) => {
     if (!selection) return;
     const { passageUuid, start, end } = selection;
+    const doc = controller.work.store.peek(passageUuid);
+    if (doc?.isDirty) {
+      fail('Save your changes to this passage before adding a comment.');
+      return;
+    }
+
     const client = createGraphQLClient();
 
     let created;
@@ -189,22 +209,13 @@ export const StaticCommentMenu = ({
         anchored?.error ??
           'Comment was saved, but its highlight could not be anchored.',
       );
-      openRef.current = false;
-      setOpen(false);
-      setSelection(null);
-      window.getSelection()?.removeAllRanges();
-      refreshComments();
-      setFocusedComment(commentUuid);
-      updatePanel({
-        name: 'left',
-        state: { open: true, tab: 'comments', hash: commentUuid },
-      });
+      finishAndFocus(commentUuid);
       return;
     }
 
-    const doc = controller.work.store.peek(passageUuid);
-    if (doc) {
-      addCommentMarkToPassageDoc(doc, {
+    const currentDoc = controller.work.store.peek(passageUuid);
+    if (currentDoc) {
+      addCommentMarkToPassageDoc(currentDoc, {
         annotationUuid: anchored.anchor.annotationUuid,
         commentUuid,
         start: anchored.anchor.start,
@@ -213,16 +224,7 @@ export const StaticCommentMenu = ({
       });
     }
 
-    openRef.current = false;
-    setOpen(false);
-    setSelection(null);
-    window.getSelection()?.removeAllRanges();
-    refreshComments();
-    setFocusedComment(commentUuid);
-    updatePanel({
-      name: 'left',
-      state: { open: true, tab: 'comments', hash: commentUuid },
-    });
+    finishAndFocus(commentUuid);
   };
 
   if (!selection) return null;
@@ -259,6 +261,9 @@ export const StaticCommentMenu = ({
             align="center"
             onEscapeKeyDown={(e) => {
               if (closeComposerMentionList(e)) e.preventDefault();
+            }}
+            onInteractOutside={(e) => {
+              if (isInCommentComposerPopup(e.target)) e.preventDefault();
             }}
           >
             <CommentComposer
