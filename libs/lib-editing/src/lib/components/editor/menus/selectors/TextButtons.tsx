@@ -11,6 +11,7 @@ import {
   UnderlineIcon,
 } from 'lucide-react';
 import { LinkSelector } from './LinkSelector';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   isBold: boolean;
@@ -21,6 +22,7 @@ interface SelectorResult {
 
 const items = [
   {
+    label: 'Bold',
     icon: BoldIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleBold().run();
@@ -28,6 +30,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isBold,
   },
   {
+    label: 'Italic',
     icon: ItalicIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleItalic().run();
@@ -35,6 +38,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isItalic,
   },
   {
+    label: 'Underline',
     icon: UnderlineIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleUnderline().run();
@@ -42,6 +46,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isUnderline,
   },
   {
+    label: 'Strikethrough',
     icon: StrikethroughIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleStrike().run();
@@ -63,24 +68,26 @@ export const TextButtons = ({ editor }: { editor: Editor }) => {
 
   return (
     <>
-      {items.map((item, i) => {
+      {items.map((item) => {
         return (
-          <Button
-            key={i}
-            variant="ghost"
-            size="icon"
-            className="rounded-none flex-shrink-0"
-            onClick={() => {
-              item.onClick(editor);
-            }}
-          >
-            <item.icon
-              className={cn('size-4', {
-                'text-foreground': item.isActive(editorState),
-              })}
-              strokeWidth={2.5}
-            />
-          </Button>
+          <MenuTooltip key={item.label} label={item.label}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={item.label}
+              className="rounded-none flex-shrink-0"
+              onClick={() => {
+                item.onClick(editor);
+              }}
+            >
+              <item.icon
+                className={cn('size-4', {
+                  'text-foreground': item.isActive(editorState),
+                })}
+                strokeWidth={2.5}
+              />
+            </Button>
+          </MenuTooltip>
         );
       })}
       <LinkSelector editor={editor} />

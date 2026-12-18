@@ -6,6 +6,7 @@ import {
   ScrollArea,
   Separator,
   ScrollBar,
+  TooltipProvider,
 } from '@eightyfourthousand/design-system';
 import { useRef } from 'react';
 import { TranslationTextButtons } from './selectors/TranslationTextButtons';
@@ -54,19 +55,21 @@ export const TranslationBubbleMenu = ({
         return true;
       }}
     >
-      <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
-        <div className="flex">
-          <TranslationNodeSelector editor={editor} />
-          <Separator orientation="vertical" className="h-10 me-2" />
-          <TextAlignSelector editor={editor} />
-          <WordBreakSelector editor={editor} />
-          <Separator orientation="vertical" className="h-10" />
-          <ParagraphButtons editor={editor} />
-          <Separator orientation="vertical" className="h-10" />
-          <TranslationTextButtons editor={editor} />
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+      <TooltipProvider>
+        <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
+          <div className="flex">
+            <TranslationNodeSelector editor={editor} />
+            <Separator orientation="vertical" className="h-10 me-2" />
+            <TextAlignSelector editor={editor} />
+            <WordBreakSelector editor={editor} />
+            <Separator orientation="vertical" className="h-10" />
+            <ParagraphButtons editor={editor} />
+            <Separator orientation="vertical" className="h-10" />
+            <TranslationTextButtons editor={editor} />
+          </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
+      </TooltipProvider>
     </BubbleMenu>
   );
 };

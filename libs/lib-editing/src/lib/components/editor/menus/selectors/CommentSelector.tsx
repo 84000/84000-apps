@@ -28,6 +28,7 @@ import {
 } from '../../../shared/comments';
 import { useNavigation } from '../../../shared';
 import { passageUuidForSelection } from '../../util';
+import { MenuTooltip } from './MenuTooltip';
 
 /** How a failure names the row a comment is written on. */
 const ENTITY_NAMES: Record<CommentEntityType, string> = {
@@ -183,25 +184,27 @@ export const CommentSelector = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="px-2 rounded-none flex-shrink-0"
-          aria-label="Comment on selection"
-          disabled={!editorState.hasSelection}
-        >
-          <MessageSquarePlusIcon
-            className={cn(
-              'size-4',
-              editorState.isActive
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Comment on selection">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="px-2 rounded-none flex-shrink-0"
+            aria-label="Comment on selection"
+            disabled={!editorState.hasSelection}
+          >
+            <MessageSquarePlusIcon
+              className={cn(
+                'size-4',
+                editorState.isActive
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className="w-72 shadow-xl rounded-md border p-2"
         align="end"

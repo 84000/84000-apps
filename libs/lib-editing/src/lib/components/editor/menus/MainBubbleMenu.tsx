@@ -7,6 +7,7 @@ import {
   ScrollArea,
   Separator,
   ScrollBar,
+  TooltipProvider,
 } from '@eightyfourthousand/design-system';
 import { useRef } from 'react';
 import {
@@ -69,26 +70,28 @@ export const MainBubbleMenu = ({ editor }: { editor: Editor | null }) => {
         return true;
       }}
     >
-      <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
-        <div className="flex">
-          <NodeSelector editor={editor} />
-          <Separator orientation="vertical" className="h-10" />
-          <TextButtons editor={editor} />
-          {showTextAlign && (
-            <>
-              <Separator orientation="vertical" className="h-10" />
-              <TextAlignSelector editor={editor} />
-            </>
-          )}
-          {isParagraph && (
-            <>
-              <Separator orientation="vertical" className="h-10" />
-              <WordBreakSelector editor={editor} />
-            </>
-          )}
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+      <TooltipProvider>
+        <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
+          <div className="flex">
+            <NodeSelector editor={editor} />
+            <Separator orientation="vertical" className="h-10" />
+            <TextButtons editor={editor} />
+            {showTextAlign && (
+              <>
+                <Separator orientation="vertical" className="h-10" />
+                <TextAlignSelector editor={editor} />
+              </>
+            )}
+            {isParagraph && (
+              <>
+                <Separator orientation="vertical" className="h-10" />
+                <WordBreakSelector editor={editor} />
+              </>
+            )}
+          </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
+      </TooltipProvider>
     </BubbleMenu>
   );
 };

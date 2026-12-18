@@ -27,6 +27,7 @@ import {
 import { useNavigation } from '../../../shared';
 import { useStackWork } from '../../../stack/StackWorkProvider';
 import { createStackEndnote } from '../../../stack/stack-endnotes';
+import { MenuTooltip } from './MenuTooltip';
 
 export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
   const [open, setOpen] = useState(false);
@@ -177,21 +178,24 @@ export const EndNoteSelector = ({ editor }: { editor: Editor }) => {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-none flex-shrink-0"
-        >
-          <AsteriskIcon
-            className={cn(
-              'size-4',
-              editorState.isActive ? 'text-primary' : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Endnote">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Endnote"
+            className="rounded-none flex-shrink-0"
+          >
+            <AsteriskIcon
+              className={cn(
+                'size-4',
+                editorState.isActive ? 'text-primary' : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className="w-72 shadow-xl rounded-md border p-2"
         align="end"

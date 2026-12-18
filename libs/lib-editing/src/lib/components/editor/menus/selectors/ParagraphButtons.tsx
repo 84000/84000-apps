@@ -6,6 +6,7 @@ import { useEditorState } from '@tiptap/react';
 import { Button } from '@eightyfourthousand/design-system';
 import { ArrowUpToLineIcon, IndentIcon } from 'lucide-react';
 import { isParameterAnnotationActive } from '../../extensions/parameterAnnotation';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   hasIndent: boolean;
@@ -14,6 +15,7 @@ interface SelectorResult {
 
 const items = [
   {
+    label: 'Leading space',
     icon: ArrowUpToLineIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleLeadingSpace().run();
@@ -21,6 +23,7 @@ const items = [
     isActive: (state: { hasLeadingSpace: boolean }) => state.hasLeadingSpace,
   },
   {
+    label: 'Indent',
     icon: IndentIcon,
     onClick: (editor: Editor) => {
       editor.chain().focus().toggleIndent().run();
@@ -51,24 +54,26 @@ export const ParagraphButtons = ({ editor }: { editor: Editor }) => {
 
   return (
     <>
-      {items.map((item, i) => {
+      {items.map((item) => {
         return (
-          <Button
-            key={i}
-            variant="ghost"
-            size="icon"
-            className={cn(
-              'rounded-none flex-shrink-0',
-              item.isActive(editorState)
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-            onClick={() => {
-              item.onClick(editor);
-            }}
-          >
-            <item.icon className={cn('size-4')} strokeWidth={2.5} />
-          </Button>
+          <MenuTooltip key={item.label} label={item.label}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={item.label}
+              className={cn(
+                'rounded-none flex-shrink-0',
+                item.isActive(editorState)
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+              onClick={() => {
+                item.onClick(editor);
+              }}
+            >
+              <item.icon className={cn('size-4')} strokeWidth={2.5} />
+            </Button>
+          </MenuTooltip>
         );
       })}
     </>

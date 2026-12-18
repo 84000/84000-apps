@@ -5,18 +5,23 @@ import { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { CheckIcon, Trash2Icon } from 'lucide-react';
 import { useRef } from 'react';
+import { MenuTooltip } from './MenuTooltip';
 
 export const SelectorInputField = ({
   editor,
   type,
   attr,
   placeholder,
+  submitLabel = 'Apply',
+  removeLabel = 'Remove',
   onSubmit,
 }: {
   editor: Editor;
   type: string;
   attr: string;
   placeholder: string;
+  submitLabel?: string;
+  removeLabel?: string;
   onSubmit: (value?: string) => void;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,27 +46,33 @@ export const SelectorInputField = ({
           }
         }}
       />
-      <Button
-        size="icon"
-        variant="ghost"
-        onClick={() => onSubmit(inputRef.current?.value)}
-      >
-        <CheckIcon className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        type="button"
-        disabled={!editorState.isActive}
-        onClick={() => {
-          if (inputRef.current) {
-            inputRef.current.value = '';
-          }
-          onSubmit();
-        }}
-      >
-        <Trash2Icon className="size-4 text-destructive" />
-      </Button>
+      <MenuTooltip label={submitLabel}>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={submitLabel}
+          onClick={() => onSubmit(inputRef.current?.value)}
+        >
+          <CheckIcon className="size-4" />
+        </Button>
+      </MenuTooltip>
+      <MenuTooltip label={removeLabel}>
+        <Button
+          variant="ghost"
+          size="icon"
+          type="button"
+          aria-label={removeLabel}
+          disabled={!editorState.isActive}
+          onClick={() => {
+            if (inputRef.current) {
+              inputRef.current.value = '';
+            }
+            onSubmit();
+          }}
+        >
+          <Trash2Icon className="size-4 text-destructive" />
+        </Button>
+      </MenuTooltip>
     </div>
   );
 };
