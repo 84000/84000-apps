@@ -1062,6 +1062,37 @@ describe('savePassagesWithDeletions moving passages', () => {
     });
   });
 
+  it('keeps one sort for the per-Toh variants of a moved endnote', async () => {
+    const note = (uuid: string, sort: number, label: string, toh?: string) => ({
+      ...row(uuid, sort, label, 'endnotes'),
+      ...(toh ? { toh } : {}),
+    });
+    const state = createState({
+      annotations: [],
+      passages: [
+        note('a', 1, 'n.1'),
+        note('b1', 2, 'n.2', 'toh81'),
+        note('b2', 2, 'n.2', 'toh82'),
+        note('c', 3, 'n.3'),
+      ],
+    });
+    const variant = (from: PassageRowDTO): Passage => ({
+      ...sent(from, 'n.3'),
+      toh: from.toh as Passage['toh'],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [variant(state.passages[1]), variant(state.passages[2])],
+      moves: { b1: { after: 'c' }, b2: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(true);
+    const sortOf = (uuid: string) =>
+      state.passageUpserts.flat().find((r) => r.uuid === uuid)?.sort;
+    expect(sortOf('b1')).toBe(sortOf('b2'));
+    expect(order(state)).toEqual(['a:n.1', 'c:n.2', 'b1:n.3', 'b2:n.3']);
+  });
+
   it('places new and moved passages on one anchor in the order listed', async () => {
     const state = four();
     const created: Passage = { ...sent(row('n', 9, '2')), content: 'new' };
