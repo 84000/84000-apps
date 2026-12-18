@@ -1,11 +1,11 @@
-import { createCommentAnchor, deleteCommentAnchor } from './anchor-write';
-import type { DataClient } from '../types';
+import { createCommentAnchor, deleteCommentAnchor } from './comment-anchor';
+import type { DataClient } from '../../types';
 
-jest.mock('../user', () => ({
+jest.mock('../../auth', () => ({
   hasPermission: jest.fn(),
 }));
 
-import { hasPermission } from '../user';
+import { hasPermission } from '../../auth';
 
 const mockHasPermission = hasPermission as jest.MockedFunction<
   typeof hasPermission

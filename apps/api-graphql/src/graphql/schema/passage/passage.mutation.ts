@@ -260,10 +260,18 @@ export const replaceMutation = async (
       return replaceSuccess({});
     }
 
+    const knownCommentAnnotationUuids = [
+      ...annotationsByPassageUuid.values(),
+    ]
+      .flat()
+      .filter((annotation) => annotation.type === 'comment')
+      .map((annotation) => annotation.uuid);
+
     const saved = await savePassagesWithDeletions({
       client: ctx.supabase,
       passages: updatedPassages,
       keepAnnotationUuids,
+      knownCommentAnnotationUuids,
     });
     if (!saved.success) {
       return replaceFailure(saved.error ?? 'Failed to save replaced passages');
