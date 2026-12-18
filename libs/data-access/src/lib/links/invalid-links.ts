@@ -1,4 +1,4 @@
-import { compareToh, isUuid } from '@eightyfourthousand/lib-utils';
+import { compareToh } from '@eightyfourthousand/lib-utils';
 import type { DataClient } from '../types';
 import {
   PAGE_SIZE,
@@ -9,6 +9,14 @@ import {
   workRef,
   type LinkWorkRef,
 } from './reads';
+import {
+  TARGET_TABLES,
+  checkFor,
+  fieldsOf,
+  resolves,
+  type AnnotationRow,
+  type LinkFields,
+} from './link-checks';
 
 /** The annotation types whose targets are checked. */
 export const CHECKED_LINK_TYPES = ['mention', 'deprecated-internal-link'];
@@ -47,59 +55,7 @@ export type InvalidLink = {
 /** The invalid links and how many links were checked to find them. */
 export type InvalidLinksReport = { links: InvalidLink[]; checked: number };
 
-type AnnotationRow = {
-  uuid: string;
-  passage_uuid: string;
-  type: string;
-  start: number;
-  end: number;
-  content: unknown;
-};
-
-/** One link's stored attributes, folded from its content items. */
-type LinkFields = {
-  uuid?: string;
-  type?: string;
-  status?: string;
-  text?: string;
-  toh?: string;
-  href?: string;
-};
-
 type ParsedLink = { row: AnnotationRow; fields: LinkFields };
-
-/** The table and column a target of each link type is found by. */
-const TARGET_TABLES: Record<string, { table: string; column: string }> = {
-  work: { table: 'works', column: 'uuid' },
-  passage: { table: 'passages', column: 'uuid' },
-  folio: { table: 'temp_tibetan_works_folios', column: 'folio_uuid' },
-  bibliography: { table: 'bibliographies', column: 'uuid' },
-  glossary: { table: 'glossaries', column: 'uuid' },
-};
-
-/** `/source/<toh>/folio/<n>`: the nth folio side catalogued under a Toh. */
-const SOURCE_FOLIO_HREF = /^\/source\/(toh[^/?#]+)\/folio\/(\d+)\/?$/i;
-/** `/translation/<toh>…`: a work, by Toh. */
-const TRANSLATION_HREF = /^\/translation\/(toh[^/?#]+)(?:[/?#].*)?$/i;
-
-const asString = (value: unknown): string | undefined =>
-  typeof value === 'string' && value ? value : undefined;
-
-const fieldsOf = (content: unknown): LinkFields => {
-  const fields: LinkFields = {};
-  if (!Array.isArray(content)) return fields;
-  for (const item of content) {
-    if (!item || typeof item !== 'object') continue;
-    const entry = item as Record<string, unknown>;
-    fields.uuid ??= asString(entry.uuid);
-    fields.type ??= asString(entry.type);
-    fields.status ??= asString(entry['link-type']);
-    fields.text ??= asString(entry.text) ?? asString(entry['link-text']);
-    fields.toh ??= asString(entry.toh);
-    fields.href ??= asString(entry.href);
-  }
-  return fields;
-};
 
 /** Every mention and deprecated internal link in the draft, by uuid. */
 const readLinks = async (client: DataClient): Promise<ParsedLink[] | null> => {
@@ -151,61 +107,6 @@ const countFolioSides = async (
   return counts;
 };
 
-/** The link's target, and what must exist for it to resolve. */
-type Check =
-  | { kind: 'invalid'; reason: InvalidLinkReason }
-  | { kind: 'uuid'; uuid: string; tables: string[] }
-  | { kind: 'toh'; toh: string }
-  | { kind: 'folio-side'; toh: string; side: number };
-
-const checkFor = ({ fields }: ParsedLink): Check => {
-  if (fields.status === 'not-found') {
-    return { kind: 'invalid', reason: 'marked-not-found' };
-  }
-  const uuid = fields.uuid?.toLowerCase();
-  if (uuid) {
-    if (!isUuid(uuid)) return { kind: 'invalid', reason: 'missing-target' };
-    const tables = fields.type
-      ? fields.type in TARGET_TABLES
-        ? [fields.type]
-        : []
-      : Object.keys(TARGET_TABLES);
-    if (tables.length === 0) return { kind: 'invalid', reason: 'no-target' };
-    return { kind: 'uuid', uuid, tables };
-  }
-  if (fields.href) {
-    const folio = SOURCE_FOLIO_HREF.exec(fields.href);
-    if (folio) {
-      return {
-        kind: 'folio-side',
-        toh: folio[1].toLowerCase(),
-        side: Number(folio[2]),
-      };
-    }
-    const work = TRANSLATION_HREF.exec(fields.href);
-    if (work) return { kind: 'toh', toh: work[1].toLowerCase() };
-    return { kind: 'invalid', reason: 'unrecognized-href' };
-  }
-  return { kind: 'invalid', reason: 'no-target' };
-};
-
-/** Whether a checked link's target was found. */
-const resolves = (
-  check: Exclude<Check, { kind: 'invalid' }>,
-  found: Map<string, Set<string>>,
-  knownTohs: Set<string>,
-  sides: Map<string, number>,
-): boolean => {
-  switch (check.kind) {
-    case 'uuid':
-      return check.tables.some((type) => found.get(type)?.has(check.uuid));
-    case 'toh':
-      return knownTohs.has(check.toh);
-    case 'folio-side':
-      return check.side >= 1 && check.side <= (sides.get(check.toh) ?? 0);
-  }
-};
-
 /**
  * Every mention and deprecated internal link in the draft whose target does
  * not exist, sorted by work Toh and passage order. A mention whose type is
@@ -220,7 +121,7 @@ export const getInvalidLinks = async ({
   const links = await readLinks(client);
   if (!links) return null;
 
-  const checks = links.map((link) => ({ link, check: checkFor(link) }));
+  const checks = links.map((link) => ({ link, check: checkFor(link.fields) }));
 
   const wanted = new Map<string, string[]>();
   const tohs = new Set<string>();
@@ -236,12 +137,12 @@ export const getInvalidLinks = async ({
     else if (check.kind === 'folio-side') sideTohs.add(check.toh);
   }
 
-  const found = new Map<string, Set<string>>();
-  for (const [type, uuids] of wanted) {
+  const uuids = new Map<string, Set<string>>();
+  for (const [type, values] of wanted) {
     const { table, column } = TARGET_TABLES[type];
-    const existing = await existingUuids(client, table, column, uuids);
+    const existing = await existingUuids(client, table, column, values);
     if (!existing) return null;
-    found.set(type, existing);
+    uuids.set(type, existing);
   }
 
   const tohRows = await readRowsIn<{ uuid: string; toh_clean: string }>({
@@ -253,14 +154,19 @@ export const getInvalidLinks = async ({
     orderBy: 'uuid',
   });
   if (!tohRows) return null;
-  const knownTohs = new Set(tohRows.map((row) => row.toh_clean));
 
   const sides = await countFolioSides(client, [...sideTohs]);
   if (!sides) return null;
 
+  const found = {
+    uuids,
+    tohs: new Set(tohRows.map((row) => row.toh_clean)),
+    sides,
+  };
+
   const invalid = checks.flatMap(({ link, check }) => {
     if (check.kind === 'invalid') return [{ link, reason: check.reason }];
-    return resolves(check, found, knownTohs, sides)
+    return resolves(check, found)
       ? []
       : [{ link, reason: 'missing-target' as const }];
   });
