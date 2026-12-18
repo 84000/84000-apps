@@ -1,8 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
-import { hasPermission } from '../user';
-import type { AnnotationDTO, DataClient } from '../types';
-import type { CommentAnchor } from './anchors';
-import { readCommentRows } from './rows';
+import { hasPermission } from '../../auth';
+import type { AnnotationDTO, DataClient } from '../../types';
+import type { CommentAnchor } from '../../comment/anchors';
+import { readCommentRows } from '../../comment/rows';
 
 const COMMENT_ANNOTATION_TYPE = 'comment';
 

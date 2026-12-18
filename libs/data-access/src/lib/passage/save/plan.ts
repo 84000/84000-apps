@@ -66,6 +66,7 @@ export const planAnnotations = ({
   existing,
   storedContent,
   keep = [],
+  knownCommentAnnotationUuids = [],
   rawPassageUuids = new Set(),
 }: {
   passages: Passage[];
@@ -74,6 +75,13 @@ export const planAnnotations = ({
   /** Stored content of each saved passage that already exists. */
   storedContent: Map<string, string>;
   keep?: readonly string[];
+  /**
+   * Comment anchor uuids the caller loaded. A stored `comment` row absent from
+   * the save is deleted only when it is in this set; one the caller never
+   * loaded (e.g. anchored concurrently by an `editor.read` user) is kept and
+   * remapped with the passage's text.
+   */
+  knownCommentAnnotationUuids?: readonly string[];
   /** Passages sent as their full raw state, every type included. */
   rawPassageUuids?: Set<string>;
 }): {
@@ -106,14 +114,23 @@ export const planAnnotations = ({
       .map((passage) => passage.uuid),
   );
   const kept = new Set(keep);
+  const knownComments = new Set(knownCommentAnnotationUuids);
   const raw = (row: ExistingAnnotationRow) =>
     rawPassageUuids.has(row.passage_uuid);
-  // A raw passage's list is its whole state, so nothing else keeps a row.
+  // A raw passage's list is its whole state, so nothing else keeps a row
+  // except comment anchors that arrived after the caller loaded the passage.
   const leftAlone = (row: ExistingAnnotationRow) =>
     sent.has(row.uuid) ||
     (!raw(row) && (kept.has(row.uuid) || incomplete.has(row.passage_uuid)));
+  const isUnloadedComment = (row: ExistingAnnotationRow) =>
+    row.type === 'comment' && !knownComments.has(row.uuid);
   const deletes = existing
-    .filter((row) => !leftAlone(row) && (raw(row) || !ignored.has(row.type)))
+    .filter(
+      (row) =>
+        !leftAlone(row) &&
+        !isUnloadedComment(row) &&
+        (raw(row) || !ignored.has(row.type)),
+    )
     .map((row) => row.uuid);
 
   const { moved, warnings } = remapIgnoredRows({
@@ -122,7 +139,8 @@ export const planAnnotations = ({
     content: new Map(
       passages.map((passage) => [passage.uuid, passage.content]),
     ),
-    skip: (row) => leftAlone(row) || raw(row),
+    skip: (row) => leftAlone(row) || (raw(row) && !isUnloadedComment(row)),
+    shouldRemap: (row) => ignored.has(row.type) || isUnloadedComment(row),
   });
   moved.forEach((row) =>
     upserts.push(annotationWriteRow(row, stored.get(row.uuid))),

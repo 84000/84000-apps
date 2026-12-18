@@ -62,6 +62,7 @@ export const savePassagesWithDeletions = async ({
   anchors,
   rawAnnotations,
   keepAnnotationUuids: inputKeepAnnotationUuids,
+  knownCommentAnnotationUuids,
   chunked = false,
   expectedVersions = {},
 }: {
@@ -86,6 +87,12 @@ export const savePassagesWithDeletions = async ({
    * Does not apply to passages sent as `rawAnnotations`.
    */
   keepAnnotationUuids?: readonly string[];
+  /**
+   * Stored `comment` annotation uuids the caller loaded. A stored comment
+   * anchor absent from the save is deleted only if listed here; any anchor
+   * added concurrently outside the save is preserved and remapped.
+   */
+  knownCommentAnnotationUuids?: readonly string[];
   /**
    * Commit a large save that only writes rows, such as an import, in chunks
    * small enough to finish within the statement timeout. Such a save is not
@@ -186,6 +193,7 @@ export const savePassagesWithDeletions = async ({
     existing: annotationsRead.data,
     storedContent,
     keep: keepAnnotationUuids,
+    knownCommentAnnotationUuids,
     rawPassageUuids,
   });
   const endNotes = planEndNoteCleanup({

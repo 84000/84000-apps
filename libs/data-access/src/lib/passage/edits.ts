@@ -412,6 +412,8 @@ export type PassageEditsPlan = {
   removed: Record<string, AnnotationDTO[]>;
   /** The key of each inserted passage that has one, by its uuid. */
   keys: Record<string, string>;
+  /** Stored comment anchor uuids read when planning, so concurrent ones survive. */
+  knownCommentAnnotationUuids: string[];
 };
 
 /**
@@ -564,6 +566,10 @@ export const planPassageEdits = async ({
     added[uuid] = list.filter((row) => !had.has(row.uuid));
     removed[uuid] = before.filter((row) => !kept.has(row.uuid));
   }
+  const knownCommentAnnotationUuids = [...annotationsRead.data.values()]
+    .flat()
+    .filter((row) => row.type === 'comment')
+    .map((row) => row.uuid);
   return {
     passages,
     rawAnnotations,
@@ -573,6 +579,7 @@ export const planPassageEdits = async ({
     added,
     removed,
     keys: keyed.keys,
+    knownCommentAnnotationUuids,
   };
 };
 
@@ -593,6 +600,7 @@ export const commitPassageEdits = async ({
     passages: plan.passages.map((passage) => ({ ...passage, annotations: [] })),
     anchors: plan.anchors,
     rawAnnotations: plan.rawAnnotations,
+    knownCommentAnnotationUuids: plan.knownCommentAnnotationUuids,
     expectedVersions: plan.versions,
   });
 
