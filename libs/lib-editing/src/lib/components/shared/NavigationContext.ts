@@ -25,6 +25,10 @@ export interface NavigationState {
    * work is being edited at all.
    */
   editable: boolean;
+  /**
+   * Whether the comments panel is available (studio, even when read-only).
+   */
+  commentsPanel: boolean;
   panels: PanelsState;
   toh?: TohokuCatalogEntry;
   showOuterContent: boolean;
@@ -109,6 +113,7 @@ export const NavigationContext = createContext<NavigationState>({
   uuid: '',
   // The reader is the safe default: a host that says nothing is not the studio.
   editable: false,
+  commentsPanel: false,
   panels: DEFAULT_PANELS,
   showOuterContent: true,
   hasTranslationContent: true,
