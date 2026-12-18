@@ -1,3 +1,4 @@
+import { Badge } from '@eightyfourthousand/design-system/core';
 import { cn } from '@eightyfourthousand/lib-utils';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -10,6 +11,7 @@ import {
 import { COLUMN_GRID, ComparisonItemView } from './ComparisonItemView';
 import { ComparisonPager } from './ComparisonPager';
 import { FolioCellContent } from './FolioCellContent';
+import { type ItemDifferences, itemDifferences } from './item-differences';
 import { OptionsList } from './OptionsList';
 import { ScriptText } from './ScriptText';
 import { TextCellContent } from './TextCellContent';
@@ -50,23 +52,30 @@ export const ComparisonView = ({
     else body.current?.scrollTo?.({ top: 0 });
   }, [page, target]);
 
-  const cell = (item: ComparisonItem) => (column: ComparisonColumn) => {
-    const content = item.cells[column.id];
-    if (isOptionsCell(content))
-      return <OptionsList options={content.options} />;
-    const text = textOf(content);
-    if (!text) return null;
-    return (
-      <FolioCellContent text={text}>
-        {(loaded) => (
-          <TextCellContent
-            text={loaded}
-            marks={content && 'marks' in content ? content.marks : undefined}
-          />
-        )}
-      </FolioCellContent>
-    );
-  };
+  const cell =
+    (item: ComparisonItem, differences?: ItemDifferences) =>
+    (column: ComparisonColumn) => {
+      const content = item.cells[column.id];
+      if (isOptionsCell(content))
+        return <OptionsList options={content.options} />;
+      const text = textOf(content);
+      if (!text) return null;
+      return (
+        <FolioCellContent text={text}>
+          {(loaded) => (
+            <TextCellContent
+              text={loaded}
+              marks={content && 'marks' in content ? content.marks : undefined}
+              changes={
+                differences?.identical === false
+                  ? differences.changes[column.id]
+                  : undefined
+              }
+            />
+          )}
+        </FolioCellContent>
+      );
+    };
 
   const start = page * COMPARISON_PAGE_SIZE;
   const shown = items.slice(start, start + COMPARISON_PAGE_SIZE);
@@ -109,15 +118,23 @@ export const ComparisonView = ({
         ref={body}
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
-        {shown.map((item, index) => (
-          <ComparisonItemView
-            key={item.id}
-            item={item}
-            position={start + index + 1}
-            columns={columns}
-            cell={cell(item)}
-          />
-        ))}
+        {shown.map((item, index) => {
+          const differences = itemDifferences(set.diff, item, textOf);
+          return (
+            <ComparisonItemView
+              key={item.id}
+              item={item}
+              position={start + index + 1}
+              columns={columns}
+              cell={cell(item, differences)}
+              badge={
+                differences?.identical && (
+                  <Badge variant="secondary">Identical</Badge>
+                )
+              }
+            />
+          );
+        })}
       </div>
     </div>
   );

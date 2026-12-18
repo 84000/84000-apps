@@ -6,18 +6,35 @@ import {
   tibetanRuns,
 } from './text-ranges';
 
+/** Text removed from, or added to, a text compared with another. */
+export type TextChanges = { kind: 'removed' | 'added'; ranges: TextRange[] };
+
 /** Props for {@link ScriptText}. */
 export type ScriptTextProps = {
   text: string;
   /** Phrases marked wherever they occur. */
   marks?: string[];
+  /** Ranges shown as removed (struck through) or added (underlined). */
+  changes?: TextChanges;
 };
 
+const CHANGE = {
+  removed: {
+    Element: 'del',
+    className: 'bg-destructive/10 line-through decoration-destructive',
+  },
+  added: {
+    Element: 'ins',
+    className: 'bg-success/15 underline decoration-success underline-offset-2',
+  },
+} as const;
+
 /**
- * Text from the agent, shown as text: phrases to mark are `<mark>`, and every
- * run of Tibetan script is set in the house Tibetan face.
+ * Text from the agent, shown as text: changes are `<del>` or `<ins>`, phrases
+ * to mark are `<mark>`, and every run of Tibetan script is set in the house
+ * Tibetan face.
  */
-export const ScriptText = ({ text, marks }: ScriptTextProps) => {
+export const ScriptText = ({ text, marks, changes }: ScriptTextProps) => {
   const marked = useMemo(() => phraseRanges(text, marks), [text, marks]);
   const runs = useMemo(() => tibetanRuns(text), [text]);
 
@@ -33,18 +50,30 @@ export const ScriptText = ({ text, marks }: ScriptTextProps) => {
       );
     });
 
+  const mark = ({ start, end }: TextRange) =>
+    splitByRanges(start, end, marked).map((piece) =>
+      piece.range ? (
+        <mark
+          key={piece.start}
+          className="rounded-sm bg-warning/30 text-inherit"
+        >
+          {script(piece)}
+        </mark>
+      ) : (
+        <Fragment key={piece.start}>{script(piece)}</Fragment>
+      ),
+    );
+
+  const change = changes && CHANGE[changes.kind];
   return (
     <>
-      {splitByRanges(0, text.length, marked).map((piece) =>
-        piece.range ? (
-          <mark
-            key={piece.start}
-            className="rounded-sm bg-warning/30 text-inherit"
-          >
-            {script(piece)}
-          </mark>
+      {splitByRanges(0, text.length, changes?.ranges ?? []).map((piece) =>
+        change && piece.range ? (
+          <change.Element key={piece.start} className={change.className}>
+            {mark(piece)}
+          </change.Element>
         ) : (
-          <Fragment key={piece.start}>{script(piece)}</Fragment>
+          <Fragment key={piece.start}>{mark(piece)}</Fragment>
         ),
       )}
     </>
