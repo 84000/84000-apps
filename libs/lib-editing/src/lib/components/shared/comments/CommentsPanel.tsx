@@ -2,18 +2,22 @@
 
 import {
   BIBLIOGRAPHY_COMMENTS_TYPE,
+  createComment,
   createGraphQLClient,
   deleteComment,
+  deleteCommentAnchor,
   getBibliographyComments,
   getCommentThread,
   getGlossaryComments,
   getPassageComments,
+  getWorkComments,
   getWorkCommentThreads,
   GLOSSARY_COMMENTS_TYPE,
   replyToComment,
   resolveComment,
   setCommentTags,
   updateComment,
+  WORK_COMMENTS_TYPE,
   type PassageComments,
   type WorkCommentThreadEntry,
 } from '@eightyfourthousand/client-graphql';
@@ -24,13 +28,15 @@ import {
   normalizeCommentTag,
   type CommentThread,
 } from '@eightyfourthousand/data-access';
-import { Button } from '@eightyfourthousand/design-system';
+import { Button, toast } from '@eightyfourthousand/design-system';
 import type { Editor } from '@tiptap/core';
+import { MessageSquarePlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEditorForElement } from '../../editor/util';
 import { useEditorState } from '../../editor/EditorProvider';
 import { useNavigation } from '../NavigationProvider';
 import { locationForPassageType } from '../types';
+import { CommentComposer } from './CommentComposer';
 import { CommentThreadCard, type CommentActions } from './CommentThreadCard';
 import { orderThreads, type PanelThread } from './order-threads';
 import { anchorSelector, attributeValue } from './selectors';
@@ -54,7 +60,7 @@ const initialFilter = (): TagFilter | undefined => {
 
 /** Whether the filter lists a thread, judged by every tag in it. */
 /** The reads the panel waits on before judging that cards are missing. */
-type Read = 'threads' | 'passages' | 'bibliography' | 'glossary';
+type Read = 'threads' | 'passages' | 'bibliography' | 'glossary' | 'work';
 
 const passes = (filter: TagFilter | undefined, tags: readonly string[] = []) =>
   !filter ||
@@ -98,10 +104,12 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     setFocusedComment,
     updatePanel,
   } = useNavigation();
-  const { removeCommentAnchors } = useEditorState();
+  const { removeCommentAnchors, readOnly = false } = useEditorState();
   const [passages, setPassages] = useState<PassageComments[]>([]);
   const [bibliography, setBibliography] = useState<PassageComments[]>([]);
   const [glossary, setGlossary] = useState<PassageComments[]>([]);
+  const [workComments, setWorkComments] = useState<PassageComments[]>([]);
+  const [composing, setComposing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showResolved, setShowResolved] = useState(false);
   const [filter, setFilter] = useState(initialFilter);
@@ -231,13 +239,33 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     };
   }, [client, workUuid, revision, answer]);
 
+  // Work-level unanchored threads started directly from the Comments panel.
+  useEffect(() => {
+    let current = true;
+
+    (async () => {
+      const read = await getWorkComments({ client, workUuid });
+      if (!current) return;
+      setWorkComments(read);
+      answer('work', revision);
+    })();
+
+    return () => {
+      current = false;
+    };
+  }, [client, workUuid, revision, answer]);
+
   const tagsByThread = useMemo(
     () => new Map(threads?.map(({ threadUuid, tags }) => [threadUuid, tags])),
     [threads],
   );
 
   const all = useMemo(() => {
-    const ordered = orderThreads(passages, [...bibliography, ...glossary]);
+    const ordered = orderThreads(passages, [
+      ...bibliography,
+      ...glossary,
+      ...workComments,
+    ]);
 
     if (typeof document === 'undefined') {
       return ordered;
@@ -263,7 +291,7 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         ({ thread }) => !pendingUuids.has(thread.uuid),
       ),
     };
-  }, [passages, bibliography, glossary]);
+  }, [passages, bibliography, glossary, workComments]);
 
   // A thread the panel has been pointed at stays listed whatever the filter
   // says, as a mark click on a filtered-out thread should still show it.
@@ -335,7 +363,8 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     answered.threads === revision &&
     answered.passages === `${revision}|${readKey}` &&
     answered.bibliography === revision &&
-    answered.glossary === revision;
+    answered.glossary === revision &&
+    answered.work === revision;
   // Every read for the current revision has answered, yet a thread the
   // work-wide read says should be listed has no card: some read failed.
   const cardsMissing = useMemo(() => {
@@ -450,17 +479,118 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
     [requestEditorFor, removeCommentAnchors, threads, all],
   );
 
+  const fail = useCallback(
+    (message: string) =>
+      toast(message, {
+        icon: <TriangleAlertIcon className="size-4 text-warning" />,
+      }),
+    [],
+  );
+
+  const createUnanchored = useCallback(
+    async (content: string) => {
+      let result;
+      try {
+        result = await createComment({
+          client,
+          entityUuid: workUuid,
+          entityType: 'work',
+          content,
+        });
+      } catch (error) {
+        console.error('Error creating comment:', error);
+        result = undefined;
+      }
+
+      if (!result?.success || !result.comment) {
+        fail(
+          result?.error ?? 'Could not start the comment. Nothing was changed.',
+        );
+        return;
+      }
+
+      setComposing(false);
+      setFocusedComment(result.comment.uuid);
+      reload();
+    },
+    [client, workUuid, fail, setFocusedComment, reload],
+  );
+
   const actions: CommentActions = useMemo(
     () => ({
       reply: async (parentUuid, content) => {
-        await replyToComment({ client, parentUuid, content });
+        const result = await replyToComment({ client, parentUuid, content });
+        if (result && !result.success) {
+          fail(result.error ?? 'Could not post reply.');
+          return;
+        }
         reload();
       },
       edit: async (uuid, content) => {
-        await updateComment({ client, uuid, content });
+        const result = await updateComment({ client, uuid, content });
+        if (result && !result.success) {
+          fail(result.error ?? 'Could not update comment.');
+          return;
+        }
         reload();
       },
       remove: async (uuid) => {
+        if (readOnly) {
+          // Read-only mode has no passage save: delete every raw passage anchor
+          // directly on the server first, then strip marks remotely from held
+          // documents before deleting the thread.
+          const hasNonPassageAnchors = [...bibliography, ...glossary].some(
+            (entry) =>
+              entry.anchored.some(
+                ({ thread, anchors }) =>
+                  thread.uuid === uuid && anchors.length > 0,
+              ),
+          );
+          if (hasNonPassageAnchors) {
+            fail(
+              'Switch out of read-only mode to delete a comment anchored in the bibliography or glossary.',
+            );
+            return;
+          }
+          const rawAnchorUuids = [
+            ...new Set(
+              passages.flatMap((passage) =>
+                passage.anchored
+                  .filter(({ thread }) => thread.uuid === uuid)
+                  .flatMap(({ anchors }) => anchors.map((anchor) => anchor.uuid)),
+              ),
+            ),
+          ];
+          const place = threads?.find(({ threadUuid }) => threadUuid === uuid);
+          if (place?.anchored && rawAnchorUuids.length === 0) {
+            fail(
+              'Could not find this comment’s anchors. Reload and try again.',
+            );
+            return;
+          }
+          for (const anchorUuid of rawAnchorUuids) {
+            const removed = await deleteCommentAnchor({
+              client,
+              uuid: anchorUuid,
+            });
+            if (!removed.success) {
+              fail(removed.error ?? 'Could not remove comment anchor.');
+              return;
+            }
+          }
+          if (rawAnchorUuids.length > 0) {
+            await removeCommentAnchors(uuid, [], [], 'adjustment');
+          }
+          const result = await deleteComment({ client, uuid });
+          if (!result.success) {
+            fail(result.error ?? 'Could not delete comment.');
+            return;
+          }
+          if (uuid === notice) setNotice(undefined);
+          reload();
+          return;
+        }
+
         // Anchors first: once the thread is gone a surviving mark names
         // nothing, and no read returns the thread that would prompt a cleanup.
         // Failing the other way round only leaves the thread unanchored, which
@@ -480,17 +610,29 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
           });
           return;
         }
-        const { success } = await deleteComment({ client, uuid });
+        const result = await deleteComment({ client, uuid });
+        if (!result.success) {
+          fail(result.error ?? 'Could not delete comment.');
+          return;
+        }
         // Only this thread's own delete settles its notice.
-        if (success && uuid === notice) setNotice(undefined);
+        if (uuid === notice) setNotice(undefined);
         reload();
       },
       resolve: async (uuid, resolved) => {
-        await resolveComment({ client, uuid, resolved });
+        const result = await resolveComment({ client, uuid, resolved });
+        if (result && !result.success) {
+          fail(result.error ?? 'Could not update comment status.');
+          return;
+        }
         reload();
       },
       setTags: async (uuid, tags) => {
-        await setCommentTags({ client, uuid, tags });
+        const result = await setCommentTags({ client, uuid, tags });
+        if (result && !result.success) {
+          fail(result.error ?? 'Could not update comment tags.');
+          return;
+        }
         reload();
       },
       expand: async (uuid) => {
@@ -499,11 +641,19 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         setPassages((prev) => prev.map((p) => graftBranch(p, branch)));
         setBibliography((prev) => prev.map((p) => graftBranch(p, branch)));
         setGlossary((prev) => prev.map((p) => graftBranch(p, branch)));
+        setWorkComments((prev) => prev.map((p) => graftBranch(p, branch)));
       },
     }),
     [
       client,
       reload,
+      fail,
+      readOnly,
+      passages,
+      bibliography,
+      glossary,
+      threads,
+      removeCommentAnchors,
       unsetAnchors,
       setFocusedComment,
       updatePanel,
@@ -582,12 +732,33 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
               : `Show ${summary.resolved} resolved`}
           </Button>
         )}
+        <Button
+          size="xs"
+          variant="ghost"
+          className="text-[11px] text-muted-foreground"
+          onClick={() => setComposing((open) => !open)}
+        >
+          <MessageSquarePlusIcon className="size-3.5 me-1" />
+          New comment
+        </Button>
         <CommentFilter
           filter={filter}
           suggestions={filterSuggestions}
           onChange={setFilter}
         />
       </div>
+
+      {composing && (
+        <div className="mb-3 rounded-md border border-border bg-background p-2">
+          <CommentComposer
+            placeholder="Add a comment…"
+            submitLabel="Comment"
+            autoFocus
+            onSubmit={createUnanchored}
+            onCancel={() => setComposing(false)}
+          />
+        </div>
+      )}
 
       {loading && !failed && (
         <p className="text-xs text-muted-foreground py-4">Loading comments…</p>
@@ -652,7 +823,11 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
               client serialization gap as easily as from a deliberate unmark, so
               a hidden thread would be indistinguishable from data loss. */}
           <p className="text-[11px] text-muted-foreground mb-1">
-            Unanchored — no longer attached to any text
+            {unanchoredVisible.every(
+              ({ passageType }) => passageType === WORK_COMMENTS_TYPE,
+            )
+              ? 'Unanchored'
+              : 'Unanchored — no longer attached to any text'}
           </p>
           <div className="flex flex-col gap-2">
             {unanchoredVisible.map(({ thread }) => (

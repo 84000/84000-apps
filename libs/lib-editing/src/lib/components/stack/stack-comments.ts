@@ -15,14 +15,45 @@ const reachStackRows = async (work: WorkDocument, load: string[]) => {
 
 /**
  * Take a comment thread's anchors off every row a work holds, rows outside the
- * DOM included, so their next save removes them.
+ * DOM included. As `'edit'`, the next save removes them; as `'adjustment'`,
+ * the server already deleted them, so held documents stay clean and forget
+ * those anchor uuids.
  */
-const removeStackCommentAnchors = (work: WorkDocument, comment: string) =>
+const removeStackCommentAnchors = (
+  work: WorkDocument,
+  comment: string,
+  as: 'edit' | 'adjustment' = 'edit',
+) => {
+  const removedByDoc = new Map<string, string[]>();
+  if (as === 'adjustment') {
+    work.store.held().forEach((uuid) => {
+      const doc = work.store.peek(uuid);
+      if (!doc) return;
+      const uuids: string[] = [];
+      doc.toNode().descendants((node) => {
+        for (const mark of node.marks) {
+          if (
+            mark.type.name === 'comment' &&
+            mark.attrs?.comment === comment &&
+            typeof mark.attrs?.uuid === 'string'
+          ) {
+            uuids.push(mark.attrs.uuid);
+          }
+        }
+      });
+      if (uuids.length) removedByDoc.set(uuid, uuids);
+    });
+  }
   dropHeldMarks(
     work,
     (mark) => mark.type === 'comment' && mark.attrs?.comment === comment,
-    'edit',
+    as,
   );
+  removedByDoc.forEach((uuids, docUuid) => {
+    const doc = work.store.peek(docUuid);
+    uuids.forEach((annUuid) => doc?.removeKnownCommentAnnotation(annUuid));
+  });
+};
 
 /**
  * Take a comment thread's anchors off every row `works` hold, after bringing
@@ -37,6 +68,7 @@ export const removeWorksCommentAnchors = async (
   comment: string,
   works: WorkDocument[],
   load: [WorkDocument | undefined, string[]][],
+  as: 'edit' | 'adjustment' = 'edit',
 ) => {
   const unreachable = (
     await Promise.all(
@@ -44,6 +76,6 @@ export const removeWorksCommentAnchors = async (
     )
   ).flat();
   if (unreachable.length) return unreachable;
-  works.forEach((each) => removeStackCommentAnchors(each, comment));
+  works.forEach((each) => removeStackCommentAnchors(each, comment, as));
   return [];
 };

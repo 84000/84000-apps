@@ -168,4 +168,21 @@ describe('removeWorksCommentAnchors', () => {
     ).toEqual(['g9']);
     expect(commentsIn(passages.work, 'p1')).toEqual(['t1']);
   });
+
+  it('removes marks cleanly without dirtying held passages in adjustment mode', async () => {
+    const work = createStackWorkDocument({ workUuid: 'w1' });
+    work.seedSpine([{ uuid: 'p1', label: '1', type: 'translation' }]);
+    work.store.create('p1', [commented('a', 't1')]);
+    const doc = work.store.ensure('p1');
+    doc.markSynced();
+    expect(doc.loadedCommentAnnotations()).toEqual(['anchor-a']);
+
+    expect(
+      await removeWorksCommentAnchors('t1', [work], [], 'adjustment'),
+    ).toEqual([]);
+
+    expect(commentsIn(work, 'p1')).toEqual([]);
+    expect(doc.isDirty).toBe(false);
+    expect(doc.loadedCommentAnnotations()).toEqual([]);
+  });
 });

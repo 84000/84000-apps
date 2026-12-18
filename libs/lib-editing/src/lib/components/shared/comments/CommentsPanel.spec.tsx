@@ -20,6 +20,9 @@ const mockGetGlossaryComments = jest.fn<
   Promise<PassageComments[]>,
   unknown[]
 >();
+const mockGetWorkComments = jest.fn<Promise<PassageComments[]>, unknown[]>();
+const mockCreateComment = jest.fn();
+const mockDeleteCommentAnchor = jest.fn();
 const mockResolveComment = jest.fn();
 const mockReplyToComment = jest.fn();
 const mockDeleteComment = jest.fn();
@@ -41,11 +44,15 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   createGraphQLClient: () => ({}),
   BIBLIOGRAPHY_COMMENTS_TYPE: 'bibliography',
   GLOSSARY_COMMENTS_TYPE: 'glossary',
+  WORK_COMMENTS_TYPE: 'work',
   getPassageComments: (...args: unknown[]) => mockGetPassageComments(...args),
   getBibliographyComments: (...args: unknown[]) =>
     mockGetBibliographyComments(...args),
   getGlossaryComments: (...args: unknown[]) => mockGetGlossaryComments(...args),
+  getWorkComments: (...args: unknown[]) => mockGetWorkComments(...args),
   getCommentThread: jest.fn(),
+  createComment: (...args: unknown[]) => mockCreateComment(...args),
+  deleteCommentAnchor: (...args: unknown[]) => mockDeleteCommentAnchor(...args),
   replyToComment: (...args: unknown[]) => mockReplyToComment(...args),
   resolveComment: (...args: unknown[]) => mockResolveComment(...args),
   updateComment: jest.fn(),
@@ -65,9 +72,13 @@ jest.mock('@eightyfourthousand/data-access', () => ({
 }));
 
 const mockRemoveCommentAnchors = jest.fn();
+const mockEditorState: { readOnly: boolean } = { readOnly: false };
 jest.mock('../../editor/EditorProvider', () => ({
   ...jest.requireActual('../../editor/EditorProvider'),
-  useEditorState: () => ({ removeCommentAnchors: mockRemoveCommentAnchors }),
+  useEditorState: () => ({
+    removeCommentAnchors: mockRemoveCommentAnchors,
+    readOnly: mockEditorState.readOnly,
+  }),
 }));
 
 const mockSetFocusedComment = jest.fn();
@@ -161,10 +172,17 @@ beforeEach(() => {
   user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   jest.clearAllMocks();
   mockNavigation.focusedComment = undefined;
+  mockEditorState.readOnly = false;
   Element.prototype.scrollIntoView = jest.fn();
   mockGetPassageComments.mockResolvedValue([]);
   mockGetBibliographyComments.mockResolvedValue([]);
   mockGetGlossaryComments.mockResolvedValue([]);
+  mockGetWorkComments.mockResolvedValue([]);
+  mockCreateComment.mockResolvedValue({
+    success: true,
+    comment: { uuid: 'created-1' },
+  });
+  mockDeleteCommentAnchor.mockResolvedValue({ success: true });
   mockDeleteComment.mockResolvedValue({ success: true, deletedUuids: [] });
   mockRequestEditorFor.mockResolvedValue(null);
   mockSetCommentTags.mockResolvedValue({ success: true });
@@ -1429,6 +1447,133 @@ describe('CommentsPanel', () => {
       await hideTag(user, 'pending');
 
       expect(await screen.findByText('1 open · 1 resolved')).toBeTruthy();
+    });
+  });
+
+  describe('unanchored work comments and read-only deletion', () => {
+    it('lists work-level unanchored threads from getWorkComments', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('w-thread', {
+          entityType: 'work',
+          entityUuid: 'w1',
+          passageUuids: [],
+        }),
+      ]);
+      mockGetWorkComments.mockResolvedValue([
+        {
+          passageUuid: 'w1',
+          label: '',
+          type: 'work',
+          sort: Number.MAX_SAFE_INTEGER,
+          anchored: [],
+          unanchored: [thread('w-thread')],
+        },
+      ]);
+
+      render(<CommentsPanel workUuid="w1" />);
+
+      expect(await screen.findByText('body of w-thread')).toBeTruthy();
+      expect(screen.getByText('Unanchored')).toBeTruthy();
+    });
+
+    it('starts a new unanchored work-level thread from the panel header', async () => {
+      mockGetWorkCommentThreads.mockResolvedValue([]);
+      mockCreateComment.mockResolvedValue({
+        success: true,
+        comment: { uuid: 'new-unanchored' },
+      });
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('No comments in this work.');
+
+      await user.click(screen.getByRole('button', { name: 'New comment' }));
+      await writeInComposer('General editorial note.', 'Add a comment…');
+      await user.click(screen.getByRole('button', { name: 'Comment' }));
+
+      await waitFor(() =>
+        expect(mockCreateComment).toHaveBeenCalledWith(
+          expect.objectContaining({
+            entityUuid: 'w1',
+            entityType: 'work',
+            content: '<p>General editorial note.</p>',
+          }),
+        ),
+      );
+      expect(mockSetFocusedComment).toHaveBeenCalledWith('new-unanchored');
+    });
+
+    it('deletes every raw passage anchor via deleteCommentAnchor in read-only mode before deleting the thread', async () => {
+      mockEditorState.readOnly = true;
+      const order: string[] = [];
+      mockDeleteCommentAnchor.mockImplementation(
+        async ({ uuid }: { uuid: string }) => {
+          order.push(`anchor:${uuid}`);
+          return { success: true, uuid };
+        },
+      );
+      mockRemoveCommentAnchors.mockImplementation(async () => {
+        order.push('adjust');
+        return [];
+      });
+      mockDeleteComment.mockImplementation(async () => {
+        order.push('delete');
+        return { success: true, deletedUuids: ['t1'] };
+      });
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { passageUuids: ['p1'], anchored: true }),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({
+          anchored: [
+            {
+              thread: thread('t1'),
+              anchors: [
+                { uuid: 'a1', passageUuid: 'p1', start: 0, end: 4 },
+                { uuid: 'a2', passageUuid: 'p1', start: 4, end: 8 },
+              ],
+            },
+          ],
+        }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() => expect(mockDeleteComment).toHaveBeenCalled());
+      expect(mockRemoveCommentAnchors).toHaveBeenCalledWith(
+        't1',
+        [],
+        [],
+        'adjustment',
+      );
+      expect(order).toEqual(['anchor:a1', 'anchor:a2', 'adjust', 'delete']);
+    });
+
+    it('aborts thread deletion in read-only mode when deleting an anchor fails', async () => {
+      mockEditorState.readOnly = true;
+      mockDeleteCommentAnchor.mockResolvedValue({
+        success: false,
+        error: 'denied',
+      });
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { passageUuids: ['p1'], anchored: true }),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({ anchored: [anchoredAt('t1', 'p1')] }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() => expect(mockDeleteCommentAnchor).toHaveBeenCalled());
+      expect(mockDeleteComment).not.toHaveBeenCalled();
+      expect(mockRemoveCommentAnchors).not.toHaveBeenCalled();
     });
   });
 });
