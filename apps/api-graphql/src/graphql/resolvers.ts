@@ -65,6 +65,7 @@ import {
   workCommentThreadsQueryResolver,
   taggedCommentWorksQueryResolver,
   workBibliographyCommentsResolver,
+  workCommentsResolver,
   workGlossaryCommentsResolver,
 } from './schema/comment/comment.resolver';
 import {
@@ -121,6 +122,7 @@ export const resolvers = {
     bibliography: workBibliographyResolver,
     bibliographyComments: workBibliographyCommentsResolver,
     glossaryComments: workGlossaryCommentsResolver,
+    workComments: workCommentsResolver,
     folios: workFoliosResolver,
     foliosAround: workFoliosAroundResolver,
   },

@@ -163,6 +163,25 @@ export type Comment = {
   uuid: Scalars['ID']['output'];
 };
 
+/** A comment anchor placed on one passage. */
+export type CommentAnchor = {
+  __typename?: 'CommentAnchor';
+  annotationUuid: Scalars['ID']['output'];
+  end: Scalars['Int']['output'];
+  passageLabel?: Maybe<Scalars['String']['output']>;
+  passageUuid: Scalars['ID']['output'];
+  start: Scalars['Int']['output'];
+  text: Scalars['String']['output'];
+};
+
+/** The outcome of writing a single `type = 'comment'` anchor row. */
+export type CommentAnchorResult = {
+  __typename?: 'CommentAnchorResult';
+  anchor?: Maybe<CommentAnchor>;
+  error?: Maybe<Scalars['String']['output']>;
+  success: Scalars['Boolean']['output'];
+};
+
 /** One mention in a comment's body: the editor's mention node, stored inline. */
 export type CommentMention = {
   __typename?: 'CommentMention';
@@ -192,6 +211,15 @@ export type CommentResult = {
   success: Scalars['Boolean']['output'];
 };
 
+/** What a client sends to anchor an existing thread root onto a passage range. */
+export type CreateCommentAnchorInput = {
+  commentUuid: Scalars['ID']['input'];
+  end: Scalars['Int']['input'];
+  passageUuid: Scalars['ID']['input'];
+  start: Scalars['Int']['input'];
+  toh?: InputMaybe<Scalars['String']['input']>;
+};
+
 /**
  * What a client sends to start a thread. A reply carries no scope of its own —
  * `replyToComment` inherits its parent's, so a reply cannot be filed under an
@@ -205,7 +233,7 @@ export type CreateCommentInput = {
    * rejected, so a body that is nothing but such markup is refused as empty.
    */
   content: Scalars['String']['input'];
-  /** What kind of entity that is: `passage`, `bibliography` or `glossary`. */
+  /** What kind of entity that is: `passage`, `bibliography`, `glossary` or `work`. */
   entityType: Scalars['String']['input'];
   /**
    * The entity the thread hangs off: a passage, bibliography row or glossary
@@ -223,6 +251,14 @@ export type CurrentUser = {
   id: Scalars['ID']['output'];
   /** User's role */
   role: UserRole;
+};
+
+/** The outcome of removing a single `type = 'comment'` anchor row. */
+export type DeleteCommentAnchorResult = {
+  __typename?: 'DeleteCommentAnchorResult';
+  error?: Maybe<Scalars['String']['output']>;
+  success: Scalars['Boolean']['output'];
+  uuid?: Maybe<Scalars['ID']['output']>;
 };
 
 /**
@@ -656,17 +692,30 @@ export type Mutation = {
   advancePublishJob: PublishJob;
   /**
    * Start a thread on an entity.
-   * Requires editor.edit permission.
+   * Requires editor.read permission.
    */
   createComment: CommentResult;
+  /**
+   * Anchor an existing thread root onto a UTF-16 character range of one passage
+   * by writing one `type = 'comment'` annotation row.
+   * Requires editor.read permission.
+   */
+  createCommentAnchor: CommentAnchorResult;
   /**
    * Delete a comment and every reply below it. The author only.
    *
    * Leaves the `comment` annotation anchoring the thread in place — the editor
-   * removes that mark through a normal passage save.
-   * Requires editor.edit permission.
+   * removes that mark through a normal passage save, or a read-only caller uses
+   * `deleteCommentAnchor`.
+   * Requires editor.read permission.
    */
   deleteComment: DeleteCommentResult;
+  /**
+   * Remove one `type = 'comment'` annotation row from a passage.
+   * Author of the anchored thread or `editor.edit` only.
+   * Requires editor.read permission.
+   */
+  deleteCommentAnchor: DeleteCommentAnchorResult;
   /**
    * The work's draft snapshot, built on first request. A stale one is returned at once
    * while a newer one is built. Requires editor.read.
@@ -701,12 +750,12 @@ export type Mutation = {
   replace: ReplaceResult;
   /**
    * Reply to a comment. Scope is inherited from the parent.
-   * Requires editor.edit permission.
+   * Requires editor.read permission.
    */
   replyToComment: CommentResult;
   /**
-   * Resolve or un-resolve a thread, addressed by its root. Any editor may.
-   * Requires editor.edit permission.
+   * Resolve or un-resolve a thread, addressed by its root. Any studio reader may.
+   * Requires editor.read permission.
    */
   resolveComment: CommentResult;
   /**
@@ -715,10 +764,10 @@ export type Mutation = {
    */
   savePassages: SavePassagesResult;
   /**
-   * Replace a comment's tags. Any comment, root or reply, and any editor may.
+   * Replace a comment's tags. Any comment, root or reply, and any studio reader may.
    * Any value is accepted; each is trimmed, lowercased and deduplicated, and one
    * that is empty or over 40 characters is refused. Does not change resolution.
-   * Requires editor.edit permission.
+   * Requires editor.read permission.
    */
   setCommentTags: CommentResult;
   /**
@@ -728,7 +777,7 @@ export type Mutation = {
   snapshotBundle: SnapshotBundle;
   /**
    * Edit a comment's body. The author only.
-   * Requires editor.edit permission.
+   * Requires editor.read permission.
    */
   updateComment: CommentResult;
 };
@@ -747,7 +796,19 @@ export type MutationCreateCommentArgs = {
 
 
 /** Root Mutation type - extend this in other schema files */
+export type MutationCreateCommentAnchorArgs = {
+  input: CreateCommentAnchorInput;
+};
+
+
+/** Root Mutation type - extend this in other schema files */
 export type MutationDeleteCommentArgs = {
+  uuid: Scalars['ID']['input'];
+};
+
+
+/** Root Mutation type - extend this in other schema files */
+export type MutationDeleteCommentAnchorArgs = {
   uuid: Scalars['ID']['input'];
 };
 
@@ -1856,6 +1917,11 @@ export type Work = {
   toh: Array<Scalars['String']['output']>;
   /** Unique identifier for the work */
   uuid: Scalars['ID']['output'];
+  /**
+   * Unanchored comment threads written on the work itself, oldest first.
+   * Empty for a `published` content source.
+   */
+  workComments: Array<Comment>;
 };
 
 
