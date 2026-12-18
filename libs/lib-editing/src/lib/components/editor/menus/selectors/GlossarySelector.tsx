@@ -16,6 +16,7 @@ import { GlossarySearch } from '../../extensions/GlossaryInstance/GlossarySearch
 import { EditorContext } from '../../editor-context';
 import { GlossaryEntryForm } from '../../../shared/glossary/GlossaryEntryForm';
 import { useNavigation } from '../../../shared';
+import { MenuTooltip } from './MenuTooltip';
 
 /** The passage text the popover links, as selected when it opened. */
 type Range = { from: number; to: number; text: string; opening: number };
@@ -89,23 +90,26 @@ export const GlossarySelector = ({ editor }: { editor: Editor }) => {
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="px-2 rounded-none flex-shrink-0"
-        >
-          <BookOpenTextIcon
-            className={cn(
-              'size-4',
-              editorState.isActive
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Glossary term">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Glossary term"
+            className="px-2 rounded-none flex-shrink-0"
+          >
+            <BookOpenTextIcon
+              className={cn(
+                'size-4',
+                editorState.isActive
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className={cn(
           'shadow-xl rounded-md border p-2',

@@ -10,6 +10,7 @@ import {
 } from '@eightyfourthousand/design-system';
 import { CheckIcon, ChevronDownIcon, SpeechIcon } from 'lucide-react';
 import { cn } from '@eightyfourthousand/lib-utils';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   isEnglish: boolean;
@@ -77,24 +78,26 @@ export const MantraSelector = ({ editor }: { editor: Editor }) => {
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" className="rounded-none">
-          <SpeechIcon
-            className={cn(
-              'size-3',
-              editorState.isEnglish ||
-                editorState.isSanskrit ||
-                editorState.isTibetan ||
-                editorState.isWylie ||
-                editorState.isMixed
-                ? 'text-primary'
-                : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-          <ChevronDownIcon className="size-2" />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Mantra">
+        <PopoverTrigger asChild>
+          <Button variant="ghost" aria-label="Mantra" className="rounded-none">
+            <SpeechIcon
+              className={cn(
+                'size-3',
+                editorState.isEnglish ||
+                  editorState.isSanskrit ||
+                  editorState.isTibetan ||
+                  editorState.isWylie ||
+                  editorState.isMixed
+                  ? 'text-primary'
+                  : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+            <ChevronDownIcon className="size-2" />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className="w-28 shadow-xl rounded-md border p-1"
         align="end"

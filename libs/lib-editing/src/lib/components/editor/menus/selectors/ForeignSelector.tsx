@@ -12,6 +12,7 @@ import {
 } from '@eightyfourthousand/design-system';
 import { CheckIcon, ChevronDownIcon, LanguagesIcon, XIcon } from 'lucide-react';
 import { cn } from '@eightyfourthousand/lib-utils';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   isEnglish: boolean;
@@ -58,40 +59,36 @@ export const ForeignSelector = ({ editor }: { editor: Editor }) => {
 
   const handleSelect = (lang?: ExtendedTranslationLanguage) => {
     const to = editor.state.selection.to;
-    editor
-      .chain()
-      .toggleForeign(lang)
-      .setTextSelection(to)
-      .blur()
-      .run();
+    editor.chain().toggleForeign(lang).setTextSelection(to).blur().run();
     setOpen(false);
   };
 
   const handleRemove = () => {
     const to = editor.state.selection.to;
-    editor
-      .chain()
-      .unsetForeign()
-      .setTextSelection(to)
-      .blur()
-      .run();
+    editor.chain().unsetForeign().setTextSelection(to).blur().run();
     setOpen(false);
   };
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" className="rounded-none">
-          <LanguagesIcon
-            className={cn(
-              'size-3',
-              isActive ? 'text-primary' : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-          <ChevronDownIcon className="size-2" />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Language">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            aria-label="Language"
+            className="rounded-none"
+          >
+            <LanguagesIcon
+              className={cn(
+                'size-3',
+                isActive ? 'text-primary' : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+            <ChevronDownIcon className="size-2" />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className="w-28 shadow-xl rounded-md border p-1"
         align="end"

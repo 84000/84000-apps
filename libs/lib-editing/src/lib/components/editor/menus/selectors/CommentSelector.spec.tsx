@@ -1,3 +1,4 @@
+import { TooltipProvider } from '@eightyfourthousand/design-system';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Editor, Node } from '@tiptap/core';
@@ -111,6 +112,9 @@ afterEach(() => {
   editors.splice(0).forEach((editor) => editor.destroy());
 });
 
+const renderSelector = (editor: Editor) =>
+  render(<CommentSelector editor={editor} />, { wrapper: TooltipProvider });
+
 describe('CommentSelector', () => {
   it('creates the thread first, then anchors the mark to it', async () => {
     const editor = editorWithSelection();
@@ -121,7 +125,7 @@ describe('CommentSelector', () => {
       return { success: true, comment: { uuid: 't1' } };
     });
 
-    render(<CommentSelector editor={editor} />);
+    renderSelector(editor);
     await comment('check this');
 
     await waitFor(() => expect(anchors(editor)).toEqual(['t1']));
@@ -140,7 +144,7 @@ describe('CommentSelector', () => {
       error: 'Permission denied',
     });
 
-    render(<CommentSelector editor={editor} />);
+    renderSelector(editor);
     await comment('check this');
 
     await waitFor(() => expect(mockCreateComment).toHaveBeenCalled());
@@ -155,7 +159,7 @@ describe('CommentSelector', () => {
       comment: { uuid: 't1' },
     });
 
-    render(<CommentSelector editor={editor} />);
+    renderSelector(editor);
     await comment('check this');
 
     await waitFor(() =>
@@ -171,16 +175,14 @@ describe('CommentSelector', () => {
   it('stays out of the reader', async () => {
     navigation.editable = false;
 
-    const { container } = render(
-      <CommentSelector editor={editorWithSelection()} />,
-    );
+    const { container } = renderSelector(editorWithSelection());
 
     expect(container.firstChild).toBeNull();
   });
 
   describe('Escape', () => {
     const openComposer = async () => {
-      render(<CommentSelector editor={editorWithSelection()} />);
+      renderSelector(editorWithSelection());
       await userEvent.click(
         screen.getByRole('button', { name: 'Comment on selection' }),
       );

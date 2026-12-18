@@ -7,6 +7,7 @@ import {
   ScrollArea,
   Separator,
   ScrollBar,
+  TooltipProvider,
 } from '@eightyfourthousand/design-system';
 import { useRef } from 'react';
 import { CommentSelector } from './selectors/CommentSelector';
@@ -49,18 +50,20 @@ export const BibliographyBubbleMenu = ({
         editor.isEditable && !state.selection.empty
       }
     >
-      <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
-        <div className="flex">
-          <InlineMarkButtons editor={editor} />
-          <ForeignSelector editor={editor} />
-          <Separator orientation="vertical" className="h-10" />
-          <GlossarySelector editor={editor} />
-          <MentionSelector editor={editor} />
-          <LinkSelector editor={editor} />
-          <CommentSelector editor={editor} entityType={commentEntityType} />
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
+      <TooltipProvider>
+        <ScrollArea className="max-w-[90vw] rounded-md border bg-popover shadow-xl z-50">
+          <div className="flex">
+            <InlineMarkButtons editor={editor} />
+            <ForeignSelector editor={editor} />
+            <Separator orientation="vertical" className="h-10" />
+            <GlossarySelector editor={editor} />
+            <MentionSelector editor={editor} />
+            <LinkSelector editor={editor} />
+            <CommentSelector editor={editor} entityType={commentEntityType} />
+          </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
+      </TooltipProvider>
     </BubbleMenu>
   );
 };

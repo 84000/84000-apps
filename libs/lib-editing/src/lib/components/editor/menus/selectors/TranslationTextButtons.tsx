@@ -19,6 +19,7 @@ import { EndNoteSelector } from './EndNoteSelector';
 import { GlossarySelector } from './GlossarySelector';
 import { MentionSelector } from './MentionSelector';
 import { CommentSelector } from './CommentSelector';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   isBold: boolean;
@@ -31,6 +32,7 @@ interface SelectorResult {
 
 const items = [
   {
+    label: 'Bold',
     icon: BoldIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isBold
@@ -39,6 +41,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isBold,
   },
   {
+    label: 'Italic',
     icon: ItalicIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isItalic
@@ -47,6 +50,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isItalic,
   },
   {
+    label: 'Underline',
     icon: UnderlineIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isUnderline
@@ -55,6 +59,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isUnderline,
   },
   {
+    label: 'Subscript',
     icon: SubscriptIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isSubscript
@@ -63,6 +68,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isSubscript,
   },
   {
+    label: 'Superscript',
     icon: SuperscriptIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isSuperscript
@@ -71,6 +77,7 @@ const items = [
     isActive: (state: SelectorResult) => state.isSuperscript,
   },
   {
+    label: 'Small caps',
     icon: CaseUpperIcon,
     onClick: (editor: Editor, state: SelectorResult) =>
       state.isSmallCaps
@@ -96,27 +103,29 @@ export const InlineMarkButtons = ({ editor }: { editor: Editor }) => {
 
   return (
     <>
-      {items.map((item, i) => {
+      {items.map((item) => {
         return (
-          <Button
-            key={i}
-            variant="ghost"
-            size="icon"
-            className="rounded-none flex-shrink-0"
-            onClick={() => {
-              item.onClick(editor, editorState);
-            }}
-          >
-            <item.icon
-              className={cn(
-                'size-4',
-                item.isActive(editorState)
-                  ? 'text-foreground'
-                  : 'text-muted-foreground',
-              )}
-              strokeWidth={2.5}
-            />
-          </Button>
+          <MenuTooltip key={item.label} label={item.label}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={item.label}
+              className="rounded-none flex-shrink-0"
+              onClick={() => {
+                item.onClick(editor, editorState);
+              }}
+            >
+              <item.icon
+                className={cn(
+                  'size-4',
+                  item.isActive(editorState)
+                    ? 'text-foreground'
+                    : 'text-muted-foreground',
+                )}
+                strokeWidth={2.5}
+              />
+            </Button>
+          </MenuTooltip>
         );
       })}
     </>

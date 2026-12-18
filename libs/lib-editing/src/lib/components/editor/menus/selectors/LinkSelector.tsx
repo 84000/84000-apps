@@ -11,6 +11,7 @@ import {
 } from '@eightyfourthousand/design-system';
 import { LinkIcon } from 'lucide-react';
 import { SelectorInputField } from './SelectorInputField';
+import { MenuTooltip } from './MenuTooltip';
 
 export const LinkSelector = ({ editor }: { editor: Editor }) => {
   const editorState = useEditorState({
@@ -22,23 +23,26 @@ export const LinkSelector = ({ editor }: { editor: Editor }) => {
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-none flex-shrink-0"
-        >
-          <LinkIcon
-            className={cn(
-              'size-4',
-              editorState.isActive
-                ? 'text-foreground'
-                : 'text-muted-foreground',
-            )}
-            strokeWidth={2.5}
-          />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Link">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Link"
+            className="rounded-none flex-shrink-0"
+          >
+            <LinkIcon
+              className={cn(
+                'size-4',
+                editorState.isActive
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
+              )}
+              strokeWidth={2.5}
+            />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent
         className="w-fit shadow-xl rounded-md border p-1"
         align="end"
@@ -49,6 +53,8 @@ export const LinkSelector = ({ editor }: { editor: Editor }) => {
           type="link"
           attr="href"
           placeholder="Add link..."
+          submitLabel="Apply link"
+          removeLabel="Remove link"
           onSubmit={(value) => {
             if (value) {
               editor

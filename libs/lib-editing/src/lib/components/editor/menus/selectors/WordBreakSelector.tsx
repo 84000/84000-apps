@@ -16,6 +16,7 @@ import {
   LucideIcon,
   WrapTextIcon,
 } from 'lucide-react';
+import { MenuTooltip } from './MenuTooltip';
 
 interface SelectorResult {
   isParagraph: boolean;
@@ -65,12 +66,18 @@ export const WordBreakSelector = ({ editor }: { editor: Editor }) => {
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" className="rounded-none w-12">
-          <activeItem.icon className="size-4" strokeWidth={2.5} />
-          <ChevronDownIcon className="size-3" />
-        </Button>
-      </PopoverTrigger>
+      <MenuTooltip label="Word break">
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            aria-label="Word break"
+            className="rounded-none w-12"
+          >
+            <activeItem.icon className="size-4" strokeWidth={2.5} />
+            <ChevronDownIcon className="size-3" />
+          </Button>
+        </PopoverTrigger>
+      </MenuTooltip>
       <PopoverContent className="p-1 shadow-xl w-40" align="end" noPortal>
         {items.map((item, i) => {
           return (

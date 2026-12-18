@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Editor, Node } from '@tiptap/core';
+import { TooltipProvider } from '@eightyfourthousand/design-system';
 import type {
   GlossaryAuthorityMatch,
   GlossaryEntry,
@@ -129,15 +130,17 @@ const withPermission = (editPermitted: boolean | undefined) => {
   const Provider = ({ children }: { children: ReactNode }) => {
     const state = useContext(EditorContext);
     return (
-      <EditorContext.Provider
-        value={{
-          ...state,
-          editPermitted,
-          work: { ...state.work, uuid: 'work-1' },
-        }}
-      >
-        {children}
-      </EditorContext.Provider>
+      <TooltipProvider>
+        <EditorContext.Provider
+          value={{
+            ...state,
+            editPermitted,
+            work: { ...state.work, uuid: 'work-1' },
+          }}
+        >
+          {children}
+        </EditorContext.Provider>
+      </TooltipProvider>
     );
   };
   return Provider;
