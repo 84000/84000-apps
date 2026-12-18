@@ -505,6 +505,9 @@ const resolveHostWorkUuid = async (
   root: CommentDTO,
   anchors: readonly CommentAnchor[],
 ): Promise<HostWorkLookupResult> => {
+  if (root.entity_type === 'work') {
+    return { status: 'found', workUuid: root.entity_uuid };
+  }
   const entityUuid = anchors[0]?.passageUuid ?? root.entity_uuid;
   const { data, error } = await client
     .from(ENTITY_TABLES[root.entity_type])
