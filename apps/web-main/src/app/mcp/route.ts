@@ -2,6 +2,8 @@ import { after } from 'next/server';
 import {
   MCP_CORS_HEADERS,
   corsPreflightResponse,
+  createComparisonResource,
+  createComparisonTools,
   createCommentReadTools,
   createCommentWriteTools,
   createFeedbackTools,
@@ -22,10 +24,12 @@ import {
   withInstrumentation,
 } from '@eightyfourthousand/lib-agent';
 import { createServerCapture } from '@eightyfourthousand/lib-instr/ssr';
-// The app's build output, a generated HTML string, not its source; `build` and
-// `dev` depend on `policy-editor-mcp-app:build` to generate it. `dev` builds it
-// once and does not watch it: rerun `nx run policy-editor-mcp-app:build` after
-// editing the app.
+// The apps' build output, generated HTML strings, not their source; `build` and
+// `dev` depend on each app's `build` to generate them. `dev` builds them once
+// and does not watch them: rerun the app's build (e.g.
+// `nx run policy-editor-mcp-app:build`) after editing it.
+// eslint-disable-next-line @nx/enforce-module-boundaries
+import { COMPARISON_APP_HTML } from '@eightyfourthousand/comparison-mcp-app/html';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { POLICY_EDITOR_APP_HTML } from '@eightyfourthousand/policy-editor-mcp-app/html';
 import { etextsSnapshotSource } from './etexts-snapshots';
@@ -87,6 +91,9 @@ export async function POST(req: Request) {
   // the permission on every call, with the caller's own token. One source per
   // request, shared by every tool group that reads snapshots; the layer bundles
   // ride the same gate and are checked per layer.
+  //
+  // The comparison view, its open tool and its app-only folio read, ride
+  // the same gate: the roles that work on translations with an agent.
   const authorization = req.headers.get('authorization') ?? '';
   const canReadDraft = hasRole(auth.role, 'manager');
   const snapshots = canReadDraft
@@ -99,6 +106,7 @@ export async function POST(req: Request) {
       glossaryInstancesSource: 'draft',
     }),
     ...(canReadDraft ? createCommentReadTools(auth.client) : []),
+    ...(canReadDraft ? createComparisonTools(auth.client) : []),
     ...createHarnessTools(auth.client),
     createOpenPolicyEditorTool(auth.client),
     ...createSessionTools(auth.client, auth.userId),
@@ -139,7 +147,10 @@ export async function POST(req: Request) {
     description,
     instructions: studioInstructions,
     tools: instrumentedTools,
-    resources: [createPolicyEditorResource(POLICY_EDITOR_APP_HTML)],
+    resources: [
+      createPolicyEditorResource(POLICY_EDITOR_APP_HTML),
+      ...(canReadDraft ? [createComparisonResource(COMPARISON_APP_HTML)] : []),
+    ],
   });
   try {
     return withCorsHeaders(await handler.POST(req));

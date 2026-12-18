@@ -16,7 +16,8 @@
         "generateExportsField": false,
         "additionalEntryPoints": [
           "libs/lib-editing/src/ssr.ts",
-          "libs/lib-editing/src/policy-editor.ts"
+          "libs/lib-editing/src/policy-editor.ts",
+          "libs/lib-editing/src/comparison.ts"
         ]
       }
     },

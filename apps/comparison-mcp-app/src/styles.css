@@ -1,0 +1,13 @@
+/*
+ * Compiled by Tailwind at build time over the design-system theme. Automatic
+ * source detection is limited to this app's `src` (see vite.config.mjs); the
+ * view's own sources are scanned by the @source globs below.
+ * Fonts: Monlam is inlined as a data: URL by the build (hosts block remote
+ * fonts); the theme's other faces fall back to system fonts.
+ */
+@import '../../../libs/design-system/src/lib/theme/global.css';
+
+@source '../index.html';
+@source '../../../libs/design-system/src/lib/**/*.{ts,tsx}';
+@source '../../../libs/lib-editing/src/lib/components/comparison/**/*.{ts,tsx}';
+@source not '../../../libs/**/*.{spec,stories}.{ts,tsx}';

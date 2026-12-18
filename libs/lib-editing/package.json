@@ -102,6 +102,11 @@
       "import": "./policy-editor.js",
       "default": "./policy-editor.js"
     },
+    "./comparison": {
+      "types": "./comparison.d.ts",
+      "import": "./comparison.js",
+      "default": "./comparison.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,

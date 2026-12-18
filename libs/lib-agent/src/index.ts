@@ -42,6 +42,12 @@ export {
   authorizePolicyTool,
   policyFailureResult,
 } from './lib/tools/harness';
+export {
+  createComparisonTools,
+  createComparisonResource,
+  COMPARISON_RESOURCE_URI,
+  COMPARISON_TOOL_NAMES,
+} from './lib/tools/comparison';
 export { createSessionTools } from './lib/tools/sessions';
 export {
   createSnapshotTools,
