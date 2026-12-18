@@ -19,7 +19,7 @@ const CREATE_COMMENT_MUTATION = graphql(`
 
 /**
  * Start a comment thread on an entity.
- * Requires editor.edit permission.
+ * Requires editor.read permission.
  */
 export const createComment = async ({
   client,

@@ -91,10 +91,29 @@ export const planAnnotations = ({
   warnings: string[];
 } => {
   const stored = new Map(existing.map((row) => [row.uuid, row]));
+  const incomplete = new Set(
+    passages
+      .filter((passage) => passage.annotationsIncomplete)
+      .map((passage) => passage.uuid),
+  );
+  const kept = new Set(keep);
+  const knownComments = new Set(knownCommentAnnotationUuids);
   const rows = [
     ...passagesToDTO(passages).flatMap((dto) => dto.annotations ?? []),
     ...annotationRows,
-  ].map((row) => annotationWriteRow(row, stored.get(row.uuid)));
+  ]
+    .map((row) => annotationWriteRow(row, stored.get(row.uuid)))
+    // A comment anchor this caller loaded that is already gone from the server
+    // was deleted concurrently; do not silently resurrect it or an orphan.
+    .filter(
+      (row) =>
+        !(
+          row.type === 'comment' &&
+          knownComments.has(row.uuid) &&
+          !stored.has(row.uuid) &&
+          !incomplete.has(row.passage_uuid)
+        ),
+    );
   const upserts: AnnotationWriteRow[] = [];
   const unchanged: AnnotationWriteRow[] = [];
   rows.forEach((row) =>
@@ -108,13 +127,6 @@ export const planAnnotations = ({
     ...rows.map((row) => row.uuid),
     ...passages.flatMap((passage) => passage.annotations.map((a) => a.uuid)),
   ]);
-  const incomplete = new Set(
-    passages
-      .filter((passage) => passage.annotationsIncomplete)
-      .map((passage) => passage.uuid),
-  );
-  const kept = new Set(keep);
-  const knownComments = new Set(knownCommentAnnotationUuids);
   const raw = (row: ExistingAnnotationRow) =>
     rawPassageUuids.has(row.passage_uuid);
   // A raw passage's list is its whole state, so nothing else keeps a row

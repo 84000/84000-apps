@@ -129,8 +129,18 @@ describe('createCommentAnchor', () => {
 
   it('inserts a single type=comment annotation for a valid range', async () => {
     const { client, inserted } = makeClient({
-      comments: [{ uuid: 'c-1', parent_uuid: null, user_uuid: 'u-1' }],
-      passages: [{ uuid: 'p-1', label: '1.1', content: 'Hello world' }],
+      comments: [
+        {
+          uuid: 'c-1',
+          parent_uuid: null,
+          user_uuid: 'u-1',
+          entity_type: 'passage',
+          entity_uuid: 'p-1',
+        },
+      ],
+      passages: [
+        { uuid: 'p-1', work_uuid: 'w-1', label: '1.1', content: 'Hello world' },
+      ],
     });
 
     const result = await createCommentAnchor({
@@ -161,10 +171,18 @@ describe('createCommentAnchor', () => {
     });
   });
 
-  it('rejects empty, negative, or out-of-range offsets', async () => {
+  it('rejects empty, negative, non-integer, or out-of-range offsets', async () => {
     const { client, inserted } = makeClient({
-      comments: [{ uuid: 'c-1', parent_uuid: null, user_uuid: 'u-1' }],
-      passages: [{ uuid: 'p-1', label: '1.1', content: 'Hi' }],
+      comments: [
+        {
+          uuid: 'c-1',
+          parent_uuid: null,
+          user_uuid: 'u-1',
+          entity_type: 'passage',
+          entity_uuid: 'p-1',
+        },
+      ],
+      passages: [{ uuid: 'p-1', work_uuid: 'w-1', label: '1.1', content: 'Hi' }],
     });
 
     const empty = await createCommentAnchor({
@@ -176,6 +194,15 @@ describe('createCommentAnchor', () => {
     });
     expect(empty.success).toBe(false);
 
+    const fractional = await createCommentAnchor({
+      client,
+      commentUuid: 'c-1',
+      passageUuid: 'p-1',
+      start: 0.5,
+      end: 2,
+    });
+    expect(fractional.success).toBe(false);
+
     const outOfRange = await createCommentAnchor({
       client,
       commentUuid: 'c-1',
@@ -185,6 +212,115 @@ describe('createCommentAnchor', () => {
     });
     expect(outOfRange.success).toBe(false);
     expect(inserted).toHaveLength(0);
+  });
+
+  it('rejects missing comment, missing passage, non-passage comments, cross-work comments, and split surrogate pairs', async () => {
+    const { client, inserted } = makeClient({
+      comments: [
+        {
+          uuid: 'c-work',
+          parent_uuid: null,
+          user_uuid: 'u-1',
+          entity_type: 'work',
+          entity_uuid: 'w-1',
+        },
+        {
+          uuid: 'c-other-work',
+          parent_uuid: null,
+          user_uuid: 'u-1',
+          entity_type: 'passage',
+          entity_uuid: 'p-other',
+        },
+        {
+          uuid: 'c-same-work',
+          parent_uuid: null,
+          user_uuid: 'u-1',
+          entity_type: 'passage',
+          entity_uuid: 'p-1',
+        },
+      ],
+      passages: [
+        { uuid: 'p-1', work_uuid: 'w-1', label: '1.1', content: 'A 🪷 lotus' },
+        { uuid: 'p-2', work_uuid: 'w-1', label: '1.2', content: 'Same work' },
+        {
+          uuid: 'p-other',
+          work_uuid: 'w-2',
+          label: '1.1',
+          content: 'Other work',
+        },
+      ],
+    });
+
+    const missingComment = await createCommentAnchor({
+      client,
+      commentUuid: 'missing',
+      passageUuid: 'p-1',
+      start: 0,
+      end: 1,
+    });
+    expect(missingComment.success).toBe(false);
+
+    const missingPassage = await createCommentAnchor({
+      client,
+      commentUuid: 'c-same-work',
+      passageUuid: 'missing',
+      start: 0,
+      end: 1,
+    });
+    expect(missingPassage.success).toBe(false);
+
+    const nonPassage = await createCommentAnchor({
+      client,
+      commentUuid: 'c-work',
+      passageUuid: 'p-1',
+      start: 0,
+      end: 1,
+    });
+    expect(nonPassage.success).toBe(false);
+    expect(nonPassage.error).toMatch(/passage/i);
+
+    const crossWork = await createCommentAnchor({
+      client,
+      commentUuid: 'c-other-work',
+      passageUuid: 'p-1',
+      start: 0,
+      end: 1,
+    });
+    expect(crossWork.success).toBe(false);
+    expect(crossWork.error).toMatch(/work/i);
+
+    // 'A 🪷 lotus': '🪷' occupies indices 2 and 3; splitting at 3 must fail.
+    const splitStart = await createCommentAnchor({
+      client,
+      commentUuid: 'c-same-work',
+      passageUuid: 'p-1',
+      start: 3,
+      end: 5,
+    });
+    expect(splitStart.success).toBe(false);
+    expect(splitStart.error).toMatch(/surrogate/i);
+
+    const splitEnd = await createCommentAnchor({
+      client,
+      commentUuid: 'c-same-work',
+      passageUuid: 'p-1',
+      start: 0,
+      end: 3,
+    });
+    expect(splitEnd.success).toBe(false);
+    expect(splitEnd.error).toMatch(/surrogate/i);
+    expect(inserted).toHaveLength(0);
+
+    // Another passage in the same work succeeds.
+    const sameWork = await createCommentAnchor({
+      client,
+      commentUuid: 'c-same-work',
+      passageUuid: 'p-2',
+      start: 0,
+      end: 4,
+    });
+    expect(sameWork.success).toBe(true);
+    expect(inserted).toHaveLength(1);
   });
 
   it('rejects anchoring onto a reply instead of a thread root', async () => {
@@ -272,5 +408,46 @@ describe('deleteCommentAnchor', () => {
     });
     expect(allowed).toEqual({ success: true, uuid: 'a-1' });
     expect(deleted).toEqual(['a-1']);
+  });
+
+  it('fails closed for non-editors on empty, malformed, multi-author, or orphaned anchor content', async () => {
+    const { client, deleted } = makeClient({
+      comments: [
+        { uuid: 'c-mine', user_uuid: 'u-manager' },
+        { uuid: 'c-theirs', user_uuid: 'u-editor' },
+      ],
+      annotations: [
+        { uuid: 'a-empty', type: 'comment', content: [] },
+        { uuid: 'a-malformed', type: 'comment', content: [{ bogus: 1 }] },
+        { uuid: 'a-orphan', type: 'comment', content: [{ uuid: 'c-deleted' }] },
+        {
+          uuid: 'a-multi',
+          type: 'comment',
+          content: [{ uuid: 'c-mine' }, { uuid: 'c-theirs' }],
+        },
+      ],
+    });
+
+    for (const uuid of ['a-empty', 'a-malformed', 'a-orphan', 'a-multi']) {
+      mockHasPermission.mockResolvedValueOnce(false);
+      const denied = await deleteCommentAnchor({
+        client,
+        uuid,
+        userUuid: 'u-manager',
+      });
+      expect(denied.success).toBe(false);
+      expect(denied.error).toMatch(/permission denied/i);
+    }
+    expect(deleted).toEqual([]);
+
+    // Editors can still clean up orphaned or malformed anchors.
+    mockHasPermission.mockResolvedValueOnce(true);
+    const cleaned = await deleteCommentAnchor({
+      client,
+      uuid: 'a-orphan',
+      userUuid: 'u-editor',
+    });
+    expect(cleaned).toEqual({ success: true, uuid: 'a-orphan' });
+    expect(deleted).toEqual(['a-orphan']);
   });
 });
