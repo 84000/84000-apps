@@ -314,10 +314,12 @@ describe('WorkDocument structural ops', () => {
     });
   });
 
-  describe('reorder', () => {
+  describe('movePassages', () => {
     it('moves a passage and renumbers', () => {
       const work = build(4);
-      expect(work.reorder('p3', 0)).toBe(true);
+      expect(work.movePassages(['p3'], { uuid: 'p0', edge: 'before' })).toBe(
+        true,
+      );
       expect(work.spine.uuids()).toEqual(['p3', 'p0', 'p1', 'p2']);
       expect(work.spine.entries().map((e) => e.label)).toEqual([
         '1',

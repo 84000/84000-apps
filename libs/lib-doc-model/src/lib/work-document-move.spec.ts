@@ -1,0 +1,101 @@
+import { WorkDocument } from './work-document';
+import { para, testSchema } from './schema.fixture';
+import { meta } from './work-document.fixture';
+
+/** A work seeded with these passages, each holding one paragraph. */
+const workOf = (rows: [string, string, string?][]) => {
+  const work = new WorkDocument({ workUuid: 'work-1', schema: testSchema });
+  work.seedSpine(rows.map(([uuid, label, type]) => meta(uuid, label, type)));
+  rows.forEach(([uuid]) => work.store.create(uuid, [para(uuid, `a-${uuid}`)]));
+  rows.forEach(([uuid]) => work.store.peek(uuid)?.markSynced());
+  return work;
+};
+
+const labelled = (work: WorkDocument) =>
+  work.spine.entries().map((entry) => `${entry.uuid}=${entry.label}`);
+
+const chapter = () =>
+  workOf([
+    ['a', '1.1'],
+    ['b', '1.2'],
+    ['b1', '1.2.1'],
+    ['b2', '1.2.2'],
+    ['c', '1.3'],
+    ['d', '1.4'],
+    ['n1', '1', 'endnotes'],
+  ]);
+
+describe('WorkDocument.movePassages', () => {
+  it('moves a passage with its children and renumbers both places', () => {
+    const work = chapter();
+    expect(work.movePassages(['b'], { uuid: 'd', edge: 'after' })).toBe(true);
+    expect(labelled(work)).toEqual([
+      'a=1.1',
+      'c=1.2',
+      'd=1.3',
+      'b=1.4',
+      'b1=1.4.1',
+      'b2=1.4.2',
+      'n1=1',
+    ]);
+  });
+
+  it('moves a run up; children it passes are left to the save', () => {
+    const work = chapter();
+    expect(work.movePassages(['c', 'd'], { uuid: 'a', edge: 'after' })).toBe(
+      true,
+    );
+    expect(labelled(work)).toEqual([
+      'a=1.1',
+      'c=1.2',
+      'd=1.3',
+      'b=1.4',
+      'b1=1.2.1',
+      'b2=1.2.2',
+      'n1=1',
+    ]);
+  });
+
+  it('lands after the children of the passage it follows', () => {
+    const work = chapter();
+    work.movePassages(['d'], { uuid: 'b', edge: 'after' });
+    expect(work.spine.uuids()).toEqual(['a', 'b', 'b1', 'b2', 'd', 'c', 'n1']);
+  });
+
+  it('marks the moved passages, and only them, to save', () => {
+    const work = chapter();
+    work.movePassages(['b'], { uuid: 'd', edge: 'after' });
+    expect(work.store.dirty().sort()).toEqual(['b', 'b1', 'b2']);
+  });
+
+  it.each([
+    ['a target in another tab', ['a'], 'n1'],
+    ['a target inside the run', ['b'], 'b1'],
+    ['passages that are not contiguous', ['a', 'c'], 'd'],
+  ])('refuses %s', (_name, uuids, target) => {
+    const work = chapter();
+    const before = labelled(work);
+    expect(work.movePassages(uuids, { uuid: target, edge: 'after' })).toBe(
+      false,
+    );
+    expect(labelled(work)).toEqual(before);
+    expect(work.store.dirty()).toEqual([]);
+  });
+
+  it('undoes and redoes a move, marking the moved passages each time', () => {
+    const work = chapter();
+    const before = labelled(work);
+    work.movePassages(['b'], { uuid: 'd', edge: 'after' });
+    const after = labelled(work);
+    ['b', 'b1', 'b2'].forEach((uuid) => work.store.peek(uuid)?.markSynced());
+
+    work.undo();
+    expect(labelled(work)).toEqual(before);
+    expect(work.store.dirty().sort()).toEqual(['b', 'b1', 'b2']);
+
+    ['b', 'b1', 'b2'].forEach((uuid) => work.store.peek(uuid)?.markSynced());
+    work.redo();
+    expect(labelled(work)).toEqual(after);
+    expect(work.store.dirty().sort()).toEqual(['b', 'b1', 'b2']);
+  });
+});

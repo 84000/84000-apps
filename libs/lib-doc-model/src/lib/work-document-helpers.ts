@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
+import type { Spine } from './spine';
 import type { LabelChange } from './types';
 
 /** The block an otherwise empty passage holds. */
@@ -46,4 +47,66 @@ export const joinAtSeam = (
     return [head.slice(0, -1), tail];
   }
   return [head, tail];
+};
+
+/**
+ * A contiguous run of passages with the child passages after it, labelled
+ * under one of them, in spine order; null when the passages are not a
+ * contiguous run of one tab.
+ */
+export const withChildren = (
+  spine: Spine,
+  uuids: string[],
+): string[] | null => {
+  const indices = [...new Set(uuids)]
+    .map((uuid) => spine.indexOf(uuid))
+    .sort((a, b) => a - b);
+  if (!indices.length || indices[0] < 0) return null;
+  if (indices.some((index, i) => index !== indices[0] + i)) return null;
+  const run = indices.map((index) => spine.uuidAt(index) as string);
+  const tab = spine.meta(run[0])?.tab;
+  if (run.some((uuid) => spine.meta(uuid)?.tab !== tab)) return null;
+  const parents = run
+    .map((uuid) => spine.meta(uuid)?.label)
+    .filter((label): label is string => !!label);
+  for (let at = indices[indices.length - 1] + 1; at < spine.length; at++) {
+    const meta = spine.meta(spine.uuidAt(at) ?? '');
+    if (!meta || meta.tab !== tab) break;
+    if (!parents.some((label) => meta.label.startsWith(`${label}.`))) break;
+    run.push(meta.uuid);
+  }
+  return run;
+};
+
+/**
+ * Where a run lands next to `target`: the position of its first passage once
+ * moved, and the passage that followed it before, if one of its tab did.
+ * After a passage means after its child passages too. Null when the target
+ * is in the run or another tab.
+ */
+export const planMove = (
+  spine: Spine,
+  run: string[],
+  target: { uuid: string; edge: 'before' | 'after' },
+): { from: number; to: number; source: string | null } | null => {
+  const meta = spine.meta(target.uuid);
+  const tab = spine.meta(run[0])?.tab;
+  if (!meta || meta.tab !== tab || run.includes(target.uuid)) return null;
+  const unit =
+    target.edge === 'after'
+      ? (withChildren(spine, [target.uuid]) ?? [target.uuid])
+      : [target.uuid];
+  // Its children up to the run, when the run is one of them.
+  const inRun = unit.findIndex((uuid) => run.includes(uuid));
+  const landing = inRun < 0 ? unit : unit.slice(0, inRun);
+  const from = spine.indexOf(run[0]);
+  const moving = new Set(run);
+  const rest = spine.uuids().filter((uuid) => !moving.has(uuid));
+  const at = rest.indexOf(landing[landing.length - 1]);
+  const next = spine.uuidAt(from + run.length);
+  return {
+    from,
+    to: target.edge === 'after' ? at + 1 : at,
+    source: next && spine.meta(next)?.tab === tab ? next : null,
+  };
 };

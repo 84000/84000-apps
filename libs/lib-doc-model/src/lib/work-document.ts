@@ -9,6 +9,7 @@ import { PassageDocStore } from './doc-store';
 import { EndNoteLinkUpkeep } from './end-note-link-upkeep';
 import { HydrationWindows } from './hydration-windows';
 import { incrementLabel } from './labels';
+import { labelsAfterMove } from './move-labels';
 import type { PassageLoader } from './loader';
 import type { PassageDoc } from './passage-doc';
 import { Spine, type SpineSeed } from './spine';
@@ -26,6 +27,8 @@ import {
   EMPTY_PARAGRAPH,
   collapseLabelChanges,
   joinAtSeam,
+  planMove,
+  withChildren,
 } from './work-document-helpers';
 import { WorkHistory } from './work-history';
 
@@ -91,7 +94,7 @@ export type InsertPassageInput = {
  * windowed set of passage documents, and one command log over the two.
  *
  * The structural operations are the reason this class exists. Split, merge,
- * insert, delete and reorder each touch one or two passage documents *and* the
+ * insert, delete and move each touch one or two passage documents *and* the
  * spine, and neither piece is meaningful without the other — a split that
  * updated two documents but not the order would lose a passage. Recording them
  * as commands is what makes them undoable as units.
@@ -562,20 +565,46 @@ export class WorkDocument {
     if (adopted.size) this.log.forgetSnapshotsOf(adopted);
   }
 
-  /** Move a passage to another position. */
-  reorder(uuid: string, toIndex: number): boolean {
-    const result = this.spine.move(uuid, toIndex, this.mutation());
-    if (!result.moved || result.from === result.to) return result.moved;
+  /**
+   * Move passages, with their child passages, next to another passage of
+   * their tab, as one command. The passages must be a contiguous run; the
+   * labels renumber where they left and where they landed. Returns false,
+   * changing nothing, for a move that is not one: a run that is not
+   * contiguous, a target in another tab or inside the run.
+   */
+  movePassages(
+    uuids: string[],
+    target: { uuid: string; edge: 'before' | 'after' },
+  ): boolean {
+    const run = withChildren(this.spine, uuids);
+    if (!run) return false;
+    const plan = planMove(this.spine, run, target);
+    if (!plan) return false;
 
+    const moved: MoveChange[] = [];
+    const order = plan.to > plan.from ? [...run].reverse() : run;
+    order.forEach((uuid) => {
+      const result = this.spine.move(uuid, plan.to + run.indexOf(uuid), {
+        renumber: false,
+      });
+      if (result.from !== result.to) {
+        moved.push({ uuid, from: result.from, to: result.to });
+      }
+    });
+    if (!moved.length) return false;
+
+    const labels = this.relabelMove(run, plan.source);
+    // The save moves them; their labels are saved with them.
+    run.forEach((uuid) => this.store.markDirty(uuid));
     this.history.record({
       kind: 'reorder',
       content: [],
       inserted: [],
       removed: [],
-      moved: [{ uuid, from: result.from, to: result.to }],
-      labels: result.labelChanges,
-      focusAfterUndo: { uuid, where: 'start' },
-      focusAfterRedo: { uuid, where: 'start' },
+      moved,
+      labels,
+      focusAfterUndo: { uuid: run[0], where: 'start' },
+      focusAfterRedo: { uuid: run[0], where: 'start' },
     });
 
     this.notify();
@@ -774,6 +803,30 @@ export class WorkDocument {
   }
 
   /** How a mutation treats labels: an outlined work derives them instead. */
+  /** Renumber after `run` moved, unless an outline numbers the rows. */
+  private relabelMove(run: string[], source: string | null): LabelChange[] {
+    if (this.outline) return [];
+    const entries = this.spine.entries();
+    const start = this.spine.indexOf(run[0]);
+    const tab = entries[start].tab;
+    const first = entries.findIndex((entry) => entry.tab === tab);
+    const changes = labelsAfterMove({
+      labels: entries.map((entry) => entry.label),
+      tohs: entries.map((entry) => entry.toh),
+      start,
+      end: start + run.length,
+      first,
+      source: source ? this.spine.indexOf(source) : -1,
+    });
+    const labels = [...changes].map(([at, label]) => ({
+      uuid: entries[at].uuid,
+      from: entries[at].label,
+      to: label,
+    }));
+    this.spine.applyLabels(labels.map(({ uuid, to }) => ({ uuid, label: to })));
+    return labels;
+  }
+
   private mutation(deleted?: boolean) {
     return { renumber: !this.outline, ...(deleted ? { deleted } : {}) };
   }
