@@ -57,8 +57,7 @@ export const OptionChoices = ({
               <input
                 type="radio"
                 name={name}
-                aria-label={option.label || undefined}
-                aria-labelledby={option.label ? undefined : text}
+                aria-label={option.label || option.text}
                 aria-describedby={described}
                 className={cn(
                   RADIO_STYLE,

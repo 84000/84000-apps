@@ -25,6 +25,8 @@ export type ComparisonCellViewProps = {
   name: string;
   decision: ItemDecision;
   onDecide: (change: Partial<ItemDecision>) => void;
+  /** Changes on each send; see `InPlaceText`. */
+  sends?: number;
 };
 
 /**
@@ -40,6 +42,7 @@ export const ComparisonCellView = ({
   name,
   decision,
   onDecide,
+  sends,
 }: ComparisonCellViewProps) => {
   if (isOptionsCell(cell)) {
     return (
@@ -52,6 +55,7 @@ export const ComparisonCellView = ({
           editable
             ? (chosen) => (
                 <InPlaceText
+                  sends={sends}
                   label={column.label}
                   original={chosen.text}
                   text={decision.optionEdits?.[chosen.id]}
@@ -81,6 +85,7 @@ export const ComparisonCellView = ({
   if (editable && isTextCell(cell)) {
     return (
       <InPlaceText
+        sends={sends}
         label={column.label}
         original={cell.text}
         text={decision.textEdits?.[column.id]}

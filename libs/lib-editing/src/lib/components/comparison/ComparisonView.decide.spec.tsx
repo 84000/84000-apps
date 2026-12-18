@@ -206,6 +206,22 @@ describe('ComparisonView: deciding', () => {
     ]);
   });
 
+  it('sends a box left open as if saved, and closes it', async () => {
+    open({
+      columns,
+      editable: ['en'],
+      items: [item(1, { cells: { en: { text: 'Agent text' } } })],
+    });
+
+    fireEvent.click(button(1, 'Edit English'));
+    fireEvent.change(textbox(1, 'English'), { target: { value: 'Draft' } });
+    await send();
+    expect(sentDecisions()).toEqual([{ id: 'i1', edits: { en: 'Draft' } }]);
+    expect(inItem(1).queryByRole('textbox', { name: 'English' })).toBeNull();
+    expect(inItem(1).getByText('Edited')).toBeTruthy();
+    expect(await screen.findByText('Sent to Claude.')).toBeTruthy();
+  });
+
   it('marks differences against the saved text', () => {
     open({
       columns,

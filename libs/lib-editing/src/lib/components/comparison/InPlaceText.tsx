@@ -15,6 +15,8 @@ export type InPlaceTextProps = {
   onChange: (text: string | undefined) => void;
   /** The text as the cell shows it. */
   children: (text: string) => ReactNode;
+  /** Changes when the decisions are sent; an open box then closes as if saved. */
+  sends?: number;
 };
 
 /**
@@ -30,6 +32,7 @@ export const InPlaceText = ({
   text,
   onChange,
   children,
+  sends,
 }: InPlaceTextProps) => {
   const [open, setOpen] = useState(false);
   // The edit when the box opened, for Cancel.
@@ -52,6 +55,16 @@ export const InPlaceText = ({
     refocus.current = true;
     setOpen(false);
   };
+
+  // A send takes an open box's text as if saved: it is already written
+  // through, so the box only closes (changing the decision would make the
+  // send's outcome stale).
+  const sendsSeen = useRef(sends);
+  useEffect(() => {
+    if (sends === sendsSeen.current) return;
+    sendsSeen.current = sends;
+    setOpen(false);
+  });
 
   if (open) {
     return (

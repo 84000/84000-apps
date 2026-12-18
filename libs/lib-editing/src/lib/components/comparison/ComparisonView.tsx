@@ -79,6 +79,8 @@ export const ComparisonView = ({
   const [target, setTarget] = useState<{ position: number }>();
   const [decisions, setDecisions] = useState<ComparisonDecisions>({});
   const [sendState, setSendState] = useState<SendState>('idle');
+  // Counts sends, so text boxes left open close as if saved.
+  const [sends, setSends] = useState(0);
   // The decisions a pending send carries; a later change makes its outcome stale.
   const current = useRef(decisions);
   const body = useRef<HTMLDivElement>(null);
@@ -102,6 +104,7 @@ export const ComparisonView = ({
 
   const send = async () => {
     const sending = decisions;
+    setSends((count) => count + 1);
     setSendState('sending');
     const sent = await withinSendTimeout(
       onSend(formatComparisonDecisions(set, sending)),
@@ -199,6 +202,7 @@ export const ComparisonView = ({
                   name={`options-${position}`}
                   decision={decision}
                   onDecide={(change) => decide(item.id, change)}
+                  sends={sends}
                 />
               )}
               badge={
