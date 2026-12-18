@@ -9,6 +9,12 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { textareaStyle } from './textarea-style';
 
+/** The controls under the text: compact, close together, at the end. */
+const ACTIONS_STYLE = '-me-2 flex justify-end';
+const ACTION_STYLE = 'size-8';
+/** Save and Cancel: their circled icons read small at the usual size. */
+const DECIDE_STYLE = 'size-8 [&_svg]:size-5';
+
 /** Props for {@link InPlaceText}. */
 export type InPlaceTextProps = {
   /** The column's label, naming the text box and the controls. */
@@ -89,15 +95,15 @@ export const InPlaceText = ({
 
   // A fragment, so the label keeps its spacing to the text in the parent.
   const top = (heading || marked) && (
-    <div className="flex items-center justify-between gap-2">
+    <div
+      className={cn(
+        'flex items-center justify-between gap-2',
+        marked && 'mb-1.5',
+      )}
+    >
       {heading}
       {marked && (
-        // Pulled into a label's row without making it taller, except over an
-        // open box, whose focus ring it would touch.
-        <Badge
-          variant="outline"
-          className={cn('ms-auto', heading && !opened && '-my-1')}
-        >
+        <Badge variant="outline" className="ms-auto px-2 py-0">
           Edited
         </Badge>
       )}
@@ -118,10 +124,11 @@ export const InPlaceText = ({
             value={shown}
             onChange={(event) => onChange(event.target.value)}
           />
-          <div className="-ms-3 flex gap-1">
+          <div className={ACTIONS_STYLE}>
             <Button
               variant="ghost"
               size="icon"
+              className={DECIDE_STYLE}
               aria-label="Save"
               onClick={() => close(text)}
             >
@@ -131,6 +138,7 @@ export const InPlaceText = ({
             <Button
               variant="ghost"
               size="icon"
+              className={DECIDE_STYLE}
               aria-label="Cancel"
               onClick={() => close(opened.before)}
             >
@@ -147,11 +155,12 @@ export const InPlaceText = ({
       {top}
       <div className="flex flex-col gap-1">
         {children(shown)}
-        <div className="-ms-3 flex items-center gap-1">
+        <div className={ACTIONS_STYLE}>
           <Button
             ref={edit}
             variant="ghost"
             size="icon"
+            className={ACTION_STYLE}
             aria-label={`Edit ${label}`}
             onClick={() => setOpened({ before: text })}
           >
@@ -161,6 +170,7 @@ export const InPlaceText = ({
             <Button
               variant="ghost"
               size="icon"
+              className={ACTION_STYLE}
               aria-label={`Reset ${label}`}
               onClick={() => {
                 onChange(undefined);
