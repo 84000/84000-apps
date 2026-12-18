@@ -712,7 +712,8 @@ export type Mutation = {
   deleteComment: DeleteCommentResult;
   /**
    * Remove one `type = 'comment'` annotation row from a passage.
-   * Author of the anchored thread or `editor.edit` only.
+   * Enforces author-of-anchored-thread or `editor.edit` in the GraphQL/data-access
+   * layer (DB RLS permits `type = 'comment'` writes at `editor.read`).
    * Requires editor.read permission.
    */
   deleteCommentAnchor: DeleteCommentAnchorResult;
