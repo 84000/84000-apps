@@ -8,6 +8,6 @@ import { hasTibetan } from './text-ranges';
  */
 export const textareaStyle = (value: string) =>
   cn(
-    'border-input bg-background placeholder:text-muted-foreground w-full rounded-md border px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y',
+    'border-input bg-background placeholder:text-muted-foreground w-full rounded-md border px-3 py-2 text-sm shadow-xs ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-y',
     hasTibetan(value) && 'font-tibetan text-base leading-8',
   );

@@ -1,4 +1,4 @@
-import { Button, MutedText } from '@eightyfourthousand/design-system/core';
+import { Button } from '@eightyfourthousand/design-system/core';
 import { SparklesIcon } from 'lucide-react';
 import type {
   ComparisonAction,
@@ -35,28 +35,30 @@ export const SuggestionNote = ({
   return (
     <aside
       aria-label="Suggestion"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-2"
+      className="grid grid-cols-[auto_1fr_auto] gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-2"
     >
-      <SparklesIcon aria-hidden className="size-4 text-muted-foreground" />
-      <span className="text-muted-foreground">Suggested</span>
-      {suggested && (
-        <span className="font-medium">
-          <ScriptText text={suggested} />
-        </span>
-      )}
+      <SparklesIcon aria-hidden className="size-4 self-center text-darkgray" />
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 self-center">
+        <span className="text-darkgray">Suggested</span>
+        {suggested && (
+          <span className="font-medium">
+            <ScriptText text={suggested} />
+          </span>
+        )}
+      </div>
       <Button
         variant="outline"
-        size="xs"
-        className="ms-auto"
+        size="sm"
+        className="self-center max-sm:order-last max-sm:col-start-2 max-sm:justify-self-start"
         disabled={!action && !option}
         onClick={onAccept}
       >
         Accept suggestion
       </Button>
       {suggestion.reason && (
-        <MutedText className="w-full whitespace-pre-wrap ps-7">
+        <p className="col-span-2 col-start-2 whitespace-pre-wrap text-sm text-darkgray">
           <ScriptText text={suggestion.reason} />
-        </MutedText>
+        </p>
       )}
     </aside>
   );

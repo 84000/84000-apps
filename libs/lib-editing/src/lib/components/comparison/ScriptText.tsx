@@ -21,11 +21,13 @@ export type ScriptTextProps = {
 const CHANGE = {
   removed: {
     Element: 'del',
-    className: 'bg-destructive/10 line-through decoration-destructive',
+    className:
+      'rounded-sm bg-destructive/15 line-through decoration-destructive',
   },
   added: {
     Element: 'ins',
-    className: 'bg-success/15 underline decoration-success underline-offset-2',
+    className:
+      'rounded-sm bg-success/25 underline decoration-success underline-offset-2',
   },
 } as const;
 
@@ -42,7 +44,11 @@ export const ScriptText = ({ text, marks, changes }: ScriptTextProps) => {
     splitByRanges(start, end, runs).map((piece) => {
       const part = text.slice(piece.start, piece.end);
       return piece.range ? (
-        <span key={piece.start} lang="bo" className="font-tibetan text-[1.2em]">
+        <span
+          key={piece.start}
+          lang="bo"
+          className="font-tibetan text-[1.2em] font-normal"
+        >
           {part}
         </span>
       ) : (
@@ -55,7 +61,7 @@ export const ScriptText = ({ text, marks, changes }: ScriptTextProps) => {
       piece.range ? (
         <mark
           key={piece.start}
-          className="rounded-sm bg-warning/30 text-inherit"
+          className="rounded-sm bg-highlight text-inherit"
         >
           {script(piece)}
         </mark>
