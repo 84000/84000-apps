@@ -1,6 +1,7 @@
 import type { NodeViewRenderer } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { PassageReference } from './PassageNode.ssr';
+import { BLANK_PASSAGE_ATTRIBUTE, isBlankPassage } from './blank-passage';
 import {
   PASSAGE_CONTENT_CLASS,
   PASSAGE_INNER_CLASS,
@@ -20,7 +21,7 @@ const BOOKMARK_SVG =
  * plugin in addProseMirrorPlugins. ignoreMutation shields that chrome from
  * ProseMirror's mutation observer so syncing it never triggers a reparse loop.
  */
-export const createPassageNodeView: NodeViewRenderer = ({ node }) => {
+export const createPassageNodeView: NodeViewRenderer = ({ node, editor }) => {
   let current = node;
 
   const wrapper = document.createElement('div');
@@ -34,6 +35,11 @@ export const createPassageNodeView: NodeViewRenderer = ({ node }) => {
     else wrapper.removeAttribute('data-passage-type');
     if (n.attrs.invalid) wrapper.setAttribute('data-invalid', 'true');
     else wrapper.removeAttribute('data-invalid');
+    // Only a reader may hide a blank passage; an editor must show it.
+    const blank =
+      !editor.isEditable &&
+      isBlankPassage({ label: n.attrs.label, text: n.textContent });
+    wrapper.toggleAttribute(BLANK_PASSAGE_ATTRIBUTE, blank);
   };
   applyWrapperAttrs(node);
 

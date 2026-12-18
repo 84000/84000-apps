@@ -14,16 +14,19 @@ const getSheet = () => {
   return styleEl?.sheet ?? null;
 };
 
+/** The toh rule, and the two blank-passage rules after it. */
+const RULES = 3;
+
 describe('useTohToggle', () => {
   afterEach(() => {
     document.getElementById('dynamic-visibility-rules')?.remove();
   });
 
-  it('inserts a single rule hiding non-active tohs', () => {
+  it('inserts the toh rule first, then the blank-passage rules', () => {
     renderHook(() => useTohToggle({ toh: 'toh257' }));
 
     const sheet = getSheet();
-    expect(sheet?.cssRules.length).toBe(1);
+    expect(sheet?.cssRules.length).toBe(RULES);
     expect(sheet?.cssRules[0].cssText).toContain(
       '[data-toh]:not([data-toh="toh257"])',
     );
@@ -34,7 +37,7 @@ describe('useTohToggle', () => {
     renderHook(() => useTohToggle({ toh: undefined }));
 
     const sheet = getSheet();
-    expect(sheet?.cssRules.length).toBe(1);
+    expect(sheet?.cssRules.length).toBe(RULES);
     expect(sheet?.cssRules[0].cssText).toContain('[data-toh] {');
   });
 
@@ -46,7 +49,7 @@ describe('useTohToggle', () => {
     rerender({ toh: 'toh2' as TohokuCatalogEntry });
 
     const sheet = getSheet();
-    expect(sheet?.cssRules.length).toBe(1);
+    expect(sheet?.cssRules.length).toBe(RULES);
     expect(sheet?.cssRules[0].cssText).toContain('[data-toh="toh2"]');
   });
 
@@ -93,7 +96,7 @@ describe('useTohToggle', () => {
     ).not.toThrow();
 
     const sheet = getSheet();
-    expect(sheet?.cssRules.length).toBe(1);
+    expect(sheet?.cssRules.length).toBe(RULES);
     expect((sheet?.cssRules[0] as CSSStyleRule).selectorText).toBe(
       '[data-toh]',
     );

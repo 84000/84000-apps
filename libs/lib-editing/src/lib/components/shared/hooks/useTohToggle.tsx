@@ -5,6 +5,7 @@ import {
   TohokuCatalogEntry,
 } from '@eightyfourthousand/data-access';
 import { useEffect } from 'react';
+import { blankPassageRules } from '../../editor/extensions/Passage/blank-passage';
 
 /**
  * Selects the Toh-scoped markup that does not belong to `toh`: everything
@@ -30,13 +31,22 @@ export const tohHiddenSelector = (toh?: TohokuCatalogEntry) => {
 };
 
 /**
- * The same rule as `useTohToggle`, drawn with the page, so markup the server
+ * The rules that hide what doesn't belong to `toh`: its markup, and any blank
+ * passage left with nothing to draw.
+ */
+const tohVisibilityRules = (toh?: TohokuCatalogEntry) => {
+  const selector = tohHiddenSelector(toh);
+  return [`${selector} { display: none; }`, ...blankPassageRules(selector)];
+};
+
+/**
+ * The same rules as `useTohToggle`, drawn with the page, so markup the server
  * renders for another Toh is hidden before the browser runs any script. Draws
  * nothing until a catalogued Toh is active.
  */
 export const TohVisibilityStyle = ({ toh }: { toh?: TohokuCatalogEntry }) =>
   canonicalToh(toh) ? (
-    <style>{`${tohHiddenSelector(toh)} { display: none; }`}</style>
+    <style>{tohVisibilityRules(toh).join('\n')}</style>
   ) : null;
 
 export const useTohToggle = ({ toh }: { toh?: TohokuCatalogEntry }) => {
@@ -65,11 +75,14 @@ export const useTohToggle = ({ toh }: { toh?: TohokuCatalogEntry }) => {
       sheet.deleteRule(0);
     }
 
-    const selector = tohHiddenSelector(toh);
-    try {
-      sheet.insertRule(`${selector} { display: none; }`, 0);
-    } catch (e) {
-      console.error('Failed to insert toh visibility rule:', e);
-    }
+    // One rule at a time, so one the browser can't parse doesn't take the
+    // others with it.
+    tohVisibilityRules(toh).forEach((rule) => {
+      try {
+        sheet.insertRule(rule, sheet.cssRules.length);
+      } catch (e) {
+        console.error('Failed to insert toh visibility rule:', e);
+      }
+    });
   }, [toh]);
 };

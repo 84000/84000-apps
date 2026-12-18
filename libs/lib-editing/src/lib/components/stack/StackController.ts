@@ -15,6 +15,7 @@ import {
   type WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
+import { hasNoLabel } from '../editor/extensions/Passage/blank-passage';
 import { locationForPassageType, typeChoicesFor } from '../shared/types';
 
 import * as bibliography from './bibliography-structure';
@@ -494,6 +495,20 @@ export class StackController {
    * Static HTML for a row that doesn't carry a live editor, or null when the
    * passage has not been hydrated.
    */
+  /**
+   * Whether the row is a blank passage a reader may hide: a passage row in a
+   * read-only view, with no label and no text. An editor always shows it.
+   */
+  isBlankRow = (meta: PassageMeta): boolean =>
+    this.blankable(meta) && this.content.hasBlankText(meta.uuid);
+
+  /** `isBlankRow` without keeping what it reads, for a document read once. */
+  readBlankRow = (meta: PassageMeta): boolean =>
+    this.blankable(meta) && this.content.readBlankText(meta.uuid);
+
+  private blankable = (meta: PassageMeta) =>
+    this.readOnly && this.rows === 'passages' && hasNoLabel(meta.label);
+
   getStaticHTML = (uuid: string): string | null =>
     this.content.getStaticHTML(uuid);
 

@@ -98,6 +98,34 @@
     content: none;
   }
 
+  /* A blank passage (unlabelled, no text; the reader marks it) takes no space
+     when none of its markers are drawn. The Toh-aware form of these rules is
+     lib-editing's `blankPassageRules`; keep the marker lists in step. */
+  [data-blank-passage]:not(
+    :has(
+      :is(
+        .mention-link,
+        .end-note-link,
+        img:not(.ProseMirror-separator),
+        audio,
+        video
+      )
+    )
+  ),
+  .focus-mode
+    [data-blank-passage]:not(
+      :has(
+        :is(
+          .mention-link:not([entity-type='folio']),
+          img:not(.ProseMirror-separator),
+          audio,
+          video
+        )
+      )
+    ) {
+    display: none;
+  }
+
   .mention-link[entity-type='folio'] {
     @apply px-px;
   }

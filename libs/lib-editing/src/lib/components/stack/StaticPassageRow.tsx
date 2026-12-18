@@ -54,6 +54,7 @@ export const StaticPassageRow = memo(
         references={controller.getReferences(meta.uuid)}
         className={look.className}
         contentStyle={look.style}
+        blank={controller.isBlankRow(meta)}
         {...glossaryRowChrome(controller, meta.uuid)}
       >
         {html === null ? (

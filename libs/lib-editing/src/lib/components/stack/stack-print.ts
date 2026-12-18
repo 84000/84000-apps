@@ -8,8 +8,11 @@ const PRINT_BATCH = 200;
 /** Reads started, for their windows' keys. */
 let reads = 0;
 
-/** A row as printed: its metadata and its static HTML. */
-export type StackPrintRow = { meta: PassageMeta; html: string };
+/**
+ * A row as printed: its metadata, its static HTML, and whether it is a blank
+ * passage the reader may hide.
+ */
+export type StackPrintRow = { meta: PassageMeta; html: string; blank: boolean };
 
 /** Rows read so far, out of those known so far. */
 export type StackPrintProgress = { loaded: number; total: number };
@@ -80,7 +83,7 @@ export const readStackForPrint = async (
         const meta = controller.getMeta(uuid);
         const html = controller.readStaticHTML(uuid);
         if (!meta || html === null) return null;
-        rows.push({ meta, html });
+        rows.push({ meta, html, blank: controller.readBlankRow(meta) });
       }
       report(rows.length);
     }
