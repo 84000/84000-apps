@@ -667,7 +667,11 @@ export class StackController {
     }
     const pos = at ?? this.live.getEditor(uuid)?.state.selection.$from.pos;
     if (pos === undefined) return false;
-    const result = this.work.split(uuid, pos, type);
+    // A position given is the second Enter's: it turns the empty block the
+    // first made into the split, so undo takes both at once.
+    const result = this.work.split(uuid, pos, type, {
+      takesLastEdit: at !== undefined,
+    });
     if (!result) return false;
     this.focusPassage(result.uuid, 'start');
     return true;
