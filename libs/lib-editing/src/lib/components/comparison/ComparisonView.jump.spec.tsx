@@ -24,7 +24,9 @@ it('turns to the page of the item jumped to and scrolls to it, even when it is a
   Element.prototype.scrollIntoView = jest.fn(function (this: Element) {
     scrolled.push(this.id);
   });
-  render(<ComparisonView set={set} folioSource={noFolios} />);
+  render(
+    <ComparisonView onSend={jest.fn()} set={set} folioSource={noFolios} />,
+  );
 
   fireEvent.click(screen.getByRole('button', { name: 'Jump to 13' }));
   expect(screen.getByRole('article', { name: 'Item 13' })).toBeTruthy();
