@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { TohokuCatalogEntry } from '@eightyfourthousand/data-access';
+import { BLANK_PASSAGE_ATTRIBUTE, isBlankPassage } from './blank-passage';
 import {
   PASSAGE_CONTENT_CLASS,
   PASSAGE_INNER_CLASS,
@@ -83,6 +84,9 @@ export const PassageNodeSSR = Node.create({
       ...(toh ? { 'data-toh': toh } : {}),
       ...(type ? { 'data-passage-type': type } : {}),
       ...(node.attrs.invalid ? { 'data-invalid': 'true' } : {}),
+      ...(isBlankPassage({ label, text: node.textContent })
+        ? { [BLANK_PASSAGE_ATTRIBUTE]: '' }
+        : {}),
       ...(uuid ? { id: uuid } : {}),
     });
 

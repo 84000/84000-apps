@@ -46,6 +46,7 @@ export class StackRowContent {
   private charCounts = new Map<string, number>();
   private staticHTML = new Map<string, string>();
   private compareLeads = new Map<string, string>();
+  private blankText = new Map<string, boolean>();
   /** HTML the host gave for rows, which wins over their documents. */
   private readonly givenHTML?: ReadonlyMap<string, string>;
   /** Draws a row's document as HTML. */
@@ -148,6 +149,25 @@ export class StackRowContent {
   };
 
   /**
+   * Whether a row's text is empty or whitespace. False for a row drawn from
+   * given HTML or not yet hydrated: neither has text to read.
+   */
+  hasBlankText = (uuid: string): boolean => {
+    const cached = this.blankText.get(uuid);
+    if (cached !== undefined) return cached;
+    const blank = this.readBlankText(uuid);
+    if (this.work.store.peek(uuid)) this.blankText.set(uuid, blank);
+    return blank;
+  };
+
+  /** `hasBlankText` without keeping it, as `readStaticHTML` is to `getStaticHTML`. */
+  readBlankText = (uuid: string): boolean => {
+    if (this.givenHTML?.has(uuid)) return false;
+    const doc = this.work.store.peek(uuid);
+    return !!doc && !doc.text.trim();
+  };
+
+  /**
    * The Compare column's top margin for a passage, which follows its first
    * block. Cached with the static HTML, and invalidated with it.
    */
@@ -181,6 +201,7 @@ export class StackRowContent {
     const unobserve = doc.observe(() => {
       this.staticHTML.delete(uuid);
       this.compareLeads.delete(uuid);
+      this.blankText.delete(uuid);
       this.charCounts.set(uuid, doc.text.length);
       this.bump();
     });
@@ -215,6 +236,7 @@ export class StackRowContent {
       this.wiring.delete(uuid);
       this.staticHTML.delete(uuid);
       this.compareLeads.delete(uuid);
+      this.blankText.delete(uuid);
       // The passage's text history went with its document; the command log
       // would otherwise stall on entries it can no longer replay.
       this.work.log.forgetText(uuid);

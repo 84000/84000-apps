@@ -22,6 +22,8 @@ import {
   DialogTitle,
 } from '@eightyfourthousand/design-system';
 
+import { cn } from '@eightyfourthousand/lib-utils';
+
 import { useNavigation } from '../shared/NavigationContext';
 import { GlossaryInstanceBody } from '../shared/glossary/GlossaryInstanceBody';
 import type { StackController } from './StackController';
@@ -114,7 +116,7 @@ const readGlossary = async (
 export const StackPrint = ({ children }: { children: ReactNode }) => {
   const stack = useStackWork();
   const reader = stack?.readOnly ? stack : null;
-  const { uuid, toh, imprint } = useNavigation();
+  const { uuid, toh, imprint, focusMode } = useNavigation();
   const [session, setSession] = useState<Session>({ phase: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -257,6 +259,7 @@ export const StackPrint = ({ children }: { children: ReactNode }) => {
           <PrintDocumentView
             document={session.document}
             title={imprint?.mainTitles?.en}
+            focusMode={focusMode}
           />,
           document.body,
         )}
@@ -264,20 +267,28 @@ export const StackPrint = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** The whole text, laid out in flow for printing. */
+/**
+ * The whole text, laid out in flow for printing. It is drawn outside the
+ * reader, so it carries focus mode itself to print as the reader shows.
+ */
 const PrintDocumentView = ({
   document,
   title,
+  focusMode,
 }: {
   document: PrintDocument;
   title?: string;
+  focusMode?: boolean;
 }) => (
-  <div data-stack-print="" className="w-full max-w-readable mx-auto">
+  <div
+    data-stack-print=""
+    className={cn('w-full max-w-readable mx-auto', focusMode && 'focus-mode')}
+  >
     <style>{PRINT_CSS}</style>
     {title && <h1 className="mb-8 text-3xl">{title}</h1>}
     {document.parts.map(({ controller, rows }) => (
       <section key={controller.getTab()} className="mb-12">
-        {rows.map(({ meta, html }) => {
+        {rows.map(({ meta, html, blank }) => {
           const look = controller.rowStyle(meta);
           return (
             <div key={meta.uuid} className="flow-root w-full">
@@ -286,6 +297,7 @@ const PrintDocumentView = ({
                 label={meta.label}
                 className={look.className}
                 contentStyle={look.style}
+                blank={blank}
               >
                 <StaticPassageHTML html={html} />
               </StackRow>

@@ -156,3 +156,36 @@
     @apply italic;
   }
 }
+
+/* A blank passage (unlabelled, no text; the reader marks it) takes no space
+   when nothing in it is drawn. Outside the layer, so it beats a display
+   utility on the row. The Toh-aware form is lib-editing's `blankPassageRules`;
+   keep the lists in step. */
+[data-blank-passage]:not(
+  :has(
+    :is(
+      .mention-link,
+      .end-note-link,
+      img:not(.ProseMirror-separator),
+      audio,
+      video,
+      .passage-compare-source:not(.hidden),
+      [data-passage-reference]
+    )
+  )
+),
+.focus-mode
+  [data-blank-passage]:not(
+    :has(
+      :is(
+        .mention-link:not([entity-type='folio']),
+        img:not(.ProseMirror-separator),
+        audio,
+        video,
+        .passage-compare-source:not(.hidden),
+        [data-passage-reference]
+      )
+    )
+  ) {
+  display: none;
+}

@@ -9,6 +9,7 @@ import {
   PASSAGE_LABEL_CLASS,
   PASSAGE_REFERENCES_CLASS,
 } from '../editor/extensions/Passage/classes';
+import { BLANK_PASSAGE_ATTRIBUTE } from '../editor/extensions/Passage/blank-passage';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
 import { COMPARE_LEAD_DEFAULT } from '../editor/extensions/Passage/passage-chrome';
 
@@ -36,6 +37,7 @@ export const StackRow = ({
   header,
   footer,
   contentHidden,
+  blank,
   children,
 }: {
   uuid: string;
@@ -61,12 +63,15 @@ export const StackRow = ({
   footer?: ReactNode;
   /** Keep the content out of sight; the header or footer stands in for it. */
   contentHidden?: boolean;
+  /** A reader's blank passage, hidden when none of its markers show. */
+  blank?: boolean;
   children: ReactNode;
 }) => (
   <div
     id={uuid}
     data-stack-passage={uuid}
     data-stack-selected={selected ? '' : undefined}
+    {...(blank ? { [BLANK_PASSAGE_ATTRIBUTE]: '' } : {})}
     // No vertical padding: it would trap the first block's margin, dropping
     // the content below the label. Spacing comes from the block margins.
     className="relative w-full scroll-mt-20"
