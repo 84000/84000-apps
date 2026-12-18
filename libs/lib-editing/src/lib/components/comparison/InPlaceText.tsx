@@ -51,7 +51,10 @@ export const InPlaceText = ({
   });
 
   const close = (keep: string | undefined) => {
-    onChange(keep === original ? undefined : keep);
+    const next = keep === original ? undefined : keep;
+    // Unchanged, the decision is left alone: a change would reset the send
+    // status, or make a pending send's outcome stale.
+    if (next !== text) onChange(next);
     refocus.current = true;
     setOpen(false);
   };
@@ -64,7 +67,7 @@ export const InPlaceText = ({
     if (sends === sendsSeen.current) return;
     sendsSeen.current = sends;
     setOpen(false);
-  });
+  }, [sends]);
 
   if (open) {
     return (

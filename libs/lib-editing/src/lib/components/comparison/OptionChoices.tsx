@@ -48,10 +48,13 @@ export const OptionChoices = ({
         {options.map((option, index) => {
           const text = `${name}-text-${index}`;
           const note = option.note ? `${name}-note-${index}` : undefined;
-          // Named by the label, or by the text when there is no label.
-          const described = option.label
-            ? [text, note].filter(Boolean).join(' ')
-            : note;
+          // Named by the label, or by the text when there is no label;
+          // described by the text unless it stands in for editing controls.
+          const editing = choice.option === option.id && chosenText;
+          const described =
+            option.label && !editing
+              ? [text, note].filter(Boolean).join(' ')
+              : note;
           return (
             <label key={option.id} className={OPTION_STYLE}>
               <input
