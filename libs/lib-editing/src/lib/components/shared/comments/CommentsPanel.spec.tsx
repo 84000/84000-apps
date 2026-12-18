@@ -1575,5 +1575,76 @@ describe('CommentsPanel', () => {
       expect(mockDeleteComment).not.toHaveBeenCalled();
       expect(mockRemoveCommentAnchors).not.toHaveBeenCalled();
     });
+
+    it('reloads panel state if a multi-anchor read-only delete fails partway', async () => {
+      mockEditorState.readOnly = true;
+      mockDeleteCommentAnchor
+        .mockResolvedValueOnce({ success: true, uuid: 'a1' })
+        .mockResolvedValueOnce({ success: false, error: 'boom' });
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('t1', { passageUuids: ['p1'], anchored: true }),
+      ]);
+      mockGetPassageComments.mockResolvedValue(
+        page({
+          anchored: [
+            {
+              thread: thread('t1'),
+              anchors: [
+                { uuid: 'a1', passageUuid: 'p1', start: 0, end: 4 },
+                { uuid: 'a2', passageUuid: 'p1', start: 4, end: 8 },
+              ],
+            },
+          ],
+        }),
+      );
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of t1');
+      mockGetWorkCommentThreads.mockClear();
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      await waitFor(() =>
+        expect(mockDeleteCommentAnchor).toHaveBeenCalledTimes(2),
+      );
+      expect(mockDeleteComment).not.toHaveBeenCalled();
+      await waitFor(() => expect(mockGetWorkCommentThreads).toHaveBeenCalled());
+    });
+
+    it('refuses read-only deletion of a bibliography-anchored thread', async () => {
+      mockEditorState.readOnly = true;
+      mockGetWorkCommentThreads.mockResolvedValue([
+        place('b-thread', {
+          entityType: 'bibliography',
+          entityUuid: 'b1',
+          passageUuids: [],
+        }),
+      ]);
+      mockGetBibliographyComments.mockResolvedValue([
+        {
+          passageUuid: 'b1',
+          label: '1.2',
+          type: 'bibliography',
+          sort: 0,
+          anchored: [
+            {
+              thread: thread('b-thread'),
+              anchors: [{ uuid: 'ba1', passageUuid: 'b1', start: 0, end: 4 }],
+            },
+          ],
+          unanchored: [],
+        },
+      ]);
+
+      render(<CommentsPanel workUuid="w1" />);
+      await screen.findByText('body of b-thread');
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      expect(mockDeleteCommentAnchor).not.toHaveBeenCalled();
+      expect(mockDeleteComment).not.toHaveBeenCalled();
+    });
   });
 });

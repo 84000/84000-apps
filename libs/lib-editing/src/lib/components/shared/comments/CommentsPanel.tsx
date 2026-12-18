@@ -519,7 +519,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
   const actions: CommentActions = useMemo(
     () => ({
       reply: async (parentUuid, content) => {
-        const result = await replyToComment({ client, parentUuid, content });
+        let result;
+        try {
+          result = await replyToComment({ client, parentUuid, content });
+        } catch (error) {
+          console.error('Error replying to comment:', error);
+          fail('Could not post reply.');
+          return;
+        }
         if (result && !result.success) {
           fail(result.error ?? 'Could not post reply.');
           return;
@@ -527,7 +534,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         reload();
       },
       edit: async (uuid, content) => {
-        const result = await updateComment({ client, uuid, content });
+        let result;
+        try {
+          result = await updateComment({ client, uuid, content });
+        } catch (error) {
+          console.error('Error updating comment:', error);
+          fail('Could not update comment.');
+          return;
+        }
         if (result && !result.success) {
           fail(result.error ?? 'Could not update comment.');
           return;
@@ -539,6 +553,10 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
           // Read-only mode has no passage save: delete every raw passage anchor
           // directly on the server first, then strip marks remotely from held
           // documents before deleting the thread.
+          if (!threads) {
+            fail('Comments are still loading. Try again.');
+            return;
+          }
           const hasNonPassageAnchors = [...bibliography, ...glossary].some(
             (entry) =>
               entry.anchored.some(
@@ -561,29 +579,45 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
               ),
             ),
           ];
-          const place = threads?.find(({ threadUuid }) => threadUuid === uuid);
+          const place = threads.find(({ threadUuid }) => threadUuid === uuid);
           if (place?.anchored && rawAnchorUuids.length === 0) {
             fail(
               'Could not find this comment’s anchors. Reload and try again.',
             );
             return;
           }
+          let deletedAnchors = 0;
           for (const anchorUuid of rawAnchorUuids) {
-            const removed = await deleteCommentAnchor({
-              client,
-              uuid: anchorUuid,
-            });
-            if (!removed.success) {
-              fail(removed.error ?? 'Could not remove comment anchor.');
+            let removed;
+            try {
+              removed = await deleteCommentAnchor({
+                client,
+                uuid: anchorUuid,
+              });
+            } catch (error) {
+              console.error('Error removing comment anchor:', error);
+              removed = undefined;
+            }
+            if (!removed?.success) {
+              fail(removed?.error ?? 'Could not remove comment anchor.');
+              if (deletedAnchors > 0) reload();
               return;
             }
+            deletedAnchors++;
           }
           if (rawAnchorUuids.length > 0) {
             await removeCommentAnchors(uuid, [], [], 'adjustment');
           }
-          const result = await deleteComment({ client, uuid });
-          if (!result.success) {
-            fail(result.error ?? 'Could not delete comment.');
+          let result;
+          try {
+            result = await deleteComment({ client, uuid });
+          } catch (error) {
+            console.error('Error deleting comment:', error);
+            result = undefined;
+          }
+          if (!result?.success) {
+            fail(result?.error ?? 'Could not delete comment.');
+            if (deletedAnchors > 0) reload();
             return;
           }
           if (uuid === notice) setNotice(undefined);
@@ -610,9 +644,15 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
           });
           return;
         }
-        const result = await deleteComment({ client, uuid });
-        if (!result.success) {
-          fail(result.error ?? 'Could not delete comment.');
+        let result;
+        try {
+          result = await deleteComment({ client, uuid });
+        } catch (error) {
+          console.error('Error deleting comment:', error);
+          result = undefined;
+        }
+        if (!result?.success) {
+          fail(result?.error ?? 'Could not delete comment.');
           return;
         }
         // Only this thread's own delete settles its notice.
@@ -620,7 +660,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         reload();
       },
       resolve: async (uuid, resolved) => {
-        const result = await resolveComment({ client, uuid, resolved });
+        let result;
+        try {
+          result = await resolveComment({ client, uuid, resolved });
+        } catch (error) {
+          console.error('Error resolving comment:', error);
+          fail('Could not update comment status.');
+          return;
+        }
         if (result && !result.success) {
           fail(result.error ?? 'Could not update comment status.');
           return;
@@ -628,7 +675,14 @@ export const CommentsPanel = ({ workUuid }: { workUuid: string }) => {
         reload();
       },
       setTags: async (uuid, tags) => {
-        const result = await setCommentTags({ client, uuid, tags });
+        let result;
+        try {
+          result = await setCommentTags({ client, uuid, tags });
+        } catch (error) {
+          console.error('Error setting comment tags:', error);
+          fail('Could not update comment tags.');
+          return;
+        }
         if (result && !result.success) {
           fail(result.error ?? 'Could not update comment tags.');
           return;

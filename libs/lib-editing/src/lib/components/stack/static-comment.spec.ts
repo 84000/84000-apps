@@ -221,4 +221,53 @@ describe('addCommentMarkToPassageDoc', () => {
       marks.filter((m) => m.comment === 'thread-existing').map((m) => m.text).join(''),
     ).toBe('the Buddha');
   });
+
+  it('spans a mention atom and multiple paragraphs, and returns false when out of range', () => {
+    const work = createStackWorkDocument({ workUuid: 'w1' });
+    work.seedSpine([{ uuid: 'p1', label: '1.1', type: 'translation' }]);
+    work.store.create('p1', [
+      {
+        type: 'paragraph',
+        attrs: { uuid: 'para-1' },
+        content: [
+          { type: 'text', text: 'Before ' },
+          {
+            type: 'mention',
+            attrs: {
+              uuid: 'm-1',
+              items: [{ uuid: 'mi-1', entity: 'e-1', linkType: 'work', text: 'Toh 1' }],
+            },
+          },
+          { type: 'text', text: ' after' },
+        ],
+      },
+      {
+        type: 'paragraph',
+        attrs: { uuid: 'para-2' },
+        content: [{ type: 'text', text: ' second' }],
+      },
+    ]);
+    const doc = work.store.ensure('p1');
+    doc.markSynced();
+
+    // Real textContent is "Before  after second" (length 20).
+    expect(
+      addCommentMarkToPassageDoc(doc, {
+        annotationUuid: 'ann-span',
+        commentUuid: 'thread-span',
+        start: 0,
+        end: doc.text.length,
+      }),
+    ).toBe(true);
+    expect(doc.isDirty).toBe(false);
+
+    expect(
+      addCommentMarkToPassageDoc(doc, {
+        annotationUuid: 'ann-oob',
+        commentUuid: 'thread-oob',
+        start: 100,
+        end: 110,
+      }),
+    ).toBe(false);
+  });
 });
