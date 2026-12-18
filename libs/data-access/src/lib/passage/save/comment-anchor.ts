@@ -23,16 +23,32 @@ export type CommentAnchorDeleteResult = {
   error?: string;
 };
 
-const commentUuidOfContent = (
+const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
+const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+
+const splitsSurrogatePair = (text: string, index: number): boolean =>
+  index > 0 &&
+  index < text.length &&
+  isHighSurrogate(text.charCodeAt(index - 1)) &&
+  isLowSurrogate(text.charCodeAt(index));
+
+/**
+ * Extracts every referenced comment UUID from a comment annotation's content.
+ * Returns null if content is missing, empty, or contains any entry without a
+ * non-empty string `uuid`, so callers fail closed for non-editors.
+ */
+const commentUuidsOfContent = (
   content: AnnotationDTO['content'],
-): string | null => {
-  if (!Array.isArray(content)) return null;
+): string[] | null => {
+  if (!Array.isArray(content) || content.length === 0) return null;
+  const uuids: string[] = [];
   for (const item of content) {
-    if (item && typeof item.uuid === 'string' && item.uuid) {
-      return item.uuid;
-    }
+    if (!item || typeof item !== 'object') return null;
+    const uuid = (item as { uuid?: unknown }).uuid;
+    if (typeof uuid !== 'string' || !uuid) return null;
+    uuids.push(uuid);
   }
-  return null;
+  return [...new Set(uuids)];
 };
 
 /**
@@ -82,10 +98,16 @@ export const createCommentAnchor = async ({
       error: `Comment ${commentUuid} is a reply; anchor its thread root instead`,
     };
   }
+  if (comment.entity_type !== 'passage') {
+    return {
+      success: false,
+      error: `Only passage comment threads can be anchored to a passage`,
+    };
+  }
 
   const { data: passage, error: passageError } = await client
     .from('passages')
-    .select('uuid, label, content')
+    .select('uuid, work_uuid, label, content')
     .eq('uuid', passageUuid)
     .maybeSingle();
 
@@ -97,11 +119,44 @@ export const createCommentAnchor = async ({
     return { success: false, error: `No passage found for ${passageUuid}` };
   }
 
-  const content = (passage as { content: string | null }).content ?? '';
+  const passageRow = passage as {
+    uuid: string;
+    work_uuid: string;
+    label: string | null;
+    content: string | null;
+  };
+  if (comment.entity_uuid !== passageUuid) {
+    const { data: hostPassage, error: hostError } = await client
+      .from('passages')
+      .select('work_uuid')
+      .eq('uuid', comment.entity_uuid)
+      .maybeSingle();
+    if (hostError) {
+      console.error('Error verifying comment host passage:', hostError);
+      return { success: false, error: hostError.message };
+    }
+    if (
+      !hostPassage ||
+      (hostPassage as { work_uuid: string }).work_uuid !== passageRow.work_uuid
+    ) {
+      return {
+        success: false,
+        error: 'Comment thread does not belong to this passage’s work',
+      };
+    }
+  }
+
+  const content = passageRow.content ?? '';
   if (end > content.length) {
     return {
       success: false,
       error: `Comment anchor range [${start}, ${end}) exceeds passage length ${content.length}`,
+    };
+  }
+  if (splitsSurrogatePair(content, start) || splitsSurrogatePair(content, end)) {
+    return {
+      success: false,
+      error: `Comment anchor range [${start}, ${end}) splits a UTF-16 surrogate pair`,
     };
   }
 
@@ -182,25 +237,29 @@ export const deleteCommentAnchor = async ({
     };
   }
 
-  const commentUuid = commentUuidOfContent(row.content);
-  if (commentUuid) {
-    const commentRows = await readCommentRows(client, 'uuid', [commentUuid]);
+  const commentUuids = commentUuidsOfContent(row.content);
+  let authoredAll = false;
+  if (commentUuids) {
+    const commentRows = await readCommentRows(client, 'uuid', commentUuids);
     if (!commentRows) {
       return { success: false, error: 'Failed to read anchored comment' };
     }
-    const [comment] = commentRows;
-    if (comment && comment.user_uuid !== userUuid) {
-      const canEdit = await hasPermission({
-        client,
-        permission: 'editor.edit',
-      });
-      if (!canEdit) {
-        return {
-          success: false,
-          error:
-            'Permission denied: only the comment author or an editor can remove this anchor',
-        };
-      }
+    const byUuid = new Map(commentRows.map((c) => [c.uuid, c]));
+    authoredAll = commentUuids.every(
+      (id) => byUuid.get(id)?.user_uuid === userUuid,
+    );
+  }
+  if (!authoredAll) {
+    const canEdit = await hasPermission({
+      client,
+      permission: 'editor.edit',
+    });
+    if (!canEdit) {
+      return {
+        success: false,
+        error:
+          'Permission denied: only the comment author or an editor can remove this anchor',
+      };
     }
   }
 

@@ -1,6 +1,6 @@
 import type { Passage } from '../../types';
 import type { ExistingAnnotationRow } from './diff';
-import { planAnnotations } from './plan';
+import { findOutOfRange, planAnnotations } from './plan';
 
 const passage = (content: string): Passage => ({
   uuid: 'p-1',
@@ -100,5 +100,62 @@ describe('planAnnotations comment anchor safety', () => {
         end: 16,
       }),
     ]);
+  });
+
+  it('does not resurrect a loaded comment anchor that was deleted concurrently on the server', () => {
+    const edited: Passage = {
+      ...passage('Body text edited'),
+      annotations: [
+        {
+          uuid: 'c-deleted-remotely',
+          passageUuid: 'p-1',
+          type: 'comment',
+          start: 0,
+          end: 4,
+          comment: 'thread-deleted',
+        },
+        {
+          uuid: 'c-new-local',
+          passageUuid: 'p-1',
+          type: 'comment',
+          start: 5,
+          end: 9,
+          comment: 'thread-new',
+        },
+      ],
+    };
+
+    const result = planAnnotations({
+      passages: [edited],
+      annotationRows: [],
+      existing: [],
+      storedContent: new Map([['p-1', 'Body text']]),
+      knownCommentAnnotationUuids: ['c-deleted-remotely'],
+    });
+
+    expect(result.upserts.map((r) => r.uuid)).toEqual(['c-new-local']);
+    expect(result.deletes).toEqual([]);
+  });
+
+  it('warns without failing range checks when a passage edit collapses an unloaded comment anchor', () => {
+    const result = planAnnotations({
+      passages: [passage('')],
+      annotationRows: [],
+      existing: [commentRow('c-concurrent', 5, 9)],
+      storedContent: new Map([['p-1', 'Body text']]),
+      knownCommentAnnotationUuids: [],
+    });
+
+    expect(result.deletes).toEqual([]);
+    expect(result.upserts).toEqual([]);
+    expect(result.warnings.length).toBeGreaterThan(0);
+
+    const outOfRange = findOutOfRange({
+      upserts: result.upserts,
+      unchanged: result.unchanged,
+      contentByPassage: new Map([['p-1', '']]),
+      storedContentByPassage: new Map([['p-1', 'Body text']]),
+    });
+    expect(outOfRange).toBeUndefined();
   });
 });
