@@ -11,6 +11,22 @@ const groupKey = (passage: Passage, anchor: NewPassageAnchor | undefined) => {
 
 type Group = { anchor: NewPassageAnchor; passages: Passage[] };
 
+/** Each passage's slot in its group: per-Toh variants listed together share one. */
+const slotsOf = (passages: Passage[]) => {
+  let slot = -1;
+  return passages.map((passage, i) => {
+    const previous = passages[i - 1];
+    const variant =
+      !!previous &&
+      !!passage.label &&
+      passage.label === previous.label &&
+      !!passage.toh &&
+      !!previous.toh;
+    if (!variant) slot++;
+    return slot;
+  });
+};
+
 /**
  * Make room for new and moved passages by the saved passage each sits next
  * to, and choose their sorts.
@@ -19,7 +35,7 @@ type Group = { anchor: NewPassageAnchor; passages: Passage[] };
  * new passages after P, or one after P and one after its neighbour Q, can send
  * the same sorts. Grouping by the passage they follow (or, first in their
  * section, precede) is not. Within a group, passages keep the order they are
- * listed in. Groups are placed lowest first, each re-reading its anchor
+ * listed in, and per-Toh variants share a sort. Groups are placed lowest first, each re-reading its anchor
  * because an earlier group's shift can move it, and never below where the
  * previous group ended, since anchors can share a sort.
  * `shift_passage_sorts` only checks that one slot is free, so room for a
@@ -88,7 +104,9 @@ const placePassages = async ({
       at = baseOf(group, current);
     }
     at = Math.max(at, placedTo);
-    for (let slot = at + 1; slot <= at + group.passages.length; slot++) {
+    const slots = slotsOf(group.passages);
+    const count = slots[slots.length - 1] + 1;
+    for (let slot = at + 1; slot <= at + count; slot++) {
       const { error } = await client.rpc('shift_passage_sorts', {
         p_work_uuid: group.passages[0].workUuid,
         p_from_sort: slot,
@@ -99,10 +117,10 @@ const placePassages = async ({
         return { error: `Failed to shift passage sorts: ${error.message}` };
       }
     }
-    group.passages.forEach((passage, offset) =>
-      sorts.set(passage.uuid, at + 1 + offset),
+    group.passages.forEach((passage, i) =>
+      sorts.set(passage.uuid, at + 1 + slots[i]),
     );
-    placedTo = at + group.passages.length;
+    placedTo = at + count;
   }
   return { sorts };
 };
