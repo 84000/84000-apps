@@ -70,6 +70,7 @@ export type SaveHandler = {
     comment: string,
     passageUuids?: string[],
     entryUuids?: string[],
+    mode?: 'edit' | 'adjustment',
   ) => string[] | Promise<string[]>;
 };
 
@@ -119,6 +120,7 @@ export interface EditorContextState {
     comment: string,
     passageUuids?: string[],
     entryUuids?: string[],
+    mode?: 'edit' | 'adjustment',
   ) => Promise<string[]>;
   /** The stack's endnote labels, or null when no stack holds them. */
   endnoteLabels: EndnoteLabels | null;
