@@ -89,6 +89,17 @@ describe('WorkDocument.movePassages', () => {
     ]);
   });
 
+  it('lands after a heading, not after the passages it heads', () => {
+    const work = workOf([
+      ['h1', '1', 'translationHeader'],
+      ['a', '1.1'],
+      ['b', '1.2'],
+      ['c', '1.3'],
+    ]);
+    work.movePassages(['c'], { uuid: 'h1', edge: 'after' });
+    expect(labelled(work)).toEqual(['h1=1', 'c=1.1', 'a=1.2', 'b=1.3']);
+  });
+
   it('marks the moved passages, and only them, to save', () => {
     const work = chapter();
     work.movePassages(['b'], { uuid: 'd', edge: 'after' });

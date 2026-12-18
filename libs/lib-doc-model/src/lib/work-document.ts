@@ -566,6 +566,15 @@ export class WorkDocument {
   }
 
   /**
+   * What moves with these passages: their per-Toh variants and the child
+   * passages labelled under them, or only those deeper than `depth` labels.
+   * Null when they cannot move together.
+   */
+  moveUnit(uuids: string[], depth?: number): string[] | null {
+    return withChildren(this.spine, uuids, depth);
+  }
+
+  /**
    * Move passages, with their child passages, next to another passage of
    * their tab, as one command. The passages must be a contiguous run; the
    * labels renumber where they left and where they landed. Returns false,
