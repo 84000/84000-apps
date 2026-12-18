@@ -3,9 +3,14 @@ import { para, testSchema } from './schema.fixture';
 import { meta } from './work-document.fixture';
 
 /** A work seeded with these passages, each holding one paragraph. */
-const workOf = (rows: [string, string, string?][]) => {
+const workOf = (rows: [string, string, string?, string?][]) => {
   const work = new WorkDocument({ workUuid: 'work-1', schema: testSchema });
-  work.seedSpine(rows.map(([uuid, label, type]) => meta(uuid, label, type)));
+  work.seedSpine(
+    rows.map(([uuid, label, type, toh]) => ({
+      ...meta(uuid, label, type),
+      ...(toh ? { toh } : {}),
+    })),
+  );
   rows.forEach(([uuid]) => work.store.create(uuid, [para(uuid, `a-${uuid}`)]));
   rows.forEach(([uuid]) => work.store.peek(uuid)?.markSynced());
   return work;
@@ -60,6 +65,28 @@ describe('WorkDocument.movePassages', () => {
     const work = chapter();
     work.movePassages(['d'], { uuid: 'b', edge: 'after' });
     expect(work.spine.uuids()).toEqual(['a', 'b', 'b1', 'b2', 'd', 'c', 'n1']);
+  });
+
+  it('moves an endnote with its per-Toh variants, which keep one number', () => {
+    const work = workOf([
+      ['n1', 'n.1', 'endnotes'],
+      ['n2a', 'n.2', 'endnotes', 'toh81'],
+      ['n2b', 'n.2', 'endnotes', 'toh82'],
+      ['n3', 'n.3', 'endnotes'],
+      ['n4a', 'n.4', 'endnotes', 'toh81'],
+      ['n4b', 'n.4', 'endnotes', 'toh82'],
+    ]);
+    expect(work.movePassages(['n2b'], { uuid: 'n4a', edge: 'after' })).toBe(
+      true,
+    );
+    expect(labelled(work)).toEqual([
+      'n1=n.1',
+      'n3=n.2',
+      'n4a=n.3',
+      'n4b=n.3',
+      'n2a=n.4',
+      'n2b=n.4',
+    ]);
   });
 
   it('marks the moved passages, and only them, to save', () => {

@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Spine } from './spine';
-import type { LabelChange } from './types';
+import type { LabelChange, PassageMeta } from './types';
 
 /** The block an otherwise empty passage holds. */
 export const EMPTY_PARAGRAPH: JSONContent = { type: 'paragraph' };
@@ -49,10 +49,14 @@ export const joinAtSeam = (
   return [head, tail];
 };
 
+/** Whether two passages are per-Toh variants of one labelled passage. */
+const variants = (a: PassageMeta | null, b: PassageMeta | null) =>
+  !!a && !!b && !!a.label && a.label === b.label && !!a.toh && !!b.toh;
+
 /**
- * A contiguous run of passages with the child passages after it, labelled
- * under one of them, in spine order; null when the passages are not a
- * contiguous run of one tab.
+ * A contiguous run of passages with what moves with it, in spine order: the
+ * per-Toh variants of its passages and the child passages labelled under
+ * them. Null when the passages are not a contiguous run of one tab.
  */
 export const withChildren = (
   spine: Spine,
@@ -66,13 +70,18 @@ export const withChildren = (
   const run = indices.map((index) => spine.uuidAt(index) as string);
   const tab = spine.meta(run[0])?.tab;
   if (run.some((uuid) => spine.meta(uuid)?.tab !== tab)) return null;
+  const metaAt = (at: number) => spine.meta(spine.uuidAt(at) ?? '');
+  for (let at = indices[0] - 1; variants(metaAt(at), metaAt(at + 1)); at--) {
+    run.unshift(spine.uuidAt(at) as string);
+  }
   const parents = run
     .map((uuid) => spine.meta(uuid)?.label)
     .filter((label): label is string => !!label);
   for (let at = indices[indices.length - 1] + 1; at < spine.length; at++) {
-    const meta = spine.meta(spine.uuidAt(at) ?? '');
+    const meta = metaAt(at);
     if (!meta || meta.tab !== tab) break;
-    if (!parents.some((label) => meta.label.startsWith(`${label}.`))) break;
+    const child = parents.some((label) => meta.label.startsWith(`${label}.`));
+    if (!child && !variants(metaAt(at - 1), meta)) break;
     run.push(meta.uuid);
   }
   return run;
@@ -81,8 +90,8 @@ export const withChildren = (
 /**
  * Where a run lands next to `target`: the position of its first passage once
  * moved, and the passage that followed it before, if one of its tab did.
- * After a passage means after its child passages too. Null when the target
- * is in the run or another tab.
+ * Before or after a passage means before or after what moves with it. Null
+ * when the target is in the run or another tab.
  */
 export const planMove = (
   spine: Spine,
@@ -92,21 +101,21 @@ export const planMove = (
   const meta = spine.meta(target.uuid);
   const tab = spine.meta(run[0])?.tab;
   if (!meta || meta.tab !== tab || run.includes(target.uuid)) return null;
-  const unit =
-    target.edge === 'after'
-      ? (withChildren(spine, [target.uuid]) ?? [target.uuid])
-      : [target.uuid];
+  const unit = withChildren(spine, [target.uuid]) ?? [target.uuid];
   // Its children up to the run, when the run is one of them.
   const inRun = unit.findIndex((uuid) => run.includes(uuid));
   const landing = inRun < 0 ? unit : unit.slice(0, inRun);
   const from = spine.indexOf(run[0]);
   const moving = new Set(run);
   const rest = spine.uuids().filter((uuid) => !moving.has(uuid));
-  const at = rest.indexOf(landing[landing.length - 1]);
+  const to =
+    target.edge === 'after'
+      ? rest.indexOf(landing[landing.length - 1]) + 1
+      : rest.indexOf(landing[0]);
   const next = spine.uuidAt(from + run.length);
   return {
     from,
-    to: target.edge === 'after' ? at + 1 : at,
+    to,
     source: next && spine.meta(next)?.tab === tab ? next : null,
   };
 };

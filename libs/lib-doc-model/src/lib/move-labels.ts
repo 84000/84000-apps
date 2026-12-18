@@ -68,9 +68,12 @@ export const labelsAfterMove = ({
   } else if (after >= 0 && depthOf(labels[after]) === headDepth) {
     next = labels[after];
   }
-  heads.forEach((at) => {
+  // Per-Toh variants share their number.
+  heads.forEach((at, i) => {
+    if (i > 0 && original.get(at) !== original.get(heads[i - 1])) {
+      next = incrementLabel(next);
+    }
     labels[at] = next;
-    next = incrementLabel(next);
   });
 
   // Where it left: the series closes up after the passage before the gap, or
