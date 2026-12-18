@@ -18,7 +18,10 @@ export type ComparisonItemViewProps = {
   /** 1-based position in the set. */
   position: number;
   columns: ComparisonColumn[];
-  /** A column's cell content; nothing for a column the item has no cell for. */
+  /**
+   * A column's cell content, with the cell's label; nothing for a column the
+   * item has no cell for.
+   */
   cell: (column: ComparisonColumn) => ReactNode;
   /** Shown beside the item's label, e.g. that its texts are identical. */
   badge?: ReactNode;
@@ -58,38 +61,30 @@ export const ComparisonItemView = ({
       )}
     </header>
     <div className={cn('grid gap-4 sm:gap-x-6', COLUMN_GRID[columns.length])}>
-      {columns.map((column) => {
-        const label = item.cells[column.id]?.label;
-        return (
+      {columns.map((column) => (
+        <div
+          key={column.id}
+          className={cn(
+            'flex min-w-0 flex-col gap-1',
+            // Below sm, a column with no cell would leave its label alone.
+            !item.cells[column.id] && 'hidden sm:flex',
+          )}
+        >
           <div
-            key={column.id}
-            className={cn(
-              'flex min-w-0 flex-col gap-1',
-              // Below sm, a column with no cell would leave its label alone.
-              !item.cells[column.id] && 'hidden sm:flex',
-            )}
+            aria-hidden
+            className="text-xs font-semibold text-darkgray sm:hidden"
           >
-            <div
-              aria-hidden
-              className="text-xs font-semibold text-darkgray sm:hidden"
-            >
-              <ScriptText text={column.label} />
-            </div>
-            <div
-              role="group"
-              aria-label={column.label}
-              className="flex min-w-0 flex-col gap-2"
-            >
-              {label && (
-                <div className="text-xs font-semibold">
-                  <ScriptText text={label} />
-                </div>
-              )}
-              {cell(column)}
-            </div>
+            <ScriptText text={column.label} />
           </div>
-        );
-      })}
+          <div
+            role="group"
+            aria-label={column.label}
+            className="flex min-w-0 flex-col gap-2"
+          >
+            {cell(column)}
+          </div>
+        </div>
+      ))}
     </div>
     {item.fields?.length ? (
       <dl className="grid grid-cols-[minmax(6rem,max-content)_1fr] gap-x-3 gap-y-1 border-t pt-3">

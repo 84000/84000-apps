@@ -14,8 +14,11 @@ export type OptionChoicesProps = {
   name: string;
   choice: OptionChoice;
   onChoose: (choice: OptionChoice) => void;
-  /** Shown in place of the chosen option's text, e.g. to edit it. */
-  chosenText?: (option: ComparisonOption) => ReactNode;
+  /**
+   * Shown in place of the chosen option's label and text, e.g. to edit the
+   * text; given the label to place.
+   */
+  chosenText?: (option: ComparisonOption, label: ReactNode) => ReactNode;
 };
 
 const OPTION_STYLE =
@@ -71,7 +74,7 @@ export const OptionChoices = ({
                 onChange={() => onChoose({ option: option.id })}
               />
               <OptionText option={option} textId={text} noteId={note}>
-                {choice.option === option.id ? chosenText?.(option) : undefined}
+                {editing ? (label) => editing(option, label) : undefined}
               </OptionText>
             </label>
           );

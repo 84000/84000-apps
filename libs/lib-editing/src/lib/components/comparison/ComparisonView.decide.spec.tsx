@@ -128,7 +128,11 @@ describe('ComparisonView: deciding', () => {
       inItem(1).queryByRole('button', { name: 'Edit English' }),
     ).toBeNull();
 
+    expect(button(1, 'Save').textContent).toBe('');
+    expect(button(1, 'Cancel').textContent).toBe('');
     fireEvent.change(textbox(1, 'English'), { target: { value: 'Mine' } });
+    // The mark follows the saved edit, not the text as it is typed.
+    expect(inItem(1).queryByText('Edited')).toBeNull();
     fireEvent.click(button(1, 'Save'));
     expect(inItem(1).queryByRole('textbox', { name: 'English' })).toBeNull();
     expect(inItem(1).getByText('Mine')).toBeTruthy();
@@ -163,6 +167,7 @@ describe('ComparisonView: deciding', () => {
     fireEvent.click(button(1, 'Save'));
     fireEvent.click(button(1, 'Edit English'));
     expect(textbox(1, 'English').value).toBe('Saved');
+    expect(inItem(1).getByText('Edited')).toBeTruthy();
     fireEvent.change(textbox(1, 'English'), { target: { value: 'Later' } });
     fireEvent.click(button(1, 'Cancel'));
     expect(inItem(1).getByText('Saved')).toBeTruthy();
@@ -199,6 +204,10 @@ describe('ComparisonView: deciding', () => {
     fireEvent.click(radio(1, 'Literal'));
     expect(inItem(1).getByText('Mine')).toBeTruthy();
     expect(inItem(1).getByText('Edited')).toBeTruthy();
+    // Reopened, the saved edit stays marked.
+    fireEvent.click(button(1, 'Edit English'));
+    expect(inItem(1).getByText('Edited')).toBeTruthy();
+    fireEvent.click(button(1, 'Cancel'));
 
     await send();
     expect(sentDecisions()).toEqual([

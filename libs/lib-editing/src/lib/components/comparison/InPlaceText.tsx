@@ -1,5 +1,11 @@
 import { Badge, Button } from '@eightyfourthousand/design-system/core';
-import { PencilIcon, RotateCcwIcon } from 'lucide-react';
+import { cn } from '@eightyfourthousand/lib-utils';
+import {
+  CircleCheckIcon,
+  CircleXIcon,
+  PencilIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { textareaStyle } from './textarea-style';
 
@@ -17,6 +23,11 @@ export type InPlaceTextProps = {
   children: (text: string) => ReactNode;
   /** Changes when the decisions are sent; an open box then closes as if saved. */
   sends?: number;
+  /**
+   * The label over the text (a cell's or an option's), if any. Edited shows
+   * at the right end of its row, or in a row of its own when there is none.
+   */
+  heading?: ReactNode;
 };
 
 /**
@@ -24,7 +35,8 @@ export type InPlaceTextProps = {
  * Save and Cancel. The box writes through as the user types, so a box left
  * open when the user sends or moves on keeps its text as if saved; Cancel
  * puts back what was there when it opened. A saved text that differs from
- * the agent's is marked Edited, with a reset.
+ * the agent's is marked Edited, above the text, with a reset beside Edit.
+ * While the box is open, the mark stays as it was when the box opened.
  */
 export const InPlaceText = ({
   label,
@@ -33,15 +45,21 @@ export const InPlaceText = ({
   onChange,
   children,
   sends,
+  heading,
 }: InPlaceTextProps) => {
-  const [open, setOpen] = useState(false);
-  // The edit when the box opened, for Cancel.
-  const before = useRef<string | undefined>(undefined);
+  // Set while the box is open, holding the edit it opened with, for Cancel.
+  const [opened, setOpened] = useState<{ before?: string }>();
+  const open = opened !== undefined;
   // Set when the box closes or a reset removes itself, to return focus to Edit.
   const refocus = useRef(false);
   const edit = useRef<HTMLButtonElement>(null);
   const shown = text ?? original;
   const edited = text !== undefined && text !== original;
+  // While open, the text writes through as it is typed; the mark follows the
+  // saved edit, the one the box opened with.
+  const marked = opened
+    ? opened.before !== undefined && opened.before !== original
+    : edited;
 
   useEffect(() => {
     if (!open && refocus.current) {
@@ -56,7 +74,7 @@ export const InPlaceText = ({
     // status, or make a pending send's outcome stale.
     if (next !== text) onChange(next);
     refocus.current = true;
-    setOpen(false);
+    setOpened(undefined);
   };
 
   // A send takes an open box's text as if saved: it is already written
@@ -66,68 +84,94 @@ export const InPlaceText = ({
   useEffect(() => {
     if (sends === sendsSeen.current) return;
     sendsSeen.current = sends;
-    setOpen(false);
+    setOpened(undefined);
   }, [sends]);
 
-  if (open) {
+  // A fragment, so the label keeps its spacing to the text in the parent.
+  const top = (heading || marked) && (
+    <div className="flex items-center justify-between gap-2">
+      {heading}
+      {marked && (
+        // Pulled into a label's row without making it taller, except over an
+        // open box, whose focus ring it would touch.
+        <Badge
+          variant="outline"
+          className={cn('ms-auto', heading && !opened && '-my-1')}
+        >
+          Edited
+        </Badge>
+      )}
+    </div>
+  );
+
+  if (opened) {
     return (
-      // mt-1 keeps the box's focus ring clear of a label just above it.
-      <div className="mt-1 flex flex-col gap-2">
-        <textarea
-          aria-label={label}
-          rows={3}
-          autoFocus
-          className={textareaStyle(shown)}
-          value={shown}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => close(text)}>
-            Save
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => close(before.current)}
-          >
-            Cancel
-          </Button>
+      <>
+        {top}
+        {/* mt-1 keeps the box's focus ring clear of a label just above it. */}
+        <div className="mt-1 flex flex-col gap-2">
+          <textarea
+            aria-label={label}
+            rows={3}
+            autoFocus
+            className={textareaStyle(shown)}
+            value={shown}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <div className="-ms-3 flex gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Save"
+              onClick={() => close(text)}
+            >
+              {/* The colour on the icon outlasts the ghost hover's. */}
+              <CircleCheckIcon className="text-success" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Cancel"
+              onClick={() => close(opened.before)}
+            >
+              <CircleXIcon className="text-destructive" />
+            </Button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      {children(shown)}
-      <div className="-ms-3 flex items-center gap-1">
-        <Button
-          ref={edit}
-          variant="ghost"
-          size="icon"
-          aria-label={`Edit ${label}`}
-          onClick={() => {
-            before.current = text;
-            setOpen(true);
-          }}
-        >
-          <PencilIcon />
-        </Button>
-        {edited && <Badge variant="outline">Edited</Badge>}
-        {edited && (
+    <>
+      {top}
+      <div className="flex flex-col gap-1">
+        {children(shown)}
+        <div className="-ms-3 flex items-center gap-1">
           <Button
+            ref={edit}
             variant="ghost"
             size="icon"
-            aria-label={`Reset ${label}`}
-            onClick={() => {
-              onChange(undefined);
-              refocus.current = true;
-            }}
+            aria-label={`Edit ${label}`}
+            onClick={() => setOpened({ before: text })}
           >
-            <RotateCcwIcon />
+            <PencilIcon />
           </Button>
-        )}
+          {edited && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Reset ${label}`}
+              onClick={() => {
+                onChange(undefined);
+                refocus.current = true;
+              }}
+            >
+              <RotateCcwIcon />
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 };
