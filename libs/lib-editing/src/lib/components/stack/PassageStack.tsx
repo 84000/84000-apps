@@ -92,8 +92,14 @@ export const PassageStack = ({
   const closeMenu = useCallback(() => setMenu(null), []);
   const menuTarget = menu?.readOnly === readOnly ? menu.target : null;
 
-  const { updatePanel, setToh, toh, registerEditorRequest, panels } =
-    useNavigation();
+  const {
+    commentsPanel,
+    updatePanel,
+    setToh,
+    toh,
+    registerEditorRequest,
+    panels,
+  } = useNavigation();
   // Compare shows the Tibetan source beside each passage of the main panel.
   const drawnIn = panel ?? panelForTab(controller.getTab());
   const compareToh =
@@ -316,15 +322,19 @@ export const PassageStack = ({
       translate={readOnly ? 'yes' : 'no'}
       data-stack-read-only={readOnly ? '' : undefined}
     >
-      {/* A read-only glossary keeps its menus, to show an entry's panel. */}
-      {editing && (!readOnly || controller.getRows() === 'glossary') && (
-        <editing.Menus
-          controller={controller}
-          editor={menuEditor}
-          target={menuTarget}
-          onClose={closeMenu}
-        />
-      )}
+      {/* Read-only studio stacks keep glossary and static-comment menus. */}
+      {editing &&
+        (!readOnly ||
+          controller.getRows() === 'glossary' ||
+          (commentsPanel && controller.getRows() === 'passages')) && (
+          <editing.Menus
+            controller={controller}
+            editor={menuEditor}
+            target={menuTarget}
+            containerRef={parentRef}
+            onClose={closeMenu}
+          />
+        )}
       {readOnly && controller.getRows() === 'passages' && (
         <StackReaderMenu
           controller={controller}

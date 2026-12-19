@@ -138,11 +138,23 @@ export const StackWorkProvider = ({
       deleteEndnote: (endNote) => deleteStackEndnote({ stack, endNote }),
       // The passages and glossary entries named load first, so anchors
       // outside the window go too.
-      removeCommentAnchors: (comment, passageUuids = [], entryUuids = []) =>
-        removeWorksCommentAnchors(comment, works, [
-          [work, passageUuids],
-          [glossary?.work, entryUuids],
-        ]),
+      removeCommentAnchors: (
+        comment,
+        passageUuids = [],
+        entryUuids = [],
+        mode = 'edit',
+      ) =>
+        removeWorksCommentAnchors(
+          comment,
+          works,
+          mode === 'adjustment'
+            ? []
+            : [
+                [work, passageUuids],
+                [glossary?.work, entryUuids],
+              ],
+          mode,
+        ),
     });
     // Offer the save as soon as there is something to save. Clearing it is
     // the save's job, which knows about the paginated editors too.
