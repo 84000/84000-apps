@@ -12,7 +12,7 @@ jest.mock('@eightyfourthousand/data-access', () => ({
   updateComment: (args: unknown) => mockUpdate(args),
 }));
 jest.mock('../../context', () => ({
-  requireEditorEditPermission: async () => ({
+  requireEditorReadPermission: async () => ({
     ok: true,
     session: { userId: 'u1' },
   }),

@@ -61,6 +61,7 @@ export const remapIgnoredRows = ({
   storedContent,
   content,
   skip,
+  shouldRemap = (row) => ignored.has(row.type),
 }: {
   existing: ExistingAnnotationRow[];
   /** Stored content of each saved passage that already exists. */
@@ -69,13 +70,15 @@ export const remapIgnoredRows = ({
   content: Map<string, string>;
   /** Rows the caller sent, keeps as stored, or whose passage is incomplete. */
   skip: (row: ExistingAnnotationRow) => boolean;
+  /** Which stored row types to remap when not sent by the caller. */
+  shouldRemap?: (row: ExistingAnnotationRow) => boolean;
 }): { moved: ExistingAnnotationRow[]; warnings: string[] } => {
   const moved: ExistingAnnotationRow[] = [];
   const warnings: string[] = [];
   const maps = new Map<string, ReturnType<typeof offsetMap>>();
 
   existing.forEach((row) => {
-    if (!ignored.has(row.type) || skip(row)) return;
+    if (!shouldRemap(row) || skip(row)) return;
     const before = storedContent.get(row.passage_uuid);
     const after = content.get(row.passage_uuid);
     if (before === undefined || after === undefined || before === after) {

@@ -23,6 +23,7 @@ export const COMMENT_ENTITY_TYPES = [
   'passage',
   'bibliography',
   'glossary',
+  'work',
 ] as const;
 
 export type CommentEntityType = (typeof COMMENT_ENTITY_TYPES)[number];
