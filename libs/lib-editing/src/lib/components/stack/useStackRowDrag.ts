@@ -1,6 +1,7 @@
 'use client';
 
 import { type RefObject, useEffect, useState } from 'react';
+import { toast } from '@eightyfourthousand/design-system';
 
 import type { StackController } from './StackController';
 import {
@@ -60,10 +61,18 @@ export const useStackRowDrag = ({
     const container = parentRef.current;
     if (!container || !movable) return;
 
+    /** The plan for moving the passage `uuid`, or null, saying why. */
     const planFor = (uuid: string) => {
       const selected = controller.selectedUuids();
       const uuids = selected.includes(uuid) ? selected : [uuid];
-      return planRowMove(controller.work, controller.getOrder(), uuids);
+      const plan = planRowMove(controller.work, controller.getOrder(), uuids, {
+        earlier: controller.hasEarlierPassages(),
+        more: controller.hasMorePassages(),
+      });
+      if (typeof plan !== 'string') return plan;
+      setAnnouncement(plan);
+      toast(plan);
+      return null;
     };
 
     const describe = (target: MoveTarget | null) =>
@@ -79,7 +88,9 @@ export const useStackRowDrag = ({
       }
       const head = current.plan.run[0];
       const moved = controller.movePassages(current.plan.run, current.target);
-      setAnnouncement(moved ? `Moved. ${describe(current.target)}` : '');
+      setAnnouncement(
+        moved ? `Moved. ${describe(current.target)}` : 'Not moved',
+      );
       if (!focus) return;
       // The row is drawn again where it landed.
       requestAnimationFrame(() => {
@@ -206,7 +217,18 @@ export const useStackRowDrag = ({
 
     // ----------------------------------------------------------- keyboard
 
-    let lifted: { current: StackRowDrag; steps: number } | null = null;
+    let lifted: {
+      current: StackRowDrag;
+      steps: number;
+      handle: HTMLElement | null;
+    } | null = null;
+
+    const cancelLift = () => {
+      if (!lifted) return;
+      lifted = null;
+      setDrag(null);
+      setAnnouncement('Move cancelled');
+    };
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (pointer?.current || lifted)) {
@@ -223,7 +245,10 @@ export const useStackRowDrag = ({
       const ours = !!handle && container.contains(handle);
       // A lifted row scrolled out of the window takes its focused handle with
       // it, and the keys then go to the page.
-      const lost = !!lifted && event.target === document.body;
+      const lost =
+        !!lifted &&
+        event.target === document.body &&
+        !lifted.handle?.isConnected;
       if (!ours && !lost) return;
       const key = event.key;
       if (key === ' ' || key === 'Enter') {
@@ -237,7 +262,7 @@ export const useStackRowDrag = ({
         }
         const plan = planFor(handle?.dataset['moveHandle'] ?? '');
         if (!plan) return;
-        lifted = { current: { plan, target: null }, steps: 0 };
+        lifted = { current: { plan, target: null }, steps: 0, handle };
         setDrag(lifted.current);
         setAnnouncement(
           `Moving ${labelOf(controller, plan.run[0])}. Use the arrow keys to move, Space to drop, Escape to cancel.`,
@@ -253,11 +278,18 @@ export const useStackRowDrag = ({
         Math.min(range.max, lifted.steps + (key === 'ArrowUp' ? -1 : 1)),
       );
       const target = steppedTarget(lifted.current.plan, steps);
-      lifted = { current: { ...lifted.current, target }, steps };
+      lifted = { ...lifted, current: { ...lifted.current, target }, steps };
       setDrag(lifted.current);
       setAnnouncement(describe(target));
       if (target) scrollToRow(target.uuid);
     };
+
+    // Focus moved elsewhere, or a press anywhere, ends a lift. A handle
+    // scrolled out of the window is removed without a focus event.
+    const onFocusOut = (event: FocusEvent) => {
+      if (lifted && event.target === lifted.handle) cancelLift();
+    };
+    const onPressElsewhere = () => cancelLift();
 
     // Space on a focused button would also click it.
     const onKeyUp = (event: KeyboardEvent) => {
@@ -267,7 +299,21 @@ export const useStackRowDrag = ({
     container.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
     container.addEventListener('keyup', onKeyUp, true);
+    container.addEventListener('focusout', onFocusOut);
+    // An edit or undo under a lift leaves its plan stale. Loading more
+    // passages as the lift scrolls does not.
+    let lastEdit = controller.work.log.peekUndo();
+    const unsubscribe = controller.subscribe(() => {
+      const edit = controller.work.log.peekUndo();
+      if (edit === lastEdit) return;
+      lastEdit = edit;
+      cancelLift();
+    });
+    window.addEventListener('pointerdown', onPressElsewhere, true);
     return () => {
+      unsubscribe();
+      container.removeEventListener('focusout', onFocusOut);
+      window.removeEventListener('pointerdown', onPressElsewhere, true);
       endPointer();
       container.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown, true);

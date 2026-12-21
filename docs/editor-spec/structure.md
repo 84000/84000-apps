@@ -105,5 +105,11 @@ sees. `sort` is what orders passages in the database.
   `2.138.1` and `2.138.2`. An endnote moves with its per-Toh variants, which
   keep one label and one `sort`.
 - Refused: a drop in another tab, or in another section of the same tab (a
-  summary passage amid the introduction), does nothing. The bibliography and
-  glossary have no handle; their rows are moved from their own menus.
+  summary passage amid the introduction), does nothing. Passages chosen at
+  different levels, a passage whose children may run past what has loaded,
+  or one split from its saved children by a passage not yet saved, do not
+  lift, and a message says why. The bibliography and glossary have no
+  handle; their rows are moved from their own menus.
+- Server: a save that moves a passage without its stored children or per-Toh
+  variants is refused, and one anchored on a passage deleted elsewhere is a
+  conflict that offers a reload.

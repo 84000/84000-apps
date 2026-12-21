@@ -33,40 +33,76 @@ const build = () => {
 
 const order = ['p1', 'p2', 'h', 'a', 'b', 'b1', 'c'];
 
+/** The plan for moving `uuids`, failing the test when they cannot move. */
+const planOf = (uuids: string[], work = build()) => {
+  const plan = planRowMove(work, order, uuids);
+  if (typeof plan === 'string') throw new Error(plan);
+  return plan;
+};
+
 describe('planRowMove', () => {
   it('steps over a passage with its children as one', () => {
-    const plan = planRowMove(build(), order, ['a']);
-    expect(plan?.below.map((unit) => unit.head)).toEqual(['b', 'c']);
-    expect(plan && steppedTarget(plan, 2)).toEqual({
+    const plan = planOf(['a']);
+    expect(plan.below.map((unit) => unit.head)).toEqual(['b', 'c']);
+    expect(steppedTarget(plan, 2)).toEqual({
       uuid: 'c',
       edge: 'after',
     });
   });
 
   it('moves a passage with its children', () => {
-    expect(planRowMove(build(), order, ['b'])?.run).toEqual(['b', 'b1']);
+    expect(planOf(['b']).run).toEqual(['b', 'b1']);
   });
 
   it('keeps a passage in its section, headings included', () => {
-    const plan = planRowMove(build(), order, ['c']);
-    expect(plan?.above.map((unit) => unit.head)).toEqual(['b', 'a', 'h']);
-    expect(plan && stepRange(plan)).toEqual({ min: -3, max: 0 });
-    expect(plan && steppedTarget(plan, -9)).toEqual({
+    const plan = planOf(['c']);
+    expect(plan.above.map((unit) => unit.head)).toEqual(['b', 'a', 'h']);
+    expect(stepRange(plan)).toEqual({ min: -3, max: 0 });
+    expect(steppedTarget(plan, -9)).toEqual({
       uuid: 'h',
       edge: 'before',
     });
   });
 
   it('refuses passages that are not contiguous', () => {
-    expect(planRowMove(build(), order, ['a', 'c'])).toBeNull();
+    expect(planRowMove(build(), order, ['a', 'c'])).toMatch(/next to each/);
+  });
+
+  it('refuses passages at different levels', () => {
+    expect(planRowMove(build(), order, ['b1', 'c'])).toMatch(/one level/);
+  });
+
+  it('moves a passage and its own children chosen together', () => {
+    expect(planOf(['b', 'b1']).run).toEqual(['b', 'b1']);
+  });
+
+  it('refuses a passage a split has parted from its saved children', () => {
+    const work = new WorkDocument({ workUuid: 'w1', schema });
+    work.seedSpine([
+      { uuid: 'a', label: '1', type: 'translation', sort: 1 },
+      { uuid: 'b', label: '2', type: 'translation', sort: 2 },
+      { uuid: 'b1', label: '2.1', type: 'translation', sort: 3 },
+      { uuid: 'c', label: '3', type: 'translation', sort: 4 },
+    ]);
+    const split = work.split('b', 0);
+    if (!split) throw new Error('no split');
+    const shown = ['a', 'b', split.uuid, 'b1', 'c'];
+    expect(planRowMove(work, shown, ['b'])).toMatch(/Save before/);
+    expect(typeof planRowMove(work, shown, ['c'])).toBe('object');
+  });
+
+  it('refuses a passage whose children may run past what is loaded', () => {
+    const edges = { earlier: false, more: true };
+    expect(planRowMove(build(), order, ['c'], edges)).toMatch(/Scroll/);
+    const plan = planRowMove(build(), order, ['a'], edges);
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.below.map((unit) => unit.head)).toEqual(['b']);
   });
 });
 
 describe('pointedTarget', () => {
   const plan = () => {
-    const made = planRowMove(build(), order, ['c']);
-    if (!made) throw new Error('no plan');
-    return made;
+    return planOf(['c']);
   };
 
   it('drops before a row from its upper half, after it from its lower', () => {

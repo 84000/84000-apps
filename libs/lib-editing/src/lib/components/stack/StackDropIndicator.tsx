@@ -39,14 +39,16 @@ export const StackDropIndicator = ({
       if (!drag.target || !rows.length) {
         line.style.display = 'none';
       } else {
-        const origin = container.getBoundingClientRect().top;
+        // Placed within whatever positions it, which a hidden line has none.
+        line.style.display = 'block';
+        const frameOf = (line.offsetParent as HTMLElement | null) ?? container;
+        const origin = frameOf.getBoundingClientRect().top;
         const edge =
           drag.target.edge === 'before'
             ? rows[0].getBoundingClientRect().top
             : Math.max(
                 ...rows.map((row) => row.getBoundingClientRect().bottom),
               );
-        line.style.display = 'block';
         line.style.top = `${edge - origin}px`;
       }
       frame = requestAnimationFrame(place);

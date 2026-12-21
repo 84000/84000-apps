@@ -83,7 +83,7 @@ export const StackRow = ({
     <div className={PASSAGE_LABEL_CLASS} data-passage-label="" data-uuid={uuid}>
       {label}
     </div>
-    {movable && <StackMoveHandle uuid={uuid} />}
+    {movable && <StackMoveHandle uuid={uuid} label={label} />}
     {bookmarked && (
       // Indicator only. Without this a click would focus the passage, which
       // the label above it deliberately does not do either.

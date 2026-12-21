@@ -15,7 +15,13 @@ import {
  * hook handles its presses and keys. Carries its own tooltip provider, as a
  * row can be drawn outside any host's.
  */
-export const StackMoveHandle = ({ uuid }: { uuid: string }) => (
+export const StackMoveHandle = ({
+  uuid,
+  label,
+}: {
+  uuid: string;
+  label: string;
+}) => (
   <TooltipProvider>
     <Tooltip>
       <TooltipTrigger asChild>
@@ -23,7 +29,8 @@ export const StackMoveHandle = ({ uuid }: { uuid: string }) => (
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Move passage"
+          aria-label={label ? `Move passage ${label}` : 'Move passage'}
+          aria-description="Space to pick it up, the arrow keys to move it, Space to drop it"
           data-move-handle={uuid}
           contentEditable={false}
           className="absolute left-0 top-0.5 z-10 size-6 cursor-grab touch-none text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover/row:opacity-100 @c/sidebar:-left-1"

@@ -1,33 +1,15 @@
-import type { WorkDocument } from '@eightyfourthousand/lib-doc-model';
+import {
+  labelDepth,
+  type MoveUnit,
+  type SpineEntry,
+  type WorkDocument,
+} from '@eightyfourthousand/lib-doc-model';
 
 /** Where a moved run lands: before or after a passage of its tab. */
 export type MoveTarget = { uuid: string; edge: 'before' | 'after' };
 
-/** A row and what moves with it, as one step of a move. */
-export type MoveUnit = { head: string; uuids: string[] };
-
 /** A passage type's section: a heading belongs to the section it heads. */
 const sectionOf = (type: string | undefined) => type?.replace(/Header$/, '');
-
-/**
- * The drawn rows grouped into what a move of passages at `depth` steps over:
- * a row with its per-Toh variants and its child passages deeper than that.
- */
-const moveUnits = (
-  work: WorkDocument,
-  order: string[],
-  depth: number,
-): MoveUnit[] => {
-  const units: MoveUnit[] = [];
-  const covered = new Set<string>();
-  order.forEach((uuid) => {
-    if (covered.has(uuid)) return;
-    const uuids = work.moveUnit([uuid], depth) ?? [uuid];
-    uuids.forEach((each) => covered.add(each));
-    units.push({ head: uuid, uuids });
-  });
-  return units;
-};
 
 /**
  * A passage run being moved: what moves, and the steps it can land next to.
@@ -42,25 +24,71 @@ export type MovePlan = {
   below: MoveUnit[];
 };
 
-/** The plan for moving `uuids`, or null when they cannot move together. */
+/** Whether the stack holds every passage before and after what it shows. */
+export type LoadedEdges = { earlier: boolean; more: boolean };
+
+/**
+ * Whether a passage not yet saved sits between the run and child passages
+ * of its own, as after a split. The save would read those children as still
+ * the run's, and refuse to leave them behind.
+ */
+const splitFromChildren = (tab: SpineEntry[], run: string[]) => {
+  const last = tab.findIndex((entry) => entry.uuid === run[run.length - 1]);
+  let at = last + 1;
+  if (tab[at]?.sort !== undefined) return false;
+  while (at < tab.length && tab[at].sort === undefined) at++;
+  const next = tab[at]?.label;
+  const tops = run.map((uuid) => tab.find((entry) => entry.uuid === uuid));
+  return (
+    !!next &&
+    tops.some((entry) => !!entry?.label && next.startsWith(`${entry.label}.`))
+  );
+};
+
+/**
+ * The plan for moving `uuids`, or why they cannot move. A step that reaches
+ * the edge of what is loaded could have more of itself beyond it, so it
+ * neither moves nor takes a drop.
+ */
 export const planRowMove = (
   work: WorkDocument,
   order: string[],
   uuids: string[],
-): MovePlan | null => {
+  unloaded: LoadedEdges = { earlier: false, more: false },
+): MovePlan | string => {
   const run = work.moveUnit(uuids);
-  if (!run) return null;
+  if (!run) return 'Only passages next to each other move together.';
   const head = work.spine.meta(run[0]);
+  const labels = uuids.map((uuid) => work.spine.meta(uuid)?.label ?? '');
+  const tops = labels.filter(
+    (label) => !labels.some((other) => other && label.startsWith(`${other}.`)),
+  );
+  const depth = labelDepth(head?.label ?? '');
+  if (tops.some((label) => labelDepth(label) !== depth)) {
+    return 'Only passages at one level move together.';
+  }
+  const tab = head ? work.spine.tab(head.tab) : [];
+  // Children follow a passage; per-Toh variants can sit either side.
+  const atEdge = (members: string[]) =>
+    (unloaded.earlier && !!tab[0]?.toh && members.includes(tab[0].uuid)) ||
+    (unloaded.more && members.includes(tab[tab.length - 1]?.uuid));
+  if (atEdge(run)) {
+    return 'Scroll to load the rest of this passage before moving it.';
+  }
+  if (splitFromChildren(tab, run)) {
+    return 'Save before moving this passage: a new passage sits between it and its children.';
+  }
   const section = sectionOf(head?.type);
-  const depth = head?.label ? head.label.split('.').length : 0;
-  const units = moveUnits(work, order, depth);
+  const units = work.moveUnits(order, depth);
   const moving = new Set(run);
   const inRun = (unit: MoveUnit) => unit.uuids.some((uuid) => moving.has(uuid));
   const first = units.findIndex(inRun);
-  if (first < 0) return null;
+  if (first < 0) return 'This passage is not shown here.';
   const last = units.length - 1 - [...units].reverse().findIndex(inRun);
   const allowed = (unit: MoveUnit) =>
-    !inRun(unit) && sectionOf(work.spine.meta(unit.head)?.type) === section;
+    !inRun(unit) &&
+    !atEdge(unit.uuids) &&
+    sectionOf(work.spine.meta(unit.head)?.type) === section;
   return {
     run,
     above: units.slice(0, first).reverse().filter(allowed),
