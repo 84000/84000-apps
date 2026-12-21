@@ -1120,7 +1120,12 @@ describe('savePassagesWithDeletions moving passages', () => {
   });
 
   it('keeps one sort for the per-Toh variants of a moved endnote', async () => {
-    const note = (uuid: string, sort: number, label: string, toh?: string) => ({
+    const note = (
+      uuid: string,
+      sort: number,
+      label: string,
+      toh?: `toh${number}`,
+    ): PassageRowDTO => ({
       ...row(uuid, sort, label, 'endnotes'),
       ...(toh ? { toh } : {}),
     });
