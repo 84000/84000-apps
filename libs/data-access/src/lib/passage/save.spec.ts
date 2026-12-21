@@ -1045,6 +1045,55 @@ describe('savePassagesWithDeletions moving passages', () => {
       ],
     });
 
+  it('keeps a comment anchor added elsewhere to a moved passage', async () => {
+    const state = four();
+    state.annotations.push({
+      ...annotationRow,
+      uuid: 'remote-comment',
+      passage_uuid: 'a',
+      type: 'comment',
+      start: 0,
+      end: 1,
+      content: [{ uuid: 'c-1' }],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+      knownCommentAnnotationUuids: [],
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.deletedAnnotationUuids).toEqual([]);
+    expect(
+      state.annotations.find((row) => row.uuid === 'remote-comment'),
+    ).toMatchObject({ passage_uuid: 'a', start: 0, end: 1 });
+  });
+
+  it('deletes a comment anchor the editor loaded and removed from a moved passage', async () => {
+    const state = four();
+    state.annotations.push({
+      ...annotationRow,
+      uuid: 'known-comment',
+      passage_uuid: 'a',
+      type: 'comment',
+      start: 0,
+      end: 1,
+      content: [{ uuid: 'c-1' }],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+      knownCommentAnnotationUuids: ['known-comment'],
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.deletedAnnotationUuids).toEqual(['known-comment']);
+  });
+
   it('moves a passage and renumbers both places in one commit', async () => {
     const state = four();
     const result = await savePassagesWithDeletions({
