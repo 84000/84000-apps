@@ -144,19 +144,29 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
     };
   }, [client]);
 
-  const check = useCallback(async (refresh: boolean) => {
-    setChecking(true);
-    const report = await readJson<InvalidLinksResponse>(
-      refresh ? `${INVALID_LINKS_URL}?refresh=1` : INVALID_LINKS_URL,
-    );
+  const showCheck = useCallback((report: InvalidLinksResponse | null) => {
     setCheckFailed(!report);
     if (report) setInvalid(report);
     setChecking(false);
   }, []);
 
   useEffect(() => {
-    check(false);
-  }, [check]);
+    let current = true;
+    (async () => {
+      const report = await readJson<InvalidLinksResponse>(INVALID_LINKS_URL);
+      if (current) showCheck(report);
+    })();
+    return () => {
+      current = false;
+    };
+  }, [showCheck]);
+
+  const recheck = async () => {
+    setChecking(true);
+    showCheck(
+      await readJson<InvalidLinksResponse>(`${INVALID_LINKS_URL}?refresh=1`),
+    );
+  };
 
   const invalidByWork = useMemo(
     () => (invalid ? invalidLinksByWork(invalid.links) : null),
@@ -318,7 +328,7 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
                     size="icon"
                     aria-label="Refresh invalid links"
                     disabled={checking}
-                    onClick={() => check(true)}
+                    onClick={recheck}
                   >
                     <RotateCwIcon
                       className={checking ? 'size-4 animate-spin' : 'size-4'}
