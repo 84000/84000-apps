@@ -66,19 +66,28 @@ timeout when it is configured but silent — an ad blocker stops the flags
 arriving at all, and a caller holding a skeleton until they do would hold it
 for good.
 
-## Capturing server events
+## MCP analytics
 
-`createServerCapture` (from `@eightyfourthousand/lib-instr/ssr`) sends an
-event from a request handler on the shared server client. Create one per
-request, call `capture` freely (it never throws and does not wait), and run
-`flush` after the response, e.g. inside `after()`, so a serverless function is
-not frozen before the events leave. It does nothing when PostHog is not
-configured. Use a stable, non-sensitive `distinctId` such as a user uuid, never
-an email or a token, and pass `anonymous: true` for a throwaway id so no person
-profile is built.
+`instrumentMcpServer` (from `@eightyfourthousand/lib-instr/ssr`) reports an
+MCP server's traffic to PostHog's MCP Analytics with `@posthog/mcp`:
+`$mcp_tool_call` for every tool call, plus `$mcp_initialize`, `$mcp_tools_list`
+and resource events. Call it on the `McpServer` before it connects, and run the
+returned `flush` after the response, e.g. inside `after()`, so a serverless
+function is not frozen before the events leave. It does nothing when PostHog is
+not configured.
 
-The studio MCP route uses it with `withInstrumentation` from
-`@eightyfourthousand/lib-agent` to report `mcp_tool_call` and `mcp_write`.
+On a stateless server the `initialize` response gains an `Mcp-Session-Id`
+header. Clients replay it, which groups their requests into one session and
+keeps the client's name and version on each event.
+
+It never changes a tool or its result (no parameter is injected) and never sends what a caller sent or a tool returned: argument names only, no
+values, results or error text, and no `$exception` events. Use a stable,
+non-sensitive `distinctId` such as a user uuid, never an email or a token; an
+unauthenticated caller builds no person profile.
+
+The studio MCP route passes `toolCallProperties` from
+`@eightyfourthousand/lib-agent`, which adds `is_write`, `dry_run`, `work_uuid`,
+`toh` and a failure `status` to each `$mcp_tool_call`.
 
 ## Running unit tests
 

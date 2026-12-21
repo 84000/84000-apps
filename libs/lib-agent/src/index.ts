@@ -114,16 +114,8 @@ export {
   createAddProfileTagTool,
   PROFILE_TOOL_NAMES,
 } from './lib/tools/profile';
-export {
-  withInstrumentation,
-  MCP_TOOL_CALL_EVENT,
-  MCP_WRITE_EVENT,
-} from './lib/instrumentation';
-export type {
-  McpEventValue,
-  McpInstrumentationContext,
-  McpInstrumentationEvent,
-} from './lib/instrumentation';
+export { toolCallProperties } from './lib/instrumentation';
+export type { ToolCall, ToolCallPropertyValue } from './lib/instrumentation';
 export {
   validateBearerToken,
   requirePermission,

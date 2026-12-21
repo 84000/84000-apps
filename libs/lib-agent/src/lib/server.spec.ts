@@ -1,6 +1,8 @@
 /**
  * @jest-environment node
  */
+import { instrument } from '@posthog/mcp';
+import { PostHog } from 'posthog-node';
 import { z } from 'zod';
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { createMcpHandler } from './server';
@@ -282,5 +284,88 @@ describe('createMcpHandler request size', () => {
     const handler = createMcpHandler({ tools: [askTool] });
     const called = await rpc(handler, call('x'.repeat(4_600_000)));
     expect(called.error).toMatchObject({ code: -32000 });
+  });
+});
+
+describe('createMcpHandler onServer', () => {
+  it("passes each request's server, its tools registered, before it serves", async () => {
+    const seen: string[][] = [];
+    const handler = createMcpHandler({
+      tools: [askTool],
+      onServer: (server) => {
+        const registry = (
+          server as unknown as { _registeredTools: Record<string, unknown> }
+        )._registeredTools;
+        seen.push(Object.keys(registry));
+      },
+    });
+
+    const listed = await rpc(handler, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+    });
+    await rpc(handler, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+
+    expect(listed.error).toBeUndefined();
+    expect(seen).toEqual([['ask_test'], ['ask_test']]);
+  });
+});
+
+describe('createMcpHandler session id', () => {
+  it('sends the session id analytics sets, and serves a client that replays it', async () => {
+    const posthog = new PostHog('phc_test', {
+      host: 'http://posthog.test',
+      fetch: jest
+        .fn()
+        .mockResolvedValue({ status: 200, text: async () => '{}' }),
+      fetchRetryCount: 0,
+    });
+    const handler = createMcpHandler({
+      tools: [askTool],
+      onServer: (server) => {
+        instrument(server, posthog, {
+          context: false,
+          enableConversationId: false,
+          captureModel: false,
+        });
+      },
+    });
+    const post = (
+      method: string,
+      params: Record<string, unknown>,
+      headers: Record<string, string> = {},
+    ) =>
+      handler.POST(
+        new Request('http://localhost/mcp', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            ...headers,
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        }),
+      );
+
+    const initialized = await post('initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test-client', version: '1.0.0' },
+    });
+    const sessionId = initialized.headers.get('mcp-session-id');
+    expect(sessionId).toBeTruthy();
+
+    const called = await post(
+      'tools/call',
+      { name: 'ask_test', arguments: {} },
+      { 'Mcp-Session-Id': sessionId ?? '' },
+    );
+    await posthog.shutdown(200);
+
+    expect(called.status).toBe(200);
+    expect(await called.json()).toMatchObject({
+      result: { content: [{ type: 'text', text: 'hi' }] },
+    });
   });
 });

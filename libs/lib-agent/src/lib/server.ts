@@ -17,6 +17,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
     tools,
     prompts = [],
     resources = [],
+    onServer,
   } = options;
 
   function buildServer(): McpServer {
@@ -83,6 +84,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
       placeholder.remove();
     }
 
+    onServer?.(server);
     return server;
   }
 

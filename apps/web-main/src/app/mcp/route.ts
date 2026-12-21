@@ -21,9 +21,12 @@ import {
   studioInstructions,
   validateBearerToken,
   withCorsHeaders,
-  withInstrumentation,
+  toolCallProperties,
 } from '@eightyfourthousand/lib-agent';
-import { createServerCapture } from '@eightyfourthousand/lib-instr/ssr';
+import {
+  instrumentMcpServer,
+  type McpAnalytics,
+} from '@eightyfourthousand/lib-instr/ssr';
 // The apps' build output, generated HTML strings, not their source; `build` and
 // `dev` depend on each app's `build` to generate them. `dev` builds them once
 // and does not watch them: rerun the app's build (e.g.
@@ -130,32 +133,35 @@ export async function POST(req: Request) {
         ]
       : []),
   ];
-  // Report each call to PostHog, keyed by the user's uuid. The wrapper
-  // never alters a result or an error, and `after` below flushes the events
-  // once the response is on its way, so analytics never delays a tool call.
-  const analytics = createServerCapture();
-  const instrumentedTools = withInstrumentation(tools, {
-    emit: analytics.capture,
-    distinctId: auth.userId,
-    properties: {
-      server: 'studio',
-      role: auth.role,
-      app: process.env.NEXT_PUBLIC_APPLICATION_NAME ?? null,
-    },
-  });
+  // Report the request to PostHog's MCP Analytics, keyed by the user's uuid.
+  // Analytics never alters a result or an error, and `after` below flushes
+  // the events once the response is on its way.
+  let analytics: McpAnalytics | undefined;
+  const instrumentServer = (server: unknown) => {
+    analytics = instrumentMcpServer(server, {
+      distinctId: auth.userId,
+      properties: {
+        server: 'studio',
+        role: auth.role,
+        app: process.env.NEXT_PUBLIC_APPLICATION_NAME ?? null,
+      },
+      toolCallProperties: toolCallProperties(tools),
+    });
+  };
   const handler = createMcpHandler({
     description,
     instructions: studioInstructions,
-    tools: instrumentedTools,
+    tools,
     resources: [
       createPolicyEditorResource(POLICY_EDITOR_APP_HTML),
       ...(canReadDraft ? [createComparisonResource(COMPARISON_APP_HTML)] : []),
     ],
+    onServer: instrumentServer,
   });
   try {
     return withCorsHeaders(await handler.POST(req));
   } finally {
-    flushAfterResponse(analytics.flush);
+    flushAfterResponse(async () => analytics?.flush());
   }
 }
 

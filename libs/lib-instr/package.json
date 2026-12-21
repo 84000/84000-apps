@@ -17,6 +17,7 @@
     "access": "public"
   },
   "dependencies": {
+    "@posthog/mcp": "^1.16.2",
     "@posthog/react": "^1.9.1",
     "posthog-js": "^1.376.2",
     "posthog-node": "^5.35.4"

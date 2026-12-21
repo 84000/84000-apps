@@ -1,2 +1,2 @@
 export * from './lib/server-client';
-export * from './lib/server-capture';
+export * from './lib/mcp-analytics';
