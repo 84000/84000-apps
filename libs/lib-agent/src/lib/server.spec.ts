@@ -1,6 +1,8 @@
 /**
  * @jest-environment node
  */
+import { instrument } from '@posthog/mcp';
+import { PostHog } from 'posthog-node';
 import { z } from 'zod';
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { createMcpHandler } from './server';
@@ -310,21 +312,21 @@ describe('createMcpHandler onServer', () => {
   });
 });
 
-describe('createMcpHandler session id', () => {
-  it('never sends a session id, even when one is set on the transport', async () => {
+describe('createMcpHandler with MCP analytics', () => {
+  it('drops the session id @posthog/mcp sets on a stateless initialize', async () => {
+    const posthog = new PostHog('phc_test', {
+      host: 'http://posthog.test',
+      fetch: jest
+        .fn()
+        .mockResolvedValue({ status: 200, text: async () => '{}' }),
+      flushAt: 1,
+      flushInterval: 0,
+      fetchRetryCount: 0,
+    });
     const handler = createMcpHandler({
       tools: [askTool],
       onServer: (server) => {
-        const connect = server.connect.bind(server);
-        // As analytics does: set it while the initialize result is sent.
-        server.connect = async (transport) => {
-          const send = transport.send.bind(transport);
-          transport.send = (message, options) => {
-            (transport as { sessionId?: string }).sessionId = 'minted';
-            return send(message, options);
-          };
-          await connect(transport);
-        };
+        instrument(server, posthog, { enableConversationId: false });
       },
     });
 
@@ -340,16 +342,16 @@ describe('createMcpHandler session id', () => {
           id: 1,
           method: 'initialize',
           params: {
-            protocolVersion: '2025-06-18',
+            protocolVersion: '2025-11-25',
             capabilities: {},
-            clientInfo: { name: 'test', version: '1.0.0' },
+            clientInfo: { name: 'test-client', version: '1.0.0' },
           },
         }),
       }),
     );
+    await posthog.shutdown(200);
 
     expect(res.status).toBe(200);
     expect(res.headers.get('mcp-session-id')).toBeNull();
-    expect(await res.json()).toMatchObject({ result: { serverInfo: {} } });
   });
 });

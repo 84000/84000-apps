@@ -3,7 +3,6 @@
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { createMcpHandler } from '@eightyfourthousand/lib-agent';
 import { PostHog } from 'posthog-node';
 import { z } from 'zod';
 import { instrumentMcpServer, type McpAnalyticsSetup } from './mcp-analytics';
@@ -258,37 +257,6 @@ describe('instrumentMcpServer', () => {
     expect(captured.map((event) => event.event)).not.toContain(
       '$mcp_unknown_tool',
     );
-  });
-
-  it("sends no session id through lib-agent's stateless handler", async () => {
-    mockedClient.mockReturnValue(fakeClient().client);
-    const handler = createMcpHandler({
-      tools: [],
-      onServer: (server) => instrumentMcpServer(server, SETUP),
-    });
-
-    const res = await handler.POST(
-      new Request('http://localhost/mcp', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          method: 'initialize',
-          params: {
-            protocolVersion: '2025-11-25',
-            capabilities: {},
-            clientInfo: { name: 'test-client', version: '1.0.0' },
-          },
-        }),
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get('mcp-session-id')).toBeNull();
   });
 
   it('builds no person profile for an anonymous caller', async () => {
