@@ -15,8 +15,8 @@ import {
   importAnnotationSchema,
   importPassageSchema,
   importTitleSchema,
-} from './apply-entity-import';
-import { passageEditSchema } from './apply-passage-edits';
+  passageEditSchema,
+} from './passage-schemas';
 
 const expectSchema = z
   .record(z.string(), z.unknown())

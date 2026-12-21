@@ -2,7 +2,12 @@ import {
   normalizeImportOperations,
   summarizeImportOperations,
 } from './import-preview';
-import { applyImportPreview } from './work-edits';
+import {
+  applyWorkEdits,
+  type ApplyWorkEditsResult,
+  type WorkEditOp,
+  type WorkMetadataChanges,
+} from './work-edits';
 import { savePassagesWithDeletions } from './passage/save';
 import { importPassageUuid } from './passage/derived-uuids';
 import { validate as isUuid } from 'uuid';
@@ -153,18 +158,44 @@ function makeFakeClient(state: FakeState): DataClient {
   } as unknown as DataClient;
 }
 
-const sampleOps: ImportOperationInput[] = [
-  { kind: 'update_work', patch: { toh: 'toh44' } },
+/** Title insert and update counts and the passage count from a result. */
+const countsOf = (result: ApplyWorkEditsResult) => {
+  const metadata = result.groups.find((g) => g.group === 'work-metadata')
+    ?.changes as WorkMetadataChanges | undefined;
+  const passages = result.groups.find((g) => g.group === 'passages')?.changes;
+  const titles = metadata?.titles ?? [];
+  const written = passages?.group === 'passages' ? passages.passages : [];
+  return {
+    titles: titles.filter((t) => t.action === 'insert').length,
+    titlesUpdated: titles.filter((t) => t.action === 'update').length,
+    passages: written.length,
+  };
+};
+
+const warningsOf = (result: ApplyWorkEditsResult) =>
+  result.groups.flatMap((g) => g.warnings.map((w) => w.message));
+
+/** A refused apply: not successful, with the error naming `text`. */
+const expectRefused = (result: ApplyWorkEditsResult, text: string) => {
+  expect(result.success).toBe(false);
+  expect(result.error).toContain(text);
+};
+
+const apply = (client: DataClient, ops: WorkEditOp[]) =>
+  applyWorkEdits({ client, workUuid: 'w1', ops });
+
+const sampleWorkEditOps: WorkEditOp[] = [
+  { op: 'update-work', patch: { toh: 'toh44' } },
   {
-    kind: 'upsert_title',
+    op: 'upsert-title',
     title: { content: 'བཅོམ་ལྡན་འདས།', type: 'mainTitle', language: 'bo' },
   },
   {
-    kind: 'upsert_title',
+    op: 'upsert-title',
     title: { content: 'The Blessed One', type: 'mainTitle', language: 'en' },
   },
   {
-    kind: 'upsert_passage',
+    op: 'upsert-passage',
     passage: { label: '1', type: 'translation', content: 'Thus have I heard.' },
   },
 ];
@@ -384,7 +415,7 @@ describe('normalizeImportOperations occurrence counting', () => {
   });
 });
 
-describe('applyImportPreview annotation uuids sent on another passage', () => {
+describe('applyWorkEdits annotation uuids sent on another passage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedSavePassages.mockResolvedValue({ success: true } as never);
@@ -403,18 +434,18 @@ describe('applyImportPreview annotation uuids sent on another passage', () => {
     const taken = previewDtoToPassage(first as PassageInsertOperation)
       .annotations[0].uuid;
 
-    await applyImportPreview({
-      client: makeFakeClient({}),
-      workUuid: 'w1',
-      operations: [
-        ...ops,
-        {
-          kind: 'upsert_passage',
-          passage: { label: '', type: 'translation', content: 'b' },
-          annotations: [{ ...paragraph, uuid: taken }],
-        },
-      ],
-    });
+    await apply(makeFakeClient({}), [
+      {
+        op: 'upsert-passage',
+        passage: { label: '', type: 'translation', content: 'a' },
+        annotations: [paragraph],
+      },
+      {
+        op: 'upsert-passage',
+        passage: { label: '', type: 'translation', content: 'b' },
+        annotations: [{ ...paragraph, uuid: taken }],
+      },
+    ]);
 
     const [a, b] = mockedSavePassages.mock.calls[0][0].passages;
     expect(b.annotations[0].uuid).toBe(taken);
@@ -486,7 +517,7 @@ describe('previewDtoToPassage annotation uuids', () => {
   });
 });
 
-describe('applyImportPreview', () => {
+describe('applyWorkEdits import writes', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedSavePassages.mockResolvedValue({ success: true } as never);
@@ -500,18 +531,14 @@ describe('applyImportPreview', () => {
     };
     const client = makeFakeClient(state);
 
-    const result = await applyImportPreview({
-      client,
-      workUuid: 'w1',
-      operations: sampleOps,
-    });
+    const result = await apply(client, sampleWorkEditOps);
 
     expect(state.titleInserts).toHaveLength(1);
     expect(state.titleInserts?.[0]).toHaveLength(2);
     expect(state.titleUpdates ?? []).toHaveLength(0);
-    expect(result.counts.titles).toBe(2);
-    expect(result.counts.titlesUpdated).toBe(0);
-    expect(result.counts.passages).toBe(1);
+    expect(countsOf(result).titles).toBe(2);
+    expect(countsOf(result).titlesUpdated).toBe(0);
+    expect(countsOf(result).passages).toBe(1);
     expect(mockedSavePassages).toHaveBeenCalledTimes(1);
   });
 
@@ -531,11 +558,7 @@ describe('applyImportPreview', () => {
     };
     const client = makeFakeClient(state);
 
-    const result = await applyImportPreview({
-      client,
-      workUuid: 'w1',
-      operations: sampleOps,
-    });
+    const result = await apply(client, sampleWorkEditOps);
 
     // English slot inserted...
     expect(state.titleInserts).toHaveLength(1);
@@ -548,8 +571,8 @@ describe('applyImportPreview', () => {
     expect(state.titleUpdates?.[0].eqs).toContainEqual(['uuid', 't-bo']);
     expect(state.titleUpdates?.[0].patch.content).toBe('བཅོམ་ལྡན་འདས།');
 
-    expect(result.counts.titles).toBe(1);
-    expect(result.counts.titlesUpdated).toBe(1);
+    expect(countsOf(result).titles).toBe(1);
+    expect(countsOf(result).titlesUpdated).toBe(1);
   });
 
   it('updates every slot and inserts none when all slots already exist', async () => {
@@ -573,35 +596,31 @@ describe('applyImportPreview', () => {
     };
     const client = makeFakeClient(state);
 
-    const result = await applyImportPreview({
-      client,
-      workUuid: 'w1',
-      operations: sampleOps,
-    });
+    const result = await apply(client, sampleWorkEditOps);
 
     expect(state.titleInserts).toHaveLength(0);
     expect(state.titleUpdates).toHaveLength(2);
-    expect(result.counts.titles).toBe(0);
-    expect(result.counts.titlesUpdated).toBe(2);
-    expect(result.counts.passages).toBe(1);
+    expect(countsOf(result).titles).toBe(0);
+    expect(countsOf(result).titlesUpdated).toBe(2);
+    expect(countsOf(result).passages).toBe(1);
   });
 });
 
-describe('applyImportPreview leftover import passages', () => {
+describe('applyWorkEdits leftover import passages', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedSavePassages.mockResolvedValue({ success: true } as never);
   });
 
-  const passageOps: ImportOperationInput[] = [
+  const passageOps: WorkEditOp[] = [
     {
-      kind: 'upsert_passage',
+      op: 'upsert-passage',
       passage: { label: '', type: 'translation', content: 'a' },
     },
   ];
 
   it('warns about passages an earlier, longer import left', async () => {
-    const [saved] = passageUuids(normalizeImportOperations('w1', passageOps));
+    const saved = importPassageUuid('w1', 'docx-0');
     const state: FakeState = {
       importedPassages: [
         { uuid: saved, xmlId: 'docx-0' },
@@ -610,16 +629,12 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.warnings).toEqual([
+    expect(warningsOf(result)).toEqual([
       expect.stringContaining('2 passage(s) saved by an earlier import'),
     ]);
-    expect(result.warnings[0]).toContain('docx-1, docx-2');
+    expect(warningsOf(result)[0]).toContain('docx-1, docx-2');
   });
 
   it('does not look for leftovers when every passage carries its uuid', async () => {
@@ -629,27 +644,23 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: [
-        {
-          kind: 'upsert_passage',
-          passage: {
-            uuid: 'stored',
-            label: '',
-            type: 'translation',
-            content: 'a',
-          },
+    const result = await apply(makeFakeClient(state), [
+      {
+        op: 'upsert-passage',
+        passage: {
+          uuid: 'stored',
+          label: '',
+          type: 'translation',
+          content: 'a',
         },
-      ],
-    });
+      },
+    ]);
 
-    expect(result.warnings).toEqual([]);
+    expect(warningsOf(result)).toEqual([]);
   });
 
-  const threeOps: ImportOperationInput[] = ['a', 'b', 'c'].map((content) => ({
-    kind: 'upsert_passage',
+  const threeOps: WorkEditOp[] = ['a', 'b', 'c'].map((content) => ({
+    op: 'upsert-passage',
     passage: { label: '', type: 'translation', content },
   }));
 
@@ -663,16 +674,13 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    await expect(
-      applyImportPreview({
-        client: makeFakeClient(state),
-        workUuid: 'w1',
-        operations: [
-          { kind: 'upsert_title', title: { content: 't', type: 'mainTitle' } },
-          ...threeOps,
-        ],
-      }),
-    ).rejects.toThrow('1 passage(s) would overwrite');
+    expectRefused(
+      await apply(makeFakeClient(state), [
+        { op: 'upsert-title', title: { content: 't', type: 'mainTitle' } },
+        ...threeOps,
+      ]),
+      '1 passage(s) would overwrite',
+    );
     expect(mockedSavePassages).not.toHaveBeenCalled();
     expect(state.titleInserts).toEqual([]);
   });
@@ -684,13 +692,9 @@ describe('applyImportPreview leftover import passages', () => {
       storedPassages: [{ uuid: importPassageUuid('w1', 'docx-0'), sort: 7 }],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.counts.passages).toBe(1);
+    expect(countsOf(result).passages).toBe(1);
   });
 
   it('updates imported passages an insert has shifted but not reordered', async () => {
@@ -702,29 +706,26 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: threeOps,
-    });
+    const result = await apply(makeFakeClient(state), threeOps);
 
-    expect(result.counts.passages).toBe(3);
+    expect(countsOf(result).passages).toBe(3);
   });
 
   it('accepts passages sharing a sort that an earlier run saved in either order', async () => {
     // The second run of a failed import places the tied passage below the
     // one already saved; the third run must not call that a move.
-    const ops: ImportOperationInput[] = [
+    const ops: WorkEditOp[] = [
       {
-        kind: 'upsert_passage',
+        op: 'upsert-passage',
         passage: { label: '', type: 'translation', content: 'a' },
       },
       {
-        kind: 'upsert_passage',
+        op: 'upsert-passage',
         passage: { label: '', type: 'translation', content: 'b', sort: 0 },
       },
     ];
-    const [first, second] = passageUuids(normalizeImportOperations('w1', ops));
+    const first = importPassageUuid('w1', 'docx-0');
+    const second = importPassageUuid('w1', 'docx-0', 2);
     const state: FakeState = {
       storedPassages: [
         { uuid: first, sort: 1 },
@@ -732,13 +733,9 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: ops,
-    });
+    const result = await apply(makeFakeClient(state), ops);
 
-    expect(result.counts.passages).toBe(2);
+    expect(countsOf(result).passages).toBe(2);
   });
 
   it('updates an imported passage still at its position', async () => {
@@ -746,29 +743,21 @@ describe('applyImportPreview leftover import passages', () => {
       storedPassages: [{ uuid: importPassageUuid('w1', 'docx-0'), sort: 0 }],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.counts.passages).toBe(1);
+    expect(countsOf(result).passages).toBe(1);
     expect(mockedSavePassages).toHaveBeenCalledTimes(1);
   });
 
   it('says nothing when no earlier import passages are left', async () => {
-    const [saved] = passageUuids(normalizeImportOperations('w1', passageOps));
+    const saved = importPassageUuid('w1', 'docx-0');
     const state: FakeState = {
       importedPassages: [{ uuid: saved, xmlId: 'docx-0' }],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.warnings).toEqual([]);
+    expect(warningsOf(result)).toEqual([]);
   });
 
   it('refuses to re-run over passages an earlier import saved under random uuids', async () => {
@@ -777,16 +766,13 @@ describe('applyImportPreview leftover import passages', () => {
       importedPassages: [{ uuid: 'random', xmlId: 'docx-0' }],
     };
 
-    await expect(
-      applyImportPreview({
-        client: makeFakeClient(state),
-        workUuid: 'w1',
-        operations: [
-          { kind: 'upsert_title', title: { content: 't', type: 'mainTitle' } },
-          ...passageOps,
-        ],
-      }),
-    ).rejects.toThrow('would add a second copy of them');
+    expectRefused(
+      await apply(makeFakeClient(state), [
+        { op: 'upsert-title', title: { content: 't', type: 'mainTitle' } },
+        ...passageOps,
+      ]),
+      'would add a second copy of them',
+    );
     expect(mockedSavePassages).not.toHaveBeenCalled();
     expect(state.titleInserts).toEqual([]);
   });
@@ -799,13 +785,9 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.warnings).toEqual([
+    expect(warningsOf(result)).toEqual([
       expect.stringContaining('2 passage(s) saved by an earlier import'),
     ]);
   });
@@ -817,48 +799,39 @@ describe('applyImportPreview leftover import passages', () => {
       ],
     };
 
-    const result = await applyImportPreview({
-      client: makeFakeClient(state),
-      workUuid: 'w1',
-      operations: passageOps,
-    });
+    const result = await apply(makeFakeClient(state), passageOps);
 
-    expect(result.warnings).toEqual([
+    expect(warningsOf(result)).toEqual([
       expect.stringContaining('1 passage(s) saved by an earlier import'),
     ]);
   });
 
   it('refuses when the earlier import passages cannot be read', async () => {
-    await expect(
-      applyImportPreview({
-        client: makeFakeClient({ failImportedRead: true }),
-        workUuid: 'w1',
-        operations: passageOps,
-      }),
-    ).rejects.toThrow('Nothing was saved');
+    expectRefused(
+      await apply(makeFakeClient({ failImportedRead: true }), passageOps),
+      'Nothing was saved',
+    );
     expect(mockedSavePassages).not.toHaveBeenCalled();
   });
 });
 
-describe('applyImportPreview annotation uuids held by another passage', () => {
+describe('applyWorkEdits annotation uuids held by another passage', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedSavePassages.mockResolvedValue({ success: true } as never);
   });
 
-  const ops: ImportOperationInput[] = [
-    {
-      kind: 'upsert_passage',
-      passage: {
-        label: '',
-        type: 'translation',
-        content: 'Thus have I heard.',
-      },
-      annotations: [{ kind: 'paragraph', start: 0, end: 18 }],
-    },
-  ];
+  const passage = {
+    label: '',
+    type: 'translation',
+    content: 'Thus have I heard.',
+  };
+  const annotations = [{ kind: 'paragraph', start: 0, end: 18 }];
+  const ops: WorkEditOp[] = [{ op: 'upsert-passage', passage, annotations }];
   const derivedUuid = () => {
-    const [operation] = normalizeImportOperations('w1', ops);
+    const [operation] = normalizeImportOperations('w1', [
+      { kind: 'upsert_passage', passage, annotations },
+    ]);
     return previewDtoToPassage(operation as PassageInsertOperation)
       .annotations[0].uuid;
   };
@@ -867,17 +840,16 @@ describe('applyImportPreview annotation uuids held by another passage', () => {
 
   it('saves a new uuid rather than take the row from the other passage', async () => {
     const taken = derivedUuid();
-    const result = await applyImportPreview({
-      client: makeFakeClient({
+    const result = await apply(
+      makeFakeClient({
         storedAnnotations: [{ uuid: taken, passage_uuid: 'other-passage' }],
       }),
-      workUuid: 'w1',
-      operations: ops,
-    });
+      ops,
+    );
 
     expect(saved()).not.toBe(taken);
     expect(isUuid(saved())).toBe(true);
-    expect(result.warnings).toEqual([
+    expect(warningsOf(result)).toEqual([
       expect.stringContaining('1 annotation(s)'),
     ]);
   });
@@ -885,38 +857,30 @@ describe('applyImportPreview annotation uuids held by another passage', () => {
   it('writes nothing when the stored annotations cannot be read', async () => {
     const state: FakeState = { titleInserts: [], failAnnotationRead: true };
 
-    await expect(
-      applyImportPreview({
-        client: makeFakeClient(state),
-        workUuid: 'w1',
-        operations: [
-          { kind: 'upsert_title', title: { content: 't', type: 'mainTitle' } },
-          ...ops,
-        ],
-      }),
-    ).rejects.toThrow('Nothing was saved: failed to read stored annotations');
+    expectRefused(
+      await apply(makeFakeClient(state), [
+        { op: 'upsert-title', title: { content: 't', type: 'mainTitle' } },
+        ...ops,
+      ]),
+      'Nothing was saved: failed to read stored annotations',
+    );
     expect(mockedSavePassages).not.toHaveBeenCalled();
     expect(state.titleInserts).toEqual([]);
   });
 
   it('keeps the derived uuid of a row already on its own passage', async () => {
     const taken = derivedUuid();
-    const [operation] = normalizeImportOperations('w1', ops);
-    const result = await applyImportPreview({
-      client: makeFakeClient({
+    const result = await apply(
+      makeFakeClient({
         storedAnnotations: [
-          {
-            uuid: taken,
-            passage_uuid: (operation as PassageInsertOperation).passage.uuid,
-          },
+          { uuid: taken, passage_uuid: importPassageUuid('w1', 'docx-0') },
         ],
       }),
-      workUuid: 'w1',
-      operations: ops,
-    });
+      ops,
+    );
 
     expect(saved()).toBe(taken);
-    expect(result.warnings).toEqual([]);
+    expect(warningsOf(result)).toEqual([]);
   });
 });
 

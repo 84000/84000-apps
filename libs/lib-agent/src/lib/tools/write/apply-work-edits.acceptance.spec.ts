@@ -1,10 +1,9 @@
 /**
  * Acceptance tests for DEV-894 at the MCP tool boundary, written from TASK.md
- * and INTERFACE.md alone: the `apply-work-edits` tool and the two aliases
- * (`apply-entity-import`, `apply-passage-edits`) through `createWriteTools`,
- * with the real data layer over an in-memory fake client.
+ * and INTERFACE.md alone: the `apply-work-edits` tool through
+ * `createWriteTools`, with the real data layer over an in-memory fake client.
  *
- *  AC1  every skill flow works through apply-work-edits; old names still work
+ *  AC1  every skill flow works through apply-work-edits
  *  AC2  a dry run of an import returns planned changes, writes nothing
  *  AC3  a later group fails: earlier applied, failing false/"unknown", rest
  *       notAttempted
@@ -17,7 +16,6 @@ import { importPassageUuid } from '@eightyfourthousand/data-access';
 import { createWriteTools } from './index';
 import {
   CONTENT,
-  OTHER_WORK,
   WORK,
   createFakeClient,
   editWorld,
@@ -100,32 +98,6 @@ const importOps = () => [
   },
 ];
 
-/** The same import as `apply-entity-import` takes it today. */
-const legacyImportOperations = () => [
-  { kind: 'update_work', patch: { toh: 'toh44', restriction: true } },
-  {
-    kind: 'upsert_title',
-    title: { content: 'The Blessed One', type: 'mainTitle', language: 'en' },
-  },
-  {
-    kind: 'upsert_title',
-    title: { content: 'Bhagavān', type: 'longTitle', language: 'Sa-Ltn' },
-  },
-  {
-    kind: 'upsert_passage',
-    passage: { label: '1', type: 'translation', content: TEXT_1 },
-    annotations: [{ kind: 'paragraph', start: 0, end: TEXT_1.length }],
-  },
-  {
-    kind: 'upsert_passage',
-    passage: { label: '2', type: 'translation', content: TEXT_2 },
-    annotations: [
-      { kind: 'paragraph', start: 0, end: TEXT_2.length },
-      { kind: 'span', start: 16, end: 27, data: { textStyle: 'emphasis' } },
-    ],
-  },
-];
-
 const editOps = () => [
   {
     op: 'delete-text',
@@ -147,32 +119,15 @@ const editOps = () => [
   { op: 'insert-passage', before: 'p2', content: 'Inserted passage.' },
 ];
 
-/** The same edits as `apply-passage-edits` takes them today. */
-const legacyEdits = () => editOps();
-
-const staleLeftover = (): Row => ({
-  uuid: 'legacy-random-uuid',
-  work_uuid: WORK,
-  content: 'older import',
-  label: '9',
-  sort: 9,
-  type: 'translation',
-  xmlId: 'docx-9',
-});
-
 describe('write tools acceptance (DEV-894)', () => {
   describe('registration', () => {
-    it('[AC1] createWriteTools returns apply-work-edits and keeps both old names registered', () => {
+    it('[AC1] createWriteTools returns apply-work-edits and not the removed aliases', () => {
       const { client } = createFakeClient(metadataWorld());
       const names = createWriteTools(client).map((t) => t.name);
 
-      expect(names).toEqual(
-        expect.arrayContaining([
-          'apply-work-edits',
-          'apply-entity-import',
-          'apply-passage-edits',
-        ]),
-      );
+      expect(names).toContain('apply-work-edits');
+      expect(names).not.toContain('apply-entity-import');
+      expect(names).not.toContain('apply-passage-edits');
       expect(new Set(names).size).toBe(names.length);
     });
 
@@ -200,7 +155,7 @@ describe('write tools acceptance (DEV-894)', () => {
       ).toBe(true);
       expect(schema.safeParse({ ops: importOps() }).success).toBe(false);
       expect(schema.safeParse({ workUuid: WORK }).success).toBe(false);
-      // The snake_case kinds belong to the alias, not to the new tool.
+      // The old import's snake_case kinds are not ops.
       expect(
         schema.safeParse({
           workUuid: WORK,
@@ -336,161 +291,6 @@ describe('write tools acceptance (DEV-894)', () => {
         expect(world.calls).toEqual(['rpc:authorize']);
         expect(snapshot(tables)).toEqual(before);
       }
-    });
-  });
-
-  describe('apply-entity-import alias', () => {
-    it('[AC1] an import returns { applied: true, counts, warnings } and writes the rows', async () => {
-      const { result, payload, tables } = await call('apply-entity-import', {
-        workUuid: WORK,
-        operations: legacyImportOperations(),
-      });
-
-      expect(result.isError).toBeFalsy();
-      expect(Object.keys(payload).sort()).toEqual([
-        'applied',
-        'counts',
-        'warnings',
-      ]);
-      expect(payload.applied).toBe(true);
-      expect(payload.counts).toEqual({
-        workUpdates: 1,
-        titles: 1,
-        titlesUpdated: 1,
-        folioUpdates: 0,
-        passages: 2,
-        annotations: 3,
-      });
-      expect(payload.warnings).toEqual([]);
-
-      expect(row(tables, 'works', WORK)).toMatchObject({
-        toh: 'toh44',
-        restriction: true,
-      });
-      expect(row(tables, 'works', OTHER_WORK)?.toh).toBe('toh2');
-      expect(row(tables, 'titles', 't-en-main')?.content).toBe(
-        'The Blessed One',
-      );
-      expect(row(tables, 'passages', derived(0))?.content).toBe(TEXT_1);
-      expect(row(tables, 'passages', derived(1))?.content).toBe(TEXT_2);
-      expect(tables.passage_annotations).toHaveLength(3);
-    });
-
-    it('[AC1] a passages-only import reports zero for the groups it did not touch', async () => {
-      const { payload } = await call('apply-entity-import', {
-        workUuid: WORK,
-        operations: legacyImportOperations().slice(3),
-      });
-
-      expect(payload.counts).toEqual({
-        workUpdates: 0,
-        titles: 0,
-        titlesUpdated: 0,
-        folioUpdates: 0,
-        passages: 2,
-        annotations: 3,
-      });
-    });
-
-    it('[AC1] upsert_folio_annotation now updates source_description, and folioUpdates counts the rows (behaviour change per INTERFACE.md)', async () => {
-      const tables = metadataWorld();
-      const { result, payload } = await call(
-        'apply-entity-import',
-        {
-          workUuid: WORK,
-          operations: [
-            {
-              kind: 'upsert_folio_annotation',
-              patch: { source_description: 'Degé Kangyur, volume 1' },
-            },
-          ],
-        },
-        { tables },
-      );
-
-      expect(result.isError).toBeFalsy();
-      expect(payload.applied).toBe(true);
-      expect(payload.counts.folioUpdates).toBe(1);
-      expect(row(tables, 'folio_annotations', 'fa-work')).toMatchObject({
-        source_description: 'Degé Kangyur, volume 1',
-      });
-      // Only this work's work-type rows.
-      expect(
-        row(tables, 'folio_annotations', 'fa-folio')?.source_description,
-      ).toBe('folio row, not to be touched');
-      expect(
-        row(tables, 'folio_annotations', 'fa-other')?.source_description,
-      ).toBe('other work description');
-    });
-
-    it('[AC1] a failure is an error result whose text is the failure message, with nothing written', async () => {
-      const tables = metadataWorld();
-      tables.passages = [staleLeftover()];
-      const before = snapshot(tables);
-
-      const { result, text, payload, world } = await call(
-        'apply-entity-import',
-        { workUuid: WORK, operations: legacyImportOperations() },
-        { tables },
-      );
-
-      expect(result.isError).toBe(true);
-      expect(text).toContain('Nothing was saved');
-      // A message, not the new tool's JSON body.
-      expect(payload).toBeUndefined();
-      expect(world.writes).toEqual([]);
-      expect(snapshot(tables)).toEqual(before);
-    });
-  });
-
-  describe('apply-passage-edits alias', () => {
-    it('[AC1] an edit flow returns { applied, dryRun, warnings, passages } with the passages summarised', async () => {
-      const tables = editWorld();
-      const { result, payload } = await call(
-        'apply-passage-edits',
-        { workUuid: WORK, edits: legacyEdits() },
-        { tables },
-      );
-
-      expect(result.isError).toBeFalsy();
-      expect(Object.keys(payload).sort()).toEqual([
-        'applied',
-        'dryRun',
-        'passages',
-        'warnings',
-      ]);
-      expect(payload).toMatchObject({
-        applied: true,
-        dryRun: false,
-        warnings: [],
-      });
-      const p1 = payload.passages.find((p: Row) => p.uuid === 'p1');
-      expect(p1).toEqual({
-        uuid: 'p1',
-        label: '1.10',
-        sort: 548,
-        content: 'Then the lord  said this',
-        annotations: 2,
-      });
-      const inserted = payload.passages.find(
-        (p: Row) => p.content === 'Inserted passage.',
-      );
-      expect(Object.keys(inserted).sort()).toEqual([
-        'annotations',
-        'content',
-        'label',
-        'sort',
-        'uuid',
-      ]);
-      expect(inserted).toMatchObject({ label: '', annotations: 0 });
-
-      expect(row(tables, 'passages', 'p1')?.content).toBe(
-        'Then the lord  said this',
-      );
-      expect(row(tables, 'passage_annotations', 'a-note')).toBeUndefined();
-      expect(
-        tables.passages.some((p) => p.content === 'Inserted passage.'),
-      ).toBe(true);
     });
   });
 });

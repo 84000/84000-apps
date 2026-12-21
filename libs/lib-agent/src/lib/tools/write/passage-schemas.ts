@@ -1,12 +1,6 @@
 import { z } from 'zod';
-import type { DataClient, PassageEdit } from '@eightyfourthousand/data-access';
-import {
-  applyPassageEdits,
-  hasPermission,
-} from '@eightyfourthousand/data-access';
-import type { McpToolDefinition } from '../../types';
-import { jsonResult, errorResult } from '../read/util';
 
+/** An edit to a stored passage, as apply-work-edits takes it. */
 export const passageEditSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('delete-text'),
@@ -102,90 +96,74 @@ export const passageEditSchema = z.discriminatedUnion('op', [
   }),
 ]);
 
-const inputSchema = {
-  workUuid: z.string().describe('UUID of the work being edited.'),
-  edits: z
-    .array(passageEditSchema)
-    .describe(
-      'Edits to apply. Offsets are read in the coordinates of the stored passage, before any edit in this list is applied.',
-    ),
-  dryRun: z
-    .boolean()
+/** An annotation of a whole passage, as an import writes it. */
+export const importAnnotationSchema = z.object({
+  uuid: z
+    .string()
     .optional()
     .describe(
-      'Compute and return the result without writing it. Use this to show the editor what would change.',
+      'Existing annotation uuid. Omit on a first import: one is derived from the passage, kind, range and data, so a re-run updates the same row. Send the stored uuid when rewriting a passage so the row is updated rather than replaced.',
     ),
-};
+  kind: z
+    .string()
+    .describe(
+      'Annotation kind. From a document mapping: blockquote, paragraph, indent, line-group, line, span, link, heading. When rewriting a passage that already has annotations, also mention, glossary-instance, end-note-link, inline-title, mantra, trailer, leading-space — the whole set must be sent back or the absent ones are deleted.',
+    ),
+  start: z
+    .number()
+    .int()
+    .describe('Inclusive character offset within the passage content.'),
+  end: z
+    .number()
+    .int()
+    .describe('Exclusive character offset within the passage content.'),
+  data: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'Kind-specific attributes, e.g. { "textStyle": "emphasis" } for span, { "href": "..." } for link, { "level": 2, "class": "section-title" } for heading.',
+    ),
+});
 
-/**
- * Write tool that edits passages of a work that already has content, from a
- * list of edits. Requires `editor.edit`.
- */
-export function createApplyPassageEditsTool(
-  client: DataClient,
-): McpToolDefinition {
-  return {
-    name: 'apply-passage-edits',
-    description:
-      'Deprecated alias of apply-work-edits, kept for installed plugins; use apply-work-edits for new work. Edit passages of a work that already has content. Send what to change — delete a span of text, add or remove an annotation, insert a passage — and the offsets of every other annotation on those passages are re-mapped for you, with the ones you do not name carried through untouched. All offsets are read in the coordinates of the stored passage, so you never account for what your own edits moved. Every write is all-or-nothing. If the result says applied "unknown", re-read the passages before issuing anything again. Use apply-entity-import instead to fill an empty work. Run with dryRun first and show the editor the result before writing. Requires editor permissions.',
-    inputSchema,
-    annotations: {
-      title: 'Apply Passage Edits',
-      readOnlyHint: false,
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: false,
-    },
-    handler: async ({ workUuid, edits, dryRun }) => {
-      const allowed = await hasPermission({
-        client,
-        permission: 'editor.edit',
-      });
-      if (!allowed) {
-        return errorResult(
-          'This tool requires the editor.edit permission on the current account.',
-        );
-      }
+/** A title by slot, as an import writes it. */
+export const importTitleSchema = z.object({
+  content: z.string().describe('Title text.'),
+  type: z
+    .string()
+    .describe('Title type: mainTitle, longTitle, subtitle, or otherTitle.'),
+  language: z
+    .string()
+    .optional()
+    .describe('BCP-style language code, e.g. bo, Bo-Ltn, en, Sa-Ltn, zh.'),
+  uuid: z.string().optional().describe('Optional; generated when omitted.'),
+});
 
-      try {
-        const result = await applyPassageEdits({
-          client,
-          workUuid,
-          edits: edits as PassageEdit[],
-          dryRun,
-        });
-
-        if (result.applied === 'unknown') {
-          return errorResult(
-            `applied: "unknown". ${result.error ?? 'The save may have been applied.'} Re-read the passages with get-passage and compare them with what you sent before issuing any edit again; do not retry blindly.`,
-          );
-        }
-        if (!result.success) {
-          const warnings = result.warnings.map((w) => w.message);
-          return errorResult(
-            [
-              result.error ?? 'Failed to apply passage edits.',
-              ...warnings,
-            ].join('\n'),
-          );
-        }
-
-        return jsonResult({
-          applied: result.applied,
-          dryRun: result.dryRun,
-          warnings: result.warnings,
-          passages: result.passages.map((passage) => ({
-            uuid: passage.uuid,
-            label: passage.label,
-            sort: passage.sort,
-            content: passage.content,
-            annotations: passage.annotations.length,
-          })),
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        return errorResult(message);
-      }
-    },
-  };
-}
+/** A whole passage as an import writes it. */
+export const importPassageSchema = z.object({
+  label: z
+    .string()
+    .describe('Passage label, e.g. "s.", "i.", "1", "1.1", or "".'),
+  type: z
+    .string()
+    .describe(
+      'Passage type, e.g. summaryHeader, summary, translationHeader, translation, colophon.',
+    ),
+  content: z.string().describe('Plain text passage content.'),
+  sort: z
+    .number()
+    .int()
+    .optional()
+    .describe('Optional; assigned in source order when omitted.'),
+  uuid: z
+    .string()
+    .optional()
+    .describe(
+      'Optional; when omitted, derived from the work and xmlId, so re-running the same import updates the passages an earlier run saved.',
+    ),
+  xmlId: z
+    .string()
+    .optional()
+    .describe(
+      'Optional; leave unset. Defaults to docx-<sort>, which also keys the derived passage uuid.',
+    ),
+});

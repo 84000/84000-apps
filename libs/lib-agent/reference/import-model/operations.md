@@ -60,10 +60,6 @@ their own `glossary` group: see `glossary.md`.
 `upsert-passage` cannot be mixed with the passage edit ops (`delete-text` and
 the rest, in `passage-editing/saving.md`) in one call.
 
-The older `apply-entity-import` tool takes the same import as `operations`
-with snake_case `kind`s (`update_work`, …). It is kept only for plugins that
-have not updated; do not use it.
-
 ## What you do not supply — when filling an empty work
 
 - **UUIDs, `sort`, and per-row `workUuid`.** The tool fills these in. `sort` is

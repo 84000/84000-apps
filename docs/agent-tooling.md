@@ -18,7 +18,7 @@ Example: linking a work's glossary terms in its text is one workflow. It has no
 tool of its own. The `resolve-glossary-instances` skill
 (`libs/lib-agent/skills/resolve-glossary-instances/`) does the finding with
 `eft glossary instances`, and writes with the general
-`apply-passage-edits` tool, as ordinary `add-annotation` edits of kind
+`apply-work-edits` tool, as ordinary `add-annotation` edits of kind
 `glossary-instance`.
 
 ## 2. Bulk work follows one pattern
@@ -30,15 +30,15 @@ tool of its own. The `resolve-glossary-instances` skill
 
 A write tool for this pattern offers a dry run, and guards each write with the
 state the processing was based on, so a write fails rather than landing on data
-that has since changed. `apply-passage-edits` does both, as below.
+that has since changed. `apply-work-edits` does both, as below.
 
 Example: `resolve-glossary-instances` runs `eft glossary instances find`, then
 `ops`, which writes `ops-001.json`, `ops-002.json` and so on, about 50 edits
-each. For each file it calls `apply-passage-edits` with `dryRun: true`, checks
+each. For each file it calls `apply-work-edits` with `dryRun: true`, checks
 the result, then calls it again to write. It re-downloads the snapshot first
 to confirm the draft has not moved. The tool's guard is the `text` field of
 `delete-text` and `add-annotation`
-(`libs/lib-agent/src/lib/tools/write/apply-passage-edits.ts`): the offsets came
+(`libs/lib-agent/src/lib/tools/write/passage-schemas.ts`): the offsets came
 from the snapshot, `text` is what they covered then, and an edit whose text is
 not there is refused, and the whole call with it. `text` is optional on
 `add-annotation`, so a script that reads offsets from a snapshot must always
@@ -78,7 +78,7 @@ order:
 A new tool needs a reason the existing ones cannot serve, written in the PR. Every
 tool is another description an agent must read and choose between.
 
-Example: `apply-passage-edits` is one tool with four ops (`delete-text`,
+Example: `apply-work-edits` has four passage edit ops (`delete-text`,
 `add-annotation`, `remove-annotation`, `insert-passage`). Adding a
 glossary-instance, a mention or an end-note link needed no new tool: each is an
 `add-annotation` with a different `kind` and `data`. Likewise `work.draft`,
@@ -96,9 +96,6 @@ different permission.
 - **`apply-shared-edits`** changes shared entities in place: authorities, and
   names several entries or creators share. It needs `editor.admin`, and its
   dry run lists every work the change reaches.
-
-`apply-passage-edits` is work-scoped too: it takes one `workUuid` and edits
-that work's passages.
 
 If a change to a shared row is needed while editing a work, do not widen the
 work-scoped tool. Report it, so that someone with `editor.admin` can make it

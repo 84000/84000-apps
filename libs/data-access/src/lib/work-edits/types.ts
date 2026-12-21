@@ -74,7 +74,7 @@ export type WorkMetadataOp =
   | UpsertTitleOp
   | UpsertFolioAnnotationOp;
 
-/** The edits `apply-passage-edits` takes, checked against stored state. */
+/** Edits to stored passages, checked against stored state. */
 export type PassageEditOp =
   | DeleteTextEdit
   | AddAnnotationEdit
