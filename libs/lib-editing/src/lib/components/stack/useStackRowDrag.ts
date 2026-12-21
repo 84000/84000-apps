@@ -112,6 +112,8 @@ export const useStackRowDrag = ({
       y: number;
       current: StackRowDrag | null;
       frame: number;
+      /** Edges that scroll: one the drag began beside waits to be left. */
+      armed: { top: boolean; bottom: boolean } | null;
     } | null = null;
 
     const targetAt = (plan: MovePlan, x: number, y: number) => {
@@ -137,9 +139,14 @@ export const useStackRowDrag = ({
       // asking this one to scroll.
       const column = container.getBoundingClientRect();
       const over = pointer.x >= column.left && pointer.x <= column.right;
-      if (over && pointer.y < viewport.top + EDGE_PX) {
+      const nearTop = pointer.y < viewport.top + EDGE_PX;
+      const nearBottom = pointer.y > viewport.bottom - EDGE_PX;
+      const armed = (pointer.armed ??= { top: !nearTop, bottom: !nearBottom });
+      armed.top ||= !nearTop;
+      armed.bottom ||= !nearBottom;
+      if (over && nearTop && armed.top) {
         scroller.scrollTop -= EDGE_STEP_PX;
-      } else if (over && pointer.y > viewport.bottom - EDGE_PX) {
+      } else if (over && nearBottom && armed.bottom) {
         scroller.scrollTop += EDGE_STEP_PX;
       }
       const current = pointer.current;
@@ -209,6 +216,7 @@ export const useStackRowDrag = ({
         y: event.clientY,
         current: null,
         frame: 0,
+        armed: null,
       };
       window.addEventListener('pointermove', onPointerMove, true);
       window.addEventListener('pointerup', onPointerUp, true);
