@@ -78,7 +78,7 @@ order:
 A new tool needs a reason the existing ones cannot serve, written in the PR. Every
 tool is another description an agent must read and choose between.
 
-Example: `apply-work-edits` edits stored passages with four ops (`delete-text`,
+Example: `apply-work-edits` has four passage edit ops (`delete-text`,
 `add-annotation`, `remove-annotation`, `insert-passage`). Adding a
 glossary-instance, a mention or an end-note link needed no new tool: each is an
 `add-annotation` with a different `kind` and `data`. Likewise `work.draft`,

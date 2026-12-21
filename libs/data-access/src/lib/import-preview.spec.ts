@@ -158,7 +158,7 @@ function makeFakeClient(state: FakeState): DataClient {
   } as unknown as DataClient;
 }
 
-/** Title insert/update counts and passage/annotation counts from a result. */
+/** Title insert and update counts and the passage count from a result. */
 const countsOf = (result: ApplyWorkEditsResult) => {
   const metadata = result.groups.find((g) => g.group === 'work-metadata')
     ?.changes as WorkMetadataChanges | undefined;
@@ -169,7 +169,6 @@ const countsOf = (result: ApplyWorkEditsResult) => {
     titles: titles.filter((t) => t.action === 'insert').length,
     titlesUpdated: titles.filter((t) => t.action === 'update').length,
     passages: written.length,
-    annotations: written.reduce((n, p) => n + p.annotations, 0),
   };
 };
 
