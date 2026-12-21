@@ -21,6 +21,7 @@ const properties = toolCallProperties([
   {
     name: 'no-args',
     description: 'no-args',
+    inputSchema: {},
     annotations: { readOnlyHint: false },
     handler: async () => ({ content: [] }),
   },
