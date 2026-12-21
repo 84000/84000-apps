@@ -8,22 +8,6 @@ import type { McpHandlerOptions } from './types';
  */
 const MAX_REQUEST_BODY_BYTES = 4_500_000;
 
-/**
- * The server is stateless and issues no session id. Anything that sets one on
- * the transport (analytics does, to group a client's requests) must not reach
- * the client, which would otherwise replay it and try to end the session.
- */
-function withoutSessionId(response: Response): Response {
-  if (!response.headers.has('mcp-session-id')) return response;
-  const headers = new Headers(response.headers);
-  headers.delete('mcp-session-id');
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
 export function createMcpHandler(options: McpHandlerOptions) {
   const {
     name = '84000-mcp',
@@ -119,7 +103,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
       const server = buildServer();
       await server.connect(transport);
 
-      return withoutSessionId(await transport.handleRequest(req));
+      return await transport.handleRequest(req);
     } catch (error) {
       console.error('MCP request failed:', error);
       return new Response(

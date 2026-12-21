@@ -76,8 +76,11 @@ returned `flush` after the response, e.g. inside `after()`, so a serverless
 function is not frozen before the events leave. It does nothing when PostHog is
 not configured.
 
-It never changes what a client sees (no parameter is injected into a tool) and
-never sends what a caller sent or a tool returned: argument names only, no
+On a stateless server the `initialize` response gains an `Mcp-Session-Id`
+header. Clients replay it, which groups their requests into one session and
+keeps the client's name and version on each event.
+
+It never changes a tool or its result (no parameter is injected) and never sends what a caller sent or a tool returned: argument names only, no
 values, results or error text, and no `$exception` events. Use a stable,
 non-sensitive `distinctId` such as a user uuid, never an email or a token; an
 unauthenticated caller builds no person profile.

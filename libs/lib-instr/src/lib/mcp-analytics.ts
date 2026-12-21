@@ -73,9 +73,9 @@ const MCP_PROPERTIES = new Set([
 ]);
 
 /**
- * How the MCP SDK is set up. Nothing a client sees may change: no parameter
- * is injected into any tool (`context`, `conversation_id`, `llm_model`), and
- * no virtual tool is added. Nothing a caller sent or a tool returned is sent
+ * How the MCP SDK is set up. Tools and their results may not change: no
+ * parameter is injected (`context`, `conversation_id`, `llm_model`), and no
+ * virtual tool is added. Nothing a caller sent or a tool returned is sent
  * on: argument names only, never values, results or error text.
  */
 export const MCP_ANALYTICS_OPTIONS = {
@@ -123,6 +123,9 @@ const NOOP: McpAnalytics = { flush: async () => undefined };
  * `@posthog/mcp`: `$mcp_tool_call` for every tool call, plus `$mcp_initialize`,
  * `$mcp_tools_list` and resource events. Call it on the `McpServer` before it
  * connects, once per server.
+ *
+ * A stateless server's `initialize` response gains an `Mcp-Session-Id` header,
+ * which the client replays so its requests share a session and client name.
  *
  * Does nothing when PostHog is not configured, and never throws: analytics
  * must never change or fail a request.

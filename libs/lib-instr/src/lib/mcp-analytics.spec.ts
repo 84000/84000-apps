@@ -93,7 +93,7 @@ const buildServer = () => {
 
 let nextId = 1;
 
-const rpc = async (
+const post = async (
   server: McpServer,
   method: string,
   params: Record<string, unknown> = {},
@@ -117,8 +117,11 @@ const rpc = async (
   );
   const body = (await res.json()) as { result?: unknown };
   await server.close();
-  return body.result;
+  return { result: body.result, headers: res.headers };
 };
+
+const rpc = async (...args: Parameters<typeof post>) =>
+  (await post(...args)).result;
 
 const callTool = (
   server: McpServer,
@@ -257,6 +260,45 @@ describe('instrumentMcpServer', () => {
     expect(captured.map((event) => event.event)).not.toContain(
       '$mcp_unknown_tool',
     );
+  });
+
+  it("groups a client's requests, each on its own server, into one session", async () => {
+    const { client, captured } = fakeClient();
+    mockedClient.mockReturnValue(client);
+    const send = async (
+      method: string,
+      params: Record<string, unknown>,
+      headers?: Record<string, string>,
+    ) => {
+      const server = buildServer();
+      const analytics = instrumentMcpServer(server, SETUP);
+      const res = await post(server, method, params, headers);
+      await analytics.flush();
+      return res;
+    };
+    const read = { name: 'read-thing', arguments: { workUuid: UUID } };
+
+    const { headers } = await send('initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test-client', version: '1.2.3' },
+    });
+    const sessionId = headers.get('mcp-session-id');
+    expect(sessionId).toBeTruthy();
+    await send('tools/call', read, { 'Mcp-Session-Id': sessionId ?? '' });
+    await send('tools/call', read, { 'Mcp-Session-Id': sessionId ?? '' });
+    await send('tools/call', read);
+
+    const [first, second, other] = toolCalls(captured).map(
+      (event) => event.properties,
+    );
+    expect(first).toMatchObject({
+      $mcp_client_name: 'test-client',
+      $mcp_client_version: '1.2.3',
+    });
+    expect(first?.['$session_id']).toBeTruthy();
+    expect(second?.['$session_id']).toBe(first?.['$session_id']);
+    expect(other?.['$session_id']).not.toBe(first?.['$session_id']);
   });
 
   it('builds no person profile for an anonymous caller', async () => {

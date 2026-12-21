@@ -1,8 +1,6 @@
 /**
  * @jest-environment node
  */
-import { instrument } from '@posthog/mcp';
-import { PostHog } from 'posthog-node';
 import { z } from 'zod';
 import type { DataClient } from '@eightyfourthousand/data-access';
 import { createMcpHandler } from './server';
@@ -312,23 +310,9 @@ describe('createMcpHandler onServer', () => {
   });
 });
 
-describe('createMcpHandler with MCP analytics', () => {
-  it('drops the session id @posthog/mcp sets on a stateless initialize', async () => {
-    const posthog = new PostHog('phc_test', {
-      host: 'http://posthog.test',
-      fetch: jest
-        .fn()
-        .mockResolvedValue({ status: 200, text: async () => '{}' }),
-      flushAt: 1,
-      flushInterval: 0,
-      fetchRetryCount: 0,
-    });
-    const handler = createMcpHandler({
-      tools: [askTool],
-      onServer: (server) => {
-        instrument(server, posthog, { enableConversationId: false });
-      },
-    });
+describe('createMcpHandler session id', () => {
+  it('serves a client that replays the session id analytics gave it', async () => {
+    const handler = createMcpHandler({ tools: [askTool] });
 
     const res = await handler.POST(
       new Request('http://localhost/mcp', {
@@ -336,22 +320,20 @@ describe('createMcpHandler with MCP analytics', () => {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
+          'Mcp-Session-Id': 'issued-by-another-instance',
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
-          method: 'initialize',
-          params: {
-            protocolVersion: '2025-11-25',
-            capabilities: {},
-            clientInfo: { name: 'test-client', version: '1.0.0' },
-          },
+          method: 'tools/call',
+          params: { name: 'ask_test', arguments: {} },
         }),
       }),
     );
-    await posthog.shutdown(200);
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('mcp-session-id')).toBeNull();
+    expect(await res.json()).toMatchObject({
+      result: { content: [{ type: 'text', text: 'hi' }] },
+    });
   });
 });
