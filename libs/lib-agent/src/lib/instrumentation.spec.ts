@@ -128,7 +128,7 @@ describe('withInstrumentation', () => {
   });
 
   it('reports a dry run as a call only, never as a write', async () => {
-    const { events, wrapped } = setup([writeTool('apply-passage-edits', ok)]);
+    const { events, wrapped } = setup([writeTool('apply-shared-edits', ok)]);
 
     await call(wrapped[0], { workUuid: UUID, dryRun: true });
     await call(wrapped[0], { workUuid: UUID, dryRun: false });
@@ -164,7 +164,7 @@ describe('withInstrumentation', () => {
   });
 
   it('adds an mcp_write for a write tool, reporting success', async () => {
-    const { events, wrapped } = setup([writeTool('apply-passage-edits', ok)]);
+    const { events, wrapped } = setup([writeTool('apply-shared-edits', ok)]);
 
     await call(wrapped[0], { workUuid: UUID });
 
@@ -174,7 +174,7 @@ describe('withInstrumentation', () => {
     ]);
     expect(events[0].properties.is_write).toBe(true);
     expect(events[1].properties).toMatchObject({
-      tool_name: 'apply-passage-edits',
+      tool_name: 'apply-shared-edits',
       success: true,
       status_message: 'ok',
       work_uuid: UUID,

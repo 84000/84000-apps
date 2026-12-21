@@ -12,9 +12,6 @@ state, which on a populated work means reconstructing everything you are not
 changing — see _Why not the import op_ below. The two cannot be mixed in one
 call.
 
-The older `apply-passage-edits` tool takes these same edits as `edits`. It is
-kept only for plugins that have not updated; do not use it.
-
 ## The edits
 
 | op                  | what it does                                                                                |
