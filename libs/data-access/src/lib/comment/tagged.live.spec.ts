@@ -14,13 +14,14 @@ const EDITOR = '33333333-3333-3333-3333-333333333333';
 const TEST_WORK = 'f09e7249-07a1-496e-8662-665e80f5461c';
 
 describeLive('getTaggedCommentWorks', () => {
-  const svc = serviceClient();
+  let svc: ReturnType<typeof serviceClient>;
   const tag = `live-${randomUUID().slice(0, 8)}`;
   const open = randomUUID();
   const resolved = randomUUID();
   const reply = randomUUID();
 
   beforeAll(async () => {
+    svc = serviceClient();
     const { data, error } = await svc
       .from('passages')
       .select('uuid')
