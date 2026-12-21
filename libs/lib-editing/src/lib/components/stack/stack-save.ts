@@ -374,6 +374,7 @@ export const saveStackWork = async (
   work.spine.applyLabels(
     (result.passages ?? []).filter(
       (row) =>
+        typeof row.label === 'string' &&
         row.label !== sentLabels.get(row.uuid) &&
         work.spine.meta(row.uuid)?.label === sentLabels.get(row.uuid),
     ),
