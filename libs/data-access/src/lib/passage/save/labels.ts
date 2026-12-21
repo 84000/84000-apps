@@ -1,5 +1,5 @@
 import type { DataClient, Passage } from '../../types';
-import { editorTabOf } from './moves';
+import { editorTabOf } from './editor-tab';
 import type { StepError } from './types';
 
 /** Below PostgREST's row cap, so a short page always means the last one. */

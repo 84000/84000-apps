@@ -175,6 +175,12 @@ export const savePassagesWithDeletions = async ({
       passages,
       existingRows,
     });
+    if ('conflict' in checked) {
+      return conflicted(
+        checked.conflict,
+        `Nothing was saved: ${checked.error}`,
+      );
+    }
     if ('error' in checked) {
       return failure(`Invalid save, nothing was saved: ${checked.error}`);
     }

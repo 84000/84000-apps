@@ -1062,6 +1062,41 @@ describe('savePassagesWithDeletions moving passages', () => {
     });
   });
 
+  it('refuses a move that leaves a child passage behind', async () => {
+    const state = createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('b1', 3, '2.1'),
+        row('c', 4, '3'),
+      ],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[1], '3')],
+      moves: { b: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/moves without b1/);
+    expect(state.commits).toHaveLength(0);
+    expect(order(state)).toEqual(['a:1', 'b:2', 'b1:2.1', 'c:3']);
+  });
+
+  it('reports an anchor deleted elsewhere as a conflict', async () => {
+    const state = four();
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'gone' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.conflict).toEqual({ passageUuids: ['gone'] });
+    expect(state.commits).toHaveLength(0);
+  });
+
   it('keeps one sort for the per-Toh variants of a moved endnote', async () => {
     const note = (uuid: string, sort: number, label: string, toh?: string) => ({
       ...row(uuid, sort, label, 'endnotes'),

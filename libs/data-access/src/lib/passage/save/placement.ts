@@ -1,5 +1,6 @@
 import type { DataClient, Passage, PassageRowDTO } from '../../types';
 import { getPassageSorts } from '../read';
+import { anchorUuid as placedBy } from './editor-tab';
 import type { NewPassageAnchor, PassageAnchor, StepError } from './types';
 
 /** Where a group of new passages goes: after a passage, before one, or neither. */
@@ -35,9 +36,10 @@ const slotsOf = (passages: Passage[]) => {
  * new passages after P, or one after P and one after its neighbour Q, can send
  * the same sorts. Grouping by the passage they follow (or, first in their
  * section, precede) is not. Within a group, passages keep the order they are
- * listed in, and per-Toh variants share a sort. Groups are placed lowest first, each re-reading its anchor
- * because an earlier group's shift can move it, and never below where the
- * previous group ended, since anchors can share a sort.
+ * listed in, and per-Toh variants share a sort. Groups are placed lowest
+ * first, each re-reading its anchor because an earlier group's shift can move
+ * it, and never below where the previous group ended, since anchors can share
+ * a sort.
  * `shift_passage_sorts` only checks that one slot is free, so room for a
  * group is made one slot at a time. A moved passage leaves a gap behind.
  */
@@ -60,7 +62,7 @@ const placePassages = async ({
   });
 
   const anchorUuid = (anchor: NewPassageAnchor) =>
-    anchor ? ('after' in anchor ? anchor.after : anchor.before) : null;
+    anchor ? placedBy(anchor) : null;
 
   /** The sort a group's first slot follows, given its anchor's sort. */
   const baseOf = (group: Group, sorts: Map<string, number>) => {

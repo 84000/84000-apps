@@ -1,15 +1,11 @@
-import { panelAndTabForContentType } from '../../panel-url';
-import type { DataClient, Passage, PanelContentType } from '../../types';
+import type { DataClient, Passage } from '../../types';
+import { editorTabOf } from './editor-tab';
+import { readLabelIndex } from './labels';
 import { readExistingPassages } from './reads';
 import type { ExistingPassageRow } from './diff';
+import type { LabelRow } from './labels';
 import type { NewPassageAnchor, PassageAnchor, StepError } from './types';
-
-const anchorUuid = (anchor: PassageAnchor) =>
-  'after' in anchor ? anchor.after : anchor.before;
-
-/** The editor tab a passage of this type is shown in. */
-export const editorTabOf = (type: string) =>
-  panelAndTabForContentType(type as PanelContentType).tab;
+import { anchorUuid } from './editor-tab';
 
 /**
  * Checks a save's moves against its own input, before anything is read: each
@@ -61,7 +57,8 @@ export const checkMoveShape = ({
  * Checks each move against stored rows: the moved passage is stored and was
  * not created by this save (a new passage needs no move), and its anchor is a
  * stored passage of the same work, shown in the same editor tab. A move never
- * changes a passage's type, so it never crosses tabs.
+ * changes a passage's type, so it never crosses tabs. An anchor no longer
+ * stored was deleted elsewhere, which is a conflict rather than a bad save.
  */
 export const checkMoves = async ({
   client,
@@ -73,7 +70,9 @@ export const checkMoves = async ({
   moves: Record<string, PassageAnchor>;
   passages: Passage[];
   existingRows: ExistingPassageRow[];
-}): Promise<{ data: true } | StepError> => {
+}): Promise<
+  { data: true } | StepError | { error: string; conflict: string[] }
+> => {
   const stored = new Map(existingRows.map((row) => [row.uuid, row]));
   const sent = new Map(passages.map((passage) => [passage.uuid, passage]));
   const targets = [...new Set(Object.values(moves).map(anchorUuid))];
@@ -90,7 +89,8 @@ export const checkMoves = async ({
     const target = stored.get(anchorUuid(anchor));
     if (!target) {
       return {
-        error: `passage ${uuid} is anchored on ${anchorUuid(anchor)}, which is not stored`,
+        error: `passage ${uuid} is anchored on ${anchorUuid(anchor)}, which is no longer stored`,
+        conflict: [anchorUuid(anchor)],
       };
     }
     if (target.work_uuid !== row.work_uuid) {
@@ -104,6 +104,51 @@ export const checkMoves = async ({
       return {
         error: `passage ${uuid} is anchored on ${target.uuid}, which is in another tab`,
       };
+    }
+  }
+  return checkUnitsMove(client, moves, stored);
+};
+
+const isVariant = (a: LabelRow, b: LabelRow) =>
+  a.label === b.label && !!a.toh && !!b.toh;
+
+/**
+ * Checks that a moved passage takes what is stored with it: its per-Toh
+ * variants and the child passages labelled under it, which would otherwise be
+ * left under another passage.
+ */
+const checkUnitsMove = async (
+  client: DataClient,
+  moves: Record<string, PassageAnchor>,
+  stored: Map<string, ExistingPassageRow>,
+): Promise<{ data: true } | StepError> => {
+  const works = new Set(
+    Object.keys(moves).map((uuid) => stored.get(uuid)?.work_uuid as string),
+  );
+  for (const work of works) {
+    const read = await readLabelIndex(client, work);
+    if ('error' in read) return read;
+    const rows = read.data;
+    for (const [at, head] of rows.entries()) {
+      if (!(head.uuid in moves)) continue;
+      const tab = editorTabOf(head.type ?? '');
+      const sameTab = (row: LabelRow | undefined) =>
+        !!row && editorTabOf(row.type ?? '') === tab;
+      const left = (row: LabelRow) =>
+        row.uuid in moves
+          ? null
+          : `passage ${head.uuid} moves without ${row.uuid}, which goes with it`;
+      for (let i = at - 1; sameTab(rows[i]) && isVariant(rows[i], head); i--) {
+        const error = left(rows[i]);
+        if (error) return { error };
+      }
+      for (let i = at + 1; sameTab(rows[i]); i++) {
+        const row = rows[i];
+        const child = row.label.startsWith(`${head.label}.`);
+        if (!child && !isVariant(row, head)) break;
+        const error = left(row);
+        if (error) return { error };
+      }
     }
   }
   return { data: true };
