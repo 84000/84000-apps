@@ -27,6 +27,7 @@ export const StackPassageEditor = memo(
     meta,
     focused,
     selected,
+    movable,
     tibetan,
     tibetanLead,
   }: {
@@ -34,6 +35,8 @@ export const StackPassageEditor = memo(
     meta: PassageMeta;
     focused: boolean;
     selected?: boolean;
+    /** Whether the row shows a handle to move it. */
+    movable?: boolean;
     /** The Tibetan source, in Compare; undefined outside it. */
     tibetan?: string;
     /** The Compare column's top margin, from the passage's first block. */
@@ -94,7 +97,7 @@ export const StackPassageEditor = memo(
         label={meta.label}
         bookmarked={controller.showsBookmark(uuid)}
         selected={selected}
-        movable={controller.restructures()}
+        movable={movable}
         tibetan={tibetan}
         tibetanLead={tibetanLead}
         references={controller.getReferences(uuid)}

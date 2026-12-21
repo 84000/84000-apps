@@ -75,6 +75,8 @@ export const PassageStack = ({
   );
   const order = controller.getOrder();
   const readOnly = controller.isReadOnly();
+  // Read per render: memoized rows would keep a value from before a toggle.
+  const movable = controller.restructures();
   // The editor's own components come with the view, so a reader's view, which
   // has none, keeps them out of its module graph.
   const editing = controller.getEditing();
@@ -412,6 +414,7 @@ export const PassageStack = ({
                     meta={meta}
                     focused={controller.getFocusedUuid() === uuid}
                     selected={controller.isSelected(uuid)}
+                    movable={movable}
                     tibetan={tibetan}
                     tibetanLead={tibetanLead}
                   />
@@ -420,6 +423,7 @@ export const PassageStack = ({
                     controller={controller}
                     meta={meta}
                     selected={controller.isSelected(uuid)}
+                    movable={movable}
                     tibetan={tibetan}
                     tibetanLead={tibetanLead}
                   />
