@@ -5,7 +5,11 @@ import { toolCallProperties } from './instrumentation';
 const tool = (name: string, readOnlyHint?: boolean): McpToolDefinition => ({
   name,
   description: name,
-  inputSchema: { workUuid: z.string() },
+  inputSchema: {
+    workUuid: z.string(),
+    toh: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
   ...(readOnlyHint !== undefined && { annotations: { readOnlyHint } }),
   handler: async () => ({ content: [] }),
 });
@@ -14,6 +18,12 @@ const properties = toolCallProperties([
   tool('read', true),
   tool('write', false),
   tool('unannotated'),
+  {
+    name: 'no-args',
+    description: 'no-args',
+    annotations: { readOnlyHint: false },
+    handler: async () => ({ content: [] }),
+  },
 ]);
 
 const ok = { content: [{ type: 'text', text: 'fine' }] };
@@ -79,6 +89,16 @@ describe('toolCallProperties', () => {
         result: ok,
       }),
     ).toEqual({ is_write: false });
+  });
+
+  it('ignores arguments the tool does not declare, which never reach it', () => {
+    expect(
+      properties({
+        toolName: 'no-args',
+        arguments: { dryRun: true, workUuid: UUID, toh: 'toh1' },
+        result: ok,
+      }),
+    ).toEqual({ is_write: true });
   });
 
   it('never reports another argument or the result text', () => {

@@ -80,6 +80,14 @@ const buildServer = () => {
       throw new Error(SECRET_ERROR);
     },
   );
+  server.registerResource(
+    'app',
+    'ui://test/app.html',
+    { mimeType: 'text/html' },
+    async () => ({
+      contents: [{ uri: 'ui://test/app.html', text: SECRET_RESULT }],
+    }),
+  );
   return server;
 };
 
@@ -89,6 +97,7 @@ const rpc = async (
   server: McpServer,
   method: string,
   params: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
 ) => {
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -101,6 +110,7 @@ const rpc = async (
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
+        ...headers,
       },
       body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }),
     }),
@@ -215,6 +225,37 @@ describe('instrumentMcpServer', () => {
     );
     expect(failed.map((event) => event.properties?.['$mcp_tool_name'])).toEqual(
       ['write-thing', 'throw-thing'],
+    );
+  });
+
+  it('sends no caller-chosen names, URIs or request headers', async () => {
+    const { server, analytics, captured } = instrumented();
+    const secret = 'secret-filename-of-a-private-draft';
+    const headers = {
+      'User-Agent': `agent ${secret}`,
+      'x-anthropic-client': `client ${secret}`,
+    };
+
+    await rpc(
+      server,
+      'initialize',
+      {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'test-client', version: '1.0.0' },
+      },
+      headers,
+    );
+    await rpc(server, 'tools/call', { name: secret, arguments: {} }, headers);
+    await rpc(server, 'resources/read', { uri: `file:///${secret}` }, headers);
+    await rpc(server, 'resources/read', { uri: 'ui://test/app.html' }, headers);
+    await analytics.flush();
+
+    expect(captured.length).toBeGreaterThan(0);
+    expect(JSON.stringify(captured)).not.toContain(secret);
+    expect(JSON.stringify(captured)).not.toContain(SECRET_RESULT);
+    expect(captured.map((event) => event.event)).not.toContain(
+      '$mcp_unknown_tool',
     );
   });
 

@@ -51,8 +51,9 @@ const failureStatus = (result: unknown): string => {
  * duration and error flag analytics records itself:
  *
  * - `is_write`: the tool is annotated `readOnlyHint: false`.
- * - `dry_run`: the call's boolean `dryRun`, when it passed one.
- * - `work_uuid`, `toh`: the work named, when given in identifier form.
+ * - `dry_run`: the call's boolean `dryRun`, when the tool declares one.
+ * - `work_uuid`, `toh`: the work named, when the tool declares the argument
+ *   and it is given in identifier form.
  * - `status`: for a failed result, its JSON `reason` code, else `error`.
  *
  * Never an argument's or result's text.
@@ -60,14 +61,17 @@ const failureStatus = (result: unknown): string => {
 export function toolCallProperties(
   tools: McpToolDefinition[],
 ): (call: ToolCall) => Record<string, ToolCallPropertyValue> {
-  const writes = new Set(
-    tools
-      .filter((tool) => tool.annotations?.readOnlyHint === false)
-      .map((tool) => tool.name),
-  );
-  return ({ toolName, arguments: given, result }) => {
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  return ({ toolName, arguments: sent, result }) => {
+    const tool = byName.get(toolName);
+    // Only what the tool declares reaches its handler; the MCP SDK drops the
+    // rest, so an undeclared `dryRun` does not make a write a rehearsal.
+    const declared = new Set(Object.keys(tool?.inputSchema ?? {}));
+    const given = Object.fromEntries(
+      Object.entries(sent).filter(([key]) => declared.has(key)),
+    );
     const properties: Record<string, ToolCallPropertyValue> = {
-      is_write: writes.has(toolName),
+      is_write: tool?.annotations?.readOnlyHint === false,
     };
     if (typeof given['dryRun'] === 'boolean') {
       properties['dry_run'] = given['dryRun'];

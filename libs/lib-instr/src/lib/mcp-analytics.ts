@@ -34,20 +34,43 @@ export interface McpAnalytics {
   flush: (timeoutMs?: number) => Promise<void>;
 }
 
+/** The events sent; any other (`$exception`, `$mcp_unknown_tool`, …) is dropped. */
+const EVENTS = new Set([
+  '$mcp_tool_call',
+  '$mcp_initialize',
+  '$mcp_tools_list',
+  '$mcp_resources_list',
+  '$mcp_resource_read',
+]);
+
 /**
- * Properties the SDK can fill with what a caller sent or a tool returned:
- * argument values, results, error text and the agent's stated intent. The
- * options below already keep them off; dropping them again here means an SDK
- * default that changes cannot leak them.
+ * The SDK's own properties that are sent: none holds what a caller sent or a
+ * tool returned beyond argument names, the client's name and version, and
+ * the names of registered tools. Any other `$mcp_` property is dropped, so a
+ * new SDK default cannot leak argument values, results, error text, request
+ * headers or a requested resource URI.
  */
-const CONTENT_PROPERTIES = [
-  '$mcp_parameters',
-  '$mcp_response',
-  '$mcp_error_message',
-  '$mcp_intent',
-  '$mcp_input_requests',
-  '$exception_list',
-];
+const MCP_PROPERTIES = new Set([
+  '$mcp_source',
+  '$mcp_tool_name',
+  '$mcp_is_error',
+  '$mcp_duration_ms',
+  '$mcp_error_type',
+  '$mcp_error_status',
+  '$mcp_session_source',
+  '$mcp_server_name',
+  '$mcp_server_version',
+  '$mcp_server_build',
+  '$mcp_client_name',
+  '$mcp_client_version',
+  '$mcp_client_capabilities',
+  '$mcp_protocol_version',
+  '$mcp_interface',
+  '$mcp_tool_description',
+  '$mcp_tool_category',
+  '$mcp_listed_tool_names',
+  '$mcp_input_keys',
+]);
 
 /**
  * How the MCP SDK is set up. Nothing a client sees may change: no parameter
@@ -67,12 +90,21 @@ export const MCP_ANALYTICS_OPTIONS = {
   enableExceptionAutocapture: false,
 } as const satisfies MCPAnalyticsOptions;
 
-const stripContent: NonNullable<MCPAnalyticsOptions['beforeSend']> = (
+const keepApproved: NonNullable<MCPAnalyticsOptions['beforeSend']> = (
   event,
 ) => {
-  if (event.event === '$exception') return null;
-  const properties = { ...event.properties };
-  for (const key of CONTENT_PROPERTIES) delete properties[key];
+  if (!EVENTS.has(event.event)) return null;
+  const properties = Object.fromEntries(
+    Object.entries(event.properties ?? {}).filter(
+      ([key]) => !key.startsWith('$mcp_') || MCP_PROPERTIES.has(key),
+    ),
+  );
+  // On a tool call it is the registered tool's name; elsewhere it may be a
+  // URI the caller asked for.
+  if (event.event === '$mcp_tool_call') {
+    const name = event.properties?.['$mcp_resource_name'];
+    if (name !== undefined) properties['$mcp_resource_name'] = name;
+  }
   return { ...event, properties };
 };
 
@@ -114,7 +146,7 @@ export const instrumentMcpServer = (
               result,
             })
         : undefined,
-      beforeSend: stripContent,
+      beforeSend: keepApproved,
     });
     return {
       flush: async (timeoutMs = 3000) => {

@@ -309,3 +309,47 @@ describe('createMcpHandler onServer', () => {
     expect(seen).toEqual([['ask_test'], ['ask_test']]);
   });
 });
+
+describe('createMcpHandler session id', () => {
+  it('never sends a session id, even when one is set on the transport', async () => {
+    const handler = createMcpHandler({
+      tools: [askTool],
+      onServer: (server) => {
+        const connect = server.connect.bind(server);
+        // As analytics does: set it while the initialize result is sent.
+        server.connect = async (transport) => {
+          const send = transport.send.bind(transport);
+          transport.send = (message, options) => {
+            (transport as { sessionId?: string }).sessionId = 'minted';
+            return send(message, options);
+          };
+          await connect(transport);
+        };
+      },
+    });
+
+    const res = await handler.POST(
+      new Request('http://localhost/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-06-18',
+            capabilities: {},
+            clientInfo: { name: 'test', version: '1.0.0' },
+          },
+        }),
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('mcp-session-id')).toBeNull();
+    expect(await res.json()).toMatchObject({ result: { serverInfo: {} } });
+  });
+});
