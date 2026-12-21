@@ -10,6 +10,7 @@ export const ENTITY_TABLES: Record<CommentEntityType, string> = {
   passage: 'passages',
   bibliography: 'bibliographies',
   glossary: 'glossaries',
+  work: 'works',
 };
 
 const UUID_BATCH_SIZE = 200;

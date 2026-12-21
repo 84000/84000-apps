@@ -89,6 +89,14 @@ export {
   type PublishWorkResult,
 } from './publish-work';
 export { createComment } from './create-comment';
+export {
+  createCommentAnchor,
+  type CreateCommentAnchorResult,
+} from './create-comment-anchor';
+export {
+  deleteCommentAnchor,
+  type DeleteCommentAnchorResult,
+} from './delete-comment-anchor';
 export { replyToComment } from './reply-to-comment';
 export { updateComment } from './update-comment';
 export { resolveComment } from './resolve-comment';
@@ -104,6 +112,10 @@ export {
   getWorkCommentThreads,
   type WorkCommentThreadEntry,
 } from './get-work-comment-threads';
+export {
+  WORK_COMMENTS_TYPE,
+  getWorkComments,
+} from './get-work-comments';
 export {
   getPassageComments,
   type AnchoredCommentThread,

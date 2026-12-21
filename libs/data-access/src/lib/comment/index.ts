@@ -1,4 +1,5 @@
 export * from './anchors';
+export * from '../passage/save/comment-anchor';
 export * from './batch';
 export * from './threads';
 export * from './write';

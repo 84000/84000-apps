@@ -253,6 +253,31 @@ export const workGlossaryCommentsResolver = async (
 };
 
 /**
+ * Field resolver for `Work.workComments`.
+ *
+ * Unanchored comment threads written directly on the work itself (e.g. from
+ * the Comments panel). Empty for a `published` content source.
+ */
+export const workCommentsResolver = async (
+  parent: WorkParent,
+  _args: unknown,
+  ctx: GraphQLContext,
+): Promise<Comment[]> => {
+  if (ctx.source === 'published') {
+    return [];
+  }
+
+  const scope = await getCommentsByEntityUuids({
+    client: ctx.supabase,
+    entityUuids: [parent.uuid],
+    entityType: 'work',
+    source: ctx.source,
+  });
+
+  return scope.get(parent.uuid) ?? [];
+};
+
+/**
  * Field resolver for `Comment.author`. Separate from the thread read so the
  * identity is fetched only when selected, and batched across every comment in
  * the request when it is.

@@ -388,6 +388,12 @@ extend type Work {
   content source.
   """
   glossaryComments: [GlossaryEntryComments!]!
+
+  """
+  Unanchored comment threads written on the work itself, oldest first.
+  Empty for a `published` content source.
+  """
+  workComments: [Comment!]!
 }
 
 """
@@ -403,7 +409,7 @@ input CreateCommentInput {
   entityUuid: ID!
 
   """
-  What kind of entity that is: `passage`, `bibliography` or `glossary`.
+  What kind of entity that is: `passage`, `bibliography`, `glossary` or `work`.
   """
   entityType: String!
 
@@ -437,36 +443,77 @@ type DeleteCommentResult {
   error: String
 }
 
+"""
+A comment anchor placed on one passage.
+"""
+type CommentAnchor {
+  annotationUuid: ID!
+  passageUuid: ID!
+  passageLabel: String
+  start: Int!
+  end: Int!
+  text: String!
+}
+
+"""
+What a client sends to anchor an existing thread root onto a passage range.
+"""
+input CreateCommentAnchorInput {
+  commentUuid: ID!
+  passageUuid: ID!
+  start: Int!
+  end: Int!
+  toh: String
+}
+
+"""
+The outcome of writing a single `type = 'comment'` anchor row.
+"""
+type CommentAnchorResult {
+  success: Boolean!
+  anchor: CommentAnchor
+  error: String
+}
+
+"""
+The outcome of removing a single `type = 'comment'` anchor row.
+"""
+type DeleteCommentAnchorResult {
+  success: Boolean!
+  uuid: ID
+  error: String
+}
+
 extend type Mutation {
   """
   Start a thread on an entity.
-  Requires editor.edit permission.
+  Requires editor.read permission.
   """
   createComment(input: CreateCommentInput!): CommentResult!
 
   """
   Reply to a comment. Scope is inherited from the parent.
-  Requires editor.edit permission.
+  Requires editor.read permission.
   """
   replyToComment(parentUuid: ID!, content: String!): CommentResult!
 
   """
   Edit a comment's body. The author only.
-  Requires editor.edit permission.
+  Requires editor.read permission.
   """
   updateComment(uuid: ID!, content: String!): CommentResult!
 
   """
-  Resolve or un-resolve a thread, addressed by its root. Any editor may.
-  Requires editor.edit permission.
+  Resolve or un-resolve a thread, addressed by its root. Any studio reader may.
+  Requires editor.read permission.
   """
   resolveComment(uuid: ID!, resolved: Boolean!): CommentResult!
 
   """
-  Replace a comment's tags. Any comment, root or reply, and any editor may.
+  Replace a comment's tags. Any comment, root or reply, and any studio reader may.
   Any value is accepted; each is trimmed, lowercased and deduplicated, and one
   that is empty or over 40 characters is refused. Does not change resolution.
-  Requires editor.edit permission.
+  Requires editor.read permission.
   """
   setCommentTags(uuid: ID!, tags: [String!]!): CommentResult!
 
@@ -474,8 +521,24 @@ extend type Mutation {
   Delete a comment and every reply below it. The author only.
 
   Leaves the `comment` annotation anchoring the thread in place — the editor
-  removes that mark through a normal passage save.
-  Requires editor.edit permission.
+  removes that mark through a normal passage save, or a read-only caller uses
+  `deleteCommentAnchor`.
+  Requires editor.read permission.
   """
   deleteComment(uuid: ID!): DeleteCommentResult!
+
+  """
+  Anchor an existing thread root onto a UTF-16 character range of one passage
+  by writing one `type = 'comment'` annotation row.
+  Requires editor.read permission.
+  """
+  createCommentAnchor(input: CreateCommentAnchorInput!): CommentAnchorResult!
+
+  """
+  Remove one `type = 'comment'` annotation row from a passage.
+  Enforces author-of-anchored-thread or `editor.edit` in the GraphQL/data-access
+  layer (DB RLS permits `type = 'comment'` writes at `editor.read`).
+  Requires editor.read permission.
+  """
+  deleteCommentAnchor(uuid: ID!): DeleteCommentAnchorResult!
 }

@@ -35,6 +35,7 @@ const ENTITY_NAMES: Record<CommentEntityType, string> = {
   passage: 'passage',
   bibliography: 'bibliography entry',
   glossary: 'glossary entry',
+  work: 'work',
 };
 
 /**

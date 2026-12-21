@@ -135,6 +135,35 @@ export function requireRole(ctx: GraphQLContext, requiredRole: UserRole): NonNul
 }
 
 /**
+ * Gates a mutation on `editor.read`.
+ *
+ * Returns the failure rather than throwing, so a resolver can answer with its
+ * own result type and a client reads a refusal as data.
+ */
+export async function requireEditorReadPermission(ctx: GraphQLContext) {
+  if (!ctx.session) {
+    return {
+      ok: false as const,
+      error: 'Not authenticated',
+    };
+  }
+
+  const permitted = await hasPermission({
+    client: ctx.supabase,
+    permission: 'editor.read',
+  });
+
+  if (!permitted) {
+    return {
+      ok: false as const,
+      error: 'Permission denied: editor.read required',
+    };
+  }
+
+  return { ok: true as const, session: ctx.session };
+}
+
+/**
  * Gates a mutation on `editor.edit`.
  *
  * Returns the failure rather than throwing, so a resolver can answer with its
