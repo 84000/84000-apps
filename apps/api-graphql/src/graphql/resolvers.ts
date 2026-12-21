@@ -73,6 +73,10 @@ import {
   commentsMentioningQueryResolver,
 } from './schema/comment/comment-mentions.resolver';
 import { commentMutations } from './schema/comment/comment.mutation';
+import {
+  invalidLinksQueryResolver,
+  targetPublishedCountsQueryResolver,
+} from './schema/comment/mention-links.resolver';
 
 export const resolvers = {
   JSON: JSONResolver,
@@ -94,6 +98,8 @@ export const resolvers = {
     comment: commentQueryResolver,
     workCommentThreads: workCommentThreadsQueryResolver,
     taggedCommentWorks: taggedCommentWorksQueryResolver,
+    targetPublishedCounts: targetPublishedCountsQueryResolver,
+    invalidLinks: invalidLinksQueryResolver,
     commentsMentioning: commentsMentioningQueryResolver,
     search: searchResolver,
   },
