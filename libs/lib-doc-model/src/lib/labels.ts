@@ -68,6 +68,10 @@ export const decrementLabel = (label: string, depth = -1) => {
  * That early exit is what keeps a split near the top of a thousand-passage
  * work from rewriting every label below it.
  *
+ * Child passages follow their parent's new number, as the save numbers them:
+ * what moves with a passage is found by its label. `anchorFrom` is the
+ * anchor's label before it was set, when the caller set it.
+ *
  * Returns a sparse map of index → new label rather than a whole list, so the
  * caller writes only the entries that moved.
  */
@@ -75,6 +79,7 @@ export const renumberLabelsFrom = (
   labels: string[],
   anchorIndex: number,
   tohs?: (unknown | undefined)[],
+  anchorFrom?: string,
 ): Map<number, string> => {
   const changed = new Map<number, string>();
   const anchor = labels[anchorIndex];
@@ -91,6 +96,8 @@ export const renumberLabelsFrom = (
   let expected = incrementLabel(anchor);
   // The slot the last passage in the run was given, for its variants.
   let previous = { index: anchorIndex, label: anchor };
+  // The last passage of the run, renamed from `from` to `to`.
+  let head = { from: anchorFrom ?? anchor, to: anchor };
   for (let i = anchorIndex + 1; i < labels.length; i++) {
     const label = labels[i];
     if (!label) continue;
@@ -98,9 +105,13 @@ export const renumberLabelsFrom = (
     const labelDepth = label.split('.').length;
     // Shallower means we have left the anchor's sequence entirely.
     if (labelDepth < depth) break;
-    // Deeper means a child of the passage above; it renumbers with its own
-    // parent, not with this run.
-    if (labelDepth > depth) continue;
+    // Deeper means a child of the passage above: it takes its parent's number.
+    if (labelDepth > depth) {
+      if (head.from !== head.to && label.startsWith(`${head.from}.`)) {
+        changed.set(i, `${head.to}${label.slice(head.from.length)}`);
+      }
+      continue;
+    }
     if (prefix && !label.startsWith(prefix)) break;
 
     const variant =
@@ -114,6 +125,7 @@ export const renumberLabelsFrom = (
     if (label === expected) break;
 
     changed.set(i, expected);
+    head = { from: label, to: expected };
     previous = { index: i, label: expected };
     expected = incrementLabel(expected);
   }

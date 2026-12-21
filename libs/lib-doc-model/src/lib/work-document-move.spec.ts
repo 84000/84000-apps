@@ -112,6 +112,45 @@ describe('WorkDocument.movePassages', () => {
     ]);
   });
 
+  it('moves a passage with its children after an unsaved delete', () => {
+    const work = workOf([
+      ['a', '1'],
+      ['b', '2'],
+      ['b1', '2.1'],
+      ['c', '3'],
+      ['c1', '3.1'],
+      ['d', '4'],
+    ]);
+    work.remove(['a']);
+    expect(labelled(work)).toEqual(['b=1', 'b1=1.1', 'c=2', 'c1=2.1', 'd=3']);
+    expect(work.movePassages(['c'], { uuid: 'd', edge: 'after' })).toBe(true);
+    expect(labelled(work)).toEqual(['b=1', 'b1=1.1', 'd=2', 'c=3', 'c1=3.1']);
+  });
+
+  it('moves a passage with its children after an unsaved split above it', () => {
+    const work = workOf([
+      ['a', '1'],
+      ['b', '2'],
+      ['c', '3'],
+      ['c1', '3.1'],
+      ['d', '4'],
+    ]);
+    expect(work.split('b', 0)).toBeTruthy();
+    expect(work.moveUnit(['c'])).toEqual(['c', 'c1']);
+    expect(labelled(work).slice(3)).toEqual(['c=4', 'c1=4.1', 'd=5']);
+  });
+
+  it('takes unlabelled passages between children, not after them', () => {
+    const work = workOf([
+      ['a', '1'],
+      ['x', ''],
+      ['a1', '1.1'],
+      ['y', ''],
+      ['b', '2'],
+    ]);
+    expect(work.moveUnit(['a'])).toEqual(['a', 'x', 'a1']);
+  });
+
   it('marks the moved passages, and only them, to save', () => {
     const work = chapter();
     work.movePassages(['b'], { uuid: 'd', edge: 'after' });

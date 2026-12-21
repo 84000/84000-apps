@@ -25,14 +25,34 @@ export const unitRange = (
     .slice(first, last + 1)
     .map((entry) => entry.label)
     .filter(Boolean);
+  const childAt = (at: number) => {
+    const entry = entries[at];
+    return (
+      labelDepth(entry.label) > depth &&
+      parents.some((label) => entry.label.startsWith(`${label}.`))
+    );
+  };
   let end = last + 1;
   for (; end < entries.length; end++) {
-    const entry = entries[end];
-    if (entry.tab !== tab) break;
-    const child =
-      labelDepth(entry.label) > depth &&
-      parents.some((label) => entry.label.startsWith(`${label}.`));
-    if (!child && !variants(entries[end - 1], entry)) break;
+    if (entries[end].tab !== tab) break;
+    // Unlabelled passages between children go with them, as the save reads
+    // children past them.
+    let at = end;
+    while (
+      at < entries.length &&
+      entries[at].tab === tab &&
+      !entries[at].label
+    ) {
+      at++;
+    }
+    if (at > end) {
+      if (at < entries.length && entries[at].tab === tab && childAt(at)) {
+        end = at;
+        continue;
+      }
+      break;
+    }
+    if (!childAt(end) && !variants(entries[end - 1], entries[end])) break;
   }
   return { start, end };
 };
