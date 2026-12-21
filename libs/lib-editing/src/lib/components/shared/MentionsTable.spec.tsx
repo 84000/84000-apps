@@ -1,0 +1,160 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { TooltipProvider } from '@eightyfourthousand/design-system';
+import type { InvalidLink, Work } from '@eightyfourthousand/data-access';
+import { MentionsTable } from './MentionsTable';
+
+const mockGetTaggedCommentWorks = jest.fn();
+
+jest.mock('@eightyfourthousand/client-graphql', () => ({
+  ...jest.requireActual('@eightyfourthousand/client-graphql'),
+  createGraphQLClient: () => ({}),
+  getTaggedCommentWorks: (...args: unknown[]) =>
+    mockGetTaggedCommentWorks(...args),
+}));
+
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/translations/editor',
+}));
+
+const WORKS = [
+  { uuid: 'w1', title: 'The Play in Full', toh: ['toh95'] },
+  { uuid: 'w2', title: 'The Sūtra of Golden Light', toh: ['toh555'] },
+] as unknown as Work[];
+
+const LINK: InvalidLink = {
+  annotationUuid: 'a1',
+  annotationType: 'mention',
+  work: { uuid: 'w2', toh: 'toh555', title: 'The Sūtra of Golden Light' },
+  passageUuid: 'p1',
+  passageLabel: '1.12',
+  linkText: 'the Heap of Jewels',
+  target: { linkType: 'passage', uuid: 'gone', toh: 'toh45', href: null },
+  reason: 'missing-target',
+};
+
+type Json = Record<string, unknown>;
+
+/** Answers each route, holding back the invalid-links reply until released. */
+const mockRoutes = (invalid: Json, counts: Json = { w1: 1 }) => {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const calls: string[] = [];
+  global.fetch = jest.fn(async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('/api/mentions/invalid-links')) await held;
+    const body = url.startsWith('/api/mentions/target-published')
+      ? { counts }
+      : invalid;
+    return { ok: true, json: async () => body };
+  }) as unknown as typeof fetch;
+  return { release, calls };
+};
+
+const renderTable = () =>
+  render(
+    <TooltipProvider>
+      <MentionsTable works={WORKS} />
+    </TooltipProvider>,
+  );
+
+const rowNamed = (title: string) =>
+  screen.getByText(title).closest('tr') as HTMLElement;
+
+// Radix Select needs pointer capture and scrolling, which jsdom lacks.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = () => undefined;
+  Element.prototype.releasePointerCapture = () => undefined;
+  Element.prototype.scrollIntoView = () => undefined;
+});
+
+beforeEach(() => {
+  mockGetTaggedCommentWorks.mockResolvedValue([
+    { workUuid: 'w1', count: 2, latestAt: '2026-09-20T00:00:00Z' },
+  ]);
+});
+
+describe('MentionsTable', () => {
+  it('shows the other counts while the link check runs', async () => {
+    const { release } = mockRoutes({
+      links: [LINK],
+      checked: 10,
+      checkedAt: '2026-12-18T00:00:00Z',
+    });
+    renderTable();
+
+    expect(await screen.findByText(/2 pending across 1 work/)).toBeTruthy();
+    const row = rowNamed('The Play in Full');
+    expect(within(row).getByText('1')).toBeTruthy();
+    expect(within(row).getByLabelText('Checking links')).toBeTruthy();
+
+    release();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Show invalid links in Toh 555',
+      }),
+    ).toBeTruthy();
+    expect(within(rowNamed('The Play in Full')).getByText('0')).toBeTruthy();
+  });
+
+  it('lists a work’s invalid links in a dialog, each linking to its passage', async () => {
+    mockRoutes({ links: [LINK], checked: 10, checkedAt: '' }).release();
+    renderTable();
+
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Show invalid links in Toh 555',
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('the Heap of Jewels')).toBeTruthy();
+    expect(within(dialog).getByText('Passage in Toh 45')).toBeTruthy();
+    expect(
+      within(dialog).getByRole('link', { name: '1.12' }).getAttribute('href'),
+    ).toBe('/entity/passage/p1');
+  });
+
+  it('runs the check again from the refresh control', async () => {
+    const { release, calls } = mockRoutes({
+      links: [],
+      checked: 0,
+      checkedAt: '',
+    });
+    release();
+    renderTable();
+
+    const refresh = await screen.findByRole('button', {
+      name: 'Refresh invalid links',
+    });
+    await waitFor(() => expect(refresh.hasAttribute('disabled')).toBe(false));
+    await userEvent.click(refresh);
+
+    await waitFor(() =>
+      expect(calls).toContain('/api/mentions/invalid-links?refresh=1'),
+    );
+  });
+
+  it('says so when no work passes the filter', async () => {
+    mockRoutes({ links: [], checked: 0, checkedAt: '' }, {}).release();
+    mockGetTaggedCommentWorks.mockResolvedValue([
+      { workUuid: 'w2', count: 1, latestAt: '2026-09-20T00:00:00Z' },
+    ]);
+    renderTable();
+
+    await screen.findByText(/1 pending across 1 work/);
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Filter works' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Target published' }),
+    );
+
+    expect(
+      await screen.findByText('No works with target published.'),
+    ).toBeTruthy();
+  });
+});

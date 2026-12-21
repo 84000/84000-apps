@@ -12,20 +12,23 @@ import { useCallback, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { TranslationsTable } from './TranslationTable';
 import { DiagnosticsTable } from './DiagnosticsTable';
-import { PendingTable } from './PendingTable';
+import { MentionsTable } from './MentionsTable';
 
-type LandingTab = 'translations' | 'diagnostics' | 'pending';
+type LandingTab = 'translations' | 'diagnostics' | 'mentions';
 
-const TABS: readonly LandingTab[] = ['translations', 'diagnostics', 'pending'];
+const TABS: readonly LandingTab[] = ['translations', 'diagnostics', 'mentions'];
 
+/** Links written before the Pending tab was renamed still open it. */
 const asTab = (value: string | null): LandingTab =>
-  TABS.find((tab) => tab === value) ?? 'translations';
+  value === 'pending'
+    ? 'mentions'
+    : (TABS.find((tab) => tab === value) ?? 'translations');
 
 const TAB_PARAM = 'view';
 
 /**
  * The editor landing page: the work list, the publish diagnostics for the corpus, and
- * the works with pending comments.
+ * the works with pending comments or invalid links.
  *
  * Replaces the former "Translation Editor" heading with tabs. Diagnostics is a peer of the
  * work list rather than a page of its own because it answers a question about the same
@@ -100,8 +103,8 @@ export const EditorLandingTabs = ({ works }: { works: Work[] }) => {
           <TabsTrigger className="bg-surface" value="diagnostics">
             Diagnostics
           </TabsTrigger>
-          <TabsTrigger className="bg-surface" value="pending">
-            Pending
+          <TabsTrigger className="bg-surface" value="mentions">
+            Mentions
           </TabsTrigger>
         </TabsList>
       </div>
@@ -123,13 +126,13 @@ export const EditorLandingTabs = ({ works }: { works: Work[] }) => {
           <DiagnosticsTable works={works} />
         </TabsContent>
       )}
-      {mounted.has('pending') && (
+      {mounted.has('mentions') && (
         <TabsContent
-          value="pending"
+          value="mentions"
           forceMount
           className="data-[state=inactive]:hidden"
         >
-          <PendingTable works={works} />
+          <MentionsTable works={works} />
         </TabsContent>
       )}
     </Tabs>
