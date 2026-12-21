@@ -23,6 +23,7 @@
     "@graphql-tools/load-files": "^7.0.0",
     "@graphql-tools/merge": "^9.2.8",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@posthog/mcp": "^1.16.2",
     "@posthog/react": "^1.9.1",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-avatar": "^1.1.3",

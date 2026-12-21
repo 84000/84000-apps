@@ -284,3 +284,28 @@ describe('createMcpHandler request size', () => {
     expect(called.error).toMatchObject({ code: -32000 });
   });
 });
+
+describe('createMcpHandler onServer', () => {
+  it("passes each request's server, its tools registered, before it serves", async () => {
+    const seen: string[][] = [];
+    const handler = createMcpHandler({
+      tools: [askTool],
+      onServer: (server) => {
+        const registry = (
+          server as unknown as { _registeredTools: Record<string, unknown> }
+        )._registeredTools;
+        seen.push(Object.keys(registry));
+      },
+    });
+
+    const listed = await rpc(handler, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+    });
+    await rpc(handler, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+
+    expect(listed.error).toBeUndefined();
+    expect(seen).toEqual([['ask_test'], ['ask_test']]);
+  });
+});
