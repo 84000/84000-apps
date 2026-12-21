@@ -8,8 +8,11 @@ const mockCheckPermission = jest.fn();
 const mockGetInvalidLinks = jest.fn();
 const mockGetPendingLinksToPublished = jest.fn();
 
+/** The request's cookie-session client: the signed-in editor, never anon. */
+const mockSessionClient = { auth: { getUser: mockGetUser } };
+
 jest.mock('../client-ssr', () => ({
-  createServerClient: async () => ({ auth: { getUser: mockGetUser } }),
+  createServerClient: async () => mockSessionClient,
 }));
 jest.mock('../auth', () => ({
   checkPermission: (...args: unknown[]) => mockCheckPermission(...args),
@@ -53,6 +56,41 @@ describe('handleInvalidLinksGet', () => {
     mockCheckPermission.mockResolvedValueOnce(false);
     expect((await handleInvalidLinksGet(request())).status).toBe(403);
     expect(mockGetInvalidLinks).not.toHaveBeenCalled();
+  });
+
+  it('checks access on a cache hit, and serves nothing without it', async () => {
+    const { handleInvalidLinksGet } = handlers();
+    mockGetInvalidLinks.mockResolvedValueOnce({
+      links: [{ annotationUuid: 'a1' }],
+      checked: 1,
+    });
+    expect((await handleInvalidLinksGet(request())).status).toBe(200);
+
+    mockGetUser.mockResolvedValueOnce({ data: { user: null } });
+    const signedOut = await handleInvalidLinksGet(request());
+    expect(signedOut.status).toBe(401);
+    expect(await signedOut.json()).not.toHaveProperty('links');
+
+    mockCheckPermission.mockResolvedValueOnce(false);
+    const noAccess = await handleInvalidLinksGet(request());
+    expect(noAccess.status).toBe(403);
+    expect(await noAccess.json()).not.toHaveProperty('links');
+
+    // the first request and the 403; a signed-out caller stops before it
+    expect(mockCheckPermission).toHaveBeenCalledTimes(2);
+    expect(mockCheckPermission).toHaveBeenLastCalledWith({
+      client: mockSessionClient,
+      permission: 'editor.read',
+    });
+    expect(mockGetInvalidLinks).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the check with the signed-in session client', async () => {
+    const { handleInvalidLinksGet } = handlers();
+    await handleInvalidLinksGet(request());
+    expect(mockGetInvalidLinks).toHaveBeenCalledWith({
+      client: mockSessionClient,
+    });
   });
 
   it('serves the cached check for an hour, and reruns it on refresh', async () => {
@@ -117,5 +155,19 @@ describe('handleTargetPublishedGet', () => {
     const response = await handleTargetPublishedGet();
 
     expect(await response.json()).toEqual({ counts: { w1: 2, w2: 1 } });
+    expect(mockGetPendingLinksToPublished).toHaveBeenCalledWith({
+      client: mockSessionClient,
+    });
+  });
+
+  it('refuses a signed-out caller and one without editor access', async () => {
+    const { handleTargetPublishedGet } = handlers();
+
+    mockGetUser.mockResolvedValueOnce({ data: { user: null } });
+    expect((await handleTargetPublishedGet()).status).toBe(401);
+
+    mockCheckPermission.mockResolvedValueOnce(false);
+    expect((await handleTargetPublishedGet()).status).toBe(403);
+    expect(mockGetPendingLinksToPublished).not.toHaveBeenCalled();
   });
 });
