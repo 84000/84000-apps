@@ -20,15 +20,13 @@ import {
 } from '@eightyfourthousand/design-system';
 import {
   createGraphQLClient,
+  getInvalidLinkReport,
   getTaggedCommentWorks,
+  getTargetPublishedCounts,
+  type InvalidLinksResult,
   type TaggedCommentWorkEntry,
 } from '@eightyfourthousand/client-graphql';
-import type {
-  InvalidLink,
-  InvalidLinksResponse,
-  TargetPublishedResponse,
-  Work,
-} from '@eightyfourthousand/data-access';
+import type { InvalidLink, Work } from '@eightyfourthousand/data-access';
 import { compareToh } from '@eightyfourthousand/lib-utils';
 import { Cell, Row } from '@tanstack/react-table';
 import { LoaderCircleIcon, RotateCwIcon } from 'lucide-react';
@@ -54,9 +52,6 @@ const SIZE_FOR_COL: { [key: string]: number } = {
   invalid: 12,
 };
 
-const TARGET_PUBLISHED_URL = '/api/mentions/target-published';
-const INVALID_LINKS_URL = '/api/mentions/invalid-links';
-
 /** What the table says when nothing passes the filter, by filter. */
 const TABLE_NAMES: Record<MentionFilter, string> = {
   all: 'works',
@@ -76,20 +71,6 @@ const Pending = ({ failed, label }: { failed: boolean; label: string }) =>
       className="size-4 animate-spin text-muted-foreground"
     />
   );
-
-const readJson = async <T,>(url: string): Promise<T | null> => {
-  try {
-    const response = await fetch(url, { cache: 'no-store' });
-    if (!response.ok) {
-      console.error(`Error reading ${url}: ${response.status}`);
-      return null;
-    }
-    return (await response.json()) as T;
-  } catch (error) {
-    console.error(`Error reading ${url}:`, error);
-    return null;
-  }
-};
 
 /** Sorts a count that may not be in yet below every known count. */
 const byCount =
@@ -115,7 +96,7 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
   > | null>(null);
   const [targetFailed, setTargetFailed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [invalid, setInvalid] = useState<InvalidLinksResponse | null>(null);
+  const [invalid, setInvalid] = useState<InvalidLinksResult | null>(null);
   const [checking, setChecking] = useState(true);
   const [checkFailed, setCheckFailed] = useState(false);
   const [filter, setFilter] = useState<MentionFilter>('all');
@@ -132,11 +113,10 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
     })();
 
     (async () => {
-      const read =
-        await readJson<TargetPublishedResponse>(TARGET_PUBLISHED_URL);
+      const read = await getTargetPublishedCounts({ client });
       if (!current) return;
       setTargetFailed(!read);
-      setTargetPublished(read?.counts ?? null);
+      setTargetPublished(read);
     })();
 
     return () => {
@@ -144,7 +124,7 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
     };
   }, [client]);
 
-  const showCheck = useCallback((report: InvalidLinksResponse | null) => {
+  const showCheck = useCallback((report: InvalidLinksResult | null) => {
     setCheckFailed(!report);
     if (report) setInvalid(report);
     setChecking(false);
@@ -153,19 +133,17 @@ export const MentionsTable = ({ works }: { works: Work[] }) => {
   useEffect(() => {
     let current = true;
     (async () => {
-      const report = await readJson<InvalidLinksResponse>(INVALID_LINKS_URL);
+      const report = await getInvalidLinkReport({ client });
       if (current) showCheck(report);
     })();
     return () => {
       current = false;
     };
-  }, [showCheck]);
+  }, [client, showCheck]);
 
   const recheck = async () => {
     setChecking(true);
-    showCheck(
-      await readJson<InvalidLinksResponse>(`${INVALID_LINKS_URL}?refresh=1`),
-    );
+    showCheck(await getInvalidLinkReport({ client, refresh: true }));
   };
 
   const invalidByWork = useMemo(

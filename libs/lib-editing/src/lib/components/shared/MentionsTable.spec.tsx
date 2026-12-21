@@ -5,12 +5,18 @@ import type { InvalidLink, Work } from '@eightyfourthousand/data-access';
 import { MentionsTable } from './MentionsTable';
 
 const mockGetTaggedCommentWorks = jest.fn();
+const mockGetTargetPublishedCounts = jest.fn();
+const mockGetInvalidLinkReport = jest.fn();
 
 jest.mock('@eightyfourthousand/client-graphql', () => ({
   ...jest.requireActual('@eightyfourthousand/client-graphql'),
   createGraphQLClient: () => ({}),
   getTaggedCommentWorks: (...args: unknown[]) =>
     mockGetTaggedCommentWorks(...args),
+  getTargetPublishedCounts: (...args: unknown[]) =>
+    mockGetTargetPublishedCounts(...args),
+  getInvalidLinkReport: (...args: unknown[]) =>
+    mockGetInvalidLinkReport(...args),
 }));
 
 jest.mock('next/navigation', () => ({
@@ -36,19 +42,19 @@ const LINK: InvalidLink = {
 
 type Json = Record<string, unknown>;
 
-/** Answers each route, holding back the invalid-links reply until released. */
+/** Answers each read, holding back the invalid-link check until released. */
 const mockRoutes = (invalid: Json, counts: Json = { w1: 1 }) => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
-  const calls: string[] = [];
-  global.fetch = jest.fn(async (url: string) => {
-    calls.push(url);
-    if (url.startsWith('/api/mentions/invalid-links')) await held;
-    const body = url.startsWith('/api/mentions/target-published')
-      ? { counts }
-      : invalid;
-    return { ok: true, json: async () => body };
-  }) as unknown as typeof fetch;
+  const calls: { refresh?: boolean }[] = [];
+  mockGetTargetPublishedCounts.mockResolvedValue(counts);
+  mockGetInvalidLinkReport.mockImplementation(
+    async ({ refresh }: { refresh?: boolean }) => {
+      calls.push({ refresh });
+      await held;
+      return invalid;
+    },
+  );
   return { release, calls };
 };
 
@@ -100,6 +106,18 @@ describe('MentionsTable', () => {
     expect(within(rowNamed('The Play in Full')).getByText('0')).toBeTruthy();
   });
 
+  it('shows a dash for each count whose read failed', async () => {
+    mockRoutes({}).release();
+    mockGetTargetPublishedCounts.mockResolvedValue(null);
+    mockGetInvalidLinkReport.mockResolvedValue(null);
+    renderTable();
+
+    await screen.findByText(/2 pending across 1 work/);
+    const row = rowNamed('The Play in Full');
+    await waitFor(() => expect(within(row).getAllByText('—')).toHaveLength(2));
+    expect(within(row).queryByLabelText('Checking links')).toBeNull();
+  });
+
   it('lists a work’s invalid links in a dialog, each linking to its passage', async () => {
     mockRoutes({ links: [LINK], checked: 10, checkedAt: '' }).release();
     renderTable();
@@ -133,9 +151,7 @@ describe('MentionsTable', () => {
     await waitFor(() => expect(refresh.hasAttribute('disabled')).toBe(false));
     await userEvent.click(refresh);
 
-    await waitFor(() =>
-      expect(calls).toContain('/api/mentions/invalid-links?refresh=1'),
-    );
+    await waitFor(() => expect(calls).toContainEqual({ refresh: true }));
   });
 
   it('says so when no work passes the filter', async () => {

@@ -14,6 +14,10 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   getPublishStatuses: () => mockGetPublishStatuses(),
   getTaggedCommentWorks: (...args: unknown[]) =>
     mockGetTaggedCommentWorks(...args),
+  getTargetPublishedCounts: jest.fn().mockResolvedValue({}),
+  getInvalidLinkReport: jest
+    .fn()
+    .mockResolvedValue({ links: [], checked: 0, checkedAt: '' }),
   getPublishReadiness: jest.fn().mockResolvedValue({
     ok: true,
     errors: [],
@@ -48,10 +52,6 @@ beforeEach(() => {
   mockGetTaggedCommentWorks.mockResolvedValue([]);
   window.history.replaceState(null, '', '/translations/editor');
   window.localStorage.clear();
-  global.fetch = jest.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ counts: {}, links: [], checked: 0, checkedAt: '' }),
-  }) as unknown as typeof fetch;
 });
 
 const renderTabs = () =>
