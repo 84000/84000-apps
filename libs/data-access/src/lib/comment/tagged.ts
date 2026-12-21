@@ -18,8 +18,9 @@ type TaggedCommentWorkRow = {
 };
 
 /**
- * How many comments carry `tag` in each work, newest activity first, across
- * the library. Reads no threads, anchors or bodies.
+ * How many open, top-level comments carry `tag` in each work, newest activity
+ * first, across the library. Resolved threads and replies are not counted.
+ * Reads no threads, anchors or bodies.
  */
 export const getTaggedCommentWorks = async ({
   client,
@@ -40,7 +41,10 @@ export const getTaggedCommentWorks = async ({
   while (hasMore) {
     const { data, error } = await client
       .rpc('get_tagged_comments', { p_tag: normalized, p_work_uuid: null })
-      .select('uuid, work_uuid, created_at')
+      // PostgREST filters an RPC's rows only on columns the select names.
+      .select('uuid, work_uuid, created_at, parent_uuid, resolved_at')
+      .is('parent_uuid', null)
+      .is('resolved_at', null)
       .order('created_at', { ascending: true })
       .order('uuid', { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
