@@ -1,6 +1,8 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Spine } from './spine';
-import type { LabelChange, PassageMeta } from './types';
+import { labelDepth } from './labels';
+import { unitRange } from './move-units';
+import type { LabelChange } from './types';
 
 /** The block an otherwise empty passage holds. */
 export const EMPTY_PARAGRAPH: JSONContent = { type: 'paragraph' };
@@ -49,12 +51,6 @@ export const joinAtSeam = (
   return [head, tail];
 };
 
-const depthOf = (label: string) => (label ? label.split('.').length : 0);
-
-/** Whether two passages are per-Toh variants of one labelled passage. */
-const variants = (a: PassageMeta | null, b: PassageMeta | null) =>
-  !!a && !!b && !!a.label && a.label === b.label && !!a.toh && !!b.toh;
-
 /**
  * A contiguous run of passages with what moves with it, in spine order: the
  * per-Toh variants of its passages and the child passages labelled under
@@ -66,31 +62,18 @@ export const withChildren = (
   uuids: string[],
   depth = 0,
 ): string[] | null => {
+  const entries = spine.entries();
+  const indexOf = new Map(entries.map((entry, at) => [entry.uuid, at]));
   const indices = [...new Set(uuids)]
-    .map((uuid) => spine.indexOf(uuid))
+    .map((uuid) => indexOf.get(uuid) ?? -1)
     .sort((a, b) => a - b);
   if (!indices.length || indices[0] < 0) return null;
   if (indices.some((index, i) => index !== indices[0] + i)) return null;
-  const run = indices.map((index) => spine.uuidAt(index) as string);
-  const tab = spine.meta(run[0])?.tab;
-  if (run.some((uuid) => spine.meta(uuid)?.tab !== tab)) return null;
-  const metaAt = (at: number) => spine.meta(spine.uuidAt(at) ?? '');
-  for (let at = indices[0] - 1; variants(metaAt(at), metaAt(at + 1)); at--) {
-    run.unshift(spine.uuidAt(at) as string);
-  }
-  const parents = run
-    .map((uuid) => spine.meta(uuid)?.label)
-    .filter((label): label is string => !!label);
-  for (let at = indices[indices.length - 1] + 1; at < spine.length; at++) {
-    const meta = metaAt(at);
-    if (!meta || meta.tab !== tab) break;
-    const child =
-      depthOf(meta.label) > depth &&
-      parents.some((label) => meta.label.startsWith(`${label}.`));
-    if (!child && !variants(metaAt(at - 1), meta)) break;
-    run.push(meta.uuid);
-  }
-  return run;
+  const last = indices[indices.length - 1];
+  const tab = entries[indices[0]].tab;
+  if (indices.some((index) => entries[index].tab !== tab)) return null;
+  const { start, end } = unitRange(entries, indices[0], last, depth);
+  return entries.slice(start, end).map((entry) => entry.uuid);
 };
 
 /**
@@ -108,7 +91,7 @@ export const planMove = (
   const meta = spine.meta(target.uuid);
   const tab = spine.meta(run[0])?.tab;
   if (!meta || meta.tab !== tab || run.includes(target.uuid)) return null;
-  const depth = depthOf(spine.meta(run[0])?.label ?? '');
+  const depth = labelDepth(spine.meta(run[0])?.label ?? '');
   const unit = withChildren(spine, [target.uuid], depth) ?? [target.uuid];
   // Its children up to the run, when the run is one of them.
   const inRun = unit.findIndex((uuid) => run.includes(uuid));

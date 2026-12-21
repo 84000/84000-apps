@@ -1,6 +1,8 @@
-import { incrementLabel, renumberLabelsFrom } from './labels';
-
-const depthOf = (label: string) => label.split('.').length;
+import {
+  incrementLabel,
+  labelDepth as depthOf,
+  renumberLabelsFrom,
+} from './labels';
 
 const prefixOf = (label: string) =>
   depthOf(label) > 1 ? `${label.split('.').slice(0, -1).join('.')}.` : '';
@@ -9,10 +11,10 @@ const prefixOf = (label: string) =>
  * The labels after a run of passages moved, by position in the new order.
  *
  * The run's top passages are numbered in the series where they landed and the
- * series they left closes up, as a delete and an insert would. Their child
- * passages, labelled under them, follow their new numbers. Children of the
- * passages a renumber passes keep theirs, as they do after an insert; the
- * save renumbers those.
+ * series they left closes up, as a delete and an insert would. Child
+ * passages follow their parent's new number, in the run and among the
+ * passages the renumbering passes, as the save numbers them: what moves with
+ * a passage is found by its label.
  */
 export const labelsAfterMove = ({
   labels: input,
@@ -95,7 +97,20 @@ export const labelsAfterMove = ({
       ),
     );
 
-  // Children take their head's new number.
+  // Children of the passages the renumbering passed take their new number.
+  for (let at = 0; at < labels.length; at++) {
+    if (!input[at] || labels[at] === input[at] || !outside(at)) continue;
+    const from = `${input[at]}.`;
+    for (let j = at + 1; j < labels.length && outside(j); j++) {
+      if (!input[j].startsWith(from)) {
+        if (input[j] !== input[at]) break;
+        continue;
+      }
+      labels[j] = `${labels[at]}.${input[j].slice(from.length)}`;
+    }
+  }
+
+  // Children in the run take their head's new number.
   let head = -1;
   for (let at = start; at < end; at++) {
     if (original.has(at)) {

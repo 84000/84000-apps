@@ -45,7 +45,7 @@ describe('WorkDocument.movePassages', () => {
     ]);
   });
 
-  it('moves a run up; children it passes are left to the save', () => {
+  it('moves a run up; children it passes follow their parent', () => {
     const work = chapter();
     expect(work.movePassages(['c', 'd'], { uuid: 'a', edge: 'after' })).toBe(
       true,
@@ -55,8 +55,8 @@ describe('WorkDocument.movePassages', () => {
       'c=1.2',
       'd=1.3',
       'b=1.4',
-      'b1=1.2.1',
-      'b2=1.2.2',
+      'b1=1.4.1',
+      'b2=1.4.2',
       'n1=1',
     ]);
   });
@@ -98,6 +98,18 @@ describe('WorkDocument.movePassages', () => {
     ]);
     work.movePassages(['c'], { uuid: 'h1', edge: 'after' });
     expect(labelled(work)).toEqual(['h1=1', 'c=1.1', 'a=1.2', 'b=1.3']);
+  });
+
+  it('moves a passage with its children after an earlier move passed it', () => {
+    const work = chapter();
+    work.movePassages(['c', 'd'], { uuid: 'a', edge: 'after' });
+    expect(work.movePassages(['b'], { uuid: 'a', edge: 'before' })).toBe(true);
+    expect(work.spine.uuids()).toEqual(['b', 'b1', 'b2', 'a', 'c', 'd', 'n1']);
+    expect(labelled(work).slice(0, 3)).toEqual([
+      'b=1.1',
+      'b1=1.1.1',
+      'b2=1.1.2',
+    ]);
   });
 
   it('marks the moved passages, and only them, to save', () => {

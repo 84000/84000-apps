@@ -5,6 +5,7 @@ import {
   getTranslationBlocksAround,
 } from '@eightyfourthousand/client-graphql';
 import { passageFromBlock } from './stack-seed';
+import { storeOrder } from './spine-store-order';
 import type { PassageExtras } from './types';
 import {
   PassageLoader,
@@ -155,50 +156,7 @@ export const graphqlPassageSource = ({
       const uuid = current.uuidAt(index);
       return uuid ? current.meta(uuid)?.tab : undefined;
     };
-    const sortAt = (index: number) => {
-      const uuid = current.uuidAt(index);
-      return uuid ? current.meta(uuid)?.sort : undefined;
-    };
-
-    // A passage moved and not yet saved sits in the spine where the server
-    // does not have it. Reading forward from a spine neighbour is right only
-    // where the two orders agree: no stored passage of the tab sorts between
-    // them. Passages not yet saved are not in the server's order at all.
-    const sortsByTab = new Map<string | undefined, number[]>();
-    current.entries().forEach((entry) => {
-      if (entry.sort === undefined) return;
-      const list = sortsByTab.get(entry.tab) ?? [];
-      list.push(entry.sort);
-      sortsByTab.set(entry.tab, list);
-    });
-    sortsByTab.forEach((list) => list.sort((a, b) => a - b));
-    /** The first position in `list` whose value is at least (or above) `sort`. */
-    const bound = (list: number[], sort: number, above: boolean) => {
-      let [low, high] = [0, list.length];
-      while (low < high) {
-        const mid = (low + high) >> 1;
-        if (above ? list[mid] <= sort : list[mid] < sort) low = mid + 1;
-        else high = mid;
-      }
-      return low;
-    };
-    /** The last stored sort at or before `index` in its tab's run. */
-    const storedBefore = (index: number) => {
-      for (let at = index; at >= 0 && tabAt(at) === tabAt(index); at--) {
-        const sort = sortAt(at);
-        if (sort !== undefined) return sort;
-      }
-      return undefined;
-    };
-    /** Whether the server reads `index` right after spine entry `index - 1`. */
-    const followsInStore = (index: number) => {
-      const sort = sortAt(index);
-      const previous = storedBefore(index - 1);
-      if (sort === undefined || previous === undefined) return true;
-      if (previous > sort) return false;
-      const list = sortsByTab.get(tabAt(index)) ?? [];
-      return bound(list, sort, false) - bound(list, previous, true) <= 0;
-    };
+    const followsInStore = storeOrder(current);
 
     const runs: { first: string; count: number; after?: string }[] = [];
     let start = indices[0];
@@ -228,15 +186,11 @@ export const graphqlPassageSource = ({
       // in the work only if they are in the same one, and the runs meet in the
       // spine with everything between them missing. A distance cannot see that
       // — the last body passage and the first endnote sit side by side.
-      //
-      // A run also breaks where the spine and the server disagree on what
-      // comes next, so each run reads as one span.
-      const broken =
-        tabAt(index) !== tabAt(previous) ||
-        Array.from(
-          { length: index - previous },
-          (_, i) => previous + 1 + i,
-        ).some((at) => !followsInStore(at));
+      // So is a place the spine and the server order differently.
+      let broken = tabAt(index) !== tabAt(previous);
+      for (let at = previous + 1; at <= index; at++) {
+        broken ||= !followsInStore(at);
+      }
       if (broken) {
         close();
         start = index;

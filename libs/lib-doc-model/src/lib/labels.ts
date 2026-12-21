@@ -120,3 +120,7 @@ export const renumberLabelsFrom = (
 
   return changed;
 };
+
+/** How many levels a label has: `1.2` has two, an empty label none. */
+export const labelDepth = (label: string) =>
+  label ? label.split('.').length : 0;

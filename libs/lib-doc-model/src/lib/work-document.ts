@@ -10,6 +10,7 @@ import { EndNoteLinkUpkeep } from './end-note-link-upkeep';
 import { HydrationWindows } from './hydration-windows';
 import { incrementLabel } from './labels';
 import { labelsAfterMove } from './move-labels';
+import { moveUnitsOf, type MoveUnit } from './move-units';
 import type { PassageLoader } from './loader';
 import type { PassageDoc } from './passage-doc';
 import { Spine, type SpineSeed } from './spine';
@@ -575,6 +576,14 @@ export class WorkDocument {
   }
 
   /**
+   * The passages `order` names, grouped into what a move of passages at
+   * `depth` steps over: each with its variants and deeper children.
+   */
+  moveUnits(order: string[], depth: number): MoveUnit[] {
+    return moveUnitsOf(this.spine.entries(), order, depth);
+  }
+
+  /**
    * Move passages, with their child passages, next to another passage of
    * their tab, as one command. The passages must be a contiguous run; the
    * labels renumber where they left and where they landed. Returns false,
@@ -811,7 +820,6 @@ export class WorkDocument {
     };
   }
 
-  /** How a mutation treats labels: an outlined work derives them instead. */
   /** Renumber after `run` moved, unless an outline numbers the rows. */
   private relabelMove(run: string[], source: string | null): LabelChange[] {
     if (this.outline) return [];
@@ -836,6 +844,7 @@ export class WorkDocument {
     return labels;
   }
 
+  /** How a mutation treats labels: an outlined work derives them instead. */
   private mutation(deleted?: boolean) {
     return { renumber: !this.outline, ...(deleted ? { deleted } : {}) };
   }
