@@ -12,6 +12,7 @@ import {
 } from '../passage/save';
 import { annotationRangeFits, type DataClient } from '../types';
 import { annotationListing } from './annotation-listing';
+import { resolveGlossaryRoots } from './glossary-roots';
 import type {
   GroupCommit,
   GroupPlan,
@@ -210,6 +211,23 @@ const planEdits = async ({
  * passages. One call holds one kind or the other.
  */
 export const planPassages = async ({
+  client,
+  workUuid,
+  ops: sent,
+}: {
+  client: DataClient;
+  workUuid: string;
+  ops: PassagesOp[];
+}): Promise<GroupPlan<PassageChanges, null>> => {
+  const resolved = await resolveGlossaryRoots({ client, workUuid, ops: sent });
+  if (!resolved.ok) {
+    return { ok: false, changes: empty(), warnings: [], error: resolved.error };
+  }
+  const plan = await planResolved({ client, workUuid, ops: resolved.ops });
+  return { ...plan, warnings: [...resolved.warnings, ...plan.warnings] };
+};
+
+const planResolved = async ({
   client,
   workUuid,
   ops,
