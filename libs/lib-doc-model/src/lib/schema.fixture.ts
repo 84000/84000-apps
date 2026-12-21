@@ -27,6 +27,16 @@ export const testSchema = new Schema({
     },
     text: { group: 'inline' },
   },
+  marks: {
+    comment: {
+      attrs: {
+        uuid: { default: null },
+        comment: { default: null },
+        toh: { default: null },
+      },
+      toDOM: () => ['span', 0],
+    },
+  },
 });
 
 /** A paragraph node, as ProseMirror JSON. */

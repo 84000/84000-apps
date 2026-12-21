@@ -99,11 +99,17 @@ const EditorSession = ({
   );
 
   const removeCommentAnchors = useCallback(
-    async (comment: string, passageUuids?: string[], entryUuids?: string[]) =>
+    async (
+      comment: string,
+      passageUuids?: string[],
+      entryUuids?: string[],
+      mode?: 'edit' | 'adjustment',
+    ) =>
       (await saveHandlerRef.current?.removeCommentAnchors?.(
         comment,
         passageUuids,
         entryUuids,
+        mode,
       )) ?? [],
     [],
   );

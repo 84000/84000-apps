@@ -198,4 +198,50 @@ describe('PassageDoc', () => {
       }),
     );
   });
+
+  describe('known comment annotations', () => {
+    const commentedPara = (annUuid: string, commentUuid = 'thread-1') => ({
+      type: 'paragraph',
+      attrs: { uuid: 'p-node', textAlign: null, wordBreak: null },
+      content: [
+        {
+          type: 'text',
+          text: 'Homage',
+          marks: [
+            {
+              type: 'comment',
+              attrs: { uuid: annUuid, comment: commentUuid, toh: null },
+            },
+          ],
+        },
+      ],
+    });
+
+    it('records comment mark uuids loaded on seed and updates on reseed', () => {
+      const doc = build('passage-1');
+      doc.seed([commentedPara('ann-1')]);
+      expect(doc.loadedCommentAnnotations()).toEqual(['ann-1']);
+
+      doc.reseed([commentedPara('ann-2')]);
+      expect(doc.loadedCommentAnnotations()).toEqual(['ann-2']);
+    });
+
+    it('tracks synced, remotely added, and remotely removed comment anchors', () => {
+      const doc = build('passage-1');
+      doc.seed([para('Homage', 'p-node')]);
+      expect(doc.loadedCommentAnnotations()).toEqual([]);
+
+      doc.addKnownCommentAnnotation('ann-remote');
+      expect(doc.loadedCommentAnnotations()).toEqual(['ann-remote']);
+
+      doc.removeKnownCommentAnnotation('ann-remote');
+      expect(doc.loadedCommentAnnotations()).toEqual([]);
+
+      doc.recordSyncedCommentAnnotations(['ann-saved-1', 'ann-saved-2']);
+      expect(doc.loadedCommentAnnotations().sort()).toEqual([
+        'ann-saved-1',
+        'ann-saved-2',
+      ]);
+    });
+  });
 });

@@ -307,11 +307,20 @@ export const saveStackWork = async (
   const anchors = anchorsFor(work, created);
   // Before the save, which moves the anchors' sorts.
   const createdFrom = shiftedFrom(work, created, anchors);
+  const knownCommentAnnotationUuids = [
+    ...new Set(
+      passages.flatMap(
+        (passage) =>
+          work.store.peek(passage.uuid)?.loadedCommentAnnotations() ?? [],
+      ),
+    ),
+  ];
   const result = await savePassagesWithDeletions({
     client,
     passages,
     deletedUuids,
     anchors,
+    knownCommentAnnotationUuids,
     expectedVersions: expectedVersions(work, created, passages, deletedUuids),
   }).catch((error: unknown) => {
     // A commit whose answer was lost comes back as `outcomeUnknown`, so a
@@ -370,9 +379,15 @@ export const saveStackWork = async (
   );
   // Only after the server has it: a document marked synced on a failed write
   // would drop the edit from the next save.
-  passages.forEach((passage) =>
-    work.store.peek(passage.uuid)?.markSynced(versions.get(passage.uuid)),
-  );
+  passages.forEach((passage) => {
+    const doc = work.store.peek(passage.uuid);
+    doc?.recordSyncedCommentAnnotations(
+      passage.annotations
+        .filter((annotation) => annotation.type === 'comment')
+        .map((annotation) => annotation.uuid),
+    );
+    doc?.markSynced(versions.get(passage.uuid));
+  });
   work.spine.settleSave({
     deleted: deletedUuids,
     created: [...createdUuids],

@@ -20,6 +20,7 @@ jest.mock('./GlossaryEntryPanel', () => ({ GlossaryEntryPanel: () => null }));
 jest.mock('./GlossaryRowMenu', () => ({ GlossaryRowMenu: () => null }));
 jest.mock('./StackPassageMenu', () => ({ StackPassageMenu: () => null }));
 jest.mock('./StackPassageEditor', () => ({ StackPassageEditor: () => null }));
+jest.mock('./StaticCommentMenu', () => ({ StaticCommentMenu: () => null }));
 jest.mock('./bibliography-editor-extensions', () => ({
   buildBibliographyEditorExtensions: () => [],
 }));
