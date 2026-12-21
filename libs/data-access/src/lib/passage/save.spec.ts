@@ -1084,6 +1084,28 @@ describe('savePassagesWithDeletions moving passages', () => {
     expect(order(state)).toEqual(['a:1', 'b:2', 'b1:2.1', 'c:3']);
   });
 
+  it('moves a passage whose child the same save deletes', async () => {
+    const state = createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('b1', 3, '2.1'),
+        row('c', 4, '3'),
+      ],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[1], '3')],
+      deletedUuids: ['b1'],
+      moves: { b: { after: 'c' } },
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['a:1', 'c:2', 'b:3']);
+  });
+
   it('reports an anchor deleted elsewhere as a conflict', async () => {
     const state = four();
     const result = await savePassagesWithDeletions({

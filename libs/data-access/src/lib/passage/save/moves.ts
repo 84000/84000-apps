@@ -56,7 +56,8 @@ export const checkMoveShape = ({
 /**
  * Checks each move against stored rows: the moved passage is stored and was
  * not created by this save (a new passage needs no move), and its anchor is a
- * stored passage of the same work, shown in the same editor tab. A move never
+ * stored passage of the same work, shown in the same editor tab, and it takes
+ * what is stored with it, less what the save deletes. A move never
  * changes a passage's type, so it never crosses tabs. An anchor no longer
  * stored was deleted elsewhere, which is a conflict rather than a bad save.
  */
@@ -65,11 +66,13 @@ export const checkMoves = async ({
   moves,
   passages,
   existingRows,
+  deletedUuids = [],
 }: {
   client: DataClient;
   moves: Record<string, PassageAnchor>;
   passages: Passage[];
   existingRows: ExistingPassageRow[];
+  deletedUuids?: string[];
 }): Promise<
   { data: true } | StepError | { error: string; conflict: string[] }
 > => {
@@ -106,7 +109,7 @@ export const checkMoves = async ({
       };
     }
   }
-  return checkUnitsMove(client, moves, stored);
+  return checkUnitsMove(client, moves, stored, new Set(deletedUuids));
 };
 
 const isVariant = (a: LabelRow, b: LabelRow) =>
@@ -121,6 +124,7 @@ const checkUnitsMove = async (
   client: DataClient,
   moves: Record<string, PassageAnchor>,
   stored: Map<string, ExistingPassageRow>,
+  deleted: Set<string>,
 ): Promise<{ data: true } | StepError> => {
   const works = new Set(
     Object.keys(moves).map((uuid) => stored.get(uuid)?.work_uuid as string),
@@ -128,7 +132,7 @@ const checkUnitsMove = async (
   for (const work of works) {
     const read = await readLabelIndex(client, work);
     if ('error' in read) return read;
-    const rows = read.data;
+    const rows = read.data.filter((row) => !deleted.has(row.uuid));
     for (const [at, head] of rows.entries()) {
       if (!(head.uuid in moves)) continue;
       const tab = editorTabOf(head.type ?? '');

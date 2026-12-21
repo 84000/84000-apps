@@ -174,6 +174,7 @@ export const savePassagesWithDeletions = async ({
       moves,
       passages,
       existingRows,
+      deletedUuids,
     });
     if ('conflict' in checked) {
       return conflicted(
