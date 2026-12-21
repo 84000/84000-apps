@@ -49,6 +49,7 @@ export const StaticPassageRow = memo(
         label={meta.label}
         bookmarked={controller.showsBookmark(meta.uuid)}
         selected={selected}
+        movable={controller.restructures()}
         tibetan={tibetan}
         tibetanLead={tibetanLead}
         references={controller.getReferences(meta.uuid)}

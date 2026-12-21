@@ -85,3 +85,25 @@ sees. `sort` is what orders passages in the database.
   it), and Save.
 - Stored: both `n.5` rows get the same new label (`n.6`) and keep sharing one
   `sort`. Under each Toh, the Endnotes tab shows the note with that label.
+
+### ED-STR-07 Move passages by dragging (D)
+
+- Fixture: `1.22`, `1.23`, `1.24` in chapter 1; `2.141` with child passages
+  `2.141.1` and `2.141.2`.
+- Do: hover `1.22`, drag its Move passage handle over the lower half of
+  `1.24`, release, and Save. The upper half of a row drops before it.
+- Screen: the order is `1.23`, `1.24`, then the moved passage, relabelled
+  `1.22`, `1.23`, `1.24`. Save is offered until saved; Undo puts the order and
+  labels back.
+- Stored: the same three passages, in the new order with those labels and no
+  shared `sort`; their content, type and Toh are unchanged. A failed save
+  moves nothing.
+- Do (keyboard): focus the handle, press Space, move with the arrow keys
+  (each step passes one passage and the children under it), and press Space
+  to drop or Escape to cancel.
+- Children: moving `2.141` above `2.138` takes its children with it, labelled
+  `2.138.1` and `2.138.2`. An endnote moves with its per-Toh variants, which
+  keep one label and one `sort`.
+- Refused: a drop in another tab, or in another section of the same tab (a
+  summary passage amid the introduction), does nothing. The bibliography and
+  glossary have no handle; their rows are moved from their own menus.

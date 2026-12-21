@@ -94,6 +94,7 @@ export const StackPassageEditor = memo(
         label={meta.label}
         bookmarked={controller.showsBookmark(uuid)}
         selected={selected}
+        movable={controller.restructures()}
         tibetan={tibetan}
         tibetanLead={tibetanLead}
         references={controller.getReferences(uuid)}
