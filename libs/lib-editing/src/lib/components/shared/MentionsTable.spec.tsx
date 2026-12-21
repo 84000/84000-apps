@@ -157,4 +157,56 @@ describe('MentionsTable', () => {
       await screen.findByText('No works with target published.'),
     ).toBeTruthy();
   });
+
+  it('sorts by Toh number and by each count, both ways', async () => {
+    const works = [
+      ...WORKS,
+      { uuid: 'w3', title: 'The Heap of Jewels', toh: ['toh8'] },
+    ] as unknown as Work[];
+    mockRoutes(
+      { links: [LINK], checked: 10, checkedAt: '' },
+      { w2: 1, w3: 3 },
+    ).release();
+    mockGetTaggedCommentWorks.mockResolvedValue(
+      (
+        [
+          ['w1', 2],
+          ['w2', 5],
+          ['w3', 1],
+        ] as const
+      ).map(([workUuid, count]) => ({ workUuid, count, latestAt: '' })),
+    );
+    render(
+      <TooltipProvider>
+        <MentionsTable works={works} />
+      </TooltipProvider>,
+    );
+    await screen.findByRole('button', {
+      name: 'Show invalid links in Toh 555',
+    });
+
+    const order = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent);
+    const sortBy = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name }));
+      return order();
+    };
+    const [w1, w2, w3] = [
+      'The Play in Full',
+      'The Sūtra of Golden Light',
+      'The Heap of Jewels',
+    ];
+
+    expect(await sortBy('Toh')).toEqual([w3, w1, w2]);
+    expect(await sortBy('Toh')).toEqual([w2, w1, w3]);
+    expect(await sortBy('Pending')).toEqual([w3, w1, w2]);
+    expect(await sortBy('Pending')).toEqual([w2, w1, w3]);
+    expect(await sortBy('Target published')).toEqual([w1, w2, w3]);
+    expect(await sortBy('Target published')).toEqual([w3, w2, w1]);
+    expect((await sortBy('Invalid links'))[2]).toBe(w2);
+    expect((await sortBy('Invalid links'))[0]).toBe(w2);
+  });
 });
