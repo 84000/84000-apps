@@ -3,7 +3,6 @@ import {
   panelAndTabForContentType,
   type PanelContentType,
 } from '@eightyfourthousand/data-access';
-import { numberOf } from './restore-labels';
 import type { PassageMeta, StackRowType } from './types';
 
 /**
@@ -53,10 +52,10 @@ export const metaMap = (passage: SpineSeed): YMap<unknown> => {
   entry.set('tab', tab);
   if (passage.toh) entry.set('toh', passage.toh);
   if (passage.sort !== undefined) entry.set('sort', passage.sort);
-  const own =
-    passage.ownNumber ??
-    (passage.sort !== undefined ? numberOf(passage.label) : undefined);
-  if (own !== undefined) entry.set('ownNumber', own);
+  if (passage.labelBase) entry.set('labelBase', passage.labelBase);
+  else if (passage.sort !== undefined) {
+    entry.set('labelBase', { stored: passage.label });
+  }
   if (passage.parent) entry.set('parent', passage.parent);
   if (passage.depth) entry.set('depth', passage.depth);
   return entry;

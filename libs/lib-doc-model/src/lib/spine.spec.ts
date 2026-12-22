@@ -240,9 +240,9 @@ describe('Spine', () => {
     });
   });
 
-  it('applyLabelChanges writes exact labels without renumbering', () => {
+  it('replayLabels writes exact labels without renumbering', () => {
     const spine = seeded(3);
-    spine.applyLabelChanges(
+    spine.replayLabels(
       [
         { uuid: 'p1', from: '', to: '7' },
         { uuid: 'p2', from: '', to: '9' },

@@ -19,10 +19,10 @@ export const collapseLabelChanges = (changes: LabelChange[]): LabelChange[] => {
     }
     seen.to = change.to;
     if (change.own) {
-      seen.own = { from: (seen.own ?? change.own).from, to: change.own.to };
+      seen.own = { ...change.own, from: (seen.own ?? change.own).from };
     }
   });
   return [...merged.values()].filter(
-    ({ from, to, own }) => from !== to || own?.from !== own?.to,
+    ({ from, to, own }) => from !== to || !!own,
   );
 };

@@ -284,6 +284,7 @@ export const saveStackWork = async (
       ),
     ),
   ];
+  work.spine.beginSave();
   const result = await savePassagesWithDeletions({
     client,
     passages,
@@ -389,8 +390,6 @@ export const saveStackWork = async (
   if (placed.length) {
     await refreshSorts(work, client, placedFrom, createdUuids);
   }
-  // Once every new passage has a stored sort.
-  work.spine.settleLabels();
   return { outcome: 'saved' };
 };
 

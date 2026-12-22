@@ -114,6 +114,16 @@ describe('deleting a passage that was never saved', () => {
     expect(labels(work)).toEqual(['1.1', '1.2', '1.2.1', '1.2.3', '1.3']);
   });
 
+  it('restores child passages an unsaved one came between', () => {
+    const stored = ['1.1', '1.2', '1.2.2', '1.2.3', '1.3'];
+    const work = saved(stored);
+    const between = addAfter(work, 'p1');
+    const first = addAfter(work, 'p0');
+    work.remove([first]);
+    work.remove([between]);
+    expect(labels(work)).toEqual(stored);
+  });
+
   it('keeps a label given by hand', () => {
     const work = saved(GAP);
     const added = addAfter(work, 'p0');
@@ -184,4 +194,129 @@ describe('deleting a saved passage', () => {
     work.remove([addAfter(work, 'p1')]);
     expect(labels(work)).toEqual(GAP);
   });
+});
+
+/** Save the work as it stands, with `during` run while the save is out. */
+const save = (work: WorkDocument, during: () => void = () => undefined) => {
+  const deleted = work.spine.removedSinceSave();
+  const created = work.spine
+    .entries()
+    .filter((entry) => entry.sort === undefined)
+    .map((entry) => entry.uuid);
+  work.spine.beginSave();
+  during();
+  work.spine.settleSave({ deleted, created });
+  work.spine.adoptSorts(new Map(created.map((uuid, i) => [uuid, 900 + i])));
+};
+
+describe('labels across a save', () => {
+  const four = ['1', '2', '3', '4'];
+
+  it('goes back to the stored labels after a saved delete is undone', () => {
+    const work = saved(four);
+    work.remove(['p1']);
+    save(work);
+    work.undo();
+    expect(labels(work)).toEqual(four);
+    work.remove(['p1']);
+    expect(labels(work)).toEqual(['1', '2', '3']);
+  });
+
+  it('does the same when it is undone during the save', () => {
+    const work = saved(four);
+    work.remove(['p1']);
+    save(work, () => work.undo());
+    work.remove(['p1']);
+    expect(labels(work)).toEqual(['1', '2', '3']);
+  });
+
+  it('goes back to what was saved, for one added during the save', () => {
+    const work = saved(['1', '2', '3']);
+    addAfter(work, 'p0');
+    let late = '';
+    save(work, () => {
+      late = addAfter(work, 'p1');
+    });
+    expect(labels(work)).toEqual(['1', '2', '3', '4', '5']);
+    work.remove([late]);
+    expect(labels(work)).toEqual(four);
+  });
+
+  it('keeps the series closed after a saved insert is undone', () => {
+    const work = saved(['1', '2', '3']);
+    addAfter(work, 'p0');
+    save(work);
+    work.undo();
+    expect(labels(work)).toEqual(['1', '2', '3']);
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(['1', '2', '3']);
+  });
+
+  it('still holds a saved insert as saved once undone and redone', () => {
+    const work = saved(['1', '2', '4']);
+    const added = addAfter(work, 'p0');
+    save(work);
+    const stored = labels(work);
+    work.undo();
+    work.redo();
+    work.remove([addAfter(work, 'p1')]);
+    expect(labels(work)).toEqual(stored);
+    work.remove([added]);
+    expect(work.spine.removedSinceSave()).toEqual([added]);
+  });
+
+  it('keeps a rename undone after its save', () => {
+    const work = saved(['1', '2', '3']);
+    work.setLabel('p1', '7');
+    save(work);
+    work.undo();
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('labels given by hand', () => {
+  it('restores the passages past a renamed one', () => {
+    const work = saved(['1', '2', '3', '4']);
+    const added = addAfter(work, 'p0');
+    work.setLabel('p1', '10');
+    work.remove([added]);
+    expect(labels(work)).toEqual(['1', '10', '3', '4']);
+  });
+
+  it('keeps the name while another unsaved passage remains', () => {
+    const work = saved(['1', '2', '3', '4']);
+    const added = addAfter(work, 'p0');
+    addAfter(work, 'p0');
+    work.setLabel('p1', '10');
+    work.remove([added]);
+    expect(labels(work)).toEqual(['1', '2', '10', '4', '5']);
+  });
+
+  it.each(['2.1', '5', '1.2.7'])(
+    'restores the series of an unsaved passage renamed %s',
+    (name) => {
+      const stored = ['1.1', '1.2', '1.3'];
+      const work = saved(stored);
+      const added = addAfter(work, 'p0');
+      work.setLabel(added, name);
+      work.remove([added]);
+      expect(labels(work)).toEqual(stored);
+    },
+  );
+});
+
+it('restores a long series once for a bulk delete', () => {
+  const work = saved(Array.from({ length: 300 }, (_, i) => `1.${i + 1}`));
+  const stored = labels(work);
+  const added: string[] = [];
+  for (let i = 0; i < 30; i++) added.push(addAfter(work, 'p0'));
+  let changes = 0;
+  work.spine.doc.on('update', () => (changes += 1));
+  const meta = jest.spyOn(work.spine, 'entries');
+  work.remove(added);
+  expect(labels(work)).toEqual(stored);
+  expect(changes).toBe(1);
+  // Once for the delete, however many passages, and once for `labels`.
+  expect(meta.mock.calls.length).toBeLessThan(10);
 });

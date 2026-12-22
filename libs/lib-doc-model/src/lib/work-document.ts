@@ -11,7 +11,7 @@ import { HydrationWindows } from './hydration-windows';
 import { collapseLabelChanges } from './label-changes';
 import { incrementLabel } from './labels';
 import { labelsAfterMove } from './move-labels';
-import { restoreLabelsFrom } from './restore-labels';
+import { labelsWithoutUnsaved } from './restore-labels';
 import { moveUnitsOf, type MoveUnit } from './move-units';
 import type { PassageLoader } from './loader';
 import type { PassageDoc } from './passage-doc';
@@ -846,9 +846,10 @@ export class WorkDocument {
     const changes = entries.flatMap(({ uuid, label: from }, at) =>
       labels[at] === from ? [] : [{ uuid, from, to: labels[at] }],
     );
-    if (!unsaved) return this.spine.relabel(changes);
-    this.spine.applyLabelChanges(changes, 'to');
-    return changes;
+    return this.spine.relabel(
+      changes,
+      (uuid) => !unsaved || run.includes(uuid),
+    );
   }
 
   /**
@@ -859,9 +860,12 @@ export class WorkDocument {
     const leaving = new Set(run);
     const rest = this.spine.entries().filter(({ uuid }) => !leaving.has(uuid));
     const at = rest.findIndex(({ uuid }) => uuid === next);
-    const label = this.spine.meta(run[0])?.label ?? '';
+    const removed = run.flatMap((uuid) => {
+      const row = this.spine.meta(uuid);
+      return row ? [{ at, row }] : [];
+    });
     return new Map(
-      [...restoreLabelsFrom(rest, at, label)].map(([index, to]) => [
+      [...labelsWithoutUnsaved(rest, removed)].map(([index, to]) => [
         rest[index].uuid,
         to,
       ]),
