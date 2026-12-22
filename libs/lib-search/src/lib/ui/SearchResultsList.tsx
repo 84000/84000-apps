@@ -24,7 +24,7 @@ export const SearchResultsList = ({
       {results.map((result, index) => {
         const start =
           result.uuid === activePassageUuid ? activeOccurrenceStart : undefined;
-        const isActive = !!start;
+        const isActive = start !== undefined;
         return (
           <SearchResultCard
             key={index}
