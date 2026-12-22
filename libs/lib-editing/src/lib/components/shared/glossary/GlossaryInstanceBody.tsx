@@ -1,6 +1,9 @@
 'use client';
 
-import type { GlossaryTermInstance } from '@eightyfourthousand/data-access';
+import {
+  markReconstructedNames,
+  type GlossaryTermInstance,
+} from '@eightyfourthousand/data-access';
 import { Li, Ul } from '@eightyfourthousand/design-system';
 import { GatedFeature } from '@eightyfourthousand/lib-instr';
 import { cn } from '@eightyfourthousand/lib-utils';
@@ -47,7 +50,12 @@ export const GlossaryInstanceBody = ({
           </Li>
         )}
         {instance.names.sanskrit && (
-          <Li className="italic">{instance.names.sanskrit}</Li>
+          <Li className="italic">
+            {markReconstructedNames(
+              instance.names.sanskrit,
+              instance.names.reconstructedSanskrit,
+            )}
+          </Li>
         )}
         {instance.names.chinese && <Li>{instance.names.chinese}</Li>}
         {instance.names.pali && (

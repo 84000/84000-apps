@@ -26,8 +26,13 @@ export const TITLE_ATTESTATIONS = [
 
 export type TitleAttestation = (typeof TITLE_ATTESTATIONS)[number];
 
-const isTitleAttestation = (value?: string | null): boolean =>
-  !!value && (TITLE_ATTESTATIONS as readonly string[]).includes(value);
+/**
+ * Whether an attestation, of a title or a glossary name, says the wording was
+ * reconstructed: the only attestations a title stores.
+ */
+export const isReconstructed = (attestation?: string | null): boolean =>
+  !!attestation &&
+  (TITLE_ATTESTATIONS as readonly string[]).includes(attestation);
 
 export type TitleTypeDTO = `eft:${TitleType}`;
 
@@ -60,7 +65,7 @@ export const titleFromDTO = (dto: TitleDTO): Title => {
     type: (dto.type?.replace('eft:', '') as TitleType) || 'mainTitle',
     // Anything unrecognised is dropped rather than carried through as a value
     // the pickers cannot represent and a save would echo back.
-    ...(isTitleAttestation(dto.attestation)
+    ...(isReconstructed(dto.attestation)
       ? { attestation: dto.attestation as TitleAttestation }
       : {}),
   };

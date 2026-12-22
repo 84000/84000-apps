@@ -107,6 +107,21 @@ describe('GlossaryRowNames', () => {
     ]);
   });
 
+  it('puts an asterisk on a reconstructed Sanskrit name only', () => {
+    const names = [
+      name('n1', 'en', 'Indra', { attestation: 'reconstructedSemantic' }),
+      name('n2', 'Sa-Ltn', 'abala', { attestation: 'reconstructedPhonetic' }),
+      name('n3', 'Sa-Ltn', '*bala', { attestation: 'reconstructedSemantic' }),
+      name('n4', 'Sa-Ltn', 'balā', { attestation: 'attestedSource' }),
+      name('n5', 'Bo-Ltn', 'stobs', { attestation: 'reconstructedPhonetic' }),
+    ];
+    render(<GlossaryRowNames entry={{ ...ENTRY, names }} />);
+
+    for (const text of ['Indra', '*abala', '*bala', 'balā', 'stobs']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+  });
+
   it('draws nothing an editor could type into', () => {
     const { container } = render(<GlossaryRowNames entry={ENTRY} />);
     expect(

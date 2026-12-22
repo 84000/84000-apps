@@ -9,6 +9,7 @@ import { Button } from '@eightyfourthousand/design-system';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 
 import {
+  markedName,
   nameLanguageLabel,
   tibetanScript,
 } from '../shared/glossary/glossary-languages';
@@ -40,14 +41,23 @@ import { isShared, useSharedNames } from './useSharedNames';
 const keyOf = (name: PanelName, index: number) =>
   name.glossaryUuid ?? `new-${index}`;
 
-/** A name's text as the panel draws it: Tibetan as script and Wylie. */
-const NameText = ({ name }: { name: PanelName }) => (
+/**
+ * A name's text as the panel draws it: Tibetan as script and Wylie. Marked as
+ * reconstructed only when it can't be edited; an editor sees the stored text.
+ */
+const NameText = ({
+  name,
+  readOnly,
+}: {
+  name: PanelName;
+  readOnly: boolean;
+}) => (
   <span className="flex flex-wrap items-baseline gap-x-2">
     {tibetanScript(name) && (
       <span className="font-tibetan text-base">{tibetanScript(name)}</span>
     )}
     <span className={name.language === 'en' ? '' : 'italic'}>
-      {name.content}
+      {readOnly ? markedName(name) : name.content}
     </span>
   </span>
 );
@@ -171,7 +181,7 @@ export const GlossaryEntryNames = ({
                       <>
                         <div className="flex min-h-10 items-center gap-2 text-sm">
                           <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                            <NameText name={name} />
+                            <NameText name={name} readOnly={readOnly} />
                             {root && group.kind !== 'main' && (
                               <span className="text-muted-foreground text-xs">
                                 Root name

@@ -188,7 +188,7 @@ export const BodyPanel = ({
         <div className="w-full max-w-readable mx-auto">
           {showOuterContent && withImprint ? (
             <div className="mb-12">
-              {imprint && <TitleDetails imprint={imprint} />}
+              {imprint && <TitleDetails imprint={imprint} titles={titles} />}
               <Imprint imprint={imprint} />
             </div>
           ) : null}

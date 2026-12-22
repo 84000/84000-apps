@@ -9,7 +9,10 @@ import {
 import { Button } from '@eightyfourthousand/design-system';
 
 import { GlossaryPassagesLink } from '../shared/glossary/GlossaryPassagesLink';
-import { nameLanguageLabel } from '../shared/glossary/glossary-languages';
+import {
+  markedName,
+  nameLanguageLabel,
+} from '../shared/glossary/glossary-languages';
 import type { WorkDocument } from '@eightyfourthousand/lib-doc-model';
 import type { StackController } from './StackController';
 import { glossaryDefinitionToContent } from './glossary-codec';
@@ -60,7 +63,7 @@ export const GlossaryRowNames = ({ entry }: { entry: GlossaryEntry }) => {
                 </span>
               )}
               <span className={name.language === 'en' ? '' : 'italic'}>
-                {name.content}
+                {markedName(name)}
               </span>
             </li>
           ))}

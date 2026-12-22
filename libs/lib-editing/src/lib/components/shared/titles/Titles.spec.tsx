@@ -490,3 +490,59 @@ describe('Titles edit dialog', () => {
     expect(mockSaveWorkTitles).not.toHaveBeenCalled();
   });
 });
+
+describe('Titles reconstructed Sanskrit', () => {
+  const RECONSTRUCTED: TitlesData = [
+    {
+      uuid: 'r-1',
+      title: 'Devi',
+      language: 'Sa-Ltn',
+      type: 'mainTitle',
+      attestation: 'reconstructedSemantic',
+    },
+  ];
+  const WITH_ENGLISH: TitlesData = [...RECONSTRUCTED, TITLES[0]];
+
+  const imprint = {
+    uuid: 'work-1',
+    toh: 'Toh 987',
+    isAuthorContested: false,
+    license: {},
+    mainTitles: { 'Sa-Ltn': 'Devi' },
+  };
+
+  it('marks the Sanskrit line, from the imprint or from the titles', () => {
+    const { rerender } = render(
+      <Titles titles={WITH_ENGLISH} imprint={imprint} />,
+    );
+    expect(screen.getByText('*Devi')).toBeTruthy();
+
+    rerender(<Titles titles={WITH_ENGLISH} />);
+    expect(screen.getByText('*Devi')).toBeTruthy();
+  });
+
+  it('marks the Sanskrit title standing in for a missing English one', () => {
+    const { container } = render(<Titles titles={RECONSTRUCTED} />);
+
+    expect(container.querySelector('.title-main')?.textContent).toBe('*Devi');
+  });
+
+  it('goes by the row it shows, not a long title worded the same', () => {
+    const { container } = render(
+      <Titles
+        titles={[
+          ...RECONSTRUCTED,
+          { uuid: 'r-2', title: 'Devi', language: 'Sa-Ltn', type: 'longTitle' },
+        ]}
+      />,
+    );
+
+    expect(container.querySelector('.title-main')?.textContent).toBe('*Devi');
+  });
+
+  it('edits the stored text, without the asterisk', async () => {
+    await openDialog({ titles: RECONSTRUCTED });
+
+    expect(titleInputs().map((input) => input.value)).toEqual(['Devi']);
+  });
+});

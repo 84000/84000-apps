@@ -1,4 +1,9 @@
-import { Imprint, TranslationLanguage } from '@eightyfourthousand/data-access';
+import {
+  Imprint,
+  markReconstructedTitle,
+  Titles,
+  TranslationLanguage,
+} from '@eightyfourthousand/data-access';
 import { Fragment } from 'react';
 import { LongTitle } from './LongTitle';
 import { Subtitle } from './Subtitle';
@@ -12,7 +17,14 @@ const TITLE_PAGE_LANGUAGES: TranslationLanguage[] = [
   'Sa-Ltn',
 ];
 
-export const TitleDetails = ({ imprint }: { imprint: Imprint }) => {
+export const TitleDetails = ({
+  imprint,
+  titles,
+}: {
+  imprint: Imprint;
+  /** The work's titles, which say which Sanskrit ones are reconstructed. */
+  titles?: Titles;
+}) => {
   const { mainTitles, longTitles, subtitles, toh } = imprint;
 
   const translators =
@@ -24,8 +36,12 @@ export const TitleDetails = ({ imprint }: { imprint: Imprint }) => {
   return (
     <div className="pb-4 mx-auto max-2-2xl items-center text-center text-xs font-serif text-foreground/75">
       {TITLE_PAGE_LANGUAGES.map((language) => {
-        const title = longTitles?.[language] || mainTitles?.[language];
-        const subtitle = subtitles?.[language];
+        const shown = (text?: string) =>
+          language === 'Sa-Ltn' && text
+            ? markReconstructedTitle(text, titles)
+            : text;
+        const title = shown(longTitles?.[language] || mainTitles?.[language]);
+        const subtitle = shown(subtitles?.[language]);
         return (
           <Fragment key={language}>
             {title && <LongTitle title={title} language={language} />}

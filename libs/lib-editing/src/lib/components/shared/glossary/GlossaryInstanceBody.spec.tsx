@@ -101,3 +101,39 @@ describe('GlossaryInstanceBody authority link', () => {
     expect(screen.queryByText(/View full entry/)).toBeNull();
   });
 });
+
+describe('GlossaryInstanceBody reconstructed Sanskrit', () => {
+  const sanskritEntry = (names: GlossaryTermInstance['names']) =>
+    ({ uuid: 'g-1', authority: 'a-1', names }) as GlossaryTermInstance;
+
+  it('marks only the reconstructed name, without a label', () => {
+    render(
+      <GlossaryInstanceBody
+        instance={sanskritEntry({
+          sanskrit: 'abala, abalā',
+          reconstructedSanskrit: ['abala'],
+        })}
+      />,
+    );
+
+    expect(screen.getByText('*abala, abalā')).toBeTruthy();
+  });
+
+  it('marks a labelled name once and keeps its label', () => {
+    render(
+      <GlossaryInstanceBody
+        instance={sanskritEntry({
+          sanskrit:
+            '*bala (Reconstructed Semantic), abala (Reconstructed Phonetic)',
+          reconstructedSanskrit: ['bala', 'abala'],
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        '*bala (Reconstructed Semantic), *abala (Reconstructed Phonetic)',
+      ),
+    ).toBeTruthy();
+  });
+});

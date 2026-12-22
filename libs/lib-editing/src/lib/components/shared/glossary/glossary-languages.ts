@@ -1,4 +1,8 @@
-import type { ExtendedTranslationLanguage } from '@eightyfourthousand/data-access';
+import {
+  isReconstructed,
+  markReconstructed,
+  type ExtendedTranslationLanguage,
+} from '@eightyfourthousand/data-access';
 
 import { LANGUAGE_LABELS } from '../languages';
 
@@ -26,3 +30,13 @@ export const tibetanScript = (name: {
   name.language === 'Bo-Ltn' || name.language === 'bo'
     ? name.contentTransformed || null
     : null;
+
+/** A name's text as a view shows it, with a reconstructed Sanskrit one marked. */
+export const markedName = (name: {
+  language: string | null;
+  content: string;
+  attestation: string | null;
+}): string =>
+  name.language === 'Sa-Ltn' && isReconstructed(name.attestation)
+    ? markReconstructed(name.content)
+    : name.content;

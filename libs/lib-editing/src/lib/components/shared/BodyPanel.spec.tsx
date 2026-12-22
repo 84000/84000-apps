@@ -23,8 +23,9 @@ jest.mock('./TranslationPlaceholder', () => ({
 jest.mock('./Imprint', () => ({
   Imprint: () => <p>the imprint block</p>,
 }));
+const mockTitleDetails = jest.fn((_props: unknown) => <p>the title details</p>);
 jest.mock('./titles', () => ({
-  TitleDetails: () => <p>the title details</p>,
+  TitleDetails: (props: unknown) => mockTitleDetails(props),
 }));
 jest.mock('./hooks/useScrollPositionRestore', () => ({
   findScrollParent: () => null,
@@ -63,6 +64,10 @@ describe('BodyPanel imprint', () => {
     expect(screen.getByText('From the imprint')).toBeTruthy();
     expect(screen.getByText('the imprint block')).toBeTruthy();
     expect(screen.getByText('the title details')).toBeTruthy();
+    // They say which Sanskrit titles are reconstructed.
+    expect(mockTitleDetails).toHaveBeenCalledWith(
+      expect.objectContaining({ titles: [] }),
+    );
   });
 
   it('shows the titles alone without the imprint, even when it was read', () => {
