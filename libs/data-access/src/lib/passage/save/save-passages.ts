@@ -9,7 +9,8 @@ import {
 import { commitSave } from './commit';
 import { folioAnnotationBlock, planEndNoteCleanup } from './deletion';
 import { planSaveLabels } from './labels';
-import { makeRoomForNewPassages, sortsAfterShift } from './placement';
+import { checkMoveShape, checkMoves } from './moves';
+import { makeRoomForPassages, sortsAfterShift } from './placement';
 import { findOutOfRange, planAnnotations, planPassages } from './plan';
 import { inBatches } from '../in-batches';
 import { readPassageReferences } from '../references';
@@ -24,6 +25,7 @@ import {
   failure,
   type ExpectedVersions,
   type NewPassageAnchor,
+  type PassageAnchor,
   type SavePassagesWithDeletionsResult,
   type SavedPassageRow,
 } from './types';
@@ -47,9 +49,9 @@ import { validateSave } from './validate';
  * gave the saved passages may not survive: once those passages exist, a
  * retry writes back the labels the client sent.
  *
- * A save places new passages but never moves an existing one: a changed
- * `sort` on an existing passage is ignored, and moving one needs an explicit
- * move operation.
+ * A save places new passages, and moves existing ones only by `moves`: a
+ * changed `sort` on an existing passage is ignored. A moved passage keeps
+ * its uuid, and with it everything that refers to it.
  *
  * With `expectedVersions`, a save planned from an old view is refused: if
  * any of those passages has changed since, nothing is written and the result
@@ -60,6 +62,7 @@ export const savePassagesWithDeletions = async ({
   passages: inputPassages,
   deletedUuids: inputDeletedUuids = [],
   anchors,
+  moves = {},
   rawAnnotations,
   keepAnnotationUuids: inputKeepAnnotationUuids,
   knownCommentAnnotationUuids,
@@ -72,9 +75,18 @@ export const savePassagesWithDeletions = async ({
   /**
    * For each new passage, the saved passage it sits next to. When given for
    * every new passage, the save places them by it and assigns their sorts;
-   * see `placeNewPassages`.
+   * see `makeRoomForPassages`.
    */
   anchors?: Record<string, NewPassageAnchor>;
+  /**
+   * Saved passages to move, each by a passage of the same work and editor
+   * tab that stays where it is: it lands directly after or before it, with
+   * any new or moved passages on the same anchor in the order `passages`
+   * lists them. A moved passage must be in `passages`, with the label it is
+   * to have where it lands; the rest of the series is renumbered where it
+   * left and where it lands. Every new passage must then have an anchor.
+   */
+  moves?: Record<string, PassageAnchor>;
   /**
    * Passages' full annotation state as stored rows, every type included, by
    * passage uuid. Rows are written as given, and a stored row absent from its
@@ -122,6 +134,13 @@ export const savePassagesWithDeletions = async ({
     keepAnnotationUuids,
   } = valid;
   const inputUuids = passages.map((p) => p.uuid);
+  const moving = Object.keys(moves).length > 0;
+  if (moving) {
+    const shape = chunked
+      ? 'a save that moves passages is never chunked'
+      : checkMoveShape({ passages, deletedUuids, moves, anchors });
+    if (shape) return failure(`Invalid save, nothing was saved: ${shape}`);
+  }
 
   const notSaved = (error: string) => failure(`${error}; nothing was saved`);
   const conflicted = (passageUuids: string[], error: string, saved = 0) => ({
@@ -149,6 +168,24 @@ export const savePassagesWithDeletions = async ({
   const existingRows = existingRead.data;
   const existingUuidSet = new Set(existingRows.map((r) => r.uuid));
   const newPassages = passages.filter((p) => !existingUuidSet.has(p.uuid));
+  if (moving) {
+    const checked = await checkMoves({
+      client,
+      moves,
+      passages,
+      existingRows,
+      deletedUuids,
+    });
+    if ('conflict' in checked) {
+      return conflicted(
+        checked.conflict,
+        `Nothing was saved: ${checked.error}`,
+      );
+    }
+    if ('error' in checked) {
+      return failure(`Invalid save, nothing was saved: ${checked.error}`);
+    }
+  }
 
   // New passages have no stored annotations.
   const annotationsRead = await readExistingAnnotations(client, [
@@ -220,12 +257,15 @@ export const savePassagesWithDeletions = async ({
     return failure(`Invalid save, nothing was saved: ${outOfRange}`);
   }
 
-  // Make room for new passages before their rows are inserted; a sort
-  // collision here would corrupt ordering, so abort on failure.
-  const room = await makeRoomForNewPassages({
+  // Make room for new and moved passages before their rows are written; a
+  // sort collision here would corrupt ordering, so abort on failure. Shifts
+  // only open gaps, so a save that fails after them has moved nothing.
+  const room = await makeRoomForPassages({
     client,
-    newPassages,
+    passages,
+    newUuids: new Set(newPassages.map((p) => p.uuid)),
     anchors,
+    moves,
   });
   if ('error' in room) {
     return failure(room.error);
@@ -237,7 +277,7 @@ export const savePassagesWithDeletions = async ({
     passages,
     existingRows,
     placedSorts,
-    shifted: newPassages.length > 0,
+    shifted: newPassages.length > 0 || moving,
   });
   if ('error' in sorted) {
     return failure(sorted.error);
@@ -248,6 +288,7 @@ export const savePassagesWithDeletions = async ({
     client,
     toSave: sorted.toSave,
     newUuids: new Set(newPassages.map((p) => p.uuid)),
+    movedUuids: new Set(Object.keys(moves)),
     deleted: deletedPassages,
   });
   if ('error' in plannedLabels) {

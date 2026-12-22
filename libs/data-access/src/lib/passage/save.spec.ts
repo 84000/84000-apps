@@ -269,7 +269,7 @@ class FakeQueryBuilder {
   private opName(): string {
     if (this.table === 'passages') {
       if (this.columns === 'uuid, sort') return 'select:passages:sorts';
-      if (this.columns === 'uuid, sort, label, toh') {
+      if (this.columns === 'uuid, sort, label, toh, type') {
         return 'select:passages:labels';
       }
       if (this.columns === 'uuid, sort, label, work_uuid') {
@@ -986,6 +986,266 @@ describe('savePassagesWithDeletions placing new passages', () => {
       'r:173',
       's:176',
     ]);
+  });
+});
+
+describe('savePassagesWithDeletions moving passages', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const row = (
+    uuid: string,
+    sort: number,
+    label = '',
+    type = 'translation',
+  ): PassageRowDTO => ({
+    uuid,
+    work_uuid: 'work-1',
+    content: uuid,
+    label,
+    sort,
+    type,
+  });
+  const sent = (from: PassageRowDTO, label = from.label ?? ''): Passage => ({
+    uuid: from.uuid,
+    workUuid: 'work-1',
+    content: from.content,
+    label,
+    sort: from.sort,
+    type: from.type as Passage['type'],
+    annotations: [],
+  });
+
+  /** Every row after the save, in stored order, as `uuid:label`. */
+  const order = (state: FakeState) => {
+    const rows = new Map(state.passages.map((r) => [r.uuid, r]));
+    state.passageUpserts.flat().forEach((r) => rows.set(r.uuid, r));
+    state.labelUpserts.flat().forEach(({ uuid, label }) => {
+      const stored = rows.get(uuid);
+      if (stored) rows.set(uuid, { ...stored, label });
+    });
+    return [...rows.values()]
+      .sort((a, b) => a.sort - b.sort)
+      .map((r) => `${r.uuid}:${r.label}`);
+  };
+
+  const four = () =>
+    createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('c', 3, '3'),
+        row('d', 4, '4'),
+      ],
+    });
+
+  it('keeps a comment anchor added elsewhere to a moved passage', async () => {
+    const state = four();
+    state.annotations.push({
+      ...annotationRow,
+      uuid: 'remote-comment',
+      passage_uuid: 'a',
+      type: 'comment',
+      start: 0,
+      end: 1,
+      content: [{ uuid: 'c-1' }],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+      knownCommentAnnotationUuids: [],
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.deletedAnnotationUuids).toEqual([]);
+    expect(
+      state.annotations.find((row) => row.uuid === 'remote-comment'),
+    ).toMatchObject({ passage_uuid: 'a', start: 0, end: 1 });
+  });
+
+  it('deletes a comment anchor the editor loaded and removed from a moved passage', async () => {
+    const state = four();
+    state.annotations.push({
+      ...annotationRow,
+      uuid: 'known-comment',
+      passage_uuid: 'a',
+      type: 'comment',
+      start: 0,
+      end: 1,
+      content: [{ uuid: 'c-1' }],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+      knownCommentAnnotationUuids: ['known-comment'],
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.deletedAnnotationUuids).toEqual(['known-comment']);
+  });
+
+  it('moves a passage and renumbers both places in one commit', async () => {
+    const state = four();
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['b:1', 'c:2', 'a:3', 'd:4']);
+    expect(state.commits).toHaveLength(1);
+    expect(state.commits[0]).toMatchObject({
+      p_passages: [expect.objectContaining({ uuid: 'a', label: '3' })],
+      p_delete_passages: [],
+    });
+  });
+
+  it('refuses a move that leaves a child passage behind', async () => {
+    const state = createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('b1', 3, '2.1'),
+        row('c', 4, '3'),
+      ],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[1], '3')],
+      moves: { b: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/moves without b1/);
+    expect(state.commits).toHaveLength(0);
+    expect(order(state)).toEqual(['a:1', 'b:2', 'b1:2.1', 'c:3']);
+  });
+
+  it('moves a passage whose child the same save deletes', async () => {
+    const state = createState({
+      annotations: [],
+      passages: [
+        row('a', 1, '1'),
+        row('b', 2, '2'),
+        row('b1', 3, '2.1'),
+        row('c', 4, '3'),
+      ],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[1], '3')],
+      deletedUuids: ['b1'],
+      moves: { b: { after: 'c' } },
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(order(state)).toEqual(['a:1', 'c:2', 'b:3']);
+  });
+
+  it('reports an anchor deleted elsewhere as a conflict', async () => {
+    const state = four();
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0], '3')],
+      moves: { a: { after: 'gone' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.conflict).toEqual({ passageUuids: ['gone'] });
+    expect(state.commits).toHaveLength(0);
+  });
+
+  it('keeps one sort for the per-Toh variants of a moved endnote', async () => {
+    const note = (
+      uuid: string,
+      sort: number,
+      label: string,
+      toh?: `toh${number}`,
+    ): PassageRowDTO => ({
+      ...row(uuid, sort, label, 'endnotes'),
+      ...(toh ? { toh } : {}),
+    });
+    const state = createState({
+      annotations: [],
+      passages: [
+        note('a', 1, 'n.1'),
+        note('b1', 2, 'n.2', 'toh81'),
+        note('b2', 2, 'n.2', 'toh82'),
+        note('c', 3, 'n.3'),
+      ],
+    });
+    const variant = (from: PassageRowDTO): Passage => ({
+      ...sent(from, 'n.3'),
+      toh: from.toh as Passage['toh'],
+    });
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [variant(state.passages[1]), variant(state.passages[2])],
+      moves: { b1: { after: 'c' }, b2: { after: 'c' } },
+    });
+
+    expect(result.success).toBe(true);
+    const sortOf = (uuid: string) =>
+      state.passageUpserts.flat().find((r) => r.uuid === uuid)?.sort;
+    expect(sortOf('b1')).toBe(sortOf('b2'));
+    expect(order(state)).toEqual(['a:n.1', 'c:n.2', 'b1:n.3', 'b2:n.3']);
+  });
+
+  it('places new and moved passages on one anchor in the order listed', async () => {
+    const state = four();
+    const created: Passage = { ...sent(row('n', 9, '2')), content: 'new' };
+    await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [created, sent(state.passages[3], '3')],
+      anchors: { n: { after: 'a' } },
+      moves: { d: { after: 'a' } },
+    });
+
+    expect(order(state)).toEqual(['a:1', 'n:2', 'd:3', 'b:4', 'c:5']);
+  });
+
+  it.each([
+    ['into another tab', { a: { after: 'e' } }],
+    ['anchored on a passage that is not stored', { a: { after: 'x' } }],
+  ])('refuses a move %s before shifting anything', async (_name, moves) => {
+    const state = four();
+    state.passages.push(row('e', 9, '1', 'endnotes'));
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[0])],
+      moves,
+    });
+
+    expect(result.success).toBe(false);
+    expect(state.ops).not.toContain('rpc:shift_passage_sorts');
+    expect(state.commits).toHaveLength(0);
+  });
+
+  it('moves nothing when the commit fails after the shift', async () => {
+    const state = four();
+    state.failOn = { 'rpc:apply_passage_save': 'boom' };
+    const result = await savePassagesWithDeletions({
+      client: createFakeClient(state),
+      passages: [sent(state.passages[3], '1')],
+      moves: { d: { before: 'a' } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(state.ops).toContain('rpc:shift_passage_sorts');
+    expect(order(state)).toEqual(['a:1', 'b:2', 'c:3', 'd:4']);
   });
 });
 

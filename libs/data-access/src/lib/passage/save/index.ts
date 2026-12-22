@@ -4,6 +4,7 @@ export { savePassagesWithDeletions } from './save-passages';
 export type {
   ExpectedVersions,
   NewPassageAnchor,
+  PassageAnchor,
   PassageVersionChange,
   RenumberedPassageRow,
   SavePassagesWithDeletionsResult,
