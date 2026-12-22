@@ -8,6 +8,27 @@ const prefixOf = (label: string) => label.slice(0, label.lastIndexOf('.') + 1);
 /** Whether a label ends in a number that renumbering can change. */
 export const isNumbered = (label: string) => /(^|\.)\d+$/.test(label);
 
+/** Whether a number can follow a label, as `1.13` follows `1.12a`. */
+const isCounted = (label: string) => /(^|\.)\d[^.]*$/.test(label);
+
+const hasToh = ({ toh }: Slot) => !!toh?.length;
+
+/**
+ * The first of the per-Toh variants `at` is one of: passages that share its
+ * label, with only children and unlabelled rows between them.
+ */
+const firstVariant = (rows: Slot[], at: number): number => {
+  const { label } = rows[at];
+  let first = at;
+  for (let i = at - 1; i >= 0 && hasToh(rows[at]); i--) {
+    const other = rows[i];
+    if (!other.label || labelDepth(other.label) > labelDepth(label)) continue;
+    if (other.label !== label || !hasToh(other)) break;
+    first = i;
+  }
+  return first;
+};
+
 /**
  * The passage before `at` that says what its number is: the one before it in
  * its series, or its parent when it is the first under it. -1 if neither is
@@ -23,14 +44,16 @@ const slotBefore = (
   for (let i = at - 1; i >= 0; i--) {
     const other = rows[i].label;
     if (!other || labelDepth(other) > depth) continue;
-    const before =
-      labelDepth(other) === depth
-        ? prefixOf(other) === prefix
-        : prefix === `${other}.`;
-    return { index: before ? i : -1, ended: true };
+    if (isParent(other, prefix)) return { index: i, ended: true };
+    const sibling = labelDepth(other) === depth && prefixOf(other) === prefix;
+    if (sibling && !isCounted(other)) continue;
+    return { index: sibling ? i : -1, ended: true };
   }
   return { index: -1, ended: false };
 };
+
+const isParent = (label: string, prefix: string) =>
+  !!prefix && (label === prefix || `${label}.` === prefix);
 
 /** The index after the last passage of the series `at` is in, children included. */
 const seriesEnd = (rows: Slot[], at: number): number => {
@@ -55,7 +78,7 @@ export const seriesReachesPast = (rows: Slot[], uuid: string) => {
   return at < 0
     ? { before: false, after: false }
     : {
-        before: !slotBefore(rows, at).ended,
+        before: !slotBefore(rows, firstVariant(rows, at)).ended,
         after: seriesEnd(rows, at) === rows.length,
       };
 };
@@ -68,31 +91,30 @@ export type SeriesRenumbering = {
   uuids: string[];
 };
 
-const hasToh = ({ toh }: Slot) => !!toh?.length;
-
 /** The label a passage has when it follows on from the one before it. */
 const labelFollowing = (rows: Slot[], at: number) => {
   const { label } = rows[at];
   const { index } = slotBefore(rows, at);
   if (index < 0) return label;
-  const before = rows[index];
-  if (labelDepth(before.label) < labelDepth(label)) return `${before.label}.1`;
-  // Per-Toh variants of one passage share its label.
-  const variant = before.label === label && hasToh(before) && hasToh(rows[at]);
-  return variant ? label : incrementLabel(before.label);
+  const before = rows[index].label;
+  return isParent(before, prefixOf(label))
+    ? `${prefixOf(label)}1`
+    : incrementLabel(before);
 };
 
 /**
  * Number the series of `uuid` from there on: it follows the passage before
  * it, and each one after follows on, to the end of the series. `rows` are
- * its tab's passages in order. Null when it has no number.
+ * its tab's passages in order. A per-Toh variant takes the others of its
+ * number with it. Null when the passage has no number.
  */
 export const renumberSeries = (
   rows: Slot[],
   uuid: string,
 ): SeriesRenumbering | null => {
-  const at = rows.findIndex((row) => row.uuid === uuid);
-  if (at < 0 || !isNumbered(rows[at].label)) return null;
+  const chosen = rows.findIndex((row) => row.uuid === uuid);
+  if (chosen < 0 || !isNumbered(rows[chosen].label)) return null;
+  const at = firstVariant(rows, chosen);
   const end = seriesEnd(rows, at);
   const labels = rows.slice(0, end).map((row) => row.label);
   const next = renumberLabelsFrom(

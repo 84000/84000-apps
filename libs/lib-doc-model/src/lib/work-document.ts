@@ -756,8 +756,8 @@ export class WorkDocument {
       removed: [],
       moved: [],
       labels: changes,
-      // Those an earlier renumbering left waiting are not this one's to undo.
-      series: uuids.filter((other) => !waiting.has(other)),
+      series: uuids,
+      newlyRenumbered: uuids.filter((other) => !waiting.has(other)),
       round: this.spine.savesSent,
       focusAfterUndo: { uuid, where: 'start' },
       focusAfterRedo: { uuid, where: 'start' },

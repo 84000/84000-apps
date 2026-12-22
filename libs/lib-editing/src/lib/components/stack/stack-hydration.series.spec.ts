@@ -82,6 +82,17 @@ describe('loadSeries', () => {
     expect(work.spine.labelsToStore()).toHaveLength(130);
   });
 
+  // Added to the new run, it would end the series early.
+  it('drops a page asked for by a run since replaced', async () => {
+    const { work, feed } = await setup();
+    await feed.reveal('p0');
+    const late = feed.extend();
+    await feed.reveal('p300');
+    await late;
+    expect(work.spine.indexOf('p300')).toBe(0);
+    expect(work.spine.entries().at(-1)?.uuid).toBe('p349');
+  });
+
   it('says when part of the series could not be read', async () => {
     const { feed, hydration } = await setup({ failAfter: 2 });
     await feed.reveal('p119');

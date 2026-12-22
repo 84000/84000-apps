@@ -81,8 +81,8 @@ export const readStaleVersions = async (
 
 /**
  * The passages of `relabels` as stored: `stale` ones are gone or hold a label
- * other than the one they were loaded with, `same` ones already have their new
- * label, and `versions` are what the rest were read at.
+ * other than those they may have been loaded with, `same` ones already have
+ * their new label, and `versions` are what each was read at.
  */
 export const readRelabelled = async (
   client: DataClient,
@@ -91,7 +91,8 @@ export const readRelabelled = async (
   | { data: { stale: string[]; same: Set<string>; versions: ExpectedVersions } }
   | StepError
 > => {
-  const stored = new Map<string, { label: string; version: number }>();
+  const stored = new Map<string, string>();
+  const versions: ExpectedVersions = {};
   for (const batch of inBatches(relabels.map(({ uuid }) => uuid))) {
     const { data, error } = await client
       .from('passages')
@@ -101,30 +102,21 @@ export const readRelabelled = async (
       console.error('Error reading labels to change:', error);
       return { error: `Failed to read labels to change: ${error.message}` };
     }
-    (data ?? []).forEach((row) =>
-      stored.set(row.uuid, { label: row.label ?? '', version: row.version }),
-    );
+    (data ?? []).forEach((row) => {
+      stored.set(row.uuid, row.label ?? '');
+      versions[row.uuid] = row.version;
+    });
   }
-  const isStale = ({ uuid, label, from }: PassageRelabel) => {
-    const now = stored.get(uuid)?.label;
-    return (
-      now === undefined || (from !== undefined && now !== from && now !== label)
-    );
-  };
-  const same = new Set(
-    relabels
-      .filter(({ uuid, label }) => stored.get(uuid)?.label === label)
-      .map(({ uuid }) => uuid),
-  );
+  const stale = relabels.filter(({ uuid, from }) => {
+    const now = stored.get(uuid);
+    return now === undefined || (from !== undefined && !from.includes(now));
+  });
+  const same = relabels.filter(({ uuid, label }) => stored.get(uuid) === label);
   return {
     data: {
-      stale: relabels.filter(isStale).map(({ uuid }) => uuid),
-      same,
-      versions: Object.fromEntries(
-        [...stored]
-          .filter(([uuid]) => !same.has(uuid))
-          .map(([uuid, { version }]) => [uuid, version]),
-      ),
+      stale: stale.map(({ uuid }) => uuid),
+      same: new Set(same.map(({ uuid }) => uuid)),
+      versions,
     },
   };
 };

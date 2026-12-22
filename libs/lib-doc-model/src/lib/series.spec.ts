@@ -78,6 +78,18 @@ describe('renumberSeries', () => {
       ['1.3', '1.5'],
       ['1.3', '1.4'],
     ],
+    [
+      'variants from the second of them',
+      'p3',
+      ['n.1', 'n.3@toh1', 'n.3.1', 'n.3@toh2', 'n.4'],
+      ['n.1', 'n.2', 'n.2.1', 'n.2', 'n.3'],
+    ],
+    [
+      'past a label no number can follow',
+      'p2',
+      ['1.1', '1.foo', '1.4', '1.5'],
+      ['1.1', '1.foo', '1.2', '1.3'],
+    ],
     ['after a label named by hand', 'p1', ['1.2a', '1.4'], ['1.2a', '1.3']],
   ])('closes %s', (_, uuid, before, expected) => {
     expect(after(rows(...before), uuid)).toEqual(expected);

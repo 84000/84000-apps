@@ -70,7 +70,7 @@ export const savePassagesWithDeletions = async ({
   knownCommentAnnotationUuids,
   chunked = false,
   expectedVersions = {},
-  relabels = [],
+  relabels,
 }: {
   client: DataClient;
   passages: Passage[];
@@ -120,10 +120,11 @@ export const savePassagesWithDeletions = async ({
    */
   expectedVersions?: ExpectedVersions;
   /**
-   * Labels to store on passages not in `passages`, for a caller that has
-   * numbered a series itself. They, and the labels `passages` are sent with,
-   * are then stored as given rather than renumbered. Refused as a conflict if
-   * one of them has been relabelled or deleted since it was loaded.
+   * Labels to store as given, for a caller that has numbered a series itself.
+   * Its own passages may be among them. When given, even empty, the labels
+   * `passages` are sent with are stored as they are too, rather than
+   * renumbered. Refused as a conflict if one of these has been relabelled or
+   * deleted since it was loaded.
    */
   relabels?: readonly PassageRelabel[];
 }): Promise<SavePassagesWithDeletionsResult> => {
@@ -172,7 +173,7 @@ export const savePassagesWithDeletions = async ({
       );
     }
   }
-  const relabelled = await readRelabelled(client, relabels);
+  const relabelled = await readRelabelled(client, relabels ?? []);
   if ('error' in relabelled) {
     return notSaved(relabelled.error);
   }
@@ -321,7 +322,7 @@ export const savePassagesWithDeletions = async ({
     return failure(plannedLabels.error);
   }
   const labels = plannedLabels.data.final;
-  if (relabels.length > 0) {
+  if (relabels) {
     inputUuids.forEach((uuid) => labels.delete(uuid));
     relabels.forEach(({ uuid, label }) =>
       sameLabels.has(uuid) ? labels.delete(uuid) : labels.set(uuid, label),

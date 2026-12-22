@@ -4,8 +4,11 @@ import type { SpineEntry } from './types';
 export type PendingLabel = {
   uuid: string;
   label: string;
-  /** The label the server had when it was loaded, if known. */
-  from?: string;
+  /**
+   * The labels the server may have for it, as far as is known here: more than
+   * one after a save whose answer was lost.
+   */
+  from?: string[];
 };
 
 /** The prefixes a label starts with: `''`, `1.` and `1.5.` for `1.5.2`. */
@@ -24,16 +27,29 @@ export class PendingLabels {
    * were not loaded then.
    */
   private passages = new Map<string, string | undefined>();
+  /** Labels a save sent that may have been stored, its answer being lost. */
+  private doubts = new Map<string, Set<string>>();
   /** Counts the saves sent. */
   private sent = 0;
+  private sending = false;
 
   /** Changes with every save sent, to tell whether one was in between. */
   get round() {
     return this.sent;
   }
 
-  markSent() {
+  /** Whether a save is on its way. */
+  get isSending() {
+    return this.sending;
+  }
+
+  saveSent() {
     this.sent += 1;
+    this.sending = true;
+  }
+
+  saveAnswered() {
+    this.sending = false;
   }
 
   track(uuid: string, unloadedLabel?: string) {
@@ -52,13 +68,32 @@ export class PendingLabels {
     return [...this.passages.keys()];
   }
 
+  doubt(uuid: string, label: string) {
+    this.doubts.set(uuid, (this.doubts.get(uuid) ?? new Set()).add(label));
+  }
+
+  /** The server has said what label it has. */
+  settle(uuid: string) {
+    this.doubts.delete(uuid);
+  }
+
+  isDoubted(uuid: string) {
+    return this.doubts.has(uuid);
+  }
+
+  /** What the server may have, given the label it last confirmed. */
+  mayBeStored(uuid: string, confirmed?: string): string[] | undefined {
+    if (confirmed === undefined) return undefined;
+    return [...new Set([confirmed, ...(this.doubts.get(uuid) ?? [])])];
+  }
+
   /** The label waiting for a passage that is not loaded. */
   unloadedLabel(uuid: string) {
     return this.passages.get(uuid);
   }
 
   /** The labels waiting for passages that are not loaded. */
-  get unloaded(): PendingLabel[] {
+  get unloaded(): { uuid: string; label: string }[] {
     return [...this.passages].flatMap(([uuid, label]) =>
       label === undefined ? [] : [{ uuid, label }],
     );

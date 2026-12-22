@@ -54,6 +54,8 @@ export type StructuralCommand = {
   labels: LabelChange[];
   /** The passages of the series a renumber went over. */
   series?: string[];
+  /** Those among them that no renumber before it was waiting to save. */
+  newlyRenumbered?: string[];
   /** How many saves had been sent when it was made. */
   round?: number;
   /** Rows the operation nested under another. */

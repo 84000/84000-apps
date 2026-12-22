@@ -66,15 +66,15 @@ describe('saving a renumbered series', () => {
     expect(await saveStackWork(work)).toEqual({ outcome: 'saved' });
     expect(sent().passages).toEqual([]);
     expect(sent().relabels).toEqual([
-      { uuid: 'p1', label: '1.2', from: '1.3' },
-      { uuid: 'p2', label: '1.3', from: '1.4' },
-      { uuid: 'p3', label: '1.4', from: '1.5' },
+      { uuid: 'p1', label: '1.2', from: ['1.3'] },
+      { uuid: 'p2', label: '1.3', from: ['1.4'] },
+      { uuid: 'p3', label: '1.4', from: ['1.5'] },
     ]);
     expect(unsavedStackChanges(work)).toBe(0);
     expect(await saveStackWork(work)).toEqual({ outcome: 'none' });
   });
 
-  it('sends an edited passage once, with its new label', async () => {
+  it('sends an edited passage with its new label', async () => {
     const work = renumbered();
     work.store
       .ensure('p1')
@@ -86,10 +86,12 @@ describe('saving a renumbered series', () => {
     expect(sent().passages).toEqual([
       expect.objectContaining({ uuid: 'p1', label: '1.2' }),
     ]);
-    expect(sent().relabels.map((row: { uuid: string }) => row.uuid)).toEqual([
-      'p2',
-      'p3',
-    ]);
+    // Its label is checked for a change elsewhere like the others'.
+    expect(sent().relabels).toContainEqual({
+      uuid: 'p1',
+      label: '1.2',
+      from: ['1.3'],
+    });
     expect(unsavedStackChanges(work)).toBe(0);
   });
 
@@ -113,10 +115,37 @@ describe('saving a renumbered series', () => {
 
     await saveStackWork(work);
     expect(sent().relabels).toEqual([
-      { uuid: 'p0', label: '1.1', from: '1.1' },
-      { uuid: 'p2', label: '1.2', from: '1.2' },
-      { uuid: 'p3', label: '1.3', from: '1.3' },
+      { uuid: 'p0', label: '1.1', from: ['1.1'] },
+      { uuid: 'p2', label: '1.2', from: ['1.2'] },
+      { uuid: 'p3', label: '1.3', from: ['1.3'] },
     ]);
+  });
+
+  // Without it the server would renumber the last passage itself.
+  it('says its labels are final when every passage left is edited', async () => {
+    const work = new WorkDocument({ workUuid: 'w1', schema });
+    work.seedSpine(
+      ['1.1', '1.4', '1.5'].map((label, i) => ({
+        uuid: `p${i}`,
+        label,
+        type: 'translation' as const,
+        sort: i + 1,
+      })),
+    );
+    ['one', 'two', 'three'].forEach((text, i) =>
+      work.store.create(`p${i}`, [para(text)]),
+    );
+    work.renumberFrom('p1');
+    work.remove(['p1']);
+    expect(labels(work)).toEqual(['1.1', '1.2']);
+    send.mockResolvedValue({ success: true });
+
+    await saveStackWork(work);
+    expect(sent().relabels).toContainEqual({
+      uuid: 'p2',
+      label: '1.2',
+      from: ['1.5'],
+    });
   });
 
   it.each([
@@ -153,7 +182,7 @@ describe('saving a renumbered series', () => {
     expect(sent(1).relabels).toContainEqual({
       uuid: 'p1',
       label: '1.3',
-      from: '1.2',
+      from: ['1.2'],
     });
   });
 
@@ -172,5 +201,16 @@ describe('saving a renumbered series', () => {
     expect(sent(1).relabels.map((row: { label: string }) => row.label)).toEqual(
       ['1.3', '1.4', '1.5'],
     );
+  });
+
+  it('counts an undo of an edited passage after a lost answer', async () => {
+    const work = renumbered();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    work.store.peek('p1')?.markDirty();
+    send.mockResolvedValue({ success: false, outcomeUnknown: true });
+    const report = await saveStackWork(work);
+    expect(report.unconfirmed?.newerChanges()).toBe(0);
+    work.undo();
+    expect(report.unconfirmed?.newerChanges()).toBe(3);
   });
 });

@@ -111,6 +111,8 @@ export class RowFeed implements StackRowFeed {
   private noneAfter = false;
   /** A page came back without rows the feed expected. */
   private broken = false;
+  /** Counts the runs replaced, to tell a page meant for an earlier one. */
+  private run = 0;
   private forward: Promise<number> | null = null;
   private backward: Promise<number> | null = null;
   /**
@@ -321,10 +323,8 @@ export class RowFeed implements StackRowFeed {
    * its own entry would not be enough without them.
    */
   private holdsUnsaved(): boolean {
-    const dirty = new Set([
-      ...this.work.store.dirty(),
-      ...this.work.spine.labelsToStore().map(({ uuid }) => uuid),
-    ]);
+    if (this.work.spine.holdsLabels()) return true;
+    const dirty = new Set(this.work.store.dirty());
     return this.runEntries().some(
       (entry) => entry.sort === undefined || dirty.has(entry.uuid),
     );
@@ -407,6 +407,7 @@ export class RowFeed implements StackRowFeed {
    */
   private replaceRun(page: Meta[]) {
     this.broken = false;
+    this.run += 1;
     const spine = this.work.spine;
     const metas = withoutDeleted(spine, page);
     const tab = this.tab;
@@ -428,9 +429,9 @@ export class RowFeed implements StackRowFeed {
   }
 
   private async fetchAfter(limit: number): Promise<number> {
-    return this.appendPage(
-      await this.pages.metas({ cursor: this.endCursor, limit }),
-    );
+    const run = this.run;
+    const page = await this.pages.metas({ cursor: this.endCursor, limit });
+    return run === this.run ? this.appendPage(page) : this.work.spine.length;
   }
 
   private appendPage(page: RowMetaPage): number {
@@ -452,11 +453,13 @@ export class RowFeed implements StackRowFeed {
   }
 
   private async fetchBefore(limit: number): Promise<number> {
+    const run = this.run;
     const page = await this.pages.metas({
       cursor: this.startCursor,
       limit,
       direction: 'BACKWARD',
     });
+    if (run !== this.run) return this.work.spine.length;
 
     if (!page.metas.length) {
       this.noneBefore = true;

@@ -63,23 +63,33 @@ export const RenumberDialog = ({
 
   useEffect(() => {
     let mounted = true;
-    void controller
-      .loadSeries(uuid)
-      .catch((error: unknown) => {
-        console.error('Failed to load a series to renumber:', error);
-        return false;
-      })
-      .then((loaded) => {
-        if (!mounted) return;
-        const plan = loaded ? controller.work.renumberingFrom(uuid) : null;
-        setState(
-          plan
-            ? { status: 'ready', changes: plan.changes }
-            : { status: 'failed' },
-        );
-      });
+    let reading = false;
+    const read = async () => {
+      reading = true;
+      setState({ status: 'loading' });
+      const loaded = await controller
+        .loadSeries(uuid)
+        .catch((error: unknown) => {
+          console.error('Failed to load a series to renumber:', error);
+          return false;
+        });
+      reading = false;
+      if (!mounted) return;
+      const plan = loaded ? controller.work.renumberingFrom(uuid) : null;
+      setState(
+        plan
+          ? { status: 'ready', changes: plan.changes }
+          : { status: 'failed' },
+      );
+    };
+    void read();
+    // An undo behind the dialog can change what it says, or need more loaded.
+    const unobserve = controller.work.spine.observe(() => {
+      if (!reading) void read();
+    });
     return () => {
       mounted = false;
+      unobserve();
     };
   }, [controller, uuid]);
 
@@ -98,8 +108,8 @@ export const RenumberDialog = ({
         {changes && (
           <Button
             onClick={() => {
-              controller.work.renumberFrom(uuid);
               close();
+              controller.work.renumberFrom(uuid);
             }}
           >
             Renumber

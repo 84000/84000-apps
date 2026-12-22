@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from '@eightyfourthousand/design-system';
 
@@ -23,9 +23,17 @@ const setup = ({
 }) => {
   const renumberFrom = jest.fn();
   const close = jest.fn();
+  const loadSeries = jest.fn().mockResolvedValue(loaded);
+  let changed: () => void = () => undefined;
   const controller = {
-    loadSeries: jest.fn().mockResolvedValue(loaded),
+    loadSeries,
     work: {
+      spine: {
+        observe: (listener: () => void) => {
+          changed = listener;
+          return () => undefined;
+        },
+      },
       renumberFrom,
       renumberingFrom: () => ({
         changes: pairs.map(([from, to], i) => ({ uuid: `p${i}`, from, to })),
@@ -42,7 +50,7 @@ const setup = ({
       />
     </Dialog>,
   );
-  return { renumberFrom, close };
+  return { renumberFrom, close, loadSeries, change: () => changed() };
 };
 
 describe('RenumberDialog', () => {
@@ -71,6 +79,18 @@ describe('RenumberDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(close).toHaveBeenCalled();
     expect(renumberFrom).not.toHaveBeenCalled();
+  });
+
+  // The page's own undo works while the dialog is open.
+  it('reads the series again when the passages change behind it', async () => {
+    const pairs: [string, string][] = [['1.14', '1.13']];
+    const { loadSeries, change } = setup({ pairs });
+    await screen.findByText('1.14 becomes 1.13 (1 passage).');
+    pairs.push(['1.15', '1.14']);
+    act(change);
+    expect(screen.queryByRole('button', { name: 'Renumber' })).toBeNull();
+    await screen.findByText('1.14–1.15 become 1.13–1.14 (2 passages).');
+    expect(loadSeries).toHaveBeenCalledTimes(2);
   });
 
   it.each([

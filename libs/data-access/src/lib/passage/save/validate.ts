@@ -35,7 +35,7 @@ const firstDuplicate = (values: readonly string[]) => {
  * and annotation once, no passage both saved and deleted, every annotation
  * on a passage in the save, a passage's annotations sent one way only and
  * raw ones complete, none both sent and kept as stored, and no passage
- * relabelled twice, or relabelled when it is saved or deleted.
+ * relabelled twice, or relabelled when it is deleted.
  */
 export const validateSave = ({
   passages,
@@ -61,9 +61,11 @@ export const validateSave = ({
   }
 
   const relabelled = relabels.map(({ uuid }) => uuid);
-  const twice = firstDuplicate([...relabelled, ...passageUuids, ...deleted]);
+  const twice = firstDuplicate([...relabelled, ...deleted]);
   if (twice) {
-    return reject(`passage ${twice} is relabelled more than once or also sent`);
+    return reject(
+      `passage ${twice} is relabelled more than once or also deleted`,
+    );
   }
 
   let mismatch: string | undefined;

@@ -74,8 +74,8 @@ describeLive('relabels', () => {
       client: editor,
       passages: [],
       relabels: [
-        { uuid: ids[1], label: '1.2', from: '1.3' },
-        { uuid: ids[2], label: '1.3', from: '1.4' },
+        { uuid: ids[1], label: '1.2', from: ['1.3'] },
+        { uuid: ids[2], label: '1.3', from: ['1.4'] },
       ],
     });
     expect(result).toMatchObject({ success: true, savedCount: 0 });
@@ -94,9 +94,9 @@ describeLive('relabels', () => {
       passages: [added],
       anchors: { [added.uuid]: { after: ids[0] } },
       relabels: [
-        { uuid: ids[3], label: '1.5', from: '1.4' },
-        { uuid: ids[4], label: '1.6', from: '1.5' },
-        { uuid: ids[2], label: '1.4', from: '1.4' },
+        { uuid: ids[3], label: '1.5', from: ['1.4'] },
+        { uuid: ids[4], label: '1.6', from: ['1.5'] },
+        { uuid: ids[2], label: '1.4', from: ['1.4'] },
       ],
     });
     expect(result.success).toBe(true);
@@ -123,8 +123,8 @@ describeLive('relabels', () => {
       client: editor,
       passages: [passage({ uuid: ids[0], label: '1.1', content: 'edited' })],
       relabels: [
-        { uuid: ids[1], label: '1.2', from: '1.3' },
-        { uuid: ids[2], label: '1.3', from: '1.9' },
+        { uuid: ids[1], label: '1.2', from: ['1.3'] },
+        { uuid: ids[2], label: '1.3', from: ['1.9'] },
       ],
     });
     expect(result.success).toBe(false);
@@ -138,7 +138,7 @@ describeLive('relabels', () => {
     expect(data?.content).toBe('text 0');
   });
 
-  it('refuses one deleted since, and takes one already relabelled', async () => {
+  it('refuses one deleted since', async () => {
     const gone = uid();
     const refused = await savePassagesWithDeletions({
       client: editor,
@@ -146,21 +146,50 @@ describeLive('relabels', () => {
       relabels: [{ uuid: gone, label: '1.2' }],
     });
     expect(refused.conflict?.passageUuids).toEqual([gone]);
-
-    const again = await savePassagesWithDeletions({
-      client: editor,
-      passages: [],
-      relabels: [{ uuid: ids[0], label: '1.1', from: '1.7' }],
-    });
-    expect(again.success).toBe(true);
   });
 
-  it('rejects a passage both saved and relabelled', async () => {
+  it('takes one already relabelled only when it may have been', async () => {
+    const relabel = (from: string[]) =>
+      savePassagesWithDeletions({
+        client: editor,
+        passages: [],
+        relabels: [{ uuid: ids[1], label: '1.3', from }],
+      });
+    expect((await relabel(['1.7'])).conflict?.passageUuids).toEqual([ids[1]]);
+    expect((await relabel(['1.7', '1.3'])).success).toBe(true);
+  });
+
+  // The server's plan for the delete would give the last passage 1.4.
+  it('stores the labels passages are sent with', async () => {
     const result = await savePassagesWithDeletions({
       client: editor,
-      passages: [passage({ uuid: ids[0], label: '1.1' })],
+      passages: [passage({ uuid: ids[4], label: '1.2', sort: 50 })],
+      deletedUuids: [ids[1], ids[2], ids[3]],
+      relabels: [],
+    });
+    expect(result.success).toBe(true);
+    expect(await labels()).toEqual(['1.1', '1.2']);
+  });
+
+  it('checks the label of a passage it also saves', async () => {
+    const save = (from: string[]) =>
+      savePassagesWithDeletions({
+        client: editor,
+        passages: [passage({ uuid: ids[1], label: '1.2', sort: 20 })],
+        relabels: [{ uuid: ids[1], label: '1.2', from }],
+      });
+    expect((await save(['1.9'])).conflict?.passageUuids).toEqual([ids[1]]);
+    expect((await save(['1.3'])).success).toBe(true);
+    expect((await labels())[1]).toBe('1.2');
+  });
+
+  it('rejects a passage both deleted and relabelled', async () => {
+    const result = await savePassagesWithDeletions({
+      client: editor,
+      passages: [],
+      deletedUuids: [ids[0]],
       relabels: [{ uuid: ids[0], label: '1.2' }],
     });
-    expect(result.error).toMatch(/relabelled more than once or also sent/);
+    expect(result.error).toMatch(/relabelled more than once or also deleted/);
   });
 });

@@ -39,9 +39,9 @@ describe('renumberFrom', () => {
     expect(work.renumberFrom('p2')).toBe(true);
     expect(labels(work)).toEqual(CLOSED);
     expect(work.spine.labelsToStore()).toEqual([
-      { uuid: 'p2', label: '1.3', from: '1.4' },
-      { uuid: 'p3', label: '1.4', from: '1.5' },
-      { uuid: 'p4', label: '1.5', from: '1.7' },
+      { uuid: 'p2', label: '1.3', from: ['1.4'] },
+      { uuid: 'p3', label: '1.4', from: ['1.5'] },
+      { uuid: 'p4', label: '1.5', from: ['1.7'] },
     ]);
     expect(work.store.dirty()).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe('renumberFrom', () => {
     expect(work.spine.labelsToStore()[1]).toEqual({
       uuid: 'p3',
       label: '1.5',
-      from: '1.4',
+      from: ['1.4'],
     });
   });
 
@@ -199,14 +199,61 @@ describe('renumberFrom', () => {
     expect(toStore(work)).toEqual(['p1=1.2']);
   });
 
-  it('stores the labels again after a save that may not have been applied', () => {
+  it('undoes a second renumbering of the same passages after a save', () => {
+    const work = build(['1.1', '1.3', '1.3.4']);
+    work.renumberFrom('p1');
+    work.renumberFrom('p2');
+    expect(labels(work)).toEqual(['1.1', '1.2', '1.2.1']);
+    save(work);
+    work.undo();
+    expect(labels(work)).toEqual(['1.1', '1.2', '1.2.4']);
+    expect(toStore(work)).toEqual(['p2=1.2.4']);
+  });
+
+  // Either label may be stored then, and any other is somebody else's.
+  it('allows for both labels after a save that may not have been applied', () => {
     const work = build();
     work.renumberFrom('p2');
-    const sent = work.spine.labelsToStore().map(({ uuid }) => uuid);
     work.spine.noteSaveSent();
-    work.spine.doubtStoredLabels(sent);
+    work.spine.doubtStoredLabels(work.spine.labelsToStore());
+    expect(toStore(work)).toEqual(['p2=1.3', 'p3=1.4', 'p4=1.5']);
     work.undo();
     expect(toStore(work)).toEqual(['p2=1.4', 'p3=1.5', 'p4=1.7']);
-    expect(work.spine.labelsToStore()[0].from).toBeUndefined();
+    expect(work.spine.labelsToStore()[0].from).toEqual(['1.4', '1.3']);
+
+    save(work);
+    expect(toStore(work)).toEqual([]);
+  });
+
+  it('knows what the server had for passages unloaded before an undo', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    save(work);
+    work.spine.remove(['p3'], { renumber: false });
+    work.undo();
+    const waiting = () =>
+      work.spine.labelsToStore().find(({ uuid }) => uuid === 'p3');
+    expect(waiting()).toEqual({ uuid: 'p3', label: '1.5', from: ['1.4'] });
+
+    // Relabelled by somebody else before it is loaded again.
+    work.spine.insert({ ...meta('p3', '1.9'), sort: 40 }, 3, {
+      renumber: false,
+      loaded: true,
+    });
+    expect(waiting()).toEqual({ uuid: 'p3', label: '1.5', from: ['1.4'] });
+  });
+
+  it('holds its passages while a save of them is on its way', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    const answered = send(work);
+    work.undo();
+    expect(work.spine.holdsLabels()).toBe(true);
+    answered();
+    work.spine.noteSaveAnswered();
+    expect(work.spine.holdsLabels()).toBe(true);
+    save(work);
+    work.spine.noteSaveAnswered();
+    expect(work.spine.holdsLabels()).toBe(false);
   });
 });

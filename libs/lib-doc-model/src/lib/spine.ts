@@ -60,6 +60,10 @@ export class Spine {
   /** Labels a renumbering left for the next save to store. */
   private pending = new PendingLabels();
   private listeners = new Set<() => void>();
+  /** The labels the server had for passages since unloaded. */
+  private unloadedStored = new Map<string, string>();
+  /** `renumberedLabels`, until something it is worked out from changes. */
+  private renumbered: PendingLabel[] | null = null;
   /** Passages a save deleted, so putting one back makes it new again. */
   private deletedOnServer = new Set<string>();
   /** Passages put back after a save deleted them; the next save inserts them. */
@@ -70,6 +74,8 @@ export class Spine {
     this.doc = doc;
     this.order = doc.getArray<string>(ORDER_KEY);
     this.metas = doc.getMap<YMap<unknown>>(METAS_KEY);
+    // First of the observers, so the others never read what it clears.
+    this.observe(() => (this.renumbered = null));
   }
 
   /**
@@ -305,6 +311,9 @@ export class Spine {
           ? this.pending.unloadedLabel(passage.uuid)
           : undefined;
         if (waiting !== undefined) this.pending.track(passage.uuid);
+        // Not what it was loaded with now, which may be somebody else's.
+        const confirmed =
+          this.unloadedStored.get(passage.uuid) ?? passage.label;
         this.order.insert(at, [passage.uuid]);
         this.metas.set(
           passage.uuid,
@@ -315,7 +324,7 @@ export class Spine {
                   ...passage,
                   ...(waiting === undefined
                     ? {}
-                    : { label: waiting, storedLabel: passage.label }),
+                    : { label: waiting, storedLabel: confirmed }),
                   ...this.removedSaved.get(passage.uuid),
                 },
           ),
@@ -366,6 +375,10 @@ export class Spine {
           if (options.deleted && this.storedSort(current[i]) !== undefined) {
             const { sort, storedLabel } = this.meta(current[i]) ?? {};
             this.removedSaved.set(current[i], { sort, storedLabel });
+          }
+          const stored = this.metas.get(current[i])?.get('storedLabel');
+          if (!options.deleted && typeof stored === 'string') {
+            this.unloadedStored.set(current[i], stored);
           }
           this.order.delete(i, 1);
           this.metas.delete(current[i]);
@@ -610,23 +623,28 @@ export class Spine {
         }),
       SPINE_ORIGIN,
     );
-    const settled = this.pending.uuids.filter((uuid) => {
-      const meta = this.meta(uuid);
-      return meta
-        ? meta.label === meta.storedLabel
-        : this.pending.unloadedLabel(uuid) === undefined ||
-            rows.some(
-              (row) =>
-                row.uuid === uuid &&
-                row.label === this.pending.unloadedLabel(uuid),
-            );
+    const stored = new Map(rows.map(({ uuid, label }) => [uuid, label]));
+    stored.forEach((label, uuid) => {
+      this.pending.settle(uuid);
+      if (this.unloadedStored.has(uuid)) this.unloadedStored.set(uuid, label);
     });
-    this.pending.untrack(settled);
+    this.pending.untrack(
+      this.pending.uuids.filter((uuid) => {
+        if (this.pending.isDoubted(uuid)) return false;
+        const meta = this.meta(uuid);
+        if (meta) return meta.label === meta.storedLabel;
+        const waiting = this.pending.unloadedLabel(uuid);
+        return waiting === undefined || stored.get(uuid) === waiting;
+      }),
+    );
+    this.renumbered = null;
   }
 
   /** The labels of renumbered series that the server does not have. */
   labelsToStore(): PendingLabel[] {
-    return this.renumberedLabels().filter(({ label, from }) => label !== from);
+    return this.renumberedLabels().filter(
+      ({ label, from }) => from?.length !== 1 || from[0] !== label,
+    );
   }
 
   /**
@@ -636,15 +654,27 @@ export class Spine {
    */
   renumberedLabels(): PendingLabel[] {
     if (!this.pending.uuids.length) return [];
+    if (this.renumbered) return this.renumbered;
     const entries = this.entries();
     const inSeries = this.pending.membership(entries);
-    return [
+    const from = (uuid: string, confirmed?: string) =>
+      this.pending.mayBeStored(uuid, confirmed);
+    this.renumbered = [
       ...entries
         // One not saved yet is stored with its label.
         .filter((entry) => entry.sort !== undefined && inSeries(entry))
-        .map(({ uuid, label, storedLabel: from }) => ({ uuid, label, from })),
-      ...this.pending.unloaded,
+        .map(({ uuid, label, storedLabel }) => ({
+          uuid,
+          label,
+          from: from(uuid, storedLabel),
+        })),
+      ...this.pending.unloaded.map(({ uuid, label }) => ({
+        uuid,
+        label,
+        from: from(uuid, this.unloadedStored.get(uuid)),
+      })),
     ];
+    return this.renumbered;
   }
 
   /** The passages renumbering went over that a save has yet to settle. */
@@ -664,17 +694,32 @@ export class Spine {
         this.pending.track(uuid, unloaded.get(uuid));
       }
     });
+    this.renumbered = null;
     this.listeners.forEach((listener) => listener());
   }
 
   /** Leave these passages' labels out of the next save again. */
   forgetLabels(uuids: string[]) {
     this.pending.untrack(uuids);
+    this.renumbered = null;
+  }
+
+  /** Whether renumbered labels are still to be stored, or on their way. */
+  holdsLabels(): boolean {
+    return (
+      this.labelsToStore().length > 0 ||
+      (this.pending.isSending && this.pending.uuids.length > 0)
+    );
   }
 
   /** A save is on its way: undoing what it holds is a change of its own. */
   noteSaveSent() {
-    this.pending.markSent();
+    this.pending.saveSent();
+  }
+
+  /** The save on its way is over, however it went. */
+  noteSaveAnswered() {
+    this.pending.saveAnswered();
   }
 
   /** How many saves have been sent. */
@@ -682,17 +727,10 @@ export class Spine {
     return this.pending.round;
   }
 
-  /**
-   * A save of these passages' labels may or may not have been applied, so
-   * the next one stores them whatever the server has.
-   */
-  doubtStoredLabels(uuids: string[]) {
-    transact(
-      this.doc,
-      () =>
-        uuids.forEach((uuid) => this.metas.get(uuid)?.delete('storedLabel')),
-      SPINE_ORIGIN,
-    );
+  /** A save of these labels may or may not have been applied. */
+  doubtStoredLabels(rows: { uuid: string; label: string }[]) {
+    rows.forEach(({ uuid, label }) => this.pending.doubt(uuid, label));
+    this.renumbered = null;
   }
 
   // ------------------------------------------------------- observation

@@ -171,13 +171,13 @@ export class WorkHistory {
 
   /** A renumbered series is saved with the labels shown. */
   private applySeries(
-    { series, labels, round }: StructuralCommand,
+    { series, newlyRenumbered, labels, round }: StructuralCommand,
     side: 'from' | 'to',
   ) {
     if (!series) return;
     // Undone before any save: the server still has the labels put back.
     if (side === 'from' && round === this.spine.savesSent) {
-      this.spine.forgetLabels(series);
+      this.spine.forgetLabels(newlyRenumbered ?? series);
     } else {
       this.spine.storeLabels(
         series,
