@@ -16,6 +16,14 @@ describe('glossaryTermInstanceFromDTO', () => {
       names: { english: 'term' },
     }) as GlossaryTermInstanceDTO;
 
+  it("reads the entry's number, or 0 when the read has none", () => {
+    expect(
+      glossaryTermInstanceFromDTO({ ...row(AUTHORITY_A), term_number: 332 })
+        .termNumber,
+    ).toBe(332);
+    expect(glossaryTermInstanceFromDTO(row(AUTHORITY_A)).termNumber).toBe(0);
+  });
+
   it("reads the entry's current authority from its stored row", () => {
     expect(glossaryTermInstanceFromDTO(row(AUTHORITY_A)).authority).toBe(
       AUTHORITY_A,

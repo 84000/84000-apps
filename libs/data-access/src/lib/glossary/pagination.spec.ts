@@ -123,22 +123,17 @@ class FakeGlossaryQuery {
       : { data: this.projectRows(data), error: null };
   }
 
+  /** Only the selected columns, as PostgREST returns them. */
   private projectRows(data: FakeGlossaryTermIndexRow[]) {
-    if (!this.selectColumns.includes('term_number')) {
-      return data;
-    }
-
-    if (
-      this.selectColumns.includes('glossary_uuid') &&
-      !this.selectColumns.includes('definition')
-    ) {
-      return data.map(({ glossary_uuid, term_number }) => ({
-        glossary_uuid,
-        term_number,
-      }));
-    }
-
-    return data;
+    const columns = this.selectColumns.split(',').map((c) => c.trim());
+    return data.map((row) =>
+      Object.fromEntries(
+        columns.map((column) => [
+          column,
+          row[column as keyof FakeGlossaryTermIndexRow],
+        ]),
+      ),
+    );
   }
 }
 
@@ -258,6 +253,34 @@ const makeRpcClient = ({
       return Promise.resolve({ data, error: null });
     },
   }) as never;
+
+describe('getWorkGlossaryTermsPage, AROUND', () => {
+  it('returns each published entry as the paged read does', async () => {
+    const { client } = createClient([
+      {
+        ...createRow({
+          glossaryUuid: 'glossary-1',
+          authorityUuid: 'authority-a',
+          termNumber: 1,
+        }),
+        alternatives: 'wisdom initiation',
+      },
+    ]);
+    const read = (direction: 'FORWARD' | 'AROUND', cursor: string | null) =>
+      getWorkGlossaryTermsPage({
+        client,
+        workUuid: 'work-1',
+        cursor,
+        direction,
+      });
+
+    const forward = await read('FORWARD', null);
+    const around = await read('AROUND', 'glossary-1');
+
+    expect(around.nodes[0].names.alternatives).toBe('wisdom initiation');
+    expect(around.nodes).toEqual(forward.nodes);
+  });
+});
 
 describe('getGlossaryTermPassagesPages', () => {
   const makeRows = (count: number, prefix: string) =>

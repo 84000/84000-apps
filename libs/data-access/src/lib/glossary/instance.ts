@@ -11,23 +11,17 @@ import {
   type ContentSource,
 } from '../content-source';
 import { reconstructedNamesIn } from '../reconstructed';
+import { readKeyset } from '../read/paging';
+import {
+  GLOSSARY_TERM_COLUMNS,
+  getWorkGlossaryTermsPage,
+  type GlossaryTermIndexRow,
+} from './pagination';
 
-const GLOSSARY_INDEX_COLUMNS =
-  'glossary_uuid, authority_uuid, work_uuid, definition, english, wylie, tibetan, sanskrit_plain, sanskrit_attested, chinese, pali, alternatives';
+const GLOSSARY_INDEX_COLUMNS = `${GLOSSARY_TERM_COLUMNS}, work_uuid`;
 
-type GlossaryTermIndexInstanceRow = {
-  glossary_uuid: string;
-  authority_uuid: string;
+type GlossaryTermIndexInstanceRow = GlossaryTermIndexRow & {
   work_uuid: string;
-  definition: string | null;
-  english: string | null;
-  wylie: string | null;
-  tibetan: string | null;
-  sanskrit_plain: string | null;
-  sanskrit_attested: string | null;
-  chinese: string | null;
-  pali: string | null;
-  alternatives: string | null;
 };
 
 const indexRowToDTO = (
@@ -38,6 +32,7 @@ const indexRowToDTO = (
   authority_uuid: row.authority_uuid,
   work_uuid: row.work_uuid,
   definition: row.definition ?? undefined,
+  term_number: Number(row.term_number ?? 0),
   names: {
     english: row.english ?? undefined,
     tibetan: row.tibetan ?? undefined,
@@ -81,10 +76,35 @@ const fetchPublishedTerms = async (client: DataClient, workUuid: string) => {
   }
 };
 
+/** A work's draft term numbers by entry uuid; empty on error. */
+const fetchDraftTermNumbers = async (client: DataClient, workUuid: string) => {
+  try {
+    const rows = await readKeyset<{
+      glossary_uuid: string;
+      term_number: number;
+    }>({
+      build: () =>
+        client
+          .rpc('glossary_terms_for_work', { p_work_uuid: workUuid })
+          .select('glossary_uuid, term_number'),
+      idColumn: 'glossary_uuid',
+      what: 'glossary term numbers',
+    });
+    return new Map(rows.map((row) => [row.glossary_uuid, row.term_number]));
+  } catch (error) {
+    console.error(
+      `Error fetching glossary term numbers for work: ${workUuid} `,
+      error,
+    );
+    return new Map<string, number>();
+  }
+};
+
 /**
  * A work's glossary terms, sorted by English name. The published source reads
  * the published snapshot; only the draft source reads the draft glossary
- * tables (through `show_glossary_entries`), which need editor.read.
+ * tables (through `show_glossary_entries`), which need editor.read. That read
+ * numbers nothing, so the numbers come from `glossary_terms_for_work`.
  */
 export const getGlossaryInstances = async ({
   client,
@@ -112,10 +132,13 @@ export const getGlossaryInstances = async ({
       .sort(byEnglishName);
   }
 
-  const { data, error } = await client.rpc('show_glossary_entries', {
-    v_work_uuid: uuid,
-    v_with_attestation: withAttestations,
-  });
+  const [{ data, error }, termNumbers] = await Promise.all([
+    client.rpc('show_glossary_entries', {
+      v_work_uuid: uuid,
+      v_with_attestation: withAttestations,
+    }),
+    fetchDraftTermNumbers(client, uuid),
+  ]);
   if (error) {
     console.error(
       `Error fetching glossary instances for work: ${uuid} `,
@@ -126,7 +149,12 @@ export const getGlossaryInstances = async ({
 
   const dto = data as GlossaryTermInstancesDTO;
   return dto.glossary_entries
-    .map(glossaryTermInstanceFromDTO)
+    .map((entry) =>
+      glossaryTermInstanceFromDTO({
+        ...entry,
+        term_number: termNumbers.get(entry.uuid),
+      }),
+    )
     .sort(byEnglishName);
 };
 
@@ -151,6 +179,25 @@ const fetchIndexRow = async (
     return null;
   }
   return data as GlossaryTermIndexInstanceRow | null;
+};
+
+/**
+ * A draft entry's term number. `glossary_term_by_uuid` numbers nothing, so it
+ * is read from the terms page around the entry.
+ */
+const fetchDraftTermNumber = async (
+  client: DataClient,
+  { work_uuid, glossary_uuid }: GlossaryTermIndexInstanceRow,
+) => {
+  const { nodes } = await getWorkGlossaryTermsPage({
+    client,
+    workUuid: work_uuid,
+    cursor: glossary_uuid,
+    direction: 'AROUND',
+    limit: 1,
+    source: 'draft',
+  });
+  return nodes.find((node) => node.uuid === glossary_uuid)?.termNumber;
 };
 
 export const getGlossaryInstance = async ({
@@ -187,6 +234,10 @@ export const getGlossaryInstance = async ({
 
   if (!row) {
     return undefined;
+  }
+
+  if (source === 'draft') {
+    row.term_number = (await fetchDraftTermNumber(client, row)) ?? 0;
   }
 
   return glossaryTermInstanceFromDTO(indexRowToDTO(row, withReconstructed));
