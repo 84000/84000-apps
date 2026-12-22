@@ -22,6 +22,7 @@ export * from './lib/work-edits';
 export * from './lib/panel-url';
 export * from './lib/profile';
 export * from './lib/library';
+export * from './lib/links';
 export * from './lib/passage';
 export * from './lib/publications';
 export * from './lib/replace';
