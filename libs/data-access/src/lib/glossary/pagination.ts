@@ -69,6 +69,10 @@ export type GlossaryPassagesPage = {
   hasMore: boolean;
 };
 
+/** The columns a published glossary term is read from. */
+export const GLOSSARY_TERM_COLUMNS =
+  'glossary_uuid, authority_uuid, term_number, definition, english, wylie, tibetan, sanskrit_plain, sanskrit_attested, chinese, pali, alternatives';
+
 const DEFAULT_GLOSSARY_LIMIT = 50;
 const MAX_GLOSSARY_LIMIT = 200;
 const DEFAULT_GLOSSARY_PASSAGES_LIMIT = 10;
@@ -490,20 +494,7 @@ export const getWorkGlossaryTermsPage = async ({
     cursorRow !== undefined ? parseCount(cursorRow.term_number) : null;
   let query = client
     .from(relation)
-    .select(
-      `glossary_uuid,
-       authority_uuid,
-       term_number,
-       definition,
-       english,
-       wylie,
-       tibetan,
-       sanskrit_plain,
-       sanskrit_attested,
-       chinese,
-       pali,
-       alternatives`,
-    )
+    .select(GLOSSARY_TERM_COLUMNS)
     .eq('work_uuid', workUuid);
 
   if (cursorTermNumber !== null) {
@@ -654,19 +645,7 @@ export const getWorkGlossaryTermsAround = async ({
 
   const { data, error } = await client
     .from(relation)
-    .select(
-      `glossary_uuid,
-       authority_uuid,
-       term_number,
-       definition,
-       english,
-       wylie,
-       tibetan,
-       sanskrit_plain,
-       sanskrit_attested,
-       chinese,
-       pali`,
-    )
+    .select(GLOSSARY_TERM_COLUMNS)
     .eq('work_uuid', workUuid)
     .gte('term_number', startTerm)
     .lte('term_number', endTerm)
