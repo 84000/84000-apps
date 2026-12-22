@@ -46,6 +46,22 @@ describe('renumberFrom', () => {
     expect(work.store.dirty()).toEqual([]);
   });
 
+  // The Save button is offered from what an observer sees.
+  it('shows observers what is left to store, when made and when undone', () => {
+    const work = build();
+    let seen = 0;
+    const stop = work.spine.observe(() => {
+      seen = toStore(work).length;
+    });
+    work.renumberFrom('p2');
+    expect(seen).toBe(3);
+    save(work);
+    seen = 0;
+    work.undo();
+    expect(seen).toBe(3);
+    stop();
+  });
+
   it('does nothing where the numbering is right', () => {
     const work = build(CLOSED);
     expect(work.renumberFrom('p2')).toBe(false);

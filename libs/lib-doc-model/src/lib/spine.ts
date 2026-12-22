@@ -59,6 +59,7 @@ export class Spine {
   private named = new Map<string, string>();
   /** Labels a renumbering left for the next save to store. */
   private pending = new PendingLabels();
+  private listeners = new Set<() => void>();
   /** Passages a save deleted, so putting one back makes it new again. */
   private deletedOnServer = new Set<string>();
   /** Passages put back after a save deleted them; the next save inserts them. */
@@ -645,6 +646,7 @@ export class Spine {
         return label === undefined ? [] : [{ uuid, label }];
       }),
     );
+    this.listeners.forEach((listener) => listener());
   }
 
   /** Leave these passages' labels out of the next save again. */
@@ -678,7 +680,7 @@ export class Spine {
   // ------------------------------------------------------- observation
 
   /**
-   * Observe any change to the order or the metadata.
+   * Observe any change to the order, the metadata or the labels to store.
    *
    * Returns an unsubscribe function; `deep` because the metadata is a map of
    * maps and a relabel changes only the inner one.
@@ -687,7 +689,9 @@ export class Spine {
     const handler = () => listener();
     this.order.observeDeep(handler);
     this.metas.observeDeep(handler);
+    this.listeners.add(handler);
     return () => {
+      this.listeners.delete(handler);
       this.order.unobserveDeep(handler);
       this.metas.unobserveDeep(handler);
     };
