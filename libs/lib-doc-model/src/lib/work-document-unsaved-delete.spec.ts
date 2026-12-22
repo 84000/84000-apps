@@ -349,6 +349,58 @@ describe('deleting an unsaved passage with other changes pending', () => {
   });
 });
 
+describe('labels that deleting an unsaved passage leaves alone', () => {
+  const addLast = (work: WorkDocument) =>
+    work.insert({ type: 'translation' }, work.spine.length).uuid;
+
+  it('keeps the label of a passage put back after its delete was saved', () => {
+    const stored = ['1', '3', '4'];
+    const work = saved(stored);
+    work.remove(['p1']);
+    save(work);
+    work.undo();
+    expect(labels(work)).toEqual(stored);
+    work.remove([addLast(work)]);
+    expect(labels(work)).toEqual(stored);
+  });
+
+  it('does not number a tab on from the one before it', () => {
+    const work = new WorkDocument({ workUuid: 'work-1', schema: testSchema });
+    work.seedSpine(
+      ['8', '9', '1', '2'].map((label, i) => ({
+        ...meta(`p${i}`, label, i < 2 ? 'translation' : 'endnotes'),
+        sort: i + 1,
+      })),
+    );
+    const note = work.insert({ type: 'endnotes', label: '1' }, 2);
+    const before = labels(work);
+    expect(before.slice(2)).toEqual(['1', '2', '3']);
+    const last = work.insert({ type: 'endnotes' }, work.spine.length);
+    work.remove([last.uuid]);
+    expect(labels(work)).toEqual(before);
+    work.remove([note.uuid]);
+    expect(labels(work)).toEqual(['8', '9', '1', '2']);
+  });
+
+  it('takes the saved label of a passage deleted during the save', () => {
+    const work = saved(['1', '2', '3']);
+    addAfter(work, 'p0');
+    save(work, () => work.remove(['p1']));
+    work.undo();
+    expect(labels(work)).toEqual(['1', '2', '3', '4']);
+    work.remove([addLast(work)]);
+    expect(labels(work)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('restores a gap after a renamed unsaved passage', () => {
+    const work = saved(['1', '3', '4']);
+    const added = addAfter(work, 'p0');
+    work.setLabel(added, '7');
+    work.remove([added]);
+    expect(labels(work)).toEqual(['1', '3', '4']);
+  });
+});
+
 it('writes nothing to the spine for a save that changed no label', () => {
   const work = saved(['1', '2', '3']);
   let updates = 0;

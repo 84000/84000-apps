@@ -261,7 +261,11 @@ export class Spine {
     transact(
       this.doc,
       () =>
-        sorts.forEach((sort, uuid) => this.metas.get(uuid)?.set('sort', sort)),
+        sorts.forEach((sort, uuid) => {
+          this.metas.get(uuid)?.set('sort', sort);
+          const removed = this.removedSaved.get(uuid);
+          if (removed) removed.sort = sort;
+        }),
       SPINE_ORIGIN,
     );
   }
@@ -365,6 +369,7 @@ export class Spine {
     return labelsWithoutUnsaved(this.entries(), new Set(uuids), {
       deleted: [...this.removedSaved.values()].map((row) => row.storedLabel),
       named: this.named,
+      restored: this.restored,
     });
   }
 
@@ -574,6 +579,8 @@ export class Spine {
         rows.forEach(({ uuid, label }) => {
           const entry = this.metas.get(uuid);
           if (entry?.get('label') === label) this.named.delete(uuid);
+          const removed = this.removedSaved.get(uuid);
+          if (removed) removed.storedLabel = label;
           if (entry?.get('storedLabel') === label) return;
           entry?.set('storedLabel', label);
         }),

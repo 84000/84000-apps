@@ -15,6 +15,7 @@ const labelsAsAdded = (
 ): Map<string, string> => {
   const order: SpineEntry[] = entries.filter(isStored);
   const labels = order.map((entry) => entry.storedLabel ?? entry.label);
+  const tohs = order.map(({ toh }) => toh);
   const shownAt = (at: number) => shown.get(order[at].uuid) ?? '';
 
   /** The label of an unsaved passage at `at`, from the ones before it. */
@@ -44,11 +45,10 @@ const labelsAsAdded = (
     const label = labelAt(at, entry);
     order.splice(at, 0, entry);
     labels.splice(at, 0, label);
-    renumberLabelsFrom(
-      labels,
-      at,
-      order.map(({ toh }) => toh),
-    ).forEach((next, index) => (labels[index] = next));
+    tohs.splice(at, 0, entry.toh);
+    renumberLabelsFrom(labels, at, tohs).forEach(
+      (next, index) => (labels[index] = next),
+    );
   });
   return new Map(order.map(({ uuid }, at) => [uuid, labels[at]]));
 };
@@ -77,11 +77,9 @@ const without = (entries: SpineEntry[], leaving: Set<string>) => {
   });
 };
 
-/** Whether a tab's stored passages are out of their stored order. */
-const isReordered = (entries: SpineEntry[], tab: string) => {
-  const sorts = entries.flatMap((entry) =>
-    entry.tab === tab && entry.sort !== undefined ? [entry.sort] : [],
-  );
+/** Whether the stored passages are out of their stored order. */
+const isReordered = (entries: SpineEntry[]) => {
+  const sorts = entries.flatMap(({ sort }) => (sort === undefined ? [] : sort));
   return sorts.some((sort, i) => i > 0 && sort < sorts[i - 1]);
 };
 
@@ -91,6 +89,8 @@ export type PendingRelabels = {
   deleted: (string | undefined)[];
   /** Passages labelled by hand. */
   named: Set<string>;
+  /** Passages put back after a save deleted them, with the label they had. */
+  restored: Set<string>;
 };
 
 /**
@@ -101,39 +101,49 @@ export type PendingRelabels = {
  * server never had, so a stored gap closed here would only look fixed.
  *
  * Null when the labels cannot be put back this way, for the caller to close
- * the series up instead: a leaving passage is stored, or a delete, a move or
- * a rename waiting to be saved has relabelled the series too.
+ * the series up instead: a leaving passage is stored, or another change
+ * waiting to be saved has relabelled the series too.
  */
 export const labelsWithoutUnsaved = (
+  all: SpineEntry[],
+  leaving: Set<string>,
+  pending: PendingRelabels,
+): Map<string, string> | null => {
+  const gone = all.filter(({ uuid }) => leaving.has(uuid));
+  if (gone.some(isStored)) return null;
+
+  // Each tab numbers its own passages.
+  const labels = new Map<string, string>();
+  for (const tab of new Set(gone.map((entry) => entry.tab))) {
+    const entries = all.filter((entry) => entry.tab === tab);
+    const restored = labelsWithoutInTab(entries, leaving, pending);
+    if (!restored) return null;
+    restored.forEach((label, uuid) => labels.set(uuid, label));
+  }
+  return labels;
+};
+
+const labelsWithoutInTab = (
   entries: SpineEntry[],
   leaving: Set<string>,
-  { deleted, named }: PendingRelabels,
+  { deleted, named, restored }: PendingRelabels,
 ): Map<string, string> | null => {
-  const gone = entries.filter(({ uuid }) => leaving.has(uuid));
-  const tabs = new Set(gone.map(({ tab }) => tab));
+  const staying = without(entries, leaving);
+  const closesUp = ({ uuid, label }: SpineEntry) =>
+    leaving.has(uuid) &&
+    deleted.some((was) => was === undefined || label.startsWith(prefixOf(was)));
   if (
-    gone.some(isStored) ||
-    gone.some(({ label }) =>
-      deleted.some(
-        (was) => was === undefined || label.startsWith(prefixOf(was)),
-      ),
-    ) ||
-    entries.some(({ uuid, tab }) => tabs.has(tab) && named.has(uuid)) ||
-    [...tabs].some((tab) => isReordered(entries, tab))
+    entries.some(closesUp) ||
+    staying.some(({ uuid }) => named.has(uuid) || restored.has(uuid)) ||
+    isReordered(entries)
   ) {
     return null;
   }
 
   const shown = new Map(entries.map(({ uuid, label }) => [uuid, label]));
-  const staying = without(entries, leaving);
   const after = labelsAsAdded(staying, shown);
   if (!deleted.length) {
-    return new Map(
-      staying.flatMap(({ uuid, tab }): [string, string][] => {
-        const to = after.get(uuid) ?? '';
-        return tabs.has(tab) && to !== shown.get(uuid) ? [[uuid, to]] : [];
-      }),
-    );
+    return new Map([...after].filter(([uuid, to]) => to !== shown.get(uuid)));
   }
 
   // A pending delete elsewhere has closed its own series up, so only what the
