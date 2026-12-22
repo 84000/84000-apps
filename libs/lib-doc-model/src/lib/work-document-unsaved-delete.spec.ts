@@ -392,6 +392,25 @@ describe('labels that deleting an unsaved passage leaves alone', () => {
     expect(labels(work)).toEqual(['1', '2', '3', '4']);
   });
 
+  it('restores a gap beside a passage put back after its delete', () => {
+    const stored = ['1', '3', '4'];
+    const work = saved(stored);
+    work.remove(['p2']);
+    save(work);
+    work.undo();
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(stored);
+  });
+
+  it('gives the name of a deleted passage to no other', () => {
+    const work = saved(['1', '2']);
+    work.insert({ type: 'translation', label: '1.1' }, 1);
+    const { uuid } = work.insert({ type: 'translation', label: '1.1' }, 1);
+    work.setLabel(uuid, '1.7');
+    work.remove([uuid]);
+    expect(labels(work)).toEqual(['1', '1.1', '2']);
+  });
+
   it('restores a gap after a renamed unsaved passage', () => {
     const work = saved(['1', '3', '4']);
     const added = addAfter(work, 'p0');

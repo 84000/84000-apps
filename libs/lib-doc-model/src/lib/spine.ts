@@ -51,8 +51,11 @@ export class Spine {
     string,
     Pick<PassageMeta, 'sort' | 'storedLabel'>
   >();
-  /** Passages labelled by hand, until the server has that label. */
-  private named = new Set<string>();
+  /**
+   * Passages labelled by hand, with the label they had before, until the
+   * server has the new one.
+   */
+  private named = new Map<string, string>();
   /** Passages a save deleted, so putting one back makes it new again. */
   private deletedOnServer = new Set<string>();
   /** Passages put back after a save deleted them; the next save inserts them. */
@@ -425,7 +428,9 @@ export class Spine {
   setLabel(uuid: string, label: string) {
     const entry = this.metas.get(uuid);
     if (!entry) return;
-    this.named.add(uuid);
+    if (!this.named.has(uuid)) {
+      this.named.set(uuid, (entry.get('label') as string) ?? '');
+    }
     transact(this.doc, () => entry.set('label', label), SPINE_ORIGIN);
   }
 

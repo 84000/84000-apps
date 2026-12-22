@@ -57,13 +57,18 @@ const isStored = (entry: SpineEntry) => entry.sort !== undefined;
 
 /**
  * `entries` without `leaving`. An unsaved passage right after one that leaves
- * takes its label, which matters where no passage before it gives it one.
+ * takes its label, which matters where no passage before it gives it one. One
+ * named by hand gives the label it had before.
  */
-const without = (entries: SpineEntry[], leaving: Set<string>) => {
+const without = (
+  entries: SpineEntry[],
+  leaving: Set<string>,
+  named: Map<string, string>,
+) => {
   let label = '';
   return entries.flatMap((entry) => {
     if (leaving.has(entry.uuid)) {
-      label ||= entry.label;
+      label ||= named.get(entry.uuid) ?? entry.label;
       return [];
     }
     const takes =
@@ -87,8 +92,8 @@ const isReordered = (entries: SpineEntry[]) => {
 export type PendingRelabels = {
   /** The stored labels of deleted passages; undefined where not known. */
   deleted: (string | undefined)[];
-  /** Passages labelled by hand. */
-  named: Set<string>;
+  /** Passages labelled by hand, with the label they had before. */
+  named: Map<string, string>;
   /** Passages put back after a save deleted them, with the label they had. */
   restored: Set<string>;
 };
@@ -128,19 +133,24 @@ const labelsWithoutInTab = (
   leaving: Set<string>,
   { deleted, named, restored }: PendingRelabels,
 ): Map<string, string> | null => {
-  const staying = without(entries, leaving);
+  const staying = without(entries, leaving, named);
   const closesUp = ({ uuid, label }: SpineEntry) =>
     leaving.has(uuid) &&
     deleted.some((was) => was === undefined || label.startsWith(prefixOf(was)));
   if (
     entries.some(closesUp) ||
-    staying.some(({ uuid }) => named.has(uuid) || restored.has(uuid)) ||
+    staying.some(({ uuid }) => named.has(uuid)) ||
     isReordered(entries)
   ) {
     return null;
   }
 
   const shown = new Map(entries.map(({ uuid, label }) => [uuid, label]));
+  const before = labelsAsAdded(entries, shown);
+  // One put back has the label it had, which adding it may not account for.
+  const kept = ({ uuid }: SpineEntry) =>
+    !restored.has(uuid) || before.get(uuid) === shown.get(uuid);
+  if (!staying.every(kept)) return null;
   const after = labelsAsAdded(staying, shown);
   if (!deleted.length) {
     return new Map([...after].filter(([uuid, to]) => to !== shown.get(uuid)));
@@ -148,7 +158,6 @@ const labelsWithoutInTab = (
 
   // A pending delete elsewhere has closed its own series up, so only what the
   // leaving passages moved goes back, and only if nothing else moved it.
-  const before = labelsAsAdded(entries, shown);
   const changed = [...after].filter(([uuid, to]) => before.get(uuid) !== to);
   return [...leaving, ...changed.map(([uuid]) => uuid)].every(
     (uuid) => before.get(uuid) === shown.get(uuid),
