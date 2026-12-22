@@ -26,11 +26,13 @@ read from, and the command refuses if the snapshot's glossary changed since
 the check. <decisions.json> is a JSON array of
 { "uuid": "<entry uuid>", "action": "apply" | "skip", "definition"?: string,
 "definitionRend"?: string | null }. Each apply becomes a patch-glossary-entry
-that sets only the fields it gives and expects the values the snapshot
-stored, so apply-work-edits refuses it if the entry has changed since. A
-decision for an entry not in the snapshot, an apply with nothing to set, a
-definitionRend outside the allowed values, or two decisions for one entry
-fail the command, and nothing is written.
+that sets only the fields it gives and expects what the snapshot stored: the
+entry's authority and the value of each field it sets. So apply-work-edits
+refuses it if the entry has changed or been relinked since. A decision for an
+entry not in the snapshot, an apply with nothing to set, or for an entry with no
+authority or one relinked while the snapshot was taken, a definitionRend outside
+the allowed values, or two decisions for one entry fail the command, and nothing
+is written.
 
 A batch closes at --max-ops ops (50) or when its dry run would come to more
 than --max-chars characters (40000) by estimate. Writes <out-dir>/ops-001.json

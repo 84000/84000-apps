@@ -130,7 +130,7 @@ describe('eft glossary ops', () => {
           op: 'patch-glossary-entry',
           uuid: ENTRY,
           set: { definition: '<p>The mind.</p>' },
-          expect: { definition: '<p>use standard</p>' },
+          expect: { authority: AUTH, definition: '<p>use standard</p>' },
         },
       ],
     });

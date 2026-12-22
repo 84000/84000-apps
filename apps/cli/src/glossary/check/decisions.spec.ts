@@ -24,7 +24,7 @@ const stored = [
 ] as StoredEntry[];
 
 describe('decisionOps', () => {
-  it('sets only what a decision gives and expects the stored values', () => {
+  it('sets only what a decision gives and expects the authority and stored values', () => {
     expect(
       decisionOps(
         [
@@ -39,13 +39,13 @@ describe('decisionOps', () => {
           op: 'patch-glossary-entry',
           uuid: A,
           set: { definition: '<p>Mind.</p>' },
-          expect: { definition: '<p>use standard</p>' },
+          expect: { authority: 'x', definition: '<p>use standard</p>' },
         },
         {
           op: 'patch-glossary-entry',
           uuid: B,
           set: { definitionRend: null },
-          expect: { definitionRend: null },
+          expect: { authority: 'x', definitionRend: null },
         },
       ],
       skipped: [],
@@ -98,6 +98,39 @@ describe('decisionOps', () => {
         stored,
       ).ops,
     ).toHaveLength(1);
+  });
+
+  it('refuses to change an entry the snapshot gives no authority', () => {
+    const orphan = [
+      { uuid: A, definition: null, names: [] },
+    ] as unknown as StoredEntry[];
+    expect(() =>
+      decisionOps(
+        [{ uuid: A, action: 'apply', definition: '<p>Mind.</p>' }],
+        orphan,
+      ),
+    ).toThrow(`${A} has no authority in the snapshot`);
+    expect(decisionOps([{ uuid: A, action: 'skip' }], orphan).skipped).toEqual([
+      A,
+    ]);
+  });
+
+  it('refuses to change an entry relinked while the snapshot was taken', () => {
+    const torn = [
+      {
+        uuid: A,
+        authorityUuid: 'y',
+        authority: { uuid: 'x', headword: null, definition: '' },
+        definition: null,
+        names: [],
+      },
+    ] as StoredEntry[];
+    expect(() =>
+      decisionOps(
+        [{ uuid: A, action: 'apply', definition: '<p>Mind.</p>' }],
+        torn,
+      ),
+    ).toThrow(`${A} was relinked while the snapshot was taken`);
   });
 
   it('refuses a file that is not an array', () => {

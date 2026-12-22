@@ -189,10 +189,14 @@ A round writes the pending applies to ops files and tries them:
 
    It writes `ops-001.json`, `ops-002.json`, …, each `{ workUuid, ops }` with
    about 50 `patch-glossary-entry` ops. Each op sets only the definition and
-   the definition setting, and its `expect` holds the values the snapshot
-   stored, so `apply-work-edits` refuses it if the entry has changed since. If
-   `ops` says the snapshot changed since the check, stop: the files it read were
-   replaced. Run the check again and review its findings.
+   the definition setting, and its `expect` holds what the snapshot stored: the
+   entry's authority and those two values, so `apply-work-edits` refuses it if
+   the entry has changed or been relinked since. If an op's `expect` has no
+   `authority`, this eft is older than the skill and would not catch a relink:
+   stop, write nothing, and tell the editor the fixes need the newer eft release
+   that arrives with the next release of the 84000 plugins. If `ops` says the
+   snapshot changed since the check, stop: the files it read were replaced. Run
+   the check again and review its findings.
 
 3. **Dry run each file**: call `apply-work-edits` with the file's `workUuid`,
    its `ops` and `dryRun: true`, one file at a time. Keep the files small; a
@@ -203,13 +207,11 @@ A round writes the pending applies to ops files and tries them:
    `entry <uuid>: expected <field> to be … but found …` (an entry deleted since
    reads `<uuid> is not an entry of the work`, and one changed while the call
    was saving `… of entry <uuid> has changed`), and names only the first it
-   finds. Also treat an entry as stale when the dry run's `before.authorityUuid`
-   is not the finding's `authority`: the entry was relinked, and the definition
-   approved for the old authority no longer applies (`expect` does not guard
-   it). Then:
+   finds. A refusal on `authority` means the entry was relinked: the definition
+   approved for the old authority no longer applies. Then:
    1. record that entry as **stale**, with what the error said (the field, the
-      value expected and the value found, or that it was deleted or relinked),
-      and write nothing for it;
+      value expected and the value found, or that it was deleted), and write
+      nothing for it;
    2. remove its decision from pending (leave it in `decisions.json`);
    3. start the next round at step 2 with what remains.
 

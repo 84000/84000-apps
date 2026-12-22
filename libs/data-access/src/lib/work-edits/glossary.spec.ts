@@ -188,6 +188,23 @@ describe('planGlossary', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('refuses a patch of an entry relinked since it was read, naming it', async () => {
+    read.mockResolvedValue({
+      ok: true,
+      entries: [{ ...stored, authorityUuid: B }],
+    });
+    const result = await plan({
+      op: 'patch-glossary-entry',
+      uuid: E,
+      set: { definition: '<p>new</p>' },
+      expect: { authority: A, definition: null },
+    });
+    expect(errorOf(result)).toBe(
+      `Nothing was saved: entry ${E}: expected authority to be "${A}" but found "${B}". Re-read before retrying.`,
+    );
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('reads an unset glossMode expectation as match', async () => {
     const result = await plan({
       op: 'patch-glossary-entry',
