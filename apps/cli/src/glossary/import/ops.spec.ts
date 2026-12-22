@@ -99,6 +99,15 @@ describe('buildOps', () => {
     ]);
   });
 
+  it('refuses a comparison whose update expects no authority, unless it is skipped', () => {
+    const old = updated(2);
+    delete (old.patch?.expect as { authority?: string }).authority;
+    const build = (decisions: Record<string, string>) =>
+      buildOps(comparisonOf([old]), decisions, [], options);
+    expect(() => build({})).toThrow(/older eft.*run compare again/);
+    expect(build({ '2': 'skip' }).batches).toEqual([]);
+  });
+
   it('leaves out skipped rows and new rows without a usable decision', () => {
     const result = buildOps(
       comparisonOf([
