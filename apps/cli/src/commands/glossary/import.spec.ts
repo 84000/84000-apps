@@ -173,6 +173,7 @@ describe('eft glossary table, compare and import-ops', () => {
       'patch-glossary-entry',
       'upsert-glossary-entry',
     ]);
+    expect(batch.ops[0].expect.authority).toBe(AUTH);
     expect(
       batch.ops[0].set.names.map((n: { content: string }) => n.content),
     ).toEqual(['mind', 'sems', 'citta']);

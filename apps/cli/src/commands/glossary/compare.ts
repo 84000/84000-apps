@@ -13,9 +13,10 @@ const USAGE = `eft glossary compare <table-dir> <snapshot-tree> <out-dir> [--map
 Classifies each row of a table read by \`eft glossary table\` against the
 work's draft glossary: new, update (only the fields that differ), unchanged,
 or flagged with its reasons (no English, no Tibetan, an attestation mark it
-can't read, matching several entries, matching only by English, or another
-row matching the same entry). Entries no row matches are listed, never
-deleted.
+can't read, matching several entries, matching only by English, another row
+matching the same entry, or an update of an entry with no authority or one
+relinked while the snapshot was taken). Entries no row matches are listed,
+never deleted.
 
 <table-dir> holds table.json and, unless --mapping names another, the
 confirmed mapping.json. <snapshot-tree> is the work's unpacked draft snapshot

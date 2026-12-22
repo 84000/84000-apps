@@ -20,7 +20,8 @@ const USAGE = `eft glossary import-ops <compare-dir> <out-dir> [--decisions <dec
 Turns an approved import into batches of apply-work-edits ops: an
 upsert-glossary-entry for each new row, with the authority the editor
 decided, and a patch-glossary-entry for each update, setting only the fields
-that differ and expecting their stored values.
+that differ and expecting the entry's authority and their stored values, so
+apply-work-edits refuses it if the entry has changed or been relinked since.
 
 <compare-dir> is \`eft glossary compare\`'s output. --decisions is a JSON
 object by row number: an authority uuid, "skip", { "new": { "classification",

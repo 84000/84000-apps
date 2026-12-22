@@ -36,7 +36,7 @@ const updated = (row: number, glossMode = 'match'): RowResult => ({
   patch: {
     uuid: `e${row}`,
     set: { definition: '<p>x</p>' },
-    expect: { definition: null },
+    expect: { authority: `a${row}`, definition: null },
   },
 });
 
@@ -80,7 +80,7 @@ describe('buildOps', () => {
         op: 'patch-glossary-entry',
         uuid: 'e3',
         set: { definition: '<p>x</p>' },
-        expect: { definition: null },
+        expect: { authority: 'a3', definition: null },
       },
       {
         op: 'upsert-glossary-entry',

@@ -139,7 +139,7 @@ describe('compareRows', () => {
     expect(result.rows[0].entry?.uuid).toBe('mind');
   });
 
-  it('updates only the fields that differ, expecting their stored values', () => {
+  it('updates only the fields that differ, expecting the authority and their stored values', () => {
     const [r] = compareRows(
       [
         row(2, 'mind', [
@@ -164,6 +164,7 @@ describe('compareRows', () => {
     ]);
     expect(Object.keys(r.patch?.set ?? {})).toEqual(['names']);
     expect(r.patch?.expect).toEqual({
+      authority: MIND.authorityUuid,
       names: MIND.names.map((n) => ({
         language: n.language,
         content: n.content,
@@ -191,7 +192,37 @@ describe('compareRows', () => {
       STORED,
     ).rows;
     expect(r.patch?.set).toEqual({ definition: '<p>A &amp; B.</p>' });
-    expect(r.patch?.expect).toEqual({ definition: MIND.definition });
+    expect(r.patch?.expect).toEqual({
+      authority: MIND.authorityUuid,
+      definition: MIND.definition,
+    });
+  });
+
+  it('flags an update whose relink could not be refused, and writes no op for it', () => {
+    const orphan = { ...MIND, authorityUuid: '' };
+    const torn = {
+      ...MIND,
+      authorityUuid: 'other',
+      authority: { uuid: 'a-mind', headword: null, definition: '' },
+    };
+    const update = [row(2, 'mind', [bo('sems')], 'A new definition.')];
+    for (const [stored, reason] of [
+      [
+        orphan,
+        'the entry has no authority in the snapshot, so a relink could not be refused: download it again',
+      ],
+      [
+        torn,
+        'the entry was relinked while the snapshot was taken: download it again',
+      ],
+    ] as const) {
+      const [r] = compareRows(update, [stored]).rows;
+      expect([r.status, r.reasons]).toEqual(['flagged', [reason]]);
+      expect(r.patch).toBeUndefined();
+      // with nothing to change there is no write to guard
+      const [same] = compareRows([row(3, 'mind', [bo('sems')])], [stored]).rows;
+      expect([same.status, same.reasons]).toEqual(['unchanged', []]);
+    }
   });
 
   it('renames the main English and respells a name in place, never adding a second', () => {
@@ -355,6 +386,7 @@ describe('compareRows', () => {
     ]);
     // the rend is only guarded, never written
     expect(Object.keys(r.patch?.expect ?? {}).sort()).toEqual([
+      'authority',
       'definition',
       'definitionRend',
       'names',
@@ -485,6 +517,7 @@ describe('compareRows', () => {
       [stored],
     ).rows;
     expect(r.patch?.expect).toEqual({
+      authority: stored.authorityUuid,
       definition: '<p>A stick.</p>',
       definitionRend: 'incompatibleWithStandard',
     });
