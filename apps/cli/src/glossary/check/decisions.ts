@@ -1,6 +1,7 @@
 /**
  * An editor's decisions on `eft glossary check` findings, as
- * `patch-glossary-entry` ops that expect the values the snapshot stored.
+ * `patch-glossary-entry` ops that expect what the snapshot stored: the entry's
+ * authority and the values they change.
  */
 
 import { GLOSSARY_DEFINITION_RENDS } from '@eightyfourthousand/data-access/ops';
@@ -18,7 +19,11 @@ export interface PatchOp {
   op: 'patch-glossary-entry';
   uuid: string;
   set: { definition?: string; definitionRend?: string | null };
-  expect: { definition?: string | null; definitionRend?: string | null };
+  expect: {
+    authority: string;
+    definition?: string | null;
+    definitionRend?: string | null;
+  };
 }
 
 const RENDS: readonly unknown[] = GLOSSARY_DEFINITION_RENDS;
@@ -39,6 +44,8 @@ function problem(
   if (d.action !== 'apply' && d.action !== 'skip')
     return `has action ${JSON.stringify(d.action)}: give apply or skip`;
   if (d.action === 'skip') return null;
+  if (!entries.get(uuid)?.authorityUuid)
+    return 'has no authority in the snapshot, so a relink could not be refused: download it again';
   if (!has(d, 'definition') && !has(d, 'definitionRend'))
     return 'is an apply with neither definition nor definitionRend';
   if (has(d, 'definition') && typeof d.definition !== 'string')
@@ -59,10 +66,10 @@ function problem(
 
 /**
  * Each `apply` decision as one op setting only the fields it gives and
- * expecting the stored value of each. Throws, naming every entry, when a
- * decision is malformed, names an entry the snapshot lacks, gives an
- * apply nothing to set or a rend outside the allowed values, or repeats an
- * entry.
+ * expecting the entry's authority and the stored value of each. Throws, naming
+ * every entry, when a decision is malformed, names an entry the snapshot lacks,
+ * gives an apply nothing to set, a rend outside the allowed values or an entry
+ * with no stored authority, or repeats an entry.
  */
 export function decisionOps(
   decisions: unknown,
@@ -97,7 +104,7 @@ export function decisionOps(
       op: 'patch-glossary-entry',
       uuid: entry.uuid,
       set: {},
-      expect: {},
+      expect: { authority: entry.authorityUuid },
     };
     if (has(d, 'definition')) {
       op.set.definition = d.definition;
