@@ -215,29 +215,33 @@ export const useReplace = ({
 
     await onPassagesReplaced?.(response.passages);
 
+    // The mutation looks only in this passage, and round to its start, so take
+    // its next match just when that is further on. The list as it was gives the
+    // rest: this passage can drop out of the next one.
+    const at = searchContext.activeOccurrenceIndex;
+    const onward = response.nextOccurrenceStart;
+    const following = !response.replacedOccurrenceCount
+      ? passageOccurrences[at + 1]
+      : onward != null && onward >= passage.start + replaceText.length
+        ? { passageUuid: passage.passageUuid, start: onward }
+        : passageOccurrences
+            .slice(at + 1)
+            .find((each) => each.passageUuid !== passage.passageUuid);
     // Past the last one in passages come the definitions.
-    if (
-      searchContext.activeOccurrenceIndex >= passageOccurrences.length - 1 &&
-      definitions.occurrences.length
-    ) {
+    if (!following && definitions.occurrences.length) {
       goToDefinition(0);
     }
 
-    const nextSelection =
-      response.nextPassageUuid != null && response.nextOccurrenceStart != null
+    await searchContext.refreshSearch({
+      nextSelection: following
         ? {
-            kind: 'cursor' as const,
-            passageUuid: response.nextPassageUuid,
-            start: response.nextOccurrenceStart,
+            kind: 'cursor',
+            passageUuid: following.passageUuid,
+            start: following.start,
           }
-        : {
-            kind: 'index' as const,
-            index: Math.min(
-              searchContext.activeOccurrenceIndex + 1,
-              Math.max(passageOccurrences.length - 1, 0),
-            ),
-          };
-    await searchContext.refreshSearch({ nextSelection });
+        : // With nothing further on, round to the start again.
+          { kind: 'index', index: 0 },
+    });
   };
 
   const run = async (action: () => Promise<void>) => {

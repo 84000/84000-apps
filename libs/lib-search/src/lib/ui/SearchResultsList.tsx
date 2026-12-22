@@ -22,8 +22,9 @@ export const SearchResultsList = ({
   return (
     <div className="h-full flex flex-col gap-3 pb-4 overflow-y-auto min-h-0">
       {results.map((result, index) => {
-        const start = result.uuid === activePassageUuid ? activeOccurrenceStart : undefined;
-        const isActive = !!start;
+        const start =
+          result.uuid === activePassageUuid ? activeOccurrenceStart : undefined;
+        const isActive = start !== undefined;
         return (
           <SearchResultCard
             key={index}
@@ -35,7 +36,7 @@ export const SearchResultsList = ({
             useRegex={useRegex}
             onClick={() => onCardClick(result)}
           />
-        )
+        );
       })}
     </div>
   );
