@@ -10,12 +10,23 @@ export interface DefinitionPart {
 /** The wrapper publishing puts around each part of a definition. */
 const OPENING = /<div data-definition-source="(standard|work)">/;
 
-/** The wrapper's closing tag: the last one before the next part, or the end. */
-const CLOSING = /<\/div>(\s*)$/;
+/**
+ * Where a wrapper closes in the HTML after its opening tag, past any divs of
+ * the definition's own. Where those don't balance, the last closing tag.
+ */
+const closingIndex = (html: string): number => {
+  let depth = 1;
+  for (const tag of html.matchAll(/<(\/?)div\b[^>]*>/gi)) {
+    depth += tag[1] ? -1 : 1;
+    if (!depth) return tag.index;
+  }
+  return html.lastIndexOf('</div>');
+};
 
 /**
  * A published definition as its marked parts, in order, without the wrappers.
- * A definition that is not marked is one part, unchanged.
+ * HTML outside them is a part with no source, and a definition that is not
+ * marked is one such part, unchanged.
  */
 export const splitDefinitionSources = (html: string): DefinitionPart[] => {
   const [before, ...marked] = html.split(OPENING);
@@ -25,10 +36,16 @@ export const splitDefinitionSources = (html: string): DefinitionPart[] => {
   if (before.trim()) parts.push({ source: null, html: before });
   // `split` puts each captured source before the text that follows it.
   for (let i = 0; i < marked.length; i += 2) {
-    parts.push({
-      source: marked[i] as DefinitionSource,
-      html: marked[i + 1].replace(CLOSING, '$1'),
-    });
+    const source = marked[i] as DefinitionSource;
+    const rest = marked[i + 1];
+    const end = closingIndex(rest);
+    const content = end < 0 ? rest : rest.slice(0, end);
+    const after = end < 0 ? '' : rest.slice(end + '</div>'.length);
+    if (after.trim()) {
+      parts.push({ source, html: content }, { source: null, html: after });
+    } else {
+      parts.push({ source, html: content + after });
+    }
   }
   return parts;
 };

@@ -44,6 +44,17 @@ describe('splitDefinitionSources', () => {
     ]);
   });
 
+  it('keeps unmarked HTML after a part, which publishing leaves for empty own text', () => {
+    const html = `${standard('<div>S</div>')} <div><p></p></div>`;
+    expect(splitDefinitionSources(html)).toEqual([
+      { source: 'standard', html: '<div>S</div>' },
+      { source: null, html: ' <div><p></p></div>' },
+    ]);
+    expect(stripDefinitionSources(html)).toBe(
+      '<div>S</div> <div><p></p></div>',
+    );
+  });
+
   it('keeps text outside the marks as a part of its own', () => {
     expect(splitDefinitionSources(`before ${standard('S')}`)).toEqual([
       { source: null, html: 'before ' },

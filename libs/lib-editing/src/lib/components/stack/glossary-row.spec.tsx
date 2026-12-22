@@ -222,6 +222,14 @@ describe('glossaryRowChrome', () => {
     }
   });
 
+  it('does not label an own text that has no words', () => {
+    for (const blank of ['', '<p></p>']) {
+      const row = drawn('prependWithStandard', '<p>S.</p>', blank);
+      expect(row.hidden).toBe(false);
+      expect(row.labels.above).toEqual(['From the 84000 Glossary']);
+    }
+  });
+
   it('draws no standard for an own definition, nor once the own text quotes it', () => {
     for (const rend of ['incompatibleWithStandard', null]) {
       const row = drawn(rend, '<p>Standard.</p>');

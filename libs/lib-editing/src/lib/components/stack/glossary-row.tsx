@@ -23,8 +23,8 @@ import {
   keepMyGlossaryEntry,
   takeTheirGlossaryEntry,
 } from './glossary-save';
-import { glossaryRowLayout } from './glossary-row-layout';
-import { GlossaryRowStandard, hasStandardText } from './GlossaryRowStandard';
+import { glossaryRowLayout, hasDefinitionText } from './glossary-row-layout';
+import { GlossaryRowStandard } from './GlossaryRowStandard';
 import { renderGlossaryRow, type GlossaryWork } from './glossary-work';
 import { useStackWork } from './stack-work-context';
 
@@ -187,9 +187,10 @@ export const glossaryRowChrome = (
   const layout = glossaryRowLayout(entry, standard);
   const ownLabeled =
     layout.own &&
+    hasDefinitionText(entry.definition) &&
     isDefinitionSourceLabeled(
       'work',
-      layout.standard === 'before' && hasStandardText(standard)
+      layout.standard === 'before' && hasDefinitionText(standard)
         ? 'standard'
         : null,
     );
