@@ -94,6 +94,8 @@ export type PendingRelabels = {
   deleted: (string | undefined)[];
   /** Passages labelled by hand, with the label they had before. */
   named: Map<string, string>;
+  /** Passages whose labels a renumbering has yet to store. */
+  renumbered: Set<string>;
   /** Passages put back after a save deleted them, with the label they had. */
   restored: Set<string>;
 };
@@ -131,7 +133,7 @@ export const labelsWithoutUnsaved = (
 const labelsWithoutInTab = (
   entries: SpineEntry[],
   leaving: Set<string>,
-  { deleted, named, restored }: PendingRelabels,
+  { deleted, named, renumbered, restored }: PendingRelabels,
 ): Map<string, string> | null => {
   const staying = without(entries, leaving, named);
   const closesUp = ({ uuid, label }: SpineEntry) =>
@@ -139,7 +141,7 @@ const labelsWithoutInTab = (
     deleted.some((was) => was === undefined || label.startsWith(prefixOf(was)));
   if (
     entries.some(closesUp) ||
-    staying.some(({ uuid }) => named.has(uuid)) ||
+    staying.some(({ uuid }) => named.has(uuid) || renumbered.has(uuid)) ||
     isReordered(entries)
   ) {
     return null;

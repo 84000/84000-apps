@@ -5,6 +5,7 @@ import {
   type ExpectedVersions,
   type NewPassageAnchor,
   type Passage,
+  type PassageRelabel,
   type PassageVersionChange,
 } from '@eightyfourthousand/data-access';
 import type { JSONContent } from '@tiptap/core';
@@ -107,12 +108,27 @@ const refreshSorts = async (
   return true;
 };
 
-/** How many passages a save would write or delete. */
-export const unsavedStackChanges = (work: WorkDocument): number =>
+/** How many passages a save would write, relabel or delete. */
+export const unsavedStackChanges = (work: WorkDocument): number => {
   // A dirty document whose passage has left the spine has nothing to save:
   // counting it would hold the Save button on for good.
-  work.store.dirty().filter((uuid) => work.spine.meta(uuid)).length +
-  work.spine.removedSinceSave().length;
+  const edited = work.store.dirty().filter((uuid) => work.spine.meta(uuid));
+  return (
+    edited.length +
+    relabelsBesides(work, edited).length +
+    work.spine.removedSinceSave().length
+  );
+};
+
+/** The renumbered labels to store on passages a save does not otherwise write. */
+const relabelsBesides = (
+  work: WorkDocument,
+  sent: string[],
+): PassageRelabel[] => {
+  const labels = work.spine.labelsToStore();
+  const written = new Set(labels.length ? sent : []);
+  return labels.filter(({ uuid }) => !written.has(uuid));
+};
 
 /** Whether a save has anything to write or delete. */
 export const hasUnsavedStackChanges = (work: WorkDocument): boolean =>
@@ -147,14 +163,23 @@ export const trackEdits = (works: WorkDocument[]) => {
 };
 
 /**
- * How many passages changed since a save was sent with these versions and
- * deletions: edited again, newly edited, or newly removed or put back.
+ * How many passages changed since a save was sent with these versions,
+ * deletions and labels: edited again, newly edited, relabelled, or newly
+ * removed or put back.
  */
 const changesSince = (
   work: WorkDocument,
   versions: Map<string, number | undefined>,
   deleted: string[],
+  relabels: PassageRelabel[],
 ): number => {
+  const sentLabels = new Map(relabels.map((row) => [row.uuid, row.label]));
+  const relabelled = work.spine
+    .labelsToStore()
+    .filter(
+      ({ uuid, label }) =>
+        !versions.has(uuid) && sentLabels.get(uuid) !== label,
+    );
   const edited = work.store
     .dirty()
     .filter(
@@ -172,6 +197,7 @@ const changesSince = (
   );
   return (
     edited.length +
+    relabelled.length +
     dropped.length +
     [...removed].filter((uuid) => !sentDeleted.has(uuid)).length +
     deleted.filter((uuid) => !removed.has(uuid)).length
@@ -256,7 +282,12 @@ export const saveStackWork = async (
 
   const passages = dirtyPassages(work);
   const deletedUuids = work.spine.removedSinceSave();
-  if (!passages.length && !deletedUuids.length) return { outcome: 'none' };
+  const relabels = relabelsBesides(
+    work,
+    passages.map((passage) => passage.uuid),
+  );
+  if (!passages.length && !deletedUuids.length && !relabels.length)
+    return { outcome: 'none' };
   // Read with the payload: an edit made while the request is in flight is
   // not in it, and must leave its passage dirty.
   const versions = new Map(
@@ -284,6 +315,7 @@ export const saveStackWork = async (
       ),
     ),
   ];
+  work.spine.noteSaveSent();
   const result = await savePassagesWithDeletions({
     client,
     passages,
@@ -292,6 +324,7 @@ export const saveStackWork = async (
     moves,
     knownCommentAnnotationUuids,
     expectedVersions: expectedVersions(work, created, passages, deletedUuids),
+    ...(relabels.length ? { relabels } : {}),
   }).catch((error: unknown) => {
     // A commit whose answer was lost comes back as `outcomeUnknown`, so a
     // throw is a failure before it.
@@ -308,13 +341,15 @@ export const saveStackWork = async (
   };
   if (result?.outcomeUnknown) {
     console.error('Save may have been applied:', result.error);
+    work.spine.doubtStoredLabels(relabels.map(({ uuid }) => uuid));
     return {
       outcome: 'unknown',
       unconfirmed: {
         sent: passages.map((passage) => passage.uuid),
         inserted: [...createdUuids],
         deleted: deletedUuids,
-        newerChanges: () => changesSince(work, versions, deletedUuids),
+        newerChanges: () =>
+          changesSince(work, versions, deletedUuids, relabels),
         // Nothing was settled, so the passages are still dirty.
         restore: resetSorts,
         replayable: !placed.length && !deletedUuids.length,
@@ -372,6 +407,7 @@ export const saveStackWork = async (
   // Before the labels shown: these hold whatever was edited meanwhile.
   work.spine.noteStoredLabels([
     ...passages,
+    ...relabels,
     ...(result.passages ?? []).filter((row) => typeof row.label === 'string'),
     ...(result.renumberedPassages ?? []),
   ]);
@@ -387,7 +423,11 @@ export const saveStackWork = async (
   );
   // Inserting or deleting renumbers the rest of a series server-side.
   if (result.renumberedPassages?.length) {
-    work.spine.applyLabels(result.renumberedPassages);
+    // Except those renumbered or put back while it ran.
+    const waiting = new Set(work.spine.labelsToStore().map(({ uuid }) => uuid));
+    work.spine.applyLabels(
+      result.renumberedPassages.filter(({ uuid }) => !waiting.has(uuid)),
+    );
   }
 
   // Placing shifted the sorts from the first placed passage on, including

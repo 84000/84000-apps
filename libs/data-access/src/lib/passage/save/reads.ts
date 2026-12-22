@@ -2,7 +2,7 @@ import type { AnnotationDTO, DataClient } from '../../types';
 import { readAnnotationsByPassageUuids } from '../batch';
 import { inBatches } from '../in-batches';
 import type { ExistingAnnotationRow, ExistingPassageRow } from './diff';
-import type { ExpectedVersions, StepError } from './types';
+import type { ExpectedVersions, PassageRelabel, StepError } from './types';
 
 /** A stored passage about to be deleted: what renumbering needs of it. */
 export type DeletedPassageRow = {
@@ -76,6 +76,47 @@ export const readStaleVersions = async (
     data: Object.entries(expected)
       .filter(([uuid, version]) => stored.data[uuid] !== version)
       .map(([uuid]) => uuid),
+  };
+};
+
+/**
+ * The passages of `relabels` as stored: `stale` ones are gone or hold a label
+ * other than the one they were loaded with, and `versions` are what the
+ * others were read at. One that already has its new label is not stale.
+ */
+export const readRelabelled = async (
+  client: DataClient,
+  relabels: readonly PassageRelabel[],
+): Promise<
+  { data: { stale: string[]; versions: ExpectedVersions } } | StepError
+> => {
+  const stored = new Map<string, { label: string; version: number }>();
+  for (const batch of inBatches(relabels.map(({ uuid }) => uuid))) {
+    const { data, error } = await client
+      .from('passages')
+      .select('uuid, label, version')
+      .in('uuid', batch);
+    if (error) {
+      console.error('Error reading labels to change:', error);
+      return { error: `Failed to read labels to change: ${error.message}` };
+    }
+    (data ?? []).forEach((row) =>
+      stored.set(row.uuid, { label: row.label ?? '', version: row.version }),
+    );
+  }
+  const isStale = ({ uuid, label, from }: PassageRelabel) => {
+    const now = stored.get(uuid)?.label;
+    return (
+      now === undefined || (from !== undefined && now !== from && now !== label)
+    );
+  };
+  return {
+    data: {
+      stale: relabels.filter(isStale).map(({ uuid }) => uuid),
+      versions: Object.fromEntries(
+        [...stored].map(([uuid, { version }]) => [uuid, version]),
+      ),
+    },
   };
 };
 

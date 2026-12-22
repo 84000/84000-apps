@@ -52,6 +52,10 @@ export type StructuralCommand = {
   moved: MoveChange[];
   /** Labels the operation's renumbering rewrote. */
   labels: LabelChange[];
+  /** The passages of the series a renumber went over. */
+  series?: string[];
+  /** How many saves had been sent when it was made. */
+  round?: number;
   /** Rows the operation nested under another. */
   parents?: ParentChange[];
   /** Passages whose type the operation changed. */

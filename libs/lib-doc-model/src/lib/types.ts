@@ -116,6 +116,7 @@ export type StructuralOpKind =
   | 'reorder'
   | 'nest'
   | 'label'
+  | 'renumber'
   | 'type';
 
 /**

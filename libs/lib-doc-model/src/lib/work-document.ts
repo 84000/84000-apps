@@ -11,6 +11,7 @@ import { HydrationWindows } from './hydration-windows';
 import { incrementLabel } from './labels';
 import { labelsAfterMove } from './move-labels';
 import { moveUnitsOf, type MoveUnit } from './move-units';
+import { renumberSeries, type SeriesRenumbering } from './series';
 import type { PassageLoader } from './loader';
 import type { PassageDoc } from './passage-doc';
 import { Spine, type SpineSeed } from './spine';
@@ -720,6 +721,46 @@ export class WorkDocument {
       removed: [],
       moved: [],
       labels: [{ uuid, from: meta.label, to: label }],
+      focusAfterUndo: { uuid, where: 'start' },
+      focusAfterRedo: { uuid, where: 'start' },
+    });
+
+    this.notify();
+    return true;
+  }
+
+  /** What `renumberFrom` would do, or null for a passage with no number. */
+  renumberingFrom(uuid: string): SeriesRenumbering | null {
+    const tab = this.spine.meta(uuid)?.tab;
+    return tab ? renumberSeries(this.spine.tab(tab), uuid) : null;
+  }
+
+  /**
+   * Give a passage the number after the one before it, and number the rest of
+   * its series on from there. The whole series must be loaded.
+   */
+  renumberFrom(uuid: string): boolean {
+    const plan = this.renumberingFrom(uuid);
+    if (!plan?.changes.length) return false;
+    const { changes, uuids } = plan;
+    const waiting = new Set(
+      this.spine.labelsToStore().map((label) => label.uuid),
+    );
+
+    this.spine.applyLabels(
+      changes.map((change) => ({ uuid: change.uuid, label: change.to })),
+    );
+    this.spine.storeLabels(uuids);
+    this.history.record({
+      kind: 'renumber',
+      content: [],
+      inserted: [],
+      removed: [],
+      moved: [],
+      labels: changes,
+      // Those an earlier renumbering left waiting are not this one's to undo.
+      series: uuids.filter((other) => !waiting.has(other)),
+      round: this.spine.savesSent,
       focusAfterUndo: { uuid, where: 'start' },
       focusAfterRedo: { uuid, where: 'start' },
     });

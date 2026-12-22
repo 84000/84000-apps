@@ -37,6 +37,11 @@ export {
 } from './lib/labels';
 export type { MoveUnit } from './lib/move-units';
 
+export type { PendingLabel } from './lib/pending-labels';
+
+export { isNumbered, seriesReachesPast } from './lib/series';
+export type { SeriesRenumbering } from './lib/series';
+
 export { PassageLoader } from './lib/loader';
 export type {
   LoadReport,

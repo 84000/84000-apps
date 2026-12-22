@@ -525,6 +525,9 @@ export class StackController {
     onPage?: () => void;
   }): Promise<void> => this.hydration.loadWholeRun(options);
 
+  /** See `StackHydration.loadSeries`. */
+  loadSeries = (uuid: string) => this.hydration.loadSeries(uuid);
+
   /** Tell the controller which rows the virtualizer is drawing. */
   setVisibleRange = (range: SpineRange) =>
     this.hydration.setVisibleRange(range);

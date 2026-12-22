@@ -1,4 +1,5 @@
 import type { AnnotationDTO, Passage } from '../../types';
+import type { PassageRelabel } from './types';
 
 /** A save's input. */
 export type SaveInput = {
@@ -6,6 +7,7 @@ export type SaveInput = {
   deletedUuids: string[];
   rawAnnotations?: Record<string, AnnotationDTO[]>;
   keepAnnotationUuids?: readonly string[];
+  relabels?: readonly PassageRelabel[];
 };
 
 /** A save's input, checked and with each annotation's passage filled in. */
@@ -32,13 +34,15 @@ const firstDuplicate = (values: readonly string[]) => {
  * Checks a save's input before anything is read or written: every passage
  * and annotation once, no passage both saved and deleted, every annotation
  * on a passage in the save, a passage's annotations sent one way only and
- * raw ones complete, and none both sent and kept as stored.
+ * raw ones complete, none both sent and kept as stored, and no passage
+ * relabelled twice, or relabelled when it is saved or deleted.
  */
 export const validateSave = ({
   passages,
   deletedUuids,
   rawAnnotations = {},
   keepAnnotationUuids = [],
+  relabels = [],
 }: SaveInput): ValidatedSave | { error: string } => {
   const reject = (reason: string) => ({
     error: `Invalid save, nothing was saved: ${reason}`,
@@ -54,6 +58,12 @@ export const validateSave = ({
   const savedAndDeleted = deleted.find((uuid) => saved.has(uuid));
   if (savedAndDeleted) {
     return reject(`passage ${savedAndDeleted} is both saved and deleted`);
+  }
+
+  const relabelled = relabels.map(({ uuid }) => uuid);
+  const twice = firstDuplicate([...relabelled, ...passageUuids, ...deleted]);
+  if (twice) {
+    return reject(`passage ${twice} is relabelled more than once or also sent`);
   }
 
   let mismatch: string | undefined;

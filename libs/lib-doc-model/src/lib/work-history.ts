@@ -29,6 +29,7 @@ export class WorkHistory {
   /** Push a structural command onto the log. */
   record(command: StructuralCommand) {
     this.log.push(command);
+    this.storeWithWaiting(command);
     // Typing next follows the command in the log, so it mustn't join the
     // stack item of typing before it.
     command.content.forEach(({ uuid }) =>
@@ -112,6 +113,7 @@ export class WorkHistory {
     });
     this.applyLabels(command, 'to');
     this.applyTypes(command, 'to');
+    this.applySeries(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
@@ -141,6 +143,7 @@ export class WorkHistory {
     });
     this.applyLabels(command, 'from');
     this.applyTypes(command, 'from');
+    this.applySeries(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
@@ -165,6 +168,32 @@ export class WorkHistory {
   /** A renamed passage is saved with its label. */
   private markRelabeledDirty(command: StructuralCommand) {
     command.labels.forEach(({ uuid }) => this.store.markDirty(uuid));
+  }
+
+  /**
+   * While a renumbering waits for a save, store the labels of every other
+   * change as shown too: the server would work them out from the old ones.
+   */
+  private storeWithWaiting({ labels }: Pick<StructuralCommand, 'labels'>) {
+    if (!labels.length || !this.spine.labelsToStore().length) return;
+    this.spine.storeLabels(labels.map(({ uuid }) => uuid));
+  }
+
+  /** A renumbered series is saved with the labels shown. */
+  private applySeries(
+    { series, labels, round }: StructuralCommand,
+    side: 'from' | 'to',
+  ) {
+    if (!series) return this.storeWithWaiting({ labels });
+    // Undone before any save: the server still has the labels put back.
+    if (side === 'from' && round === this.spine.savesSent) {
+      this.spine.forgetLabels(series);
+    } else {
+      this.spine.storeLabels(
+        series,
+        labels.map((change) => ({ ...change, to: change[side] })),
+      );
+    }
   }
 
   private applyParents(command: StructuralCommand, side: 'from' | 'to') {

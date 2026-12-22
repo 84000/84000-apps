@@ -72,6 +72,9 @@ export const decrementLabel = (label: string, depth = -1) => {
  * what moves with a passage is found by its label. `anchorFrom` is the
  * anchor's label before it was set, when the caller set it.
  *
+ * With `anchorTo`, the anchor takes that label, and the run is numbered to its
+ * end rather than to the first label already right, closing later gaps.
+ *
  * Returns a sparse map of index → new label rather than a whole list, so the
  * caller writes only the entries that moved.
  */
@@ -80,10 +83,12 @@ export const renumberLabelsFrom = (
   anchorIndex: number,
   tohs?: (unknown | undefined)[],
   anchorFrom?: string,
+  { anchorTo }: { anchorTo?: string } = {},
 ): Map<number, string> => {
   const changed = new Map<number, string>();
-  const anchor = labels[anchorIndex];
-  if (!anchor) return changed;
+  if (!labels[anchorIndex]) return changed;
+  const anchor = anchorTo ?? labels[anchorIndex];
+  if (anchorTo) changed.set(anchorIndex, anchorTo);
 
   const parts = anchor.split('.');
   const depth = parts.length;
@@ -97,7 +102,7 @@ export const renumberLabelsFrom = (
   // The slot the last passage in the run was given, for its variants.
   let previous = { index: anchorIndex, label: anchor };
   // The last passage of the run, renamed from `from` to `to`.
-  let head = { from: anchorFrom ?? anchor, to: anchor };
+  let head = { from: anchorFrom ?? labels[anchorIndex], to: anchor };
   for (let i = anchorIndex + 1; i < labels.length; i++) {
     const label = labels[i];
     if (!label) continue;
@@ -122,7 +127,7 @@ export const renumberLabelsFrom = (
       continue;
     }
 
-    if (label === expected) break;
+    if (label === expected && !anchorTo) break;
 
     changed.set(i, expected);
     head = { from: label, to: expected };

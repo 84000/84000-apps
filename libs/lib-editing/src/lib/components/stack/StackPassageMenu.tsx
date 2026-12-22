@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { PanelContentType } from '@eightyfourthousand/data-access';
-import type { PassageMeta } from '@eightyfourthousand/lib-doc-model';
+import {
+  isNumbered,
+  type PassageMeta,
+} from '@eightyfourthousand/lib-doc-model';
 import {
   Dialog,
   DropdownMenu,
@@ -16,6 +19,7 @@ import { EditorOptions } from '../editor/extensions/Passage/EditorOptions';
 import { ShowAnnotations } from '../editor/extensions/Passage/ShowAnnotations';
 import { typeChoicesFor } from '../shared/types';
 import { PassageRemovalConfirm } from './PassageRemovalConfirm';
+import { RenumberDialog } from './RenumberDialog';
 import type { StackController } from './StackController';
 
 /** The clicked label, and where it was. */
@@ -99,6 +103,7 @@ export const StackPassageMenu = ({
               uuid={meta.uuid}
               contentType={meta.type as PanelContentType}
               canChangeType={typeChoicesFor(meta.type).length > 0}
+              canRenumber={isNumbered(meta.label)}
               onSelection={(item) => {
                 onClose();
                 if (item === 'delete') {
@@ -125,6 +130,15 @@ export const StackPassageMenu = ({
               key={opened}
               label={subject.label}
               onSave={(label) => controller.setLabel(subject.uuid, label)}
+              close={() => setIsDialogOpen(false)}
+            />
+          )}
+          {dialogType === 'renumber' && (
+            <RenumberDialog
+              key={opened}
+              controller={controller}
+              uuid={subject.uuid}
+              label={subject.label}
               close={() => setIsDialogOpen(false)}
             />
           )}
