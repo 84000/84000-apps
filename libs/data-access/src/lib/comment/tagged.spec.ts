@@ -4,9 +4,13 @@ import type { CommentDTO, DataClient } from '../types';
 type Result = { data: unknown[] | null; error: { message: string } | null };
 
 /** A thenable that also accepts the chained modifiers a read applies. */
-const chain = (result: Result) => {
+const chain = (result: Result, filters: string[] = []) => {
   const builder = {
     select: () => builder,
+    is: (column: string, value: unknown) => {
+      filters.push(`${column} is ${value}`);
+      return builder;
+    },
     in: () => builder,
     order: () => builder,
     range: () => builder,
@@ -38,6 +42,7 @@ const fakeClient = ({
   taggedError,
   anchorError,
   rpcCalls = [],
+  filters = [],
 }: {
   tagged?: (CommentDTO & { work_uuid: string })[];
   scope?: CommentDTO[];
@@ -45,15 +50,19 @@ const fakeClient = ({
   taggedError?: { message: string };
   anchorError?: { message: string };
   rpcCalls?: { name: string; args: Record<string, unknown> }[];
+  filters?: string[];
 }) =>
   ({
     rpc: (name: string, args: Record<string, unknown>) => {
       rpcCalls.push({ name, args });
       return name === 'get_tagged_comments'
-        ? chain({
-            data: taggedError ? null : tagged,
-            error: taggedError ?? null,
-          })
+        ? chain(
+            {
+              data: taggedError ? null : tagged,
+              error: taggedError ?? null,
+            },
+            filters,
+          )
         : chain({
             data: anchorError ? null : anchors,
             error: anchorError ?? null,
@@ -99,6 +108,17 @@ describe('getTaggedCommentWorks', () => {
         args: { p_tag: 'pending', p_work_uuid: null },
       },
     ]);
+  });
+
+  it('counts only open, top-level comments', async () => {
+    const filters: string[] = [];
+    await getTaggedCommentWorks({
+      client: fakeClient({ filters }),
+      tag: 'pending',
+      source: 'draft',
+    });
+
+    expect(filters).toEqual(['parent_uuid is null', 'resolved_at is null']);
   });
 
   it('reads nothing for a published source', async () => {

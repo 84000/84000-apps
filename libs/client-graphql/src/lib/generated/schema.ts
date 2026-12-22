@@ -644,6 +644,51 @@ export type Imprint = {
   version?: Maybe<Scalars['String']['output']>;
 };
 
+/** A link whose target is missing, and where it sits. */
+export type InvalidLink = {
+  __typename?: 'InvalidLink';
+  /** `mention` or `deprecated-internal-link`. */
+  annotationType: Scalars['String']['output'];
+  annotationUuid: Scalars['ID']['output'];
+  /** The text the link shows, when it stores one. */
+  linkText?: Maybe<Scalars['String']['output']>;
+  passageLabel?: Maybe<Scalars['String']['output']>;
+  passageUuid: Scalars['ID']['output'];
+  /** `marked-not-found`, `no-target`, `missing-target` or `unrecognized-href`. */
+  reason: Scalars['String']['output'];
+  target: InvalidLinkTarget;
+  /** The work the passage belongs to; null when it cannot be read. */
+  work?: Maybe<InvalidLinkWork>;
+};
+
+/** What an invalid link points at, as far as it says. */
+export type InvalidLinkTarget = {
+  __typename?: 'InvalidLinkTarget';
+  href?: Maybe<Scalars['String']['output']>;
+  /** `work`, `passage`, `folio`, `glossary`, `bibliography`, or null. */
+  linkType?: Maybe<Scalars['String']['output']>;
+  toh?: Maybe<Scalars['String']['output']>;
+  uuid?: Maybe<Scalars['String']['output']>;
+};
+
+/** The work an invalid link sits in. */
+export type InvalidLinkWork = {
+  __typename?: 'InvalidLinkWork';
+  title?: Maybe<Scalars['String']['output']>;
+  toh?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
+
+/** The invalid links found by one library-wide check. */
+export type InvalidLinksReport = {
+  __typename?: 'InvalidLinksReport';
+  /** How many links the check read. */
+  checked: Scalars['Int']['output'];
+  /** When the check ran. */
+  checkedAt: Scalars['String']['output'];
+  links: Array<InvalidLink>;
+};
+
 /** License information for a published work */
 export type License = {
   __typename?: 'License';
@@ -1222,6 +1267,13 @@ export type Query = {
   /** Health check query */
   health: HealthStatus;
   /**
+   * Every mention and deprecated internal link in the draft whose target is
+   * missing, across the library. The check is kept for about an hour and shared
+   * by every editor; `refresh` runs it again, or joins a check already running.
+   * Requires editor.read. Empty for a `published` content source.
+   */
+  invalidLinks: InvalidLinksReport;
+  /**
    * Resolve a known entity identifier to its canonical UUID and type.
    * Identifier precedence is toh, uuid, then xmlId.
    */
@@ -1289,6 +1341,12 @@ export type Query = {
    * content source.
    */
   taggedCommentWorks: Array<TaggedCommentWork>;
+  /**
+   * How many open, top-level pending comments in each work mention a work that
+   * is now published, counting each comment once. Requires editor.read. Empty
+   * for a `published` content source.
+   */
+  targetPublishedCounts: Array<WorkLinkCount>;
   /** Get the current API version */
   version: Scalars['String']['output'];
   /**
@@ -1381,6 +1439,12 @@ export type QueryGlossaryTermPassagesArgs = {
 /** Root Query type - extend this in other schema files */
 export type QueryHasPermissionArgs = {
   permission: Permission;
+};
+
+
+/** Root Query type - extend this in other schema files */
+export type QueryInvalidLinksArgs = {
+  refresh?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -2016,6 +2080,13 @@ export type WorkConnection = {
 export type WorkFilter = {
   /** Maximum number of source pages (exclusive). Only return works with fewer pages than this value. */
   maxPages?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** One work's count of links. */
+export type WorkLinkCount = {
+  __typename?: 'WorkLinkCount';
+  count: Scalars['Int']['output'];
+  workUuid: Scalars['ID']['output'];
 };
 
 /**

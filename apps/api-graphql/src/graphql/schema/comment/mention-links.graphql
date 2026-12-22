@@ -1,0 +1,102 @@
+extend type Query {
+  """
+  How many open, top-level pending comments in each work mention a work that
+  is now published, counting each comment once. Requires editor.read. Empty
+  for a `published` content source.
+  """
+  targetPublishedCounts: [WorkLinkCount!]!
+
+  """
+  Every mention and deprecated internal link in the draft whose target is
+  missing, across the library. The check is kept for about an hour and shared
+  by every editor; `refresh` runs it again, or joins a check already running.
+  Requires editor.read. Empty for a `published` content source.
+  """
+  invalidLinks(refresh: Boolean): InvalidLinksReport!
+}
+
+"""
+One work's count of links.
+"""
+type WorkLinkCount {
+  workUuid: ID!
+
+  count: Int!
+}
+
+"""
+The invalid links found by one library-wide check.
+"""
+type InvalidLinksReport {
+  links: [InvalidLink!]!
+
+  """
+  How many links the check read.
+  """
+  checked: Int!
+
+  """
+  When the check ran.
+  """
+  checkedAt: String!
+}
+
+"""
+A link whose target is missing, and where it sits.
+"""
+type InvalidLink {
+  annotationUuid: ID!
+
+  """
+  `mention` or `deprecated-internal-link`.
+  """
+  annotationType: String!
+
+  """
+  The work the passage belongs to; null when it cannot be read.
+  """
+  work: InvalidLinkWork
+
+  passageUuid: ID!
+
+  passageLabel: String
+
+  """
+  The text the link shows, when it stores one.
+  """
+  linkText: String
+
+  target: InvalidLinkTarget!
+
+  """
+  `marked-not-found`, `no-target`, `missing-target` or `unrecognized-href`.
+  """
+  reason: String!
+}
+
+"""
+The work an invalid link sits in.
+"""
+type InvalidLinkWork {
+  uuid: ID!
+
+  toh: String
+
+  title: String
+}
+
+"""
+What an invalid link points at, as far as it says.
+"""
+type InvalidLinkTarget {
+  """
+  `work`, `passage`, `folio`, `glossary`, `bibliography`, or null.
+  """
+  linkType: String
+
+  uuid: String
+
+  toh: String
+
+  href: String
+}

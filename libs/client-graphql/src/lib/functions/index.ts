@@ -109,13 +109,15 @@ export {
   type TaggedCommentWorkEntry,
 } from './get-tagged-comment-works';
 export {
+  getInvalidLinkReport,
+  getTargetPublishedCounts,
+  type InvalidLinksResult,
+} from './get-mention-links';
+export {
   getWorkCommentThreads,
   type WorkCommentThreadEntry,
 } from './get-work-comment-threads';
-export {
-  WORK_COMMENTS_TYPE,
-  getWorkComments,
-} from './get-work-comments';
+export { WORK_COMMENTS_TYPE, getWorkComments } from './get-work-comments';
 export {
   getPassageComments,
   type AnchoredCommentThread,
