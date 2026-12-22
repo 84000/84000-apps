@@ -14,6 +14,10 @@ jest.mock('@eightyfourthousand/client-graphql', () => ({
   getPublishStatuses: () => mockGetPublishStatuses(),
   getTaggedCommentWorks: (...args: unknown[]) =>
     mockGetTaggedCommentWorks(...args),
+  getTargetPublishedCounts: jest.fn().mockResolvedValue({}),
+  getInvalidLinkReport: jest
+    .fn()
+    .mockResolvedValue({ links: [], checked: 0, checkedAt: '' }),
   getPublishReadiness: jest.fn().mockResolvedValue({
     ok: true,
     errors: [],
@@ -57,7 +61,7 @@ const renderTabs = () =>
     </TooltipProvider>,
   );
 
-const tab = (name: 'Translations' | 'Diagnostics' | 'Pending') =>
+const tab = (name: 'Translations' | 'Diagnostics' | 'Mentions') =>
   screen.getByRole('tab', { name });
 
 describe('EditorLandingTabs', () => {
@@ -122,13 +126,13 @@ describe('EditorLandingTabs', () => {
     ]);
     renderTabs();
 
-    await userEvent.click(tab('Pending'));
+    await userEvent.click(tab('Mentions'));
 
     expect(mockGetTaggedCommentWorks).toHaveBeenCalledWith(
       expect.objectContaining({ tag: 'pending' }),
     );
-    expect(await screen.findByText('3 pending across 1 work')).toBeTruthy();
-    expect(window.location.search).toBe('?view=pending');
+    expect(await screen.findByText(/3 pending across 1 work/)).toBeTruthy();
+    expect(window.location.search).toBe('?view=mentions');
 
     await userEvent.click(screen.getByText('3'));
 
@@ -137,11 +141,14 @@ describe('EditorLandingTabs', () => {
     );
   });
 
-  it('opens on the Pending tab from the URL', async () => {
-    mockSearchParams = new URLSearchParams('view=pending');
-    renderTabs();
+  it.each(['mentions', 'pending'])(
+    'opens on the Mentions tab from view=%s',
+    async (view) => {
+      mockSearchParams = new URLSearchParams(`view=${view}`);
+      renderTabs();
 
-    expect(tab('Pending').getAttribute('aria-selected')).toBe('true');
-    await waitFor(() => expect(mockGetTaggedCommentWorks).toHaveBeenCalled());
-  });
+      expect(tab('Mentions').getAttribute('aria-selected')).toBe('true');
+      await waitFor(() => expect(mockGetTaggedCommentWorks).toHaveBeenCalled());
+    },
+  );
 });
