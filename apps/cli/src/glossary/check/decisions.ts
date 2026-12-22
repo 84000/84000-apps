@@ -67,9 +67,9 @@ function problem(
 /**
  * Each `apply` decision as one op setting only the fields it gives and
  * expecting the entry's authority and the stored value of each. Throws, naming
- * every entry, when a decision is malformed, names an entry the snapshot lacks,
- * gives an apply nothing to set, a rend outside the allowed values or an entry
- * with no stored authority, or repeats an entry.
+ * every entry, when a decision is malformed, names an entry the snapshot lacks
+ * or an apply one with no stored authority, gives an apply nothing to set or a
+ * rend outside the allowed values, or repeats an entry.
  */
 export function decisionOps(
   decisions: unknown,
