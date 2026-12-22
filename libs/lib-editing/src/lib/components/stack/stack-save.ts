@@ -120,12 +120,19 @@ export const unsavedStackChanges = (work: WorkDocument): number => {
   );
 };
 
-/** The renumbered labels to store on passages a save does not otherwise write. */
+/**
+ * The renumbered labels to store on passages a save does not otherwise write:
+ * those the server does not have, or, when the save also changes which
+ * passages there are or their order, the whole series'.
+ */
 const relabelsBesides = (
   work: WorkDocument,
   sent: string[],
+  { whole = false } = {},
 ): PassageRelabel[] => {
-  const labels = work.spine.labelsToStore();
+  const labels = whole
+    ? work.spine.renumberedLabels()
+    : work.spine.labelsToStore();
   const written = new Set(labels.length ? sent : []);
   return labels.filter(({ uuid }) => !written.has(uuid));
 };
@@ -282,12 +289,7 @@ export const saveStackWork = async (
 
   const passages = dirtyPassages(work);
   const deletedUuids = work.spine.removedSinceSave();
-  const relabels = relabelsBesides(
-    work,
-    passages.map((passage) => passage.uuid),
-  );
-  if (!passages.length && !deletedUuids.length && !relabels.length)
-    return { outcome: 'none' };
+  if (!hasUnsavedStackChanges(work)) return { outcome: 'none' };
   // Read with the payload: an edit made while the request is in flight is
   // not in it, and must leave its passage dirty.
   const versions = new Map(
@@ -304,6 +306,11 @@ export const saveStackWork = async (
   const { anchors, moves } = placementsFor(work, passages);
   const placed = passages.filter(
     (passage) => passage.uuid in anchors || passage.uuid in moves,
+  );
+  const relabels = relabelsBesides(
+    work,
+    passages.map((passage) => passage.uuid),
+    { whole: placed.length > 0 || deletedUuids.length > 0 },
   );
   // Before the save, which moves the anchors' sorts.
   const placedFrom = shiftedFrom(work, placed, { ...anchors, ...moves });

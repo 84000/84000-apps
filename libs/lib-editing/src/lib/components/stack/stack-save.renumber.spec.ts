@@ -93,6 +93,32 @@ describe('saving a renumbered series', () => {
     expect(unsavedStackChanges(work)).toBe(0);
   });
 
+  // The server renumbers after a delete from the labels it has, so it must be
+  // told of a passage whose shown label is back at its stored one.
+  it('sends the whole series with a delete', async () => {
+    const work = new WorkDocument({ workUuid: 'w1', schema });
+    work.seedSpine(
+      ['1.1', '1.2', '1.2', '1.3', '2.1'].map((label, i) => ({
+        uuid: `p${i}`,
+        label,
+        type: 'translation' as const,
+        sort: i + 1,
+      })),
+    );
+    work.store.create('p1', [para('one')]);
+    work.renumberFrom('p2');
+    work.remove(['p1']);
+    expect(labels(work)).toEqual(['1.1', '1.2', '1.3', '2.1']);
+    send.mockResolvedValue({ success: true });
+
+    await saveStackWork(work);
+    expect(sent().relabels).toEqual([
+      { uuid: 'p0', label: '1.1', from: '1.1' },
+      { uuid: 'p2', label: '1.2', from: '1.2' },
+      { uuid: 'p3', label: '1.3', from: '1.3' },
+    ]);
+  });
+
   it.each([
     ['a failure', { success: false, error: 'no' }, 'failed'],
     [

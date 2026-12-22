@@ -81,14 +81,15 @@ export const readStaleVersions = async (
 
 /**
  * The passages of `relabels` as stored: `stale` ones are gone or hold a label
- * other than the one they were loaded with, and `versions` are what the
- * others were read at. One that already has its new label is not stale.
+ * other than the one they were loaded with, `same` ones already have their new
+ * label, and `versions` are what the rest were read at.
  */
 export const readRelabelled = async (
   client: DataClient,
   relabels: readonly PassageRelabel[],
 ): Promise<
-  { data: { stale: string[]; versions: ExpectedVersions } } | StepError
+  | { data: { stale: string[]; same: Set<string>; versions: ExpectedVersions } }
+  | StepError
 > => {
   const stored = new Map<string, { label: string; version: number }>();
   for (const batch of inBatches(relabels.map(({ uuid }) => uuid))) {
@@ -110,11 +111,19 @@ export const readRelabelled = async (
       now === undefined || (from !== undefined && now !== from && now !== label)
     );
   };
+  const same = new Set(
+    relabels
+      .filter(({ uuid, label }) => stored.get(uuid)?.label === label)
+      .map(({ uuid }) => uuid),
+  );
   return {
     data: {
       stale: relabels.filter(isStale).map(({ uuid }) => uuid),
+      same,
       versions: Object.fromEntries(
-        [...stored].map(([uuid, { version }]) => [uuid, version]),
+        [...stored]
+          .filter(([uuid]) => !same.has(uuid))
+          .map(([uuid, { version }]) => [uuid, version]),
       ),
     },
   };

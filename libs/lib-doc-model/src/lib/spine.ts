@@ -301,7 +301,10 @@ export class Spine {
         // Loaded with the label the server has, while another waits for a save.
         const loaded =
           passage.sort !== undefined && passage.storedLabel === undefined;
-        const waiting = loaded ? this.pending.get(passage.uuid) : undefined;
+        const waiting = loaded
+          ? this.pending.unloadedLabel(passage.uuid)
+          : undefined;
+        if (waiting !== undefined) this.pending.track(passage.uuid);
         this.order.insert(at, [passage.uuid]);
         this.metas.set(
           passage.uuid,
@@ -383,10 +386,11 @@ export class Spine {
    * saved, or null when their series closes up. See `labelsWithoutUnsaved`.
    */
   labelsWithout(uuids: string[]): Map<string, string> | null {
-    return labelsWithoutUnsaved(this.entries(), new Set(uuids), {
+    const entries = this.entries();
+    return labelsWithoutUnsaved(entries, new Set(uuids), {
       deleted: [...this.removedSaved.values()].map((row) => row.storedLabel),
       named: this.named,
-      renumbered: new Set(this.labelsToStore().map(({ uuid }) => uuid)),
+      isRenumbered: this.pending.membership(entries),
       restored: this.restored,
     });
   }
@@ -606,46 +610,60 @@ export class Spine {
         }),
       SPINE_ORIGIN,
     );
-    this.pending.untrack(
-      this.pending
-        .entries()
-        .filter(([uuid, label]) => {
-          const meta = this.meta(uuid);
-          return meta
-            ? meta.label === meta.storedLabel
-            : rows.some((row) => row.uuid === uuid && row.label === label);
-        })
-        .map(([uuid]) => uuid),
-    );
+    const settled = this.pending.uuids.filter((uuid) => {
+      const meta = this.meta(uuid);
+      return meta
+        ? meta.label === meta.storedLabel
+        : this.pending.unloadedLabel(uuid) === undefined ||
+            rows.some(
+              (row) =>
+                row.uuid === uuid &&
+                row.label === this.pending.unloadedLabel(uuid),
+            );
+    });
+    this.pending.untrack(settled);
+  }
+
+  /** The labels of renumbered series that the server does not have. */
+  labelsToStore(): PendingLabel[] {
+    return this.renumberedLabels().filter(({ label, from }) => label !== from);
   }
 
   /**
-   * The labels a renumbering changed that the server does not have, for a
-   * save to store as they are.
+   * The label of every stored passage in a renumbered series, for a save that
+   * also adds, moves or deletes passages: left to itself, the server would
+   * renumber the series from the labels it had.
    */
-  labelsToStore(): PendingLabel[] {
-    return this.pending.entries().flatMap(([uuid, label]): PendingLabel[] => {
-      const meta = this.meta(uuid);
-      if (!meta) {
-        const gone =
-          this.removedSaved.has(uuid) || this.deletedOnServer.has(uuid);
-        return gone ? [] : [{ uuid, label }];
-      }
-      // One not saved yet is stored with its label.
-      if (meta.sort === undefined || meta.label === meta.storedLabel) return [];
-      return [{ uuid, label: meta.label, from: meta.storedLabel }];
-    });
+  renumberedLabels(): PendingLabel[] {
+    if (!this.pending.uuids.length) return [];
+    const entries = this.entries();
+    const inSeries = this.pending.membership(entries);
+    return [
+      ...entries
+        // One not saved yet is stored with its label.
+        .filter((entry) => entry.sort !== undefined && inSeries(entry))
+        .map(({ uuid, label, storedLabel: from }) => ({ uuid, label, from })),
+      ...this.pending.unloaded,
+    ];
   }
 
-  /** Have the next save store these passages' labels as they are shown. */
+  /** The passages renumbering went over that a save has yet to settle. */
+  renumberedUuids(): Set<string> {
+    return new Set(this.pending.uuids);
+  }
+
+  /**
+   * Have the next save store the labels of these passages' series as shown.
+   * `labels` has those of the ones not loaded.
+   */
   storeLabels(uuids: string[], labels: LabelChange[] = []) {
-    const shown = new Map(labels.map(({ uuid, to }) => [uuid, to]));
-    this.pending.track(
-      uuids.flatMap((uuid) => {
-        const label = this.meta(uuid)?.label ?? shown.get(uuid);
-        return label === undefined ? [] : [{ uuid, label }];
-      }),
-    );
+    const unloaded = new Map(labels.map(({ uuid, to }) => [uuid, to]));
+    uuids.forEach((uuid) => {
+      if (this.metas.has(uuid)) this.pending.track(uuid);
+      else if (unloaded.has(uuid)) {
+        this.pending.track(uuid, unloaded.get(uuid));
+      }
+    });
     this.listeners.forEach((listener) => listener());
   }
 

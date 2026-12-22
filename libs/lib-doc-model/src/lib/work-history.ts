@@ -29,7 +29,6 @@ export class WorkHistory {
   /** Push a structural command onto the log. */
   record(command: StructuralCommand) {
     this.log.push(command);
-    this.storeWithWaiting(command);
     // Typing next follows the command in the log, so it mustn't join the
     // stack item of typing before it.
     command.content.forEach(({ uuid }) =>
@@ -170,21 +169,12 @@ export class WorkHistory {
     command.labels.forEach(({ uuid }) => this.store.markDirty(uuid));
   }
 
-  /**
-   * While a renumbering waits for a save, store the labels of every other
-   * change as shown too: the server would work them out from the old ones.
-   */
-  private storeWithWaiting({ labels }: Pick<StructuralCommand, 'labels'>) {
-    if (!labels.length || !this.spine.labelsToStore().length) return;
-    this.spine.storeLabels(labels.map(({ uuid }) => uuid));
-  }
-
   /** A renumbered series is saved with the labels shown. */
   private applySeries(
     { series, labels, round }: StructuralCommand,
     side: 'from' | 'to',
   ) {
-    if (!series) return this.storeWithWaiting({ labels });
+    if (!series) return;
     // Undone before any save: the server still has the labels put back.
     if (side === 'from' && round === this.spine.savesSent) {
       this.spine.forgetLabels(series);

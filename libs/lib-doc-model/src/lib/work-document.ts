@@ -743,9 +743,7 @@ export class WorkDocument {
     const plan = this.renumberingFrom(uuid);
     if (!plan?.changes.length) return false;
     const { changes, uuids } = plan;
-    const waiting = new Set(
-      this.spine.labelsToStore().map((label) => label.uuid),
-    );
+    const waiting = this.spine.renumberedUuids();
 
     this.spine.applyLabels(
       changes.map((change) => ({ uuid: change.uuid, label: change.to })),

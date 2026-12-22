@@ -171,6 +171,25 @@ describe('renumberFrom', () => {
     );
   });
 
+  it('drops a passage deleted, put back and deleted again around a save', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    work.remove(['p3']);
+    const answered = send(work);
+    work.undo();
+    work.spine.settleSave({ deleted: ['p3'], created: [] });
+    answered();
+    work.redo();
+    expect(toStore(work).some((row) => row.startsWith('p3'))).toBe(false);
+  });
+
+  it('keeps a gap elsewhere when a passage added there is deleted', () => {
+    const work = build(['1.1', '1.3', '2.1', '2.3']);
+    work.renumberFrom('p1');
+    work.remove([addAfter(work, 'p2')]);
+    expect(labels(work)).toEqual(['1.1', '1.2', '2.1', '2.3']);
+  });
+
   it('undoes a second renumbering without the first', () => {
     const work = build(['1.1', '1.3', '2.1', '2.3']);
     work.renumberFrom('p1');

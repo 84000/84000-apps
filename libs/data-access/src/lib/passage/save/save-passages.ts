@@ -176,7 +176,11 @@ export const savePassagesWithDeletions = async ({
   if ('error' in relabelled) {
     return notSaved(relabelled.error);
   }
-  const { stale: staleLabels, versions: relabelledVersions } = relabelled.data;
+  const {
+    stale: staleLabels,
+    same: sameLabels,
+    versions: relabelledVersions,
+  } = relabelled.data;
   if (staleLabels.length > 0) {
     return conflicted(
       staleLabels,
@@ -319,7 +323,9 @@ export const savePassagesWithDeletions = async ({
   const labels = plannedLabels.data.final;
   if (relabels.length > 0) {
     inputUuids.forEach((uuid) => labels.delete(uuid));
-    relabels.forEach(({ uuid, label }) => labels.set(uuid, label));
+    relabels.forEach(({ uuid, label }) =>
+      sameLabels.has(uuid) ? labels.delete(uuid) : labels.set(uuid, label),
+    );
   }
   const toSave = sorted.toSave.map((passage) => {
     const label = labels.get(passage.uuid);
