@@ -51,6 +51,12 @@ export {
   type GlossaryInstanceRemovalFailure,
   type RemoveGlossaryTermInstancesResult,
 } from './remove-glossary-term-instances';
+export {
+  getGlossaryDefinitions,
+  replaceInGlossaryDefinitions,
+  type ReplacedGlossaryDefinition,
+  type ReplaceInGlossaryDefinitionsResult,
+} from './glossary-definitions';
 export { getBibliographyEntry } from './get-bibliography-entry';
 export { getWorkBibliography } from './get-work-bibliography';
 export { getWorkFolios } from './get-work-folios';

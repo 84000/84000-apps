@@ -17,6 +17,10 @@ import {
   glossaryTermExcerptsResolver,
   glossaryTermInstancesResolver,
 } from './schema/glossary/glossary.resolver';
+import {
+  glossaryDefinitionsResolver,
+  replaceInGlossaryDefinitionsMutation,
+} from './schema/glossary/glossary-definitions';
 import { removeGlossaryTermInstancesMutation } from './schema/glossary/glossary.mutation';
 import { healthQueries } from './schema/health/health.query';
 import { lookupQueries } from './schema/lookup/lookup.query';
@@ -94,6 +98,7 @@ export const resolvers = {
     glossaryTermPassages: glossaryTermPassagesPageResolver,
     glossaryTermExcerpts: glossaryTermExcerptsResolver,
     glossaryTermInstances: glossaryTermInstancesResolver,
+    glossaryDefinitions: glossaryDefinitionsResolver,
     bibliographyEntry: bibliographyEntryResolver,
     comment: commentQueryResolver,
     workCommentThreads: workCommentThreadsQueryResolver,
@@ -112,6 +117,7 @@ export const resolvers = {
     replace: replaceMutation,
     savePassages: savePassagesMutation,
     removeGlossaryTermInstances: removeGlossaryTermInstancesMutation,
+    replaceInGlossaryDefinitions: replaceInGlossaryDefinitionsMutation,
   },
 
   EntitySearchResult: entitySearchResultResolvers,
