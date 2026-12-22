@@ -70,6 +70,7 @@ describe('stripDefinitionSources', () => {
       `<p>S</p> ${own}`,
     );
     expect(stripDefinitionSources(own)).toBe(own);
+    expect(stripDefinitionSources(` ${standard('S')}`)).toBe(' S');
   });
 });
 

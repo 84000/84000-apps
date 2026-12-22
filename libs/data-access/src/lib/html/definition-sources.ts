@@ -33,13 +33,19 @@ export const splitDefinitionSources = (html: string): DefinitionPart[] => {
   if (!marked.length) return [{ source: null, html }];
 
   const parts: DefinitionPart[] = [];
-  if (before.trim()) parts.push({ source: null, html: before });
+  // Whitespace around a wrapper stays with its part: it is nothing to draw.
+  let lead = before;
+  if (before.trim()) {
+    parts.push({ source: null, html: before });
+    lead = '';
+  }
   // `split` puts each captured source before the text that follows it.
   for (let i = 0; i < marked.length; i += 2) {
     const source = marked[i] as DefinitionSource;
     const rest = marked[i + 1];
     const end = closingIndex(rest);
-    const content = end < 0 ? rest : rest.slice(0, end);
+    const content = lead + (end < 0 ? rest : rest.slice(0, end));
+    lead = '';
     const after = end < 0 ? '' : rest.slice(end + '</div>'.length);
     if (after.trim()) {
       parts.push({ source, html: content }, { source: null, html: after });
