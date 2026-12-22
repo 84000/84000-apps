@@ -995,6 +995,59 @@ describe('saveStackWork', () => {
     expect(work.store.peek('p1')?.loadedCommentAnnotations()).toEqual([]);
   });
 
+  it('sends loaded comment anchor uuids with a move', async () => {
+    const work = createStackWorkDocument({ workUuid: 'w1' });
+    const dtos: PassageDTO[] = [
+      {
+        uuid: 'p1',
+        work_uuid: 'w1',
+        sort: 1,
+        type: 'translation',
+        label: '1.1',
+        content: 'Homage to the Buddha.',
+        annotations: [
+          {
+            uuid: 'comment-ann-1',
+            passage_uuid: 'p1',
+            type: 'comment',
+            start: 0,
+            end: 6,
+            content: [{ uuid: 'thread-1' }],
+          },
+        ],
+      },
+      {
+        uuid: 'p2',
+        work_uuid: 'w1',
+        sort: 2,
+        type: 'translation',
+        label: '1.2',
+        content: 'Thus did I hear.',
+        annotations: [],
+      },
+    ];
+    const seeds = dtos.map((dto) =>
+      stackSeedFromPassage(
+        passageFromDTO(
+          dto,
+          annotationsFromDTO(dto.annotations ?? [], dto.content.length),
+        ),
+      ),
+    );
+    work.seedSpine(seeds.map((seed) => seed.meta));
+    seeds.forEach((seed) => {
+      work.store.create(seed.meta.uuid, seed.content);
+      work.store.peek(seed.meta.uuid)?.markSynced();
+    });
+    expect(work.movePassages(['p1'], { uuid: 'p2', edge: 'after' })).toBe(true);
+    dataAccess.savePassagesWithDeletions.mockResolvedValue({ success: true });
+
+    expect((await saveStackWork(work)).outcome).toBe('saved');
+    const sent = dataAccess.savePassagesWithDeletions.mock.calls[0][0];
+    expect(sent.moves).toEqual({ p1: { after: 'p2' } });
+    expect(sent.knownCommentAnnotationUuids).toEqual(['comment-ann-1']);
+  });
+
   it('keeps knownCommentAnnotations unchanged when a save fails', async () => {
     const work = createStackWorkDocument({ workUuid: 'w1' });
     const dto: PassageDTO = {

@@ -32,8 +32,10 @@ export type { PassageDocStoreOptions } from './lib/doc-store';
 export {
   decrementLabel,
   incrementLabel,
+  labelDepth,
   renumberLabelsFrom,
 } from './lib/labels';
+export type { MoveUnit } from './lib/move-units';
 
 export { PassageLoader } from './lib/loader';
 export type {

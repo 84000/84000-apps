@@ -137,11 +137,30 @@ describe('renumberLabelsFrom', () => {
     expect([...renumberLabelsFrom(labels, 0)]).toEqual([[1, '2']]);
   });
 
-  it('skips deeper labels and renumbers only its own depth', () => {
+  it('renumbers its own depth, children following their parent', () => {
     const labels = ['1.1', '1.1', '1.1.1', '1.4'];
     expect([...renumberLabelsFrom(labels, 0)]).toEqual([
       [1, '1.2'],
+      [2, '1.2.1'],
       [3, '1.3'],
+    ]);
+  });
+
+  it("gives children their renumbered parent's number", () => {
+    const labels = ['1', '3', '3.1', '3.2', '4'];
+    expect([...renumberLabelsFrom(labels, 0)]).toEqual([
+      [1, '2'],
+      [2, '2.1'],
+      [3, '2.2'],
+      [4, '3'],
+    ]);
+  });
+
+  it("gives the anchor's children its number when the caller set it", () => {
+    const labels = ['1', '2.1', '3'];
+    expect([...renumberLabelsFrom(labels, 0, undefined, '2')]).toEqual([
+      [1, '1.1'],
+      [2, '2'],
     ]);
   });
 

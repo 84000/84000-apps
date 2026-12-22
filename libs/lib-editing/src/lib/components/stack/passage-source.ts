@@ -5,6 +5,7 @@ import {
   getTranslationBlocksAround,
 } from '@eightyfourthousand/client-graphql';
 import { passageFromBlock } from './stack-seed';
+import { storeOrder } from './spine-store-order';
 import type { PassageExtras } from './types';
 import {
   PassageLoader,
@@ -155,6 +156,7 @@ export const graphqlPassageSource = ({
       const uuid = current.uuidAt(index);
       return uuid ? current.meta(uuid)?.tab : undefined;
     };
+    const followsInStore = storeOrder(current);
 
     const runs: { first: string; count: number; after?: string }[] = [];
     let start = indices[0];
@@ -169,7 +171,7 @@ export const graphqlPassageSource = ({
       // alternative below splits its limit either side of its cursor and
       // throws the leading half away.
       const before =
-        start > 0 && tabAt(start - 1) === tabAt(start)
+        start > 0 && tabAt(start - 1) === tabAt(start) && followsInStore(start)
           ? current.uuidAt(start - 1)
           : undefined;
       runs.push({
@@ -184,7 +186,12 @@ export const graphqlPassageSource = ({
       // in the work only if they are in the same one, and the runs meet in the
       // spine with everything between them missing. A distance cannot see that
       // — the last body passage and the first endnote sit side by side.
-      if (tabAt(index) !== tabAt(previous)) {
+      // So is a place the spine and the server order differently.
+      let broken = tabAt(index) !== tabAt(previous);
+      for (let at = previous + 1; at <= index; at++) {
+        broken ||= !followsInStore(at);
+      }
+      if (broken) {
         close();
         start = index;
       }

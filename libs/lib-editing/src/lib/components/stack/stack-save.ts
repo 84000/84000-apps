@@ -10,6 +10,7 @@ import {
 import type { JSONContent } from '@tiptap/core';
 import type { WorkDocument } from '@eightyfourthousand/lib-doc-model';
 import type { SaveReport } from '../editor/editor-context';
+import { placementsFor } from './stack-placement';
 
 /**
  * The rows a work's edited passages currently materialize to.
@@ -42,53 +43,18 @@ export const dirtyPassages = (work: WorkDocument): Passage[] =>
     .filter((passage): passage is Passage => passage !== null);
 
 /**
- * The saved passage each new one sits next to, for the save to place it by:
- * the nearest one before it, or, first in its section, the nearest after.
- *
- * Searched within the passage's own tab: the spine holds sections with the
- * rest of the work missing between them, so the entry before a section's
- * first row is not the passage before it in the work.
- */
-const anchorsFor = (
-  work: WorkDocument,
-  created: Passage[],
-): Record<string, NewPassageAnchor> => {
-  const entries = work.spine.entries();
-  const indexOf = new Map(entries.map((entry, i) => [entry.uuid, i]));
-  const saved = (i: number, tab?: string) =>
-    entries[i].tab === tab && entries[i].sort !== undefined;
-  return Object.fromEntries(
-    created.map((passage): [string, NewPassageAnchor] => {
-      const index = indexOf.get(passage.uuid) ?? -1;
-      const tab = entries[index]?.tab;
-      for (let i = index - 1; i >= 0 && entries[i].tab === tab; i--) {
-        if (saved(i, tab)) return [passage.uuid, { after: entries[i].uuid }];
-      }
-      for (
-        let i = index + 1;
-        i < entries.length && entries[i].tab === tab;
-        i++
-      ) {
-        if (saved(i, tab)) return [passage.uuid, { before: entries[i].uuid }];
-      }
-      return [passage.uuid, null];
-    }),
-  );
-};
-
-/**
- * The lowest sort the save's shifts can start from: a new passage's own sort,
- * or where its anchor puts it. The two differ when the passage is first in
- * its tab: its own sort follows the nearest saved passage in any tab, which
+ * The lowest sort the save's shifts can start from: a placed passage's own
+ * sort, or where its anchor puts it. The two differ when the passage is first
+ * in its tab: its own sort follows the nearest saved passage in any tab, which
  * in a spine whose tabs are not in sort order can sit above the anchor.
  */
 const shiftedFrom = (
   work: WorkDocument,
-  created: Passage[],
+  placed: Passage[],
   anchors: Record<string, NewPassageAnchor>,
 ): number =>
   Math.min(
-    ...created.map((passage) => {
+    ...placed.map((passage) => {
       const anchor = anchors[passage.uuid];
       const uuid = anchor && ('after' in anchor ? anchor.after : anchor.before);
       const sort = uuid ? work.spine.meta(uuid)?.sort : undefined;
@@ -304,9 +270,12 @@ export const saveStackWork = async (
     (passage) => work.spine.meta(passage.uuid)?.sort === undefined,
   );
 
-  const anchors = anchorsFor(work, created);
+  const { anchors, moves } = placementsFor(work, passages);
+  const placed = passages.filter(
+    (passage) => passage.uuid in anchors || passage.uuid in moves,
+  );
   // Before the save, which moves the anchors' sorts.
-  const createdFrom = shiftedFrom(work, created, anchors);
+  const placedFrom = shiftedFrom(work, placed, { ...anchors, ...moves });
   const knownCommentAnnotationUuids = [
     ...new Set(
       passages.flatMap(
@@ -320,6 +289,7 @@ export const saveStackWork = async (
     passages,
     deletedUuids,
     anchors,
+    moves,
     knownCommentAnnotationUuids,
     expectedVersions: expectedVersions(work, created, passages, deletedUuids),
   }).catch((error: unknown) => {
@@ -329,12 +299,12 @@ export const saveStackWork = async (
     return null;
   });
   const createdUuids = new Set(created.map((passage) => passage.uuid));
-  // The save may have shifted sorts before it failed, and inserted the rows
+  // The save may have shifted sorts before it failed, and written the rows
   // if only its response was lost; a retry must send the sorts the server
   // holds, not the ones sent here.
   const resetSorts = async () => {
-    if (created.length)
-      await refreshSorts(work, client, createdFrom, createdUuids);
+    if (placed.length)
+      await refreshSorts(work, client, placedFrom, createdUuids);
   };
   if (result?.outcomeUnknown) {
     console.error('Save may have been applied:', result.error);
@@ -347,7 +317,7 @@ export const saveStackWork = async (
         newerChanges: () => changesSince(work, versions, deletedUuids),
         // Nothing was settled, so the passages are still dirty.
         restore: resetSorts,
-        replayable: !created.length && !deletedUuids.length,
+        replayable: !placed.length && !deletedUuids.length,
       },
     };
   }
@@ -399,15 +369,25 @@ export const saveStackWork = async (
   work.spine.adoptSorts(
     new Map((result.passages ?? []).map((row) => [row.uuid, row.sort])),
   );
+  // The labels the server settled on for what it saved, unless changed since.
+  const sentLabels = new Map(passages.map((p) => [p.uuid, p.label]));
+  work.spine.applyLabels(
+    (result.passages ?? []).filter(
+      (row) =>
+        typeof row.label === 'string' &&
+        row.label !== sentLabels.get(row.uuid) &&
+        work.spine.meta(row.uuid)?.label === sentLabels.get(row.uuid),
+    ),
+  );
   // Inserting or deleting renumbers the rest of a series server-side.
   if (result.renumberedPassages?.length) {
     work.spine.applyLabels(result.renumberedPassages);
   }
 
-  // Inserting shifted the sorts from the first new passage on, including
+  // Placing shifted the sorts from the first placed passage on, including
   // passages this spine does not hold, so read them back rather than guess.
-  if (created.length) {
-    await refreshSorts(work, client, createdFrom, createdUuids);
+  if (placed.length) {
+    await refreshSorts(work, client, placedFrom, createdUuids);
   }
   return { outcome: 'saved' };
 };

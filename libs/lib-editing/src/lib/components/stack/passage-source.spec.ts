@@ -170,6 +170,46 @@ describe('graphqlPassageSource loadPassages', () => {
     expect(found.map((snapshot) => snapshot.uuid)).toEqual(['n0', 'n1']);
   });
 
+  // A move not yet saved puts a passage where the server does not have it, so
+  // its spine neighbour is no cursor for it, or for the passage after it.
+  it('reads around a passage moved and not yet saved', async () => {
+    const spine = new Spine('w1');
+    spine.seed(
+      ['a', 'b', 'c', 'd', 'e'].map((uuid, i) => ({
+        uuid,
+        label: `${i + 1}`,
+        type: 'translation' as const,
+        sort: 10 + i,
+      })),
+    );
+    // `d` moved up, after `a`: the spine reads a, d, b, c, e.
+    spine.move('d', 1, { renumber: false });
+    // The server's order: around `b` is `b`, `c`.
+    clientGraphql.getTranslationBlocksAround.mockImplementation(
+      async ({ passageUuid }: { passageUuid: string }) =>
+        page(passageUuid === 'b' ? ['b', 'c'] : [passageUuid]),
+    );
+    const source = graphqlPassageSource({
+      client,
+      workUuid: 'w1',
+      spine: () => spine,
+    });
+
+    const found = await source.loadPassages('w1', ['d', 'b', 'c']);
+
+    const around = clientGraphql.getTranslationBlocksAround.mock.calls.map(
+      ([args]) => args.passageUuid,
+    );
+    expect(around.sort()).toEqual(['b', 'd']);
+    // `c` still follows `b` on the server, so it is read with it.
+    expect(clientGraphql.getTranslationBlocks).not.toHaveBeenCalled();
+    expect(found.map((snapshot) => snapshot.uuid).sort()).toEqual([
+      'b',
+      'c',
+      'd',
+    ]);
+  });
+
   // A work hydrates the union of its open windows, so one call carries both
   // tabs' passages. They meet in the spine with the rest of the work missing
   // between them, so reading them as one span starts in the body and never

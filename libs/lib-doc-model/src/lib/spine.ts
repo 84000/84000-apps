@@ -444,11 +444,11 @@ export class Spine {
    * editor document: read the labels, compute the run, write back the ones
    * that moved. No passage document is opened.
    */
-  renumberFrom(anchorIndex: number): LabelChange[] {
+  renumberFrom(anchorIndex: number, anchorFrom?: string): LabelChange[] {
     const uuids = this.order.toArray();
     const labels = uuids.map((uuid) => this.meta(uuid)?.label ?? '');
     const tohs = uuids.map((uuid) => this.meta(uuid)?.toh);
-    const changes = renumberLabelsFrom(labels, anchorIndex, tohs);
+    const changes = renumberLabelsFrom(labels, anchorIndex, tohs, anchorFrom);
     if (!changes.size) return [];
 
     const applied: LabelChange[] = [];
@@ -496,7 +496,7 @@ export class Spine {
       changes.push({ uuid: anchorUuid, from: current, to: anchorLabel });
       this.metas.get(anchorUuid)?.set('label', anchorLabel);
     }
-    return [...changes, ...this.renumberFrom(anchorIndex)];
+    return [...changes, ...this.renumberFrom(anchorIndex, current)];
   }
 
   /**
