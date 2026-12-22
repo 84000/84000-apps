@@ -112,6 +112,7 @@ export class WorkHistory {
     });
     this.applyLabels(command, 'to');
     this.applyTypes(command, 'to');
+    this.applySeries(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
@@ -141,6 +142,7 @@ export class WorkHistory {
     });
     this.applyLabels(command, 'from');
     this.applyTypes(command, 'from');
+    this.applySeries(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
@@ -165,6 +167,23 @@ export class WorkHistory {
   /** A renamed passage is saved with its label. */
   private markRelabeledDirty(command: StructuralCommand) {
     command.labels.forEach(({ uuid }) => this.store.markDirty(uuid));
+  }
+
+  /** A renumbered series is saved with the labels shown. */
+  private applySeries(
+    { series, newlyRenumbered, labels, round }: StructuralCommand,
+    side: 'from' | 'to',
+  ) {
+    if (!series) return;
+    // Undone before any save: the server still has the labels put back.
+    if (side === 'from' && round === this.spine.savesSent) {
+      this.spine.forgetLabels(newlyRenumbered ?? series);
+    } else {
+      this.spine.storeLabels(
+        series,
+        labels.map((change) => ({ ...change, to: change[side] })),
+      );
+    }
   }
 
   private applyParents(command: StructuralCommand, side: 'from' | 'to') {

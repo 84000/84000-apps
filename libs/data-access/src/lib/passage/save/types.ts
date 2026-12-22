@@ -18,6 +18,17 @@ export type RenumberedPassageRow = {
   label: string;
 };
 
+/**
+ * A stored passage's label, to store as given. `from` has the labels it may
+ * have had when it was loaded: the save is refused if it has another now.
+ * Without it the label is stored regardless.
+ */
+export type PassageRelabel = {
+  uuid: string;
+  label: string;
+  from?: readonly string[];
+};
+
 export type SavedPassageRow = {
   uuid: string;
   workUuid: string;

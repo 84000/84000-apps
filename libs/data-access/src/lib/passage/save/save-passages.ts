@@ -18,6 +18,7 @@ import {
   readDeletedPassages,
   readExistingAnnotations,
   readExistingPassages,
+  readRelabelled,
   readStaleVersions,
   type DeletedPassageRow,
 } from './reads';
@@ -26,6 +27,7 @@ import {
   type ExpectedVersions,
   type NewPassageAnchor,
   type PassageAnchor,
+  type PassageRelabel,
   type SavePassagesWithDeletionsResult,
   type SavedPassageRow,
 } from './types';
@@ -68,6 +70,7 @@ export const savePassagesWithDeletions = async ({
   knownCommentAnnotationUuids,
   chunked = false,
   expectedVersions = {},
+  relabels = [],
 }: {
   client: DataClient;
   passages: Passage[];
@@ -116,12 +119,19 @@ export const savePassagesWithDeletions = async ({
    * exist yet. Checked again under lock when the save commits.
    */
   expectedVersions?: ExpectedVersions;
+  /**
+   * Labels to store as given, for a caller that has numbered a series itself.
+   * Passages it saves may be among them, new ones included. Refused as a
+   * conflict if one has been relabelled or deleted since it was loaded.
+   */
+  relabels?: readonly PassageRelabel[];
 }): Promise<SavePassagesWithDeletionsResult> => {
   const valid = validateSave({
     passages: inputPassages,
     deletedUuids: inputDeletedUuids,
     rawAnnotations,
     keepAnnotationUuids: inputKeepAnnotationUuids,
+    relabels,
   });
   if ('error' in valid) {
     return failure(valid.error);
@@ -160,6 +170,25 @@ export const savePassagesWithDeletions = async ({
         `Nothing was saved: passages changed since they were read: ${stale.data.join(', ')}`,
       );
     }
+  }
+  const relabelled = await readRelabelled(
+    client,
+    relabels,
+    new Set(inputUuids),
+  );
+  if ('error' in relabelled) {
+    return notSaved(relabelled.error);
+  }
+  const {
+    stale: staleLabels,
+    same: sameLabels,
+    versions: relabelledVersions,
+  } = relabelled.data;
+  if (staleLabels.length > 0) {
+    return conflicted(
+      staleLabels,
+      `Nothing was saved: passages were relabelled or deleted since they were read: ${staleLabels.join(', ')}`,
+    );
   }
   const existingRead = await readExistingPassages(client, inputUuids);
   if ('error' in existingRead) {
@@ -295,6 +324,9 @@ export const savePassagesWithDeletions = async ({
     return failure(plannedLabels.error);
   }
   const labels = plannedLabels.data.final;
+  relabels.forEach(({ uuid, label }) =>
+    sameLabels.has(uuid) ? labels.delete(uuid) : labels.set(uuid, label),
+  );
   const toSave = sorted.toSave.map((passage) => {
     const label = labels.get(passage.uuid);
     return label === undefined ? passage : { ...passage, label };
@@ -320,7 +352,7 @@ export const savePassagesWithDeletions = async ({
       annotations: annotationsToUpsert,
       deleteAnnotations: annotationsToDelete,
       deletePassages: deletedPassageUuids,
-      expected: expectedVersions,
+      expected: { ...relabelledVersions, ...expectedVersions },
     },
     { chunked },
   );

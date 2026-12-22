@@ -109,6 +109,10 @@ export class RowFeed implements StackRowFeed {
   private endCursor?: string;
   private noneBefore = true;
   private noneAfter = false;
+  /** A page came back without rows the feed expected. */
+  private broken = false;
+  /** Counts the runs replaced, to tell a page meant for an earlier one. */
+  private run = 0;
   private forward: Promise<number> | null = null;
   private backward: Promise<number> | null = null;
   /**
@@ -158,6 +162,14 @@ export class RowFeed implements StackRowFeed {
   /** Whether it has passages before them — only after a `reveal`. */
   get hasMoreBefore(): boolean {
     return !this.noneBefore;
+  }
+
+  /**
+   * Whether the run may stop short of the work's: a page could not be read,
+   * or its rows were gone, and the feed gave up there.
+   */
+  get incomplete(): boolean {
+    return this.broken;
   }
 
   /**
@@ -301,7 +313,8 @@ export class RowFeed implements StackRowFeed {
 
   /**
    * Whether this run holds a passage with changes the server does not have:
-   * an edited document, or a passage created here and not saved yet.
+   * an edited document, a renumbered label, or a passage created here and not
+   * saved yet.
    *
    * Replacing such a run would take those passages out of the spine, and a
    * passage out of the spine is out of the save — its edits stay in the store
@@ -311,8 +324,11 @@ export class RowFeed implements StackRowFeed {
    */
   private holdsUnsaved(): boolean {
     const dirty = new Set(this.work.store.dirty());
-    return this.runEntries().some(
-      (entry) => entry.sort === undefined || dirty.has(entry.uuid),
+    const entries = this.runEntries();
+    return (
+      entries.some(
+        (entry) => entry.sort === undefined || dirty.has(entry.uuid),
+      ) || this.work.spine.holdsLabels(entries.map(({ uuid }) => uuid))
     );
   }
 
@@ -392,6 +408,8 @@ export class RowFeed implements StackRowFeed {
    * theirs, and seeding the spine would take those with it.
    */
   private replaceRun(page: Meta[]) {
+    this.broken = false;
+    this.run += 1;
     const spine = this.work.spine;
     const metas = withoutDeleted(spine, page);
     const tab = this.tab;
@@ -413,9 +431,9 @@ export class RowFeed implements StackRowFeed {
   }
 
   private async fetchAfter(limit: number): Promise<number> {
-    return this.appendPage(
-      await this.pages.metas({ cursor: this.endCursor, limit }),
-    );
+    const run = this.run;
+    const page = await this.pages.metas({ cursor: this.endCursor, limit });
+    return run === this.run ? this.appendPage(page) : this.work.spine.length;
   }
 
   private appendPage(page: RowMetaPage): number {
@@ -424,6 +442,7 @@ export class RowFeed implements StackRowFeed {
       // after a hole would put the spine out of order, and order is the one
       // thing it cannot be wrong about.
       this.noneAfter = true;
+      this.broken = true;
       return this.work.spine.length;
     }
 
@@ -436,14 +455,17 @@ export class RowFeed implements StackRowFeed {
   }
 
   private async fetchBefore(limit: number): Promise<number> {
+    const run = this.run;
     const page = await this.pages.metas({
       cursor: this.startCursor,
       limit,
       direction: 'BACKWARD',
     });
+    if (run !== this.run) return this.work.spine.length;
 
     if (!page.metas.length) {
       this.noneBefore = true;
+      this.broken = true;
       return this.work.spine.length;
     }
 

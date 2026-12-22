@@ -137,6 +137,8 @@ export type StackRowFeed = {
   extend?: () => Promise<number>;
   /** Characters of text in a passage, for estimating an unhydrated row. */
   contentLength?: (uuid: string) => number | undefined;
+  /** Whether the feed stopped short of what the work holds. */
+  incomplete?: boolean;
   /** Only a feed that can read backward supplies these. */
   hasMoreBefore?: boolean;
   maybeExtendBefore?: (visibleStart: number) => boolean;

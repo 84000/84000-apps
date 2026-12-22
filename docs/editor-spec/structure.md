@@ -51,8 +51,9 @@ sees. `sort` is what orders passages in the database.
 
 - Fixture: `1.12`.
 - Do: open the menu on `1.12`'s label.
-- Screen: it offers Copy Link, Edit Label, Change type…, View Attributes and
-  Delete. Change type… is covered by ED-TYP-06.
+- Screen: it offers Copy Link, Edit Label, Renumber from here, Change
+  type…, View Attributes and Delete. Renumber from here is covered by
+  ED-STR-08, and Change type… by ED-TYP-06.
 - Do: choose Copy Link.
 - Screen: the clipboard holds a URL that opens the editor scrolled to `1.12`.
 - Do: choose Edit Label, enter `1.12a`, and Save.
@@ -113,3 +114,22 @@ sees. `sort` is what orders passages in the database.
 - Server: a save that moves a passage without its stored children or per-Toh
   variants is refused, and one anchored on a passage deleted elsewhere is a
   conflict that offers a reload.
+
+### ED-STR-08 Renumber from here (D)
+
+- Fixture: chapter 1 with labels missing, such as `1.12` followed by `1.14`,
+  and another gap further on.
+- Do: open the menu on `1.14`'s label and choose Renumber from here.
+- Screen: a dialog says which labels change and how many passages, counting
+  those not loaded yet. Cancel changes nothing.
+- Do: choose Renumber.
+- Screen: the passage is `1.13`, and the rest of chapter 1 follows on with no
+  gaps. Child passages follow their parent and per-Toh variants keep sharing a
+  number. Other chapters and tabs are unchanged. Save is offered.
+- Stored: nothing until Save, then the labels shown.
+- Do: Undo, before or after the Save. The old labels come back, gaps
+  included; after a Save, saving again stores them.
+- Where the numbering is already right, the dialog says so and offers nothing
+  to confirm. A passage without a numbered label has no such menu item.
+- Server: refused as a conflict, writing nothing, if one of the passages was
+  relabelled or deleted elsewhere since it was loaded.

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import {
   annotationsOf,
+  db,
   passageByLabel,
   passageByUuid,
   sectionPassages,
@@ -182,6 +183,7 @@ test.describe('Passage structure', () => {
           [
             'Copy Link',
             'Edit Label',
+            'Renumber from here',
             'Change type…',
             'View Attributes',
             'Delete',
@@ -242,6 +244,54 @@ test.describe('Passage structure', () => {
     await expect(saveButton(page)).toBeVisible();
     await save(page);
     expect((await passageByUuid(twelve.uuid))?.label).toBe('1.12a');
+  });
+
+  test('ED-STR-08 Renumber from here', async ({ page }) => {
+    // Two gaps: 1.13 and 1.60 are missing.
+    const chapter = await sectionPassages('1');
+    const gapped = (n: number) =>
+      `1.${n + (n > 12 ? 1 : 0) + (n > 58 ? 1 : 0)}`;
+    for (const [i, { uuid }] of chapter.entries()) {
+      const { error } = await db()
+        .from('passages')
+        .update({ label: gapped(i + 1) })
+        .eq('uuid', uuid);
+      expect(error).toBeNull();
+    }
+    const stored = async () => {
+      const byUuid = new Map(
+        (await workPassages()).map((p) => [p.uuid, p.label]),
+      );
+      return chapter.map(({ uuid }) => byUuid.get(uuid));
+    };
+    const old = chapter.map((_, i) => gapped(i + 1));
+    const closed = chapter.map((_, i) => `1.${i + 1}`);
+    const first = chapter[12].uuid;
+    const others = async () =>
+      (await workPassages())
+        .filter((p) => !chapter.some(({ uuid }) => uuid === p.uuid))
+        .map((p) => `${p.uuid} ${p.label}`);
+    const before = await others();
+
+    await openAt(page, first);
+    await expect(shownLabel(page, first)).toHaveText('1.14');
+    await labelMenuItem(page, first, 'Renumber from here');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(
+      `1.14–${old[old.length - 1]} become 1.13–1.${chapter.length} (${chapter.length - 12} passages).`,
+    );
+    await dialog.getByRole('button', { name: 'Renumber' }).click();
+    await expect(shownLabel(page, first)).toHaveText('1.13');
+    expect(await stored()).toEqual(old);
+
+    await save(page);
+    expect(await stored()).toEqual(closed);
+    expect(await others()).toEqual(before);
+
+    await undo(page);
+    await expect(shownLabel(page, first)).toHaveText('1.14');
+    await save(page);
+    expect(await stored()).toEqual(old);
   });
 
   test("ED-TYP-06 Change a passage's type", async ({ page }) => {

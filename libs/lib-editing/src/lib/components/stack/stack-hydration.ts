@@ -1,7 +1,8 @@
-import type {
-  PassageDoc,
-  SpineRange,
-  WorkDocument,
+import {
+  seriesReachesPast,
+  type PassageDoc,
+  type SpineRange,
+  type WorkDocument,
 } from '@eightyfourthousand/lib-doc-model';
 
 import type { BeyondPage } from './spine-feed';
@@ -172,6 +173,30 @@ export class StackHydration {
       onPage?.();
     }
     this.bump();
+  };
+
+  /**
+   * Load the whole series a passage is numbered in, from the passage before
+   * it to the last. False when part of it could not be loaded.
+   */
+  loadSeries = async (uuid: string): Promise<boolean> => {
+    const feed = this.spineFeed;
+    if (!feed) return true;
+    const tab = this.work.spine.meta(uuid)?.tab;
+    const past = () =>
+      seriesReachesPast(tab ? this.work.spine.tab(tab) : [], uuid);
+    // Both ends after every page: an edit meanwhile can move either.
+    for (;;) {
+      const { before, after } = past();
+      if (before && feed.hasMoreBefore && feed.extendBefore) {
+        await feed.extendBefore();
+      } else if (after && feed.hasMore && feed.extend) {
+        await feed.extend();
+      } else break;
+    }
+    this.bump();
+    const { before, after } = past();
+    return !feed.incomplete || !(before || after);
   };
 
   /** A page of this run's section past `cursor`. Null when it can't be read. */

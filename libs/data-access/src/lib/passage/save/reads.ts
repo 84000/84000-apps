@@ -2,7 +2,7 @@ import type { AnnotationDTO, DataClient } from '../../types';
 import { readAnnotationsByPassageUuids } from '../batch';
 import { inBatches } from '../in-batches';
 import type { ExistingAnnotationRow, ExistingPassageRow } from './diff';
-import type { ExpectedVersions, StepError } from './types';
+import type { ExpectedVersions, PassageRelabel, StepError } from './types';
 
 /** A stored passage about to be deleted: what renumbering needs of it. */
 export type DeletedPassageRow = {
@@ -76,6 +76,51 @@ export const readStaleVersions = async (
     data: Object.entries(expected)
       .filter(([uuid, version]) => stored.data[uuid] !== version)
       .map(([uuid]) => uuid),
+  };
+};
+
+/**
+ * The passages of `relabels` as stored: `stale` ones are gone or hold a label
+ * other than those they may have been loaded with, `same` ones already have
+ * their new label, and `versions` are what each was read at. One the save
+ * itself writes, `saved`, may be new and not stored yet.
+ */
+export const readRelabelled = async (
+  client: DataClient,
+  relabels: readonly PassageRelabel[],
+  saved: ReadonlySet<string>,
+): Promise<
+  | { data: { stale: string[]; same: Set<string>; versions: ExpectedVersions } }
+  | StepError
+> => {
+  const stored = new Map<string, string>();
+  const versions: ExpectedVersions = {};
+  for (const batch of inBatches(relabels.map(({ uuid }) => uuid))) {
+    const { data, error } = await client
+      .from('passages')
+      .select('uuid, label, version')
+      .in('uuid', batch);
+    if (error) {
+      console.error('Error reading labels to change:', error);
+      return { error: `Failed to read labels to change: ${error.message}` };
+    }
+    (data ?? []).forEach((row) => {
+      stored.set(row.uuid, row.label ?? '');
+      versions[row.uuid] = row.version;
+    });
+  }
+  const stale = relabels.filter(({ uuid, from }) => {
+    const now = stored.get(uuid);
+    if (now === undefined) return from !== undefined || !saved.has(uuid);
+    return from !== undefined && !from.includes(now);
+  });
+  const same = relabels.filter(({ uuid, label }) => stored.get(uuid) === label);
+  return {
+    data: {
+      stale: stale.map(({ uuid }) => uuid),
+      same: new Set(same.map(({ uuid }) => uuid)),
+      versions,
+    },
   };
 };
 

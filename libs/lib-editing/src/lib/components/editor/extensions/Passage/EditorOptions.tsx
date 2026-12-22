@@ -8,6 +8,7 @@ import {
 import {
   BracesIcon,
   CopyIcon,
+  ListOrderedIcon,
   PencilIcon,
   ShapesIcon,
   Trash2Icon,
@@ -21,12 +22,15 @@ export const EditorOptions = ({
   uuid,
   contentType,
   canChangeType = false,
+  canRenumber = false,
   onSelection,
 }: {
   uuid: string;
   contentType: PanelContentType;
   /** Offer "Change type…", for a passage whose tab holds other types. */
   canChangeType?: boolean;
+  /** Offer "Renumber from here", for a passage with a number. */
+  canRenumber?: boolean;
   onSelection: (item: string) => void;
 }) => {
   const copyLink = useCallback(() => {
@@ -48,6 +52,11 @@ export const EditorOptions = ({
       <DropdownMenuItem onSelect={() => onSelection('label')}>
         <PencilIcon className="text-Primary" /> Edit Label
       </DropdownMenuItem>
+      {canRenumber && (
+        <DropdownMenuItem onSelect={() => onSelection('renumber')}>
+          <ListOrderedIcon className="text-primary" /> Renumber from here
+        </DropdownMenuItem>
+      )}
       {canChangeType && (
         <DropdownMenuItem onSelect={() => onSelection('type')}>
           <ShapesIcon className="text-primary" /> Change type…

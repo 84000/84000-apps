@@ -94,6 +94,8 @@ export type PendingRelabels = {
   deleted: (string | undefined)[];
   /** Passages labelled by hand, with the label they had before. */
   named: Map<string, string>;
+  /** Whether a passage's series was renumbered. */
+  isRenumbered: (entry: SpineEntry) => boolean;
   /** Passages put back after a save deleted them, with the label they had. */
   restored: Set<string>;
 };
@@ -131,13 +133,14 @@ export const labelsWithoutUnsaved = (
 const labelsWithoutInTab = (
   entries: SpineEntry[],
   leaving: Set<string>,
-  { deleted, named, restored }: PendingRelabels,
+  { deleted, named, isRenumbered, restored }: PendingRelabels,
 ): Map<string, string> | null => {
   const staying = without(entries, leaving, named);
   const closesUp = ({ uuid, label }: SpineEntry) =>
     leaving.has(uuid) &&
     deleted.some((was) => was === undefined || label.startsWith(prefixOf(was)));
   if (
+    entries.some((entry) => leaving.has(entry.uuid) && isRenumbered(entry)) ||
     entries.some(closesUp) ||
     staying.some(({ uuid }) => named.has(uuid)) ||
     isReordered(entries)
@@ -153,7 +156,12 @@ const labelsWithoutInTab = (
   if (!staying.every(kept)) return null;
   const after = labelsAsAdded(staying, shown);
   if (!deleted.length) {
-    return new Map([...after].filter(([uuid, to]) => to !== shown.get(uuid)));
+    const left = new Set(entries.filter(isRenumbered).map(({ uuid }) => uuid));
+    return new Map(
+      [...after].filter(
+        ([uuid, to]) => to !== shown.get(uuid) && !left.has(uuid),
+      ),
+    );
   }
 
   // A pending delete elsewhere has closed its own series up, so only what the

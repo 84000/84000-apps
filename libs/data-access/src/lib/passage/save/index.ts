@@ -5,6 +5,7 @@ export type {
   ExpectedVersions,
   NewPassageAnchor,
   PassageAnchor,
+  PassageRelabel,
   PassageVersionChange,
   RenumberedPassageRow,
   SavePassagesWithDeletionsResult,
