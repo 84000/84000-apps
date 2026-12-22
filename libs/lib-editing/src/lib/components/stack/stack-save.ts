@@ -369,6 +369,12 @@ export const saveStackWork = async (
   work.spine.adoptSorts(
     new Map((result.passages ?? []).map((row) => [row.uuid, row.sort])),
   );
+  // Before the labels shown: these hold whatever was edited meanwhile.
+  work.spine.noteStoredLabels([
+    ...passages,
+    ...(result.passages ?? []).filter((row) => typeof row.label === 'string'),
+    ...(result.renumberedPassages ?? []),
+  ]);
   // The labels the server settled on for what it saved, unless changed since.
   const sentLabels = new Map(passages.map((p) => [p.uuid, p.label]));
   work.spine.applyLabels(

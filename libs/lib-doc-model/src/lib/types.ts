@@ -72,6 +72,11 @@ export type PassageMeta = {
    * Absent for a passage created locally and not yet saved.
    */
   sort?: number;
+  /**
+   * The label the server has for it, which `label` differs from while a change
+   * waits to be saved. Absent for a passage not saved yet.
+   */
+  storedLabel?: string;
   /** The row this one nests under, such as an entry's heading. */
   parent?: string;
   /** Nesting depth below the top level. Absent means zero. */

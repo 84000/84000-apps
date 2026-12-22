@@ -599,6 +599,9 @@ export class WorkDocument {
     const plan = planMove(this.spine, run, target);
     if (!plan) return false;
 
+    // The save only adds an unsaved run where it lands, so the series it
+    // leaves goes back to how it was instead of closing up.
+    const left = this.outline ? null : this.spine.labelsWithout(run);
     const moved: MoveChange[] = [];
     const order = plan.to > plan.from ? [...run].reverse() : run;
     order.forEach((uuid) => {
@@ -611,7 +614,7 @@ export class WorkDocument {
     });
     if (!moved.length) return false;
 
-    const labels = this.relabelMove(run, plan.source);
+    const labels = this.relabelMove(run, plan.source, left);
     // The save moves them; their labels are saved with them.
     run.forEach((uuid) => this.store.markDirty(uuid));
     this.history.record({
@@ -820,26 +823,32 @@ export class WorkDocument {
     };
   }
 
-  /** Renumber after `run` moved, unless an outline numbers the rows. */
-  private relabelMove(run: string[], source: string | null): LabelChange[] {
+  /**
+   * Renumber after `run` moved, unless an outline numbers the rows. `left`
+   * has the labels of the series it left, when that does not close up.
+   */
+  private relabelMove(
+    run: string[],
+    source: string | null,
+    left: Map<string, string> | null,
+  ): LabelChange[] {
     if (this.outline) return [];
     const entries = this.spine.entries();
     const start = this.spine.indexOf(run[0]);
     const tab = entries[start].tab;
     const first = entries.findIndex((entry) => entry.tab === tab);
-    const changes = labelsAfterMove({
-      labels: entries.map((entry) => entry.label),
+    const after = entries.map(({ uuid, label }) => left?.get(uuid) ?? label);
+    labelsAfterMove({
+      labels: after,
       tohs: entries.map((entry) => entry.toh),
       start,
       end: start + run.length,
       first,
-      source: source ? this.spine.indexOf(source) : -1,
-    });
-    const labels = [...changes].map(([at, label]) => ({
-      uuid: entries[at].uuid,
-      from: entries[at].label,
-      to: label,
-    }));
+      source: source && !left ? this.spine.indexOf(source) : -1,
+    }).forEach((label, at) => (after[at] = label));
+    const labels = entries.flatMap(({ uuid, label: from }, at) =>
+      after[at] === from ? [] : [{ uuid, from, to: after[at] }],
+    );
     this.spine.applyLabels(labels.map(({ uuid, to }) => ({ uuid, label: to })));
     return labels;
   }

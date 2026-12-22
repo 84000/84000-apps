@@ -51,7 +51,10 @@ export const metaMap = (passage: SpineSeed): YMap<unknown> => {
   entry.set('panel', panel);
   entry.set('tab', tab);
   if (passage.toh) entry.set('toh', passage.toh);
-  if (passage.sort !== undefined) entry.set('sort', passage.sort);
+  if (passage.sort !== undefined) {
+    entry.set('sort', passage.sort);
+    entry.set('storedLabel', passage.storedLabel ?? passage.label);
+  }
   if (passage.parent) entry.set('parent', passage.parent);
   if (passage.depth) entry.set('depth', passage.depth);
   return entry;
