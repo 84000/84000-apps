@@ -160,15 +160,27 @@ describeLive('relabels', () => {
   });
 
   // The server's plan for the delete would give the last passage 1.4.
-  it('stores the labels passages are sent with', async () => {
+  it('stores the label it is given for a passage it also saves', async () => {
     const result = await savePassagesWithDeletions({
       client: editor,
       passages: [passage({ uuid: ids[4], label: '1.2', sort: 50 })],
       deletedUuids: [ids[1], ids[2], ids[3]],
-      relabels: [],
+      relabels: [{ uuid: ids[4], label: '1.2', from: ['1.5'] }],
     });
     expect(result.success).toBe(true);
     expect(await labels()).toEqual(['1.1', '1.2']);
+  });
+
+  it('stores the label it is given for a new passage', async () => {
+    const added = passage({ label: '1.7' });
+    const result = await savePassagesWithDeletions({
+      client: editor,
+      passages: [added],
+      anchors: { [added.uuid]: { after: ids[4] } },
+      relabels: [{ uuid: added.uuid, label: '1.7' }],
+    });
+    expect(result.success).toBe(true);
+    expect((await labels()).at(-1)).toBe('1.7');
   });
 
   it('checks the label of a passage it also saves', async () => {

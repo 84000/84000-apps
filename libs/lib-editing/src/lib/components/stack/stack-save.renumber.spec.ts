@@ -137,10 +137,12 @@ describe('saving a renumbered series', () => {
     );
     work.renumberFrom('p1');
     work.remove(['p1']);
+    ['p0', 'p2'].forEach((uuid) => work.store.peek(uuid)?.markDirty());
     expect(labels(work)).toEqual(['1.1', '1.2']);
     send.mockResolvedValue({ success: true });
 
     await saveStackWork(work);
+    expect(sent().passages).toHaveLength(2);
     expect(sent().relabels).toContainEqual({
       uuid: 'p2',
       label: '1.2',
@@ -212,5 +214,34 @@ describe('saving a renumbered series', () => {
     expect(report.unconfirmed?.newerChanges()).toBe(0);
     work.undo();
     expect(report.unconfirmed?.newerChanges()).toBe(3);
+  });
+
+  it('counts an undo on a passage first sent by a save whose answer was lost', async () => {
+    const work = renumbered();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { uuid } = work.insert({ type: 'translation' }, 1);
+    work.store.ensure(uuid).replaceContent({
+      type: 'doc',
+      content: [para('new')],
+    });
+    work.setLabel(uuid, '1.8');
+    work.renumberFrom(uuid);
+    expect(work.spine.meta(uuid)?.label).toBe('1.2');
+    send.mockResolvedValue({ success: false, outcomeUnknown: true });
+    const report = await saveStackWork(work);
+    expect(sent().relabels).toContainEqual({ uuid, label: '1.2' });
+    expect(report.unconfirmed?.newerChanges()).toBe(0);
+    work.undo();
+    expect(work.spine.meta(uuid)?.label).toBe('1.8');
+    expect(report.unconfirmed?.newerChanges()).toBeGreaterThan(0);
+  });
+
+  // Nothing renumbered is left, so the rest is the server's to number.
+  it('sends no labels once what was renumbered is deleted', async () => {
+    const work = renumbered();
+    work.remove(['p1', 'p2', 'p3']);
+    send.mockResolvedValue({ success: true });
+    await saveStackWork(work);
+    expect(sent().relabels ?? []).toEqual([]);
   });
 });

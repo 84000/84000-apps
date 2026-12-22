@@ -85,6 +85,24 @@ describe('renumberSeries', () => {
       ['n.1', 'n.2', 'n.2.1', 'n.2', 'n.3'],
     ],
     [
+      'a duplicate for the same text, leaving the one before it',
+      'p2',
+      ['n.1', 'n.3@toh1', 'n.3@toh1', 'n.4'],
+      ['n.1', 'n.3', 'n.4', 'n.5'],
+    ],
+    [
+      'variants apart from a duplicate of one of them',
+      'p1',
+      ['n.1', 'n.3@toh1', 'n.3@toh2', 'n.3@toh1', 'n.3@toh2'],
+      ['n.1', 'n.2', 'n.2', 'n.3', 'n.3'],
+    ],
+    [
+      'after a number that reads as hex',
+      'p1',
+      ['1.0x', '1.4'],
+      ['1.0x', '1.1'],
+    ],
+    [
       'past a label no number can follow',
       'p2',
       ['1.1', '1.foo', '1.4', '1.5'],

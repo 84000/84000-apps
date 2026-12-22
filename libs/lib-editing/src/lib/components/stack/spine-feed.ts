@@ -323,10 +323,12 @@ export class RowFeed implements StackRowFeed {
    * its own entry would not be enough without them.
    */
   private holdsUnsaved(): boolean {
-    if (this.work.spine.holdsLabels()) return true;
     const dirty = new Set(this.work.store.dirty());
-    return this.runEntries().some(
-      (entry) => entry.sort === undefined || dirty.has(entry.uuid),
+    const entries = this.runEntries();
+    return (
+      entries.some(
+        (entry) => entry.sort === undefined || dirty.has(entry.uuid),
+      ) || this.work.spine.holdsLabels(entries.map(({ uuid }) => uuid))
     );
   }
 

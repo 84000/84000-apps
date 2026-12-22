@@ -82,11 +82,13 @@ export const readStaleVersions = async (
 /**
  * The passages of `relabels` as stored: `stale` ones are gone or hold a label
  * other than those they may have been loaded with, `same` ones already have
- * their new label, and `versions` are what each was read at.
+ * their new label, and `versions` are what each was read at. One the save
+ * itself writes, `saved`, may be new and not stored yet.
  */
 export const readRelabelled = async (
   client: DataClient,
   relabels: readonly PassageRelabel[],
+  saved: ReadonlySet<string>,
 ): Promise<
   | { data: { stale: string[]; same: Set<string>; versions: ExpectedVersions } }
   | StepError
@@ -109,7 +111,8 @@ export const readRelabelled = async (
   }
   const stale = relabels.filter(({ uuid, from }) => {
     const now = stored.get(uuid);
-    return now === undefined || (from !== undefined && !from.includes(now));
+    if (now === undefined) return from !== undefined || !saved.has(uuid);
+    return from !== undefined && !from.includes(now);
   });
   const same = relabels.filter(({ uuid, label }) => stored.get(uuid) === label);
   return {

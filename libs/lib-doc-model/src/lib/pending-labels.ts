@@ -9,6 +9,8 @@ export type PendingLabel = {
    * one after a save whose answer was lost.
    */
   from?: string[];
+  /** Whether the passage itself is yet to be saved. */
+  created?: boolean;
 };
 
 /** The prefixes a label starts with: `''`, `1.` and `1.5.` for `1.5.2`. */
@@ -68,8 +70,19 @@ export class PendingLabels {
     return [...this.passages.keys()];
   }
 
-  doubt(uuid: string, label: string) {
-    this.doubts.set(uuid, (this.doubts.get(uuid) ?? new Set()).add(label));
+  /** Returns whether this label was not in doubt already. */
+  doubt(uuid: string, label: string): boolean {
+    const labels = this.doubts.get(uuid) ?? new Set();
+    if (labels.has(label)) return false;
+    this.doubts.set(uuid, labels.add(label));
+    return true;
+  }
+
+  /** The label was not stored after all. */
+  dismiss(uuid: string, label: string) {
+    const labels = this.doubts.get(uuid);
+    labels?.delete(label);
+    if (!labels?.size) this.doubts.delete(uuid);
   }
 
   /** The server has said what label it has. */

@@ -168,6 +168,11 @@ const changesSince = (
     .labelsToStore()
     .filter(({ uuid, label }) => labels.get(uuid) !== label)
     .map(({ uuid }) => uuid);
+  // Renumbering changes a sent passage's label without editing the passage.
+  const renamed = [...versions.keys()].filter((uuid) => {
+    const meta = work.spine.meta(uuid);
+    return meta && meta.label !== labels.get(uuid);
+  });
   const edited = work.store
     .dirty()
     .filter(
@@ -184,7 +189,7 @@ const changesSince = (
     (uuid) => !work.spine.meta(uuid) && !removed.has(uuid),
   );
   return (
-    new Set([...edited, ...relabelled]).size +
+    new Set([...edited, ...relabelled, ...renamed]).size +
     dropped.length +
     [...removed].filter((uuid) => !sentDeleted.has(uuid)).length +
     deleted.filter((uuid) => !removed.has(uuid)).length
@@ -278,11 +283,11 @@ const writeStackWork = async (work: WorkDocument): Promise<SaveReport> => {
   );
   // A save that changes which passages there are, or their order, needs the
   // whole of a renumbered series, which the server would renumber itself.
-  const relabels =
+  const relabels = (
     placed.length > 0 || deletedUuids.length > 0
       ? work.spine.renumberedLabels()
-      : work.spine.labelsToStore();
-  const renumbered = work.spine.renumberedUuids().size > 0;
+      : work.spine.labelsToStore()
+  ).map(({ uuid, label, from }) => ({ uuid, label, from }));
   const sentLabels = new Map(
     [...passages, ...relabels].map((row) => [row.uuid, row.label]),
   );
@@ -305,7 +310,7 @@ const writeStackWork = async (work: WorkDocument): Promise<SaveReport> => {
     moves,
     knownCommentAnnotationUuids,
     expectedVersions: expectedVersions(work, created, passages, deletedUuids),
-    ...(renumbered ? { relabels } : {}),
+    ...(relabels.length ? { relabels } : {}),
   }).catch((error: unknown) => {
     // A commit whose answer was lost comes back as `outcomeUnknown`, so a
     // throw is a failure before it.
@@ -322,11 +327,7 @@ const writeStackWork = async (work: WorkDocument): Promise<SaveReport> => {
   };
   if (result?.outcomeUnknown) {
     console.error('Save may have been applied:', result.error);
-    if (renumbered) {
-      work.spine.doubtStoredLabels(
-        relabels.map(({ uuid, label }) => ({ uuid, label })),
-      );
-    }
+    const notStored = work.spine.doubtStoredLabels(relabels);
     return {
       outcome: 'unknown',
       unconfirmed: {
@@ -336,7 +337,10 @@ const writeStackWork = async (work: WorkDocument): Promise<SaveReport> => {
         newerChanges: () =>
           changesSince(work, versions, deletedUuids, sentLabels),
         // Nothing was settled, so the passages are still dirty.
-        restore: resetSorts,
+        restore: async () => {
+          notStored();
+          await resetSorts();
+        },
         replayable: !placed.length && !deletedUuids.length,
       },
     };

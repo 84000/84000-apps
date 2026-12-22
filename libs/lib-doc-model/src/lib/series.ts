@@ -14,16 +14,18 @@ const isCounted = (label: string) => /(^|\.)\d[^.]*$/.test(label);
 const hasToh = ({ toh }: Slot) => !!toh?.length;
 
 /**
- * The first of the per-Toh variants `at` is one of: passages that share its
- * label, with only children and unlabelled rows between them.
+ * The first of the per-Toh variants `at` is one of: passages for different
+ * texts that share its label, with only children and unlabelled rows between.
  */
 const firstVariant = (rows: Slot[], at: number): number => {
   const { label } = rows[at];
+  const tohs = new Set([rows[at].toh]);
   let first = at;
   for (let i = at - 1; i >= 0 && hasToh(rows[at]); i--) {
     const other = rows[i];
     if (!other.label || labelDepth(other.label) > labelDepth(label)) continue;
-    if (other.label !== label || !hasToh(other)) break;
+    if (other.label !== label || !hasToh(other) || tohs.has(other.toh)) break;
+    tohs.add(other.toh);
     first = i;
   }
   return first;

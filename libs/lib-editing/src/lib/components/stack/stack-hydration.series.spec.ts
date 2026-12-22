@@ -21,6 +21,7 @@ const ROWS: RowMeta[] = [
 ].map((label, i) => ({ uuid: `p${i}`, label, type: 'translation', sort: i }));
 
 const setup = async ({ failAfter = Infinity } = {}) => {
+  let hold: Promise<void> | null = null;
   const work = new WorkDocument({ workUuid: 'w1', schema });
   let calls = 0;
   const page = (from: number, to: number): RowMetaPage => ({
@@ -41,6 +42,7 @@ const setup = async ({ failAfter = Infinity } = {}) => {
         const at = ROWS.findIndex((row) => row.uuid === cursor);
         if (direction === 'AROUND') return page(at, at + 50);
         if (direction === 'BACKWARD') return page(Math.max(0, at - limit), at);
+        if (hold) await hold;
         return page(at + 1, at + 1 + limit);
       },
       content: async () => null,
@@ -54,7 +56,13 @@ const setup = async ({ failAfter = Infinity } = {}) => {
     windowKey: 'translation',
     bump: () => undefined,
   } as unknown as ConstructorParameters<typeof StackHydration>[0]);
-  return { work, feed, hydration };
+  /** Pages asked for after this arrive once the returned function is called. */
+  const holdPages = () => {
+    let release: () => void = () => undefined;
+    hold = new Promise((resolve) => (release = resolve));
+    return release;
+  };
+  return { work, feed, hydration, holdPages };
 };
 
 describe('loadSeries', () => {
@@ -72,6 +80,21 @@ describe('loadSeries', () => {
     expect(work.spine.labelsToStore()).toHaveLength(130);
   });
 
+  // The rename put back moves where the series starts.
+  it('looks before the passage again when it changes while loading', async () => {
+    const { work, feed, hydration, holdPages } = await setup();
+    await feed.reveal('p119');
+    work.setLabel('p119', '1.x');
+    work.setLabel('p120', '1.121');
+    work.setLabel('p119', '1.119');
+    const arrive = holdPages();
+    const loading = hydration.loadSeries('p120');
+    work.undo();
+    arrive();
+    expect(await loading).toBe(true);
+    expect(work.spine.indexOf('p118')).toBeGreaterThanOrEqual(0);
+  });
+
   it('keeps a renumbered run when a link leads outside it', async () => {
     const { work, feed, hydration } = await setup();
     await feed.reveal('p119');
@@ -84,10 +107,12 @@ describe('loadSeries', () => {
 
   // Added to the new run, it would end the series early.
   it('drops a page asked for by a run since replaced', async () => {
-    const { work, feed } = await setup();
+    const { work, feed, holdPages } = await setup();
     await feed.reveal('p0');
+    const arrive = holdPages();
     const late = feed.extend();
     await feed.reveal('p300');
+    arrive();
     await late;
     expect(work.spine.indexOf('p300')).toBe(0);
     expect(work.spine.entries().at(-1)?.uuid).toBe('p349');

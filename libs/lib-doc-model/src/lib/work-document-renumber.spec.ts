@@ -28,7 +28,10 @@ const send = (work: WorkDocument) => {
   work.spine.noteSaveSent();
   return () => work.spine.noteStoredLabels(sent);
 };
-const save = (work: WorkDocument) => send(work)();
+const save = (work: WorkDocument) => {
+  send(work)();
+  work.spine.noteSaveAnswered();
+};
 
 const addAfter = (work: WorkDocument, uuid: string) =>
   work.insert({ type: 'translation' }, work.spine.indexOf(uuid) + 1).uuid;
@@ -238,9 +241,48 @@ describe('renumberFrom', () => {
     // Relabelled by somebody else before it is loaded again.
     work.spine.insert({ ...meta('p3', '1.9'), sort: 40 }, 3, {
       renumber: false,
-      loaded: true,
     });
     expect(waiting()).toEqual({ uuid: 'p3', label: '1.5', from: ['1.4'] });
+  });
+
+  it('allows for only the stored label once a save is known to have failed', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    work.spine.noteSaveSent();
+    const failed = work.spine.doubtStoredLabels(work.spine.labelsToStore());
+    failed();
+    expect(work.spine.labelsToStore()[0].from).toEqual(['1.4']);
+  });
+
+  it('takes the label the server has after an undo and redo while unloaded', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    save(work);
+    work.spine.remove(['p3'], { renumber: false });
+    work.undo();
+    work.redo();
+    work.spine.insert({ ...meta('p3', '1.9'), sort: 40 }, 3, {
+      renumber: false,
+    });
+    expect(work.spine.meta('p3')).toMatchObject({
+      label: '1.9',
+      storedLabel: '1.9',
+    });
+  });
+
+  it('takes it too after a save that failed meanwhile', () => {
+    const work = build();
+    work.renumberFrom('p2');
+    save(work);
+    work.spine.remove(['p3'], { renumber: false });
+    work.undo();
+    work.spine.noteSaveSent();
+    work.redo();
+    work.spine.noteSaveAnswered();
+    work.spine.insert({ ...meta('p3', '1.9'), sort: 40 }, 3, {
+      renumber: false,
+    });
+    expect(work.spine.meta('p3')?.label).toBe('1.9');
   });
 
   it('holds its passages while a save of them is on its way', () => {
@@ -248,12 +290,13 @@ describe('renumberFrom', () => {
     work.renumberFrom('p2');
     const answered = send(work);
     work.undo();
-    expect(work.spine.holdsLabels()).toBe(true);
+    expect(work.spine.holdsLabels(['p2', 'p3', 'p4'])).toBe(true);
     answered();
     work.spine.noteSaveAnswered();
-    expect(work.spine.holdsLabels()).toBe(true);
+    expect(work.spine.holdsLabels(['p2', 'p3', 'p4'])).toBe(true);
+    expect(work.spine.holdsLabels(['p0', 'p5'])).toBe(false);
     save(work);
     work.spine.noteSaveAnswered();
-    expect(work.spine.holdsLabels()).toBe(false);
+    expect(work.spine.holdsLabels(['p2', 'p3', 'p4'])).toBe(false);
   });
 });

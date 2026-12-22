@@ -185,11 +185,14 @@ export class StackHydration {
     const tab = this.work.spine.meta(uuid)?.tab;
     const past = () =>
       seriesReachesPast(tab ? this.work.spine.tab(tab) : [], uuid);
-    while (feed.hasMoreBefore && feed.extendBefore && past().before) {
-      await feed.extendBefore();
-    }
-    while (feed.hasMore && feed.extend && past().after) {
-      await feed.extend();
+    // Both ends after every page: an edit meanwhile can move either.
+    for (;;) {
+      const { before, after } = past();
+      if (before && feed.hasMoreBefore && feed.extendBefore) {
+        await feed.extendBefore();
+      } else if (after && feed.hasMore && feed.extend) {
+        await feed.extend();
+      } else break;
     }
     this.bump();
     const { before, after } = past();
