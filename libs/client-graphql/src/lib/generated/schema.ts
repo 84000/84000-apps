@@ -425,6 +425,26 @@ export type FoliosAround = {
   startIndex: Scalars['Int']['output'];
 };
 
+/** A glossary entry's own definition, as stored */
+export type GlossaryDefinition = {
+  __typename?: 'GlossaryDefinition';
+  /** The definition as stored, comment marks included */
+  definition: Scalars['String']['output'];
+  /** The entry's main name */
+  name: Scalars['String']['output'];
+  /** The glossary entry */
+  uuid: Scalars['ID']['output'];
+};
+
+/** One occurrence in a glossary definition */
+export type GlossaryDefinitionOccurrenceInput = {
+  /** The stored definition the occurrence was found in */
+  definition: Scalars['String']['input'];
+  entryUuid: Scalars['ID']['input'];
+  /** Where the occurrence starts in the definition's text, in UTF-16 code units */
+  start: Scalars['Int']['input'];
+};
+
 /**
  * One glossary entry's comment threads.
  *
@@ -795,6 +815,13 @@ export type Mutation = {
    */
   replace: ReplaceResult;
   /**
+   * Replace exact, case-sensitive occurrences of searchText in the text of a
+   * work's own glossary definitions: all of them, or only the one given. Names,
+   * markup and standard definitions stay as they are. All or nothing is written.
+   * Requires editor.edit permission.
+   */
+  replaceInGlossaryDefinitions: ReplaceInGlossaryDefinitionsResult;
+  /**
    * Reply to a comment. Scope is inherited from the parent.
    * Requires editor.read permission.
    */
@@ -891,6 +918,15 @@ export type MutationReplaceArgs = {
   targetUuids: Array<Scalars['ID']['input']>;
   type?: InputMaybe<ReplaceType>;
   useRegex?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+/** Root Mutation type - extend this in other schema files */
+export type MutationReplaceInGlossaryDefinitionsArgs = {
+  occurrence?: InputMaybe<GlossaryDefinitionOccurrenceInput>;
+  replaceText: Scalars['String']['input'];
+  searchText: Scalars['String']['input'];
+  workUuid: Scalars['ID']['input'];
 };
 
 
@@ -1241,6 +1277,12 @@ export type Query = {
    * Requires editor.admin.
    */
   findingLocations: Array<FindingLocation>;
+  /**
+   * The stored definition of every entry of a work's glossary that has one,
+   * whether or not the entry shows it, ordered by name. Draft content only: null
+   * for a published-content request, or when the read fails.
+   */
+  glossaryDefinitions?: Maybe<Array<GlossaryDefinition>>;
   /** Get a single glossary instance by UUID */
   glossaryInstance?: Maybe<GlossaryTermInstance>;
   /**
@@ -1405,6 +1447,12 @@ export type QueryFindingLocationsArgs = {
 
 
 /** Root Query type - extend this in other schema files */
+export type QueryGlossaryDefinitionsArgs = {
+  workUuid: Scalars['ID']['input'];
+};
+
+
+/** Root Query type - extend this in other schema files */
 export type QueryGlossaryInstanceArgs = {
   uuid: Scalars['ID']['input'];
 };
@@ -1544,6 +1592,24 @@ export type RenumberedPassage = {
   uuid: Scalars['ID']['output'];
 };
 
+/** Result of replacing text in glossary definitions */
+export type ReplaceInGlossaryDefinitionsResult = {
+  __typename?: 'ReplaceInGlossaryDefinitionsResult';
+  /** The definitions written, for an open editor to take in */
+  entries: Array<ReplacedGlossaryDefinition>;
+  /** Why the replace failed */
+  error?: Maybe<Scalars['String']['output']>;
+  /** The replace failed, but the definitions may have been written all the same */
+  outcomeUnknown: Scalars['Boolean']['output'];
+  replacedOccurrenceCount: Scalars['Int']['output'];
+  /**
+   * The replace failed because a definition changed, or its entry went, since it
+   * was read
+   */
+  stale: Scalars['Boolean']['output'];
+  success: Scalars['Boolean']['output'];
+};
+
 /** Result of a replace mutation */
 export type ReplaceResult = {
   __typename?: 'ReplaceResult';
@@ -1570,6 +1636,14 @@ export type ReplaceResult = {
 /** Supported target types for search-and-replace operations */
 export type ReplaceType =
   | 'PASSAGE';
+
+/** A glossary entry's own definition after a replace */
+export type ReplacedGlossaryDefinition = {
+  __typename?: 'ReplacedGlossaryDefinition';
+  /** The definition as stored now, or null when no text is left */
+  definition?: Maybe<Scalars['String']['output']>;
+  uuid: Scalars['ID']['output'];
+};
 
 /** Result of saving passages */
 export type SavePassagesResult = {

@@ -1,0 +1,102 @@
+"""
+A glossary entry's own definition, as stored
+"""
+type GlossaryDefinition {
+  """
+  The glossary entry
+  """
+  uuid: ID!
+
+  """
+  The entry's main name
+  """
+  name: String!
+
+  """
+  The definition as stored, comment marks included
+  """
+  definition: String!
+}
+
+"""
+A glossary entry's own definition after a replace
+"""
+type ReplacedGlossaryDefinition {
+  uuid: ID!
+
+  """
+  The definition as stored now, or null when no text is left
+  """
+  definition: String
+}
+
+"""
+One occurrence in a glossary definition
+"""
+input GlossaryDefinitionOccurrenceInput {
+  entryUuid: ID!
+
+  """
+  Where the occurrence starts in the definition's text, in UTF-16 code units
+  """
+  start: Int!
+
+  """
+  The stored definition the occurrence was found in
+  """
+  definition: String!
+}
+
+"""
+Result of replacing text in glossary definitions
+"""
+type ReplaceInGlossaryDefinitionsResult {
+  success: Boolean!
+
+  """
+  Why the replace failed
+  """
+  error: String
+
+  """
+  The replace failed because a definition changed, or its entry went, since it
+  was read
+  """
+  stale: Boolean!
+
+  """
+  The replace failed, but the definitions may have been written all the same
+  """
+  outcomeUnknown: Boolean!
+
+  replacedOccurrenceCount: Int!
+
+  """
+  The definitions written, for an open editor to take in
+  """
+  entries: [ReplacedGlossaryDefinition!]!
+}
+
+extend type Query {
+  """
+  The stored definition of every entry of a work's glossary that has one,
+  whether or not the entry shows it, ordered by name. Draft content only: null
+  for a published-content request, or when the read fails.
+  """
+  glossaryDefinitions(workUuid: ID!): [GlossaryDefinition!]
+}
+
+extend type Mutation {
+  """
+  Replace exact, case-sensitive occurrences of searchText in the text of a
+  work's own glossary definitions: all of them, or only the one given. Names,
+  markup and standard definitions stay as they are. All or nothing is written.
+  Requires editor.edit permission.
+  """
+  replaceInGlossaryDefinitions(
+    workUuid: ID!
+    searchText: String!
+    replaceText: String!
+    occurrence: GlossaryDefinitionOccurrenceInput
+  ): ReplaceInGlossaryDefinitionsResult!
+}
