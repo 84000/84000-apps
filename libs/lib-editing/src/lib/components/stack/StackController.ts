@@ -753,6 +753,12 @@ export class StackController {
     return true;
   };
 
+  /** Move passages before or after another of their tab, as one command. */
+  movePassages = (
+    uuids: string[],
+    target: { uuid: string; edge: 'before' | 'after' },
+  ) => this.restructures() && this.work.movePassages(uuids, target);
+
   /** A row's text, when its document is held. */
   getRowText = (uuid: string) => this.work.store.peek(uuid)?.text ?? '';
 

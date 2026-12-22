@@ -227,6 +227,8 @@ export type StackPassageEditorProps = {
   meta: PassageMeta;
   focused: boolean;
   selected?: boolean;
+  /** Whether the row shows a handle to move it. */
+  movable?: boolean;
   /** The Tibetan source, in Compare; undefined outside it. */
   tibetan?: string;
   /** The Compare column's top margin, from the passage's first block. */

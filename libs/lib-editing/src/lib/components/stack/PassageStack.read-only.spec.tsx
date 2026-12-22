@@ -159,6 +159,22 @@ describe('PassageStack read-only', () => {
     expect(await screen.findByText('Copy Link')).toBeTruthy();
   });
 
+  it('hides the move handles when switched to read-only, and back', async () => {
+    const { controller } = await setup(false);
+    const handles = () =>
+      screen.queryAllByRole('button', { name: /Move passage/ });
+    const editable = handles().length;
+    expect(editable).toBeGreaterThan(0);
+
+    await act(async () => controller.setReadOnly(true));
+    await act(flush);
+    expect(handles()).toHaveLength(0);
+
+    await act(async () => controller.setReadOnly(false));
+    await act(flush);
+    expect(handles()).toHaveLength(editable);
+  });
+
   it('turns live rows static when switched to read-only, and back', async () => {
     const { controller } = await setup(false);
 

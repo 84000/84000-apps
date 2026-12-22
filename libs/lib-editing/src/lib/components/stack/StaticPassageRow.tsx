@@ -29,12 +29,15 @@ export const StaticPassageRow = memo(
     controller,
     meta,
     selected,
+    movable,
     tibetan,
     tibetanLead,
   }: {
     controller: StackController;
     meta: PassageMeta;
     selected?: boolean;
+    /** Whether the row shows a handle to move it. */
+    movable?: boolean;
     /** The Tibetan source, in Compare; undefined outside it. */
     tibetan?: string;
     /** The Compare column's top margin, from the passage's first block. */
@@ -49,6 +52,7 @@ export const StaticPassageRow = memo(
         label={meta.label}
         bookmarked={controller.showsBookmark(meta.uuid)}
         selected={selected}
+        movable={movable}
         tibetan={tibetan}
         tibetanLead={tibetanLead}
         references={controller.getReferences(meta.uuid)}

@@ -294,6 +294,23 @@ The right panel's Notes and Abbreviations are both stacks, so a hash there is
 answered only by the one shown, and each is restored by its passage anchor on
 a tab switch, as the main panel's tabs are.
 
+### Moving passages
+
+A row in an editable tab has a Move passage handle in its content column's
+left padding (`StackMoveHandle`), which `useStackRowDrag` drives: a pointer
+drag drops before a row from its upper half and after it from its lower, and
+from the keyboard Space lifts, the arrows step and Space drops. Escape cancels
+both. A passage moves with its child passages and per-Toh variants, and a
+step passes one passage with the children under it (`stack-move.ts`). Drops
+stay in the stack, so in the tab, and in the section the passage belongs to.
+The bibliography and glossary move rows from their own menus.
+
+Nothing records a move for the save. `stack-placement.ts` finds a tab's moved
+passages as the ones out of sort order, keeping as many in place as it can and
+preferring unchanged ones, so a move undone saves as nothing. Moved and new
+passages are anchored on passages that stay, and the save moves them in the
+same call that renumbers both places.
+
 ### The stack does not own a scroller
 
 It virtualizes against the nearest scrollable ancestor. Its hosts already have

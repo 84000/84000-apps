@@ -14,10 +14,12 @@ import { cn } from '@eightyfourthousand/lib-utils';
 import type { StackController } from './StackController';
 import type { StackPassageMenuTarget } from './StackPassageMenu';
 import { StackEnd, StackStart, stackStartPx } from './StackEnd';
+import { StackDropIndicator } from './StackDropIndicator';
 import { StackReaderMenu } from './StackReaderMenu';
 import { StaticPassageRow } from './StaticPassageRow';
 import { stackPerf } from './perf';
 import { useStackDeepLink } from './useStackDeepLink';
+import { useStackRowDrag } from './useStackRowDrag';
 import { useStackRowPointer } from './useStackRowPointer';
 import { useStackScrollHandler } from './useStackScrollHandler';
 import { useStackScroller } from './useStackScroller';
@@ -73,6 +75,8 @@ export const PassageStack = ({
   );
   const order = controller.getOrder();
   const readOnly = controller.isReadOnly();
+  // Read per render: memoized rows would keep a value from before a toggle.
+  const movable = controller.restructures();
   // The editor's own components come with the view, so a reader's view, which
   // has none, keeps them out of its module graph.
   const editing = controller.getEditing();
@@ -258,6 +262,20 @@ export const PassageStack = ({
   useStackSelection(controller, !readOnly);
   useStackDeepLink(controller, panel);
 
+  const scrollToRow = useCallback(
+    (uuid: string) => {
+      const index = controller.getOrder().indexOf(uuid);
+      if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' });
+    },
+    [controller, virtualizer],
+  );
+  const { drag, announcement } = useStackRowDrag({
+    parentRef,
+    controller,
+    scroller,
+    scrollToRow,
+  });
+
   useStackRowPointer({
     parentRef,
     controller,
@@ -351,6 +369,7 @@ export const PassageStack = ({
         style={{ minHeight: virtualizer.getTotalSize() }}
       >
         {hasEarlier && <StackStart />}
+        <StackDropIndicator parentRef={parentRef} drag={drag} />
         <div
           className="w-full"
           style={{ paddingTop: windowStart }}
@@ -395,6 +414,7 @@ export const PassageStack = ({
                     meta={meta}
                     focused={controller.getFocusedUuid() === uuid}
                     selected={controller.isSelected(uuid)}
+                    movable={movable}
                     tibetan={tibetan}
                     tibetanLead={tibetanLead}
                   />
@@ -403,6 +423,7 @@ export const PassageStack = ({
                     controller={controller}
                     meta={meta}
                     selected={controller.isSelected(uuid)}
+                    movable={movable}
                     tibetan={tibetan}
                     tibetanLead={tibetanLead}
                   />
@@ -413,6 +434,11 @@ export const PassageStack = ({
         </div>
       </div>
       {order.length > 0 && <StackEnd hasMore={controller.hasMorePassages()} />}
+      {!readOnly && (
+        <div aria-live="assertive" className="sr-only">
+          {announcement}
+        </div>
+      )}
     </div>
   );
 };

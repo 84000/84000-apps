@@ -12,6 +12,7 @@ import {
 import { BLANK_PASSAGE_ATTRIBUTE } from '../editor/extensions/Passage/blank-passage';
 import type { PassageReference } from '../editor/extensions/Passage/PassageNode.ssr';
 import { COMPARE_LEAD_DEFAULT } from '../editor/extensions/Passage/passage-chrome';
+import { StackMoveHandle } from './StackMoveHandle';
 
 /** A row's header and footer sit in the content's column. */
 const PASSAGE_CHROME_CLASS = 'pl-6 @c/sidebar:pl-4';
@@ -29,6 +30,7 @@ export const StackRow = ({
   label,
   bookmarked,
   selected,
+  movable,
   references,
   tibetan,
   tibetanLead = COMPARE_LEAD_DEFAULT,
@@ -54,6 +56,8 @@ export const StackRow = ({
   bookmarked?: boolean;
   /** Part of a passage selection, which the stack draws itself. */
   selected?: boolean;
+  /** Shows a handle for moving the passage. */
+  movable?: boolean;
   className?: string;
   /** Inline style for the content column, such as a nesting indent. */
   contentStyle?: CSSProperties;
@@ -74,11 +78,12 @@ export const StackRow = ({
     {...(blank ? { [BLANK_PASSAGE_ATTRIBUTE]: '' } : {})}
     // No vertical padding: it would trap the first block's margin, dropping
     // the content below the label. Spacing comes from the block margins.
-    className="relative w-full scroll-mt-20"
+    className="group/row relative w-full scroll-mt-20 data-[stack-moving]:opacity-50"
   >
     <div className={PASSAGE_LABEL_CLASS} data-passage-label="" data-uuid={uuid}>
       {label}
     </div>
+    {movable && <StackMoveHandle uuid={uuid} label={label} />}
     {bookmarked && (
       // Indicator only. Without this a click would focus the passage, which
       // the label above it deliberately does not do either.
