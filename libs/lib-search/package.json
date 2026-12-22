@@ -1,6 +1,6 @@
 {
   "name": "@eightyfourthousand/lib-search",
-  "version": "2026.12.11",
+  "version": "2026.12.14",
   "description": "Shared translation search UI and server helpers for 84000 applications.",
   "private": false,
   "repository": {
@@ -17,11 +17,11 @@
     "access": "public"
   },
   "dependencies": {
-    "@eightyfourthousand/client-graphql": "^2026.12.11",
-    "@eightyfourthousand/data-access": "^2026.12.11",
-    "@eightyfourthousand/design-system": "^2026.12.11",
-    "@eightyfourthousand/lib-tibetan": "^2026.12.11",
-    "@eightyfourthousand/lib-utils": "^2026.12.11",
+    "@eightyfourthousand/client-graphql": "^2026.12.14",
+    "@eightyfourthousand/data-access": "^2026.12.14",
+    "@eightyfourthousand/design-system": "^2026.12.14",
+    "@eightyfourthousand/lib-tibetan": "^2026.12.14",
+    "@eightyfourthousand/lib-utils": "^2026.12.14",
     "lucide-react": "^1.16.0"
   },
   "peerDependencies": {
