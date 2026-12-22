@@ -112,10 +112,9 @@ const open = async (
   await userEvent.click(
     await screen.findByRole('button', { name: 'Replace', expanded: false }),
   );
-  await userEvent.type(
-    screen.getByPlaceholderText('Replace with...'),
-    replacement.replace(/\[/g, '[['),
-  );
+  // Pasted in one go, to keep these quick when the whole suite is running.
+  await userEvent.click(screen.getByPlaceholderText('Replace with...'));
+  await userEvent.paste(replacement);
   await waitFor(() => expect(button('Replace').disabled).toBe(false));
 };
 
