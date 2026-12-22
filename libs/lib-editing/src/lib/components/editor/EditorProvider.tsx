@@ -11,6 +11,7 @@ import type { Work } from '@eightyfourthousand/data-access';
 import {
   createGraphQLClient,
   hasPermission,
+  type ReplacedGlossaryDefinition,
   type ReplacedPassage,
 } from '@eightyfourthousand/client-graphql';
 import { Toaster } from '@eightyfourthousand/design-system';
@@ -124,6 +125,12 @@ const EditorSession = ({
     [],
   );
 
+  const applyReplacedDefinitions = useCallback(
+    (entries: ReplacedGlossaryDefinition[]) =>
+      saveHandlerRef.current?.applyReplacedDefinitions?.(entries),
+    [],
+  );
+
   const registerSaveHandler = useCallback((handler: SaveHandler | null) => {
     saveHandlerRef.current = handler;
   }, []);
@@ -196,6 +203,7 @@ const EditorSession = ({
         readOnlyChosen,
         setReadOnlyChosen,
         applyReplacedPassages,
+        applyReplacedDefinitions,
         deleteEndnote,
         removeCommentAnchors,
         endnoteLabels,

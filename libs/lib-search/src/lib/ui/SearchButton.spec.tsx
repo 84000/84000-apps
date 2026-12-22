@@ -1,11 +1,17 @@
 /**
  * @jest-environment jsdom
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 
 import { search } from '../data';
 import type { SearchResults } from '../types';
-import { SearchButton } from './SearchButton';
+import { SearchButton, type SearchActionContext } from './SearchButton';
 
 jest.mock('../data', () => ({ search: jest.fn() }));
 
@@ -66,6 +72,75 @@ describe('SearchButton', () => {
     expect(await screen.findByText('No results found.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(spinner()).toBeNull();
+  });
+
+  it('drops the answer to a search the user has typed past', async () => {
+    let answerFirst: (results: SearchResults) => void = () => undefined;
+    mockSearch
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue(emptyResults);
+    let context: SearchActionContext | undefined;
+    render(
+      <SearchButton
+        toh="toh44-45"
+        workUuid="w-1"
+        onResultSelected={jest.fn()}
+        renderActions={(given) => {
+          context = given;
+          return null;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const input = screen.getByPlaceholderText('Type to search...');
+    fireEvent.change(input, { target: { value: 'first' } });
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(input, { target: { value: 'second' } });
+    expect(context?.searching).toBe(true);
+    await waitFor(() => expect(context?.searching).toBe(false));
+    await act(async () =>
+      answerFirst({
+        ...emptyResults,
+        passages: [{ uuid: 'p1' }] as SearchResults['passages'],
+      }),
+    );
+
+    expect(context?.passages).toEqual([]);
+    expect(context?.searching).toBe(false);
+  });
+
+  it('refreshes the search on screen for a replace the user has typed past', async () => {
+    mockSearch.mockResolvedValue(emptyResults);
+    let context: SearchActionContext | undefined;
+    render(
+      <SearchButton
+        toh="toh44-45"
+        workUuid="w-1"
+        onResultSelected={jest.fn()}
+        renderActions={(given) => {
+          context = given;
+          return null;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const input = screen.getByPlaceholderText('Type to search...');
+    fireEvent.change(input, { target: { value: 'first' } });
+    await waitFor(() => expect(context?.searching).toBe(false));
+    const refreshFirst = context?.refreshSearch;
+    fireEvent.change(input, { target: { value: 'second' } });
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(context?.searching).toBe(false));
+    expect(context?.searchQuery).toBe('second');
+
+    mockSearch.mockClear();
+    await act(async () => refreshFirst?.());
+
+    expect(mockSearch).toHaveBeenCalledTimes(1);
+    expect(mockSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ text: 'second' }),
+    );
   });
 
   it('shows neither message while the search is running', async () => {

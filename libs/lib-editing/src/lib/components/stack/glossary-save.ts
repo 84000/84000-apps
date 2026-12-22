@@ -179,6 +179,25 @@ export const saveGlossaryWork = async (
   return failed ? 'failed' : sent ? 'saved' : 'none';
 };
 
+/**
+ * Take in definitions the server rewrote, such as by a replace, for the rows
+ * that hold them. A row with unsaved edits is left alone, and its save is then
+ * refused as out of date.
+ */
+export const adoptGlossaryDefinitions = (
+  { work, entries }: SavedGlossary,
+  rewritten: { uuid: string; definition?: string | null }[],
+) =>
+  work.adoptServerContent(
+    rewritten.flatMap(({ uuid, definition = null }) => {
+      const entry = entries.get(uuid);
+      const doc = work.store.peek(uuid);
+      if (!entry || !doc || doc.isDirty) return [];
+      entries.set(uuid, { ...entry, definition });
+      return [{ uuid, content: glossaryDefinitionToContent(definition) }];
+    }),
+  );
+
 /** Drop the row's edit for the entry as stored now. */
 export const takeTheirGlossaryEntry = (
   { work, entries, conflicts }: SavedGlossary,

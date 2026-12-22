@@ -16,7 +16,12 @@ import { locationForPassageType, PanelName, PanelState } from './types';
 
 export const ReaderSearchButton = () => {
   const { uuid, toh, updatePanel } = useNavigation();
-  const { applyReplacedPassages, readOnly, dirtyStore } = useEditorState();
+  const {
+    applyReplacedPassages,
+    applyReplacedDefinitions,
+    readOnly,
+    dirtyStore,
+  } = useEditorState();
   // Read-only covers both a user without edit permission and an editor who
   // chose to read, so replace follows it rather than permission alone.
   const canReplace = !readOnly;
@@ -95,6 +100,8 @@ export const ReaderSearchButton = () => {
               : undefined
           }
           onPassagesReplaced={applyReplacedPassages}
+          onDefinitionsReplaced={applyReplacedDefinitions}
+          workUuid={uuid}
           searchContext={searchContext}
         />
       )}
