@@ -8,10 +8,8 @@ import { CommandLog, type ContentChange, type MoveChange } from './command-log';
 import { PassageDocStore } from './doc-store';
 import { EndNoteLinkUpkeep } from './end-note-link-upkeep';
 import { HydrationWindows } from './hydration-windows';
-import { collapseLabelChanges } from './label-changes';
 import { incrementLabel } from './labels';
 import { labelsAfterMove } from './move-labels';
-import { labelsWithoutUnsaved } from './restore-labels';
 import { moveUnitsOf, type MoveUnit } from './move-units';
 import type { PassageLoader } from './loader';
 import type { PassageDoc } from './passage-doc';
@@ -28,6 +26,7 @@ import {
 } from './types';
 import {
   EMPTY_PARAGRAPH,
+  collapseLabelChanges,
   joinAtSeam,
   planMove,
   withChildren,
@@ -600,6 +599,9 @@ export class WorkDocument {
     const plan = planMove(this.spine, run, target);
     if (!plan) return false;
 
+    // The save only adds an unsaved run where it lands, so the series it
+    // leaves goes back to how it was instead of closing up.
+    const left = this.outline ? null : this.spine.labelsWithout(run);
     const moved: MoveChange[] = [];
     const order = plan.to > plan.from ? [...run].reverse() : run;
     order.forEach((uuid) => {
@@ -612,7 +614,7 @@ export class WorkDocument {
     });
     if (!moved.length) return false;
 
-    const labels = this.relabelMove(run, plan.source);
+    const labels = this.relabelMove(run, plan.source, left);
     // The save moves them; their labels are saved with them.
     run.forEach((uuid) => this.store.markDirty(uuid));
     this.history.record({
@@ -708,7 +710,7 @@ export class WorkDocument {
     const meta = this.spine.meta(uuid);
     if (!meta || meta.label === label) return false;
 
-    const change = this.spine.setLabel(uuid, label);
+    this.spine.setLabel(uuid, label);
     // The label is saved with the passage.
     this.store.markDirty(uuid);
     this.history.record({
@@ -717,7 +719,7 @@ export class WorkDocument {
       inserted: [],
       removed: [],
       moved: [],
-      labels: change ? [change] : [],
+      labels: [{ uuid, from: meta.label, to: label }],
       focusAfterUndo: { uuid, where: 'start' },
       focusAfterRedo: { uuid, where: 'start' },
     });
@@ -821,55 +823,34 @@ export class WorkDocument {
     };
   }
 
-  /** Renumber after `run` moved, unless an outline numbers the rows. */
-  private relabelMove(run: string[], source: string | null): LabelChange[] {
+  /**
+   * Renumber after `run` moved, unless an outline numbers the rows. `left`
+   * has the labels of the series it left, when that does not close up.
+   */
+  private relabelMove(
+    run: string[],
+    source: string | null,
+    left: Map<string, string> | null,
+  ): LabelChange[] {
     if (this.outline) return [];
     const entries = this.spine.entries();
     const start = this.spine.indexOf(run[0]);
     const tab = entries[start].tab;
-    const unsaved = run.every(
-      (uuid) => this.spine.meta(uuid)?.sort === undefined,
-    );
-    // The save only adds an unsaved run where it landed, so the series it
-    // left goes back to its own numbers instead of closing up.
-    const left =
-      unsaved && source ? this.labelsWithout(run, source) : new Map();
-    const labels = entries.map((entry) => left.get(entry.uuid) ?? entry.label);
+    const first = entries.findIndex((entry) => entry.tab === tab);
+    const after = entries.map(({ uuid, label }) => left?.get(uuid) ?? label);
     labelsAfterMove({
-      labels,
+      labels: after,
       tohs: entries.map((entry) => entry.toh),
       start,
       end: start + run.length,
-      first: entries.findIndex((entry) => entry.tab === tab),
-      source: source && !unsaved ? this.spine.indexOf(source) : -1,
-    }).forEach((label, at) => (labels[at] = label));
-    const changes = entries.flatMap(({ uuid, label: from }, at) =>
-      labels[at] === from ? [] : [{ uuid, from, to: labels[at] }],
+      first,
+      source: source && !left ? this.spine.indexOf(source) : -1,
+    }).forEach((label, at) => (after[at] = label));
+    const labels = entries.flatMap(({ uuid, label: from }, at) =>
+      after[at] === from ? [] : [{ uuid, from, to: after[at] }],
     );
-    return this.spine.relabel(
-      changes,
-      (uuid) => !unsaved || run.includes(uuid),
-    );
-  }
-
-  /**
-   * The labels that change when the unsaved `run`, which was just before
-   * `next`, leaves the work, by uuid.
-   */
-  private labelsWithout(run: string[], next: string): Map<string, string> {
-    const leaving = new Set(run);
-    const rest = this.spine.entries().filter(({ uuid }) => !leaving.has(uuid));
-    const at = rest.findIndex(({ uuid }) => uuid === next);
-    const removed = run.flatMap((uuid) => {
-      const row = this.spine.meta(uuid);
-      return row ? [{ at, row }] : [];
-    });
-    return new Map(
-      [...labelsWithoutUnsaved(rest, removed)].map(([index, to]) => [
-        rest[index].uuid,
-        to,
-      ]),
-    );
+    this.spine.applyLabels(labels.map(({ uuid, to }) => ({ uuid, label: to })));
+    return labels;
   }
 
   /** How a mutation treats labels: an outlined work derives them instead. */

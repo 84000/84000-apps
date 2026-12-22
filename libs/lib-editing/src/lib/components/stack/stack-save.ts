@@ -284,7 +284,6 @@ export const saveStackWork = async (
       ),
     ),
   ];
-  work.spine.beginSave();
   const result = await savePassagesWithDeletions({
     client,
     passages,
@@ -370,9 +369,15 @@ export const saveStackWork = async (
   work.spine.adoptSorts(
     new Map((result.passages ?? []).map((row) => [row.uuid, row.sort])),
   );
+  // Before the labels shown: these hold whatever was edited meanwhile.
+  work.spine.noteStoredLabels([
+    ...passages,
+    ...(result.passages ?? []).filter((row) => typeof row.label === 'string'),
+    ...(result.renumberedPassages ?? []),
+  ]);
   // The labels the server settled on for what it saved, unless changed since.
   const sentLabels = new Map(passages.map((p) => [p.uuid, p.label]));
-  work.spine.adoptLabels(
+  work.spine.applyLabels(
     (result.passages ?? []).filter(
       (row) =>
         typeof row.label === 'string' &&
@@ -382,7 +387,7 @@ export const saveStackWork = async (
   );
   // Inserting or deleting renumbers the rest of a series server-side.
   if (result.renumberedPassages?.length) {
-    work.spine.adoptLabels(result.renumberedPassages);
+    work.spine.applyLabels(result.renumberedPassages);
   }
 
   // Placing shifted the sorts from the first placed passage on, including

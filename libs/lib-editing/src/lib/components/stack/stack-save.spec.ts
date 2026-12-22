@@ -1159,7 +1159,7 @@ describe('trackEdits', () => {
   });
 });
 
-// DEV-1027: the save has nothing to write for a passage added and deleted
+// The save has nothing to write for a passage added and deleted
 // before it, so the labels shown must be the stored ones.
 describe('saving after a new passage was added beside a label gap', () => {
   beforeEach(() => {
@@ -1220,6 +1220,13 @@ describe('saving after a new passage was added beside a label gap', () => {
     await saveStackWork(work);
     work.remove([added]);
     expect(labelsOf(work)).toEqual(['1.1.41', '1.1.42', '1.1.43']);
+    dataAccess.savePassagesWithDeletions.mockResolvedValue({
+      success: true,
+      renumberedPassages: [
+        { uuid: 'p1', label: '1.1.42' },
+        { uuid: 'p2', label: '1.1.43' },
+      ],
+    });
     await saveStackWork(work);
     expect(
       dataAccess.savePassagesWithDeletions.mock.calls[1][0].deletedUuids,

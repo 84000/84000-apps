@@ -240,15 +240,12 @@ describe('Spine', () => {
     });
   });
 
-  it('replayLabels writes exact labels without renumbering', () => {
+  it('applyLabels writes exact labels without renumbering', () => {
     const spine = seeded(3);
-    spine.replayLabels(
-      [
-        { uuid: 'p1', from: '', to: '7' },
-        { uuid: 'p2', from: '', to: '9' },
-      ],
-      'to',
-    );
+    spine.applyLabels([
+      { uuid: 'p1', label: '7' },
+      { uuid: 'p2', label: '9' },
+    ]);
     expect(spine.entries().map((e) => e.label)).toEqual(['1', '7', '9']);
   });
 

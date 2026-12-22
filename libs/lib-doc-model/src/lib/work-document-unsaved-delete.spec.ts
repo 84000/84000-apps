@@ -61,7 +61,7 @@ describe('deleting a passage that was never saved', () => {
   it('restores the labels after one added first in its series', () => {
     const stored = ['n.1', 'n.2', 'n.4'];
     const work = saved(stored);
-    const { uuid } = work.insert({ type: 'endnotes', label: 'n.1' }, 0);
+    const { uuid } = work.insert({ type: 'translation', label: 'n.1' }, 0);
     expect(labels(work)).toEqual(['n.1', 'n.2', 'n.3', 'n.4']);
     work.remove([uuid]);
     expect(labels(work)).toEqual(stored);
@@ -122,20 +122,6 @@ describe('deleting a passage that was never saved', () => {
     work.remove([first]);
     work.remove([between]);
     expect(labels(work)).toEqual(stored);
-  });
-
-  it('keeps a label given by hand', () => {
-    const work = saved(GAP);
-    const added = addAfter(work, 'p0');
-    work.setLabel('p3', '1.1.50');
-    work.remove([added]);
-    expect(labels(work)).toEqual([
-      '1.1.40',
-      '1.1.41',
-      '1.1.43',
-      '1.1.50',
-      '1.1.45',
-    ]);
   });
 
   it('undoes and redoes to the labels each step had', () => {
@@ -203,10 +189,14 @@ const save = (work: WorkDocument, during: () => void = () => undefined) => {
     .entries()
     .filter((entry) => entry.sort === undefined)
     .map((entry) => entry.uuid);
-  work.spine.beginSave();
+  // The server ends up with every label as sent.
+  const sent = work.spine.entries();
   during();
   work.spine.settleSave({ deleted, created });
-  work.spine.adoptSorts(new Map(created.map((uuid, i) => [uuid, 900 + i])));
+  work.spine.adoptSorts(
+    new Map(sent.map(({ uuid }, i) => [uuid, 10 * (i + 1)])),
+  );
+  work.spine.noteStoredLabels(sent);
 };
 
 describe('labels across a save', () => {
@@ -276,23 +266,6 @@ describe('labels across a save', () => {
 });
 
 describe('labels given by hand', () => {
-  it('restores the passages past a renamed one', () => {
-    const work = saved(['1', '2', '3', '4']);
-    const added = addAfter(work, 'p0');
-    work.setLabel('p1', '10');
-    work.remove([added]);
-    expect(labels(work)).toEqual(['1', '10', '3', '4']);
-  });
-
-  it('keeps the name while another unsaved passage remains', () => {
-    const work = saved(['1', '2', '3', '4']);
-    const added = addAfter(work, 'p0');
-    addAfter(work, 'p0');
-    work.setLabel('p1', '10');
-    work.remove([added]);
-    expect(labels(work)).toEqual(['1', '2', '10', '4', '5']);
-  });
-
   it.each(['2.1', '5', '1.2.7'])(
     'restores the series of an unsaved passage renamed %s',
     (name) => {
@@ -319,4 +292,67 @@ it('restores a long series once for a bulk delete', () => {
   expect(changes).toBe(1);
   // Once for the delete, however many passages, and once for `labels`.
   expect(meta.mock.calls.length).toBeLessThan(10);
+});
+
+describe('deleting an unsaved passage with other changes pending', () => {
+  const NESTED = ['1', '2', '2.1', '3'];
+
+  it('leaves a moved child under its new parent', () => {
+    const work = saved(NESTED);
+    expect(work.movePassages(['p2'], { uuid: 'p3', edge: 'after' })).toBe(true);
+    const moved = labels(work);
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(moved);
+  });
+
+  it('leaves the label given to a child by hand', () => {
+    const work = saved(NESTED);
+    const added = addAfter(work, 'p0');
+    work.setLabel('p2', '9.7');
+    work.remove([added]);
+    expect(labels(work)).toEqual(['1', '2', '9.7', '3']);
+  });
+
+  it('leaves children closed up after a saved one is deleted', () => {
+    const work = saved(['1', '2', '2.1', '2.2', '2.3', '3']);
+    work.remove(['p3']);
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(['1', '2', '2.1', '2.2', '3']);
+  });
+
+  it('repeats no label after a saved insert is undone', () => {
+    const work = saved(['1', '2', '4', '5']);
+    addAfter(work, 'p0');
+    save(work);
+    work.undo();
+    const undone = labels(work);
+    work.remove([addAfter(work, 'p2')]);
+    expect(labels(work)).toEqual(undone);
+  });
+
+  it('goes back after a rename is undone and never saved', () => {
+    const work = saved(['1', '2', '3']);
+    const added = addAfter(work, 'p0');
+    work.setLabel('p2', '9');
+    work.undo();
+    work.remove([added]);
+    expect(labels(work)).toEqual(['1', '2', '3']);
+  });
+
+  it('goes back to what was saved after a rename during it is undone', () => {
+    const work = saved(['1', '2', '3']);
+    addAfter(work, 'p0');
+    save(work, () => work.setLabel('p1', '9'));
+    work.undo();
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(['1', '2', '3', '4']);
+  });
+});
+
+it('writes nothing to the spine for a save that changed no label', () => {
+  const work = saved(['1', '2', '3']);
+  let updates = 0;
+  work.spine.doc.on('update', () => (updates += 1));
+  work.spine.noteStoredLabels(work.spine.entries());
+  expect(updates).toBe(0);
 });

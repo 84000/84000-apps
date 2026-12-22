@@ -1,9 +1,4 @@
-import type {
-  CommandLog,
-  MoveChange,
-  SpineChange,
-  StructuralCommand,
-} from './command-log';
+import type { CommandLog, StructuralCommand } from './command-log';
 import type { PassageDocStore } from './doc-store';
 import type { EndNoteLinkUpkeep } from './end-note-link-upkeep';
 import type { Spine } from './spine';
@@ -98,7 +93,6 @@ export class WorkHistory {
    * so no intermediate state has content without a position or the reverse.
    */
   private applyForward(command: StructuralCommand) {
-    const storedLeft = this.anyStored([...command.removed, ...command.moved]);
     this.spine.remove(
       command.removed.map((change) => change.meta.uuid),
       { renumber: false, deleted: true },
@@ -116,7 +110,7 @@ export class WorkHistory {
       if (change.after === null) return;
       this.store.ensure(change.uuid).replaceContent(change.after);
     });
-    this.spine.replayLabels(command.labels, 'to', storedLeft);
+    this.applyLabels(command, 'to');
     this.applyTypes(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
@@ -126,7 +120,6 @@ export class WorkHistory {
 
   /** Replay a command backwards. The mirror of `applyForward`. */
   private applyInverse(command: StructuralCommand) {
-    const storedLeft = this.anyStored([...command.inserted, ...command.moved]);
     this.spine.remove(
       command.inserted.map((change) => change.meta.uuid),
       { renumber: false, deleted: true },
@@ -146,21 +139,12 @@ export class WorkHistory {
       if (change.before === null) return;
       this.store.ensure(change.uuid).replaceContent(change.before);
     });
-    this.spine.replayLabels(command.labels, 'from', storedLeft);
+    this.applyLabels(command, 'from');
     this.applyTypes(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
     this.links.numberLinks(command.content.map(({ uuid }) => uuid));
     this.markRestoredDirty();
-  }
-
-  /** Whether any of the passages a replay takes from its place is stored. */
-  private anyStored(changes: (SpineChange | MoveChange)[]): boolean {
-    return changes.some(
-      (change) =>
-        this.spine.meta('meta' in change ? change.meta.uuid : change.uuid)
-          ?.sort !== undefined,
-    );
   }
 
   /**
@@ -198,5 +182,20 @@ export class WorkHistory {
       this.spine.setType(change.uuid, change[side]);
       this.store.markDirty(change.uuid);
     });
+  }
+
+  private applyLabels(
+    { kind, labels }: StructuralCommand,
+    side: 'from' | 'to',
+  ) {
+    const rows = labels.map((change) => ({
+      uuid: change.uuid,
+      label: change[side],
+    }));
+    if (kind === 'label') {
+      rows.forEach(({ uuid, label }) => this.spine.setLabel(uuid, label));
+    } else {
+      this.spine.applyLabels(rows);
+    }
   }
 }

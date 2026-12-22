@@ -55,25 +55,6 @@ export const rowKindOf = (type: StackRowType): StackRowKind =>
   type.endsWith('Header') ? 'heading' : 'entry';
 
 /**
- * What a passage's label is apart from the unsaved passages around it, for
- * deleting one of those to go back to.
- */
-export type LabelBase = {
-  /**
-   * Its stored label. Empty once a change the next save
-   * renumbers for, such as deleting a saved passage, relabelled it: it then
-   * follows the passage before it. Absent for a passage not saved yet.
-   */
-  stored?: string;
-  /** What `stored` was before undoing a saved change emptied it, for redo. */
-  was?: string;
-  /** The label given by hand since the last save. */
-  given?: string;
-  /** The label it had before that, which places it in its series. */
-  slot?: string;
-};
-
-/**
  * Everything about a passage that is *not* its content.
  *
  * This is what the spine holds. It is deliberately the whole of a passage's
@@ -91,8 +72,11 @@ export type PassageMeta = {
    * Absent for a passage created locally and not yet saved.
    */
   sort?: number;
-  /** What its label is apart from the unsaved passages around it. */
-  labelBase?: LabelBase;
+  /**
+   * The label the server has for it, which `label` differs from while a change
+   * waits to be saved. Absent for a passage not saved yet.
+   */
+  storedLabel?: string;
   /** The row this one nests under, such as an entry's heading. */
   parent?: string;
   /** Nesting depth below the top level. Absent means zero. */
@@ -151,11 +135,6 @@ export type LabelChange = {
   uuid: string;
   from: string;
   to: string;
-  /**
-   * What the label rests on before and after, when that changed too, and the
-   * count of saves sent when it did.
-   */
-  own?: { from?: LabelBase; to?: LabelBase; round: number; byHand?: boolean };
 };
 
 /** A passage's type changed by an operation. */
