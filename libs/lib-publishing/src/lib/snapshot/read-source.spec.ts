@@ -86,6 +86,20 @@ describe('published reads', () => {
     expect(calls[0]).toMatch(/not\("type","in","\(comment\)"\)/);
   });
 
+  it('return definitions without their source wrappers', async () => {
+    const { client } = fakeClient({
+      published_glossaries: [
+        {
+          glossary_uuid: 'g1',
+          term_number: 1,
+          definition: '<div data-definition-source="standard"><p>S.</p></div>',
+        },
+      ],
+    });
+    const { terms } = await readSourceGlossary(client, published);
+    expect(terms[0].definition).toBe('<p>S.</p>');
+  });
+
   it('resolve glossary instances through the term edges', async () => {
     const { client, calls } = fakeClient({
       published_glossaries: [{ glossary_uuid: 'g1', term_number: 1 }],

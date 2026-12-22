@@ -1,8 +1,19 @@
 import {
   definitionLayout,
   formatAttestation,
+  storedGlossaryDefinition,
   termDefinition,
 } from './definition';
+
+describe('storedGlossaryDefinition', () => {
+  it('drops the source wrappers of a definition copied from a published one', () => {
+    expect(
+      storedGlossaryDefinition(
+        '<div data-definition-source="standard"><p>std</p></div> <div data-definition-source="work"><div type="block">work</div></div>',
+      ),
+    ).toBe('<p>std</p> <div type="block">work</div>');
+  });
+});
 
 describe('termDefinition', () => {
   it('follows the rend rules', () => {

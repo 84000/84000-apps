@@ -83,6 +83,19 @@ const tsv = (text: string) =>
     .map((line) => line.split('\t'));
 
 describe('renderGlossaryLibrary', () => {
+  it('writes a marked definition without its source wrappers', () => {
+    const marked = entry(14, works[0], 3, 201, {
+      definition:
+        '<div data-definition-source="standard"><p>S.</p></div> <div data-definition-source="work"><p>W.</p></div>',
+    });
+    const text = renderGlossaryLibrary({
+      works,
+      entries: [marked],
+      authorities,
+    }).get('entries.tsv');
+    expect(tsv(text ?? '')[1].at(-1)).toBe('<p>S.</p> <p>W.</p>');
+  });
+
   const files = renderGlossaryLibrary({ works, entries, authorities });
 
   it('writes one entry per line by Toh and term number, Wylie only, no titles', () => {

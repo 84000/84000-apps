@@ -4,7 +4,11 @@
  * the entries are read by version and checked against the live versions afterwards.
  */
 
-import { parseTohList, type DataClient } from '@eightyfourthousand/data-access';
+import {
+  parseTohList,
+  stripDefinitionSources,
+  type DataClient,
+} from '@eightyfourthousand/data-access';
 import { z } from 'zod';
 import { sha256 } from '../serialize';
 import { TIBETAN_FORMATS } from './format';
@@ -196,7 +200,7 @@ export const renderGlossaryLibrary = ({
             e.sanskrit_attested || e.sanskrit_plain,
             e.chinese,
             e.pali,
-            e.definition,
+            e.definition && stripDefinitionSources(e.definition),
           ]),
         ),
       ),
