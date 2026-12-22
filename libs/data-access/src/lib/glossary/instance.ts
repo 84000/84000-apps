@@ -10,9 +10,10 @@ import {
   relationFor,
   type ContentSource,
 } from '../content-source';
+import { reconstructedNamesIn } from '../reconstructed';
 
 const GLOSSARY_INDEX_COLUMNS =
-  'glossary_uuid, authority_uuid, work_uuid, definition, english, wylie, tibetan, sanskrit_plain, chinese, pali, alternatives';
+  'glossary_uuid, authority_uuid, work_uuid, definition, english, wylie, tibetan, sanskrit_plain, sanskrit_attested, chinese, pali, alternatives';
 
 type GlossaryTermIndexInstanceRow = {
   glossary_uuid: string;
@@ -23,6 +24,7 @@ type GlossaryTermIndexInstanceRow = {
   wylie: string | null;
   tibetan: string | null;
   sanskrit_plain: string | null;
+  sanskrit_attested: string | null;
   chinese: string | null;
   pali: string | null;
   alternatives: string | null;
@@ -30,6 +32,7 @@ type GlossaryTermIndexInstanceRow = {
 
 const indexRowToDTO = (
   row: GlossaryTermIndexInstanceRow,
+  withReconstructed?: boolean,
 ): GlossaryTermInstanceDTO => ({
   uuid: row.glossary_uuid,
   authority_uuid: row.authority_uuid,
@@ -43,26 +46,25 @@ const indexRowToDTO = (
     chinese: row.chinese ?? undefined,
     wylie: row.wylie ?? undefined,
     alternatives: row.alternatives ?? undefined,
+    ...(withReconstructed && {
+      reconstructedSanskrit: reconstructedNamesIn(row.sanskrit_attested),
+    }),
   },
 });
 
 const byEnglishName = (a: GlossaryTermInstance, b: GlossaryTermInstance) =>
   (a.names.english || '').localeCompare(b.names.english || '');
 
-type PublishedTermRow = GlossaryTermIndexInstanceRow & {
-  sanskrit_attested: string | null;
-};
-
 /** PostgREST truncates a read at 1000 rows without an error. */
 const PUBLISHED_PAGE_ROWS = 1000;
 
 /** Reads a work's published glossary terms a page at a time; [] on error. */
 const fetchPublishedTerms = async (client: DataClient, workUuid: string) => {
-  const rows: PublishedTermRow[] = [];
+  const rows: GlossaryTermIndexInstanceRow[] = [];
   for (let from = 0; ; from += PUBLISHED_PAGE_ROWS) {
     const { data, error } = await client
       .from(relationFor('glossaryTerms', 'published'))
-      .select(`${GLOSSARY_INDEX_COLUMNS}, sanskrit_attested`)
+      .select(GLOSSARY_INDEX_COLUMNS)
       .eq('work_uuid', workUuid)
       .order('glossary_uuid')
       .range(from, from + PUBLISHED_PAGE_ROWS - 1);
@@ -73,7 +75,7 @@ const fetchPublishedTerms = async (client: DataClient, workUuid: string) => {
       );
       return [];
     }
-    const page = (data ?? []) as PublishedTermRow[];
+    const page = (data ?? []) as GlossaryTermIndexInstanceRow[];
     rows.push(...page);
     if (page.length < PUBLISHED_PAGE_ROWS) return rows;
   }
@@ -98,11 +100,11 @@ export const getGlossaryInstances = async ({
   if (source === 'published') {
     const rows = await fetchPublishedTerms(client, uuid);
     return rows
-      .map(({ sanskrit_attested, ...row }) =>
+      .map((row) =>
         glossaryTermInstanceFromDTO(
           indexRowToDTO(
             withAttestations
-              ? { ...row, sanskrit_plain: sanskrit_attested }
+              ? { ...row, sanskrit_plain: row.sanskrit_attested }
               : row,
           ),
         ),
@@ -154,10 +156,12 @@ const fetchIndexRow = async (
 export const getGlossaryInstance = async ({
   client,
   uuid,
+  withReconstructed,
   source = DEFAULT_CONTENT_SOURCE,
 }: {
   client: DataClient;
   uuid: string;
+  withReconstructed?: boolean;
   source?: ContentSource;
 }) => {
   // 1) Direct lookup of the term (the published snapshot mirrors its shape).
@@ -185,5 +189,5 @@ export const getGlossaryInstance = async ({
     return undefined;
   }
 
-  return glossaryTermInstanceFromDTO(indexRowToDTO(row));
+  return glossaryTermInstanceFromDTO(indexRowToDTO(row, withReconstructed));
 };

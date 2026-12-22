@@ -36,6 +36,7 @@ export const searchWorkGlossaryTerms = async ({
   query,
   limit = DEFAULT_SEARCH_LIMIT,
   withAttestations = false,
+  withReconstructed,
   source = DEFAULT_CONTENT_SOURCE,
 }: {
   client: DataClient;
@@ -43,6 +44,7 @@ export const searchWorkGlossaryTerms = async ({
   query: string;
   limit?: number;
   withAttestations?: boolean;
+  withReconstructed?: boolean;
   source?: ContentSource;
 }): Promise<GlossaryTermNode[]> => {
   const trimmed = query.trim();
@@ -67,5 +69,7 @@ export const searchWorkGlossaryTerms = async ({
   }
 
   const rows = (data ?? []) as GlossaryTermIndexRow[];
-  return rows.map((row) => rowToGlossaryTermNode({ ...row, withAttestations }));
+  return rows.map((row) =>
+    rowToGlossaryTermNode({ ...row, withAttestations, withReconstructed }),
+  );
 };
