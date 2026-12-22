@@ -215,29 +215,28 @@ export const useReplace = ({
 
     await onPassagesReplaced?.(response.passages);
 
+    // Chosen from the list as it was: this passage can drop out of the next
+    // one, and can still match in what was just written.
+    const following =
+      passageOccurrences[searchContext.activeOccurrenceIndex + 1];
     // Past the last one in passages come the definitions.
-    if (
-      searchContext.activeOccurrenceIndex >= passageOccurrences.length - 1 &&
-      definitions.occurrences.length
-    ) {
+    if (!following && definitions.occurrences.length) {
       goToDefinition(0);
     }
 
-    const nextSelection =
-      response.nextPassageUuid != null && response.nextOccurrenceStart != null
+    await searchContext.refreshSearch({
+      nextSelection: following
         ? {
-            kind: 'cursor' as const,
-            passageUuid: response.nextPassageUuid,
-            start: response.nextOccurrenceStart,
+            kind: 'cursor',
+            passageUuid: following.passageUuid,
+            start:
+              following.passageUuid === passage.passageUuid
+                ? passage.start + replaceText.length
+                : following.start,
           }
-        : {
-            kind: 'index' as const,
-            index: Math.min(
-              searchContext.activeOccurrenceIndex + 1,
-              Math.max(passageOccurrences.length - 1, 0),
-            ),
-          };
-    await searchContext.refreshSearch({ nextSelection });
+        : // With nothing further on, round to the start again.
+          { kind: 'index', index: 0 },
+    });
   };
 
   const run = async (action: () => Promise<void>) => {
