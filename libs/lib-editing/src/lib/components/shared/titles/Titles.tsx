@@ -5,6 +5,7 @@ import {
   BO_TITLE_PREFIX,
   createBrowserClient,
   Imprint,
+  markReconstructedTitle,
   saveWorkTitles,
   Titles as TitlesData,
   TitleType,
@@ -86,6 +87,13 @@ export const Titles = ({
     imprint?.mainTitles?.['Sa-Ltn'] ||
     mainTitles.find((t) => t.language === 'Sa-Ltn')?.title;
 
+  // The first main title stands in for a missing English one, and may be the
+  // Sanskrit one.
+  const standIn =
+    mainTitles[0]?.language === 'Sa-Ltn'
+      ? markReconstructedTitle(mainTitles[0].title, titles)
+      : mainTitles[0]?.title;
+
   switch (variant) {
     case 'tibetan': {
       const boMain =
@@ -114,7 +122,7 @@ export const Titles = ({
       main =
         imprint?.mainTitles?.en ||
         mainTitles.find((t) => t.language === 'en')?.title ||
-        mainTitles[0]?.title ||
+        standIn ||
         '';
       break;
     }
@@ -123,7 +131,7 @@ export const Titles = ({
       main =
         imprint?.mainTitles?.en ||
         mainTitles.find((t) => t.language === 'en')?.title ||
-        mainTitles[0]?.title ||
+        standIn ||
         '';
       break;
   }
@@ -175,7 +183,7 @@ export const Titles = ({
       <TitlesCard
         header={header}
         main={main}
-        footer={footer}
+        footer={footer && markReconstructedTitle(footer, titles)}
         toh={imprint?.toh}
         section={imprint?.section}
         authors={authors}

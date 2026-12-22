@@ -17,6 +17,7 @@ const GET_GLOSSARY_INSTANCE = graphql(`
         chinese
         wylie
         alternatives
+        reconstructedSanskrit
       }
     }
   }

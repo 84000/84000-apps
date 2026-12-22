@@ -96,3 +96,60 @@ describe('TitleDetails', () => {
     ]);
   });
 });
+
+describe('TitleDetails reconstructed titles', () => {
+  const sanskrit = (
+    title: string,
+    attestation?: 'reconstructedPhonetic' | 'reconstructedSemantic',
+  ) => ({
+    uuid: title,
+    title,
+    language: 'Sa-Ltn' as const,
+    type: 'longTitle' as const,
+    attestation,
+  });
+
+  it('marks a reconstructed Sanskrit long title and subtitle', () => {
+    const { container } = render(
+      <TitleDetails
+        imprint={imprint({ subtitles: { 'Sa-Ltn': 'Sanskrit subtitle' } })}
+        titles={[
+          sanskrit('Ārya Sūtra', 'reconstructedPhonetic'),
+          sanskrit('Sanskrit subtitle', 'reconstructedSemantic'),
+        ]}
+      />,
+    );
+
+    expect(lines(container).slice(3, 5)).toEqual([
+      '*Ārya Sūtra',
+      '*Sanskrit subtitle',
+    ]);
+  });
+
+  it('marks a reconstructed main title standing in for the long one', () => {
+    render(
+      <TitleDetails
+        imprint={imprint({
+          longTitles: {},
+          mainTitles: { 'Sa-Ltn': 'Devi' },
+        })}
+        titles={[sanskrit('Devi', 'reconstructedSemantic')]}
+      />,
+    );
+
+    expect(screen.getByText('*Devi')).toBeTruthy();
+  });
+
+  it.each([
+    ['no title has that wording', [sanskrit('Ārya', 'reconstructedPhonetic')]],
+    [
+      'the titles with that wording disagree',
+      [sanskrit('Ārya Sūtra', 'reconstructedPhonetic'), sanskrit('Ārya Sūtra')],
+    ],
+    ['the title is directly attested', [sanskrit('Ārya Sūtra')]],
+  ])('shows no asterisk when %s', (_case, titles) => {
+    render(<TitleDetails imprint={imprint()} titles={titles} />);
+
+    expect(screen.getByText('Ārya Sūtra')).toBeTruthy();
+  });
+});

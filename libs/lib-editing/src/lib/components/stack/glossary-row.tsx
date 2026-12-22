@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from 'react';
 import {
   englishNameOf,
+  isReconstructed,
+  markReconstructed,
   type GlossaryEntry,
   type GlossaryEntryName,
 } from '@eightyfourthousand/data-access';
@@ -32,6 +34,11 @@ const languageLabel = ({ language, termType }: GlossaryEntryName) => {
   return nameLanguageLabel(language);
 };
 
+const nameText = ({ language, content, attestation }: GlossaryEntryName) =>
+  language === 'Sa-Ltn' && isReconstructed(attestation)
+    ? markReconstructed(content)
+    : content;
+
 /**
  * An entry's names above its definition: the English in bold, the others
  * with their languages. Read-only.
@@ -60,7 +67,7 @@ export const GlossaryRowNames = ({ entry }: { entry: GlossaryEntry }) => {
                 </span>
               )}
               <span className={name.language === 'en' ? '' : 'italic'}>
-                {name.content}
+                {nameText(name)}
               </span>
             </li>
           ))}

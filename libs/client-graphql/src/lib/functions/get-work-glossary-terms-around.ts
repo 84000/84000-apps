@@ -30,6 +30,7 @@ const GET_WORK_GLOSSARY_TERMS_AROUND = graphql(`
             chinese
             wylie
             alternatives
+            reconstructedSanskrit
           }
         }
         pageInfo {
