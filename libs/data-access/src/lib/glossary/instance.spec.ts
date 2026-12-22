@@ -321,6 +321,7 @@ describe('getGlossaryInstances, published source', () => {
     english: `Term ${String(n).padStart(4, '0')}`,
     sanskrit_plain: 'plain',
     sanskrit_attested: 'attested',
+    term_number: n,
   });
 
   /**
