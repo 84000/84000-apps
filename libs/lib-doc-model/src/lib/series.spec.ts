@@ -96,6 +96,12 @@ describe('renumberSeries', () => {
       ['n.1', 'n.3@toh1', 'n.3@toh2', 'n.3@toh1', 'n.3@toh2'],
       ['n.1', 'n.2', 'n.2', 'n.3', 'n.3'],
     ],
+    ...['p3', 'p4'].map((uuid): [string, string, string[], string[]] => [
+      `a duplicated pair of variants from ${uuid}`,
+      uuid,
+      ['n.1', 'n.3@toh1', 'n.3@toh2', 'n.3@toh1', 'n.3@toh2'],
+      ['n.1', 'n.3', 'n.3', 'n.4', 'n.4'],
+    ]),
     [
       'after a number that reads as hex',
       'p1',

@@ -19,15 +19,24 @@ const hasToh = ({ toh }: Slot) => !!toh?.length;
  */
 const firstVariant = (rows: Slot[], at: number): number => {
   const { label } = rows[at];
-  const tohs = new Set([rows[at].toh]);
-  let first = at;
-  for (let i = at - 1; i >= 0 && hasToh(rows[at]); i--) {
+  if (!hasToh(rows[at])) return at;
+  const sharing = [at];
+  for (let i = at - 1; i >= 0; i--) {
     const other = rows[i];
     if (!other.label || labelDepth(other.label) > labelDepth(label)) continue;
-    if (other.label !== label || !hasToh(other) || tohs.has(other.toh)) break;
-    tohs.add(other.toh);
-    first = i;
+    if (other.label !== label || !hasToh(other)) break;
+    sharing.unshift(i);
   }
+  // In reading order, a text that comes up again starts a duplicate number.
+  let first = sharing[0];
+  let tohs = new Set<Slot['toh']>();
+  sharing.forEach((i) => {
+    if (tohs.has(rows[i].toh)) {
+      first = i;
+      tohs = new Set();
+    }
+    tohs.add(rows[i].toh);
+  });
   return first;
 };
 
