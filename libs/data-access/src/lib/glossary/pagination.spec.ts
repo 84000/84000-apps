@@ -443,3 +443,37 @@ describe('getGlossaryTermPassagesPage', () => {
     expect(page).toEqual({ items: [], nextCursor: null, hasMore: false });
   });
 });
+
+describe('getWorkGlossaryTermsPage, reconstructed Sanskrit', () => {
+  const row: FakeGlossaryTermIndexRow = {
+    ...createRow({
+      glossaryUuid: 'glossary-1',
+      authorityUuid: 'authority-a',
+      termNumber: 1,
+    }),
+    sanskrit_plain: 'abala, bala',
+    sanskrit_attested: 'abala (Attested Source), bala (Reconstructed Phonetic)',
+  };
+
+  it.each(['FORWARD', 'AROUND'] as const)(
+    'lists the reconstructed names only when asked, reading %s',
+    async (direction) => {
+      const read = async (withReconstructed?: boolean) => {
+        const { nodes } = await getWorkGlossaryTermsPage({
+          client: createClient([row]).client,
+          workUuid: 'work-1',
+          cursor: direction === 'AROUND' ? 'glossary-1' : null,
+          direction,
+          withReconstructed,
+        });
+        return nodes[0].names;
+      };
+
+      expect(await read(true)).toMatchObject({
+        sanskrit: 'abala, bala',
+        reconstructedSanskrit: ['bala'],
+      });
+      expect(await read()).not.toHaveProperty('reconstructedSanskrit');
+    },
+  );
+});

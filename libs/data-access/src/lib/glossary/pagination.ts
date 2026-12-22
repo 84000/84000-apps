@@ -5,6 +5,7 @@ import {
   rpcFor,
   type ContentSource,
 } from '../content-source';
+import { reconstructedNamesIn } from '../reconstructed';
 
 type ApiPaginationDirection = 'FORWARD' | 'BACKWARD' | 'AROUND';
 
@@ -21,7 +22,17 @@ export type GlossaryTermNode = {
     chinese: string | null;
     wylie: string | null;
     alternatives: string | null;
+    /** The names in `sanskrit` that are reconstructed, when asked for. */
+    reconstructedSanskrit?: string[];
   };
+};
+
+/** What a term carries for its Sanskrit names. */
+type NameOptions = {
+  /** `sanskrit` with each name's attestation label. */
+  withAttestations: boolean;
+  /** `reconstructedSanskrit` beside it. */
+  withReconstructed?: boolean;
 };
 
 export type GlossaryTermIndexRow = {
@@ -111,7 +122,8 @@ export function rowToGlossaryTermNode(
     | 'chinese'
     | 'pali'
     | 'alternatives'
-  > & { withAttestations: boolean },
+  > &
+    NameOptions,
 ): GlossaryTermNode {
   return {
     uuid: row.glossary_uuid,
@@ -128,6 +140,9 @@ export function rowToGlossaryTermNode(
         : row.sanskrit_plain,
       chinese: row.chinese,
       pali: row.pali,
+      ...(row.withReconstructed && {
+        reconstructedSanskrit: reconstructedNamesIn(row.sanskrit_attested),
+      }),
     },
   };
 }
@@ -142,14 +157,14 @@ const emptyConnection = (totalCount: number) =>
 function pageConnection(
   rows: GlossaryTermIndexRow[],
   totalCount: number,
-  withAttestations: boolean,
+  options: NameOptions,
 ): GlossaryTermConnection {
   if (rows.length === 0) {
     return emptyConnection(totalCount);
   }
 
   const nodes = rows.map((row) =>
-    rowToGlossaryTermNode({ ...row, withAttestations }),
+    rowToGlossaryTermNode({ ...row, ...options }),
   );
   const firstRow = rows[0];
   const lastRow = rows[rows.length - 1];
@@ -187,10 +202,10 @@ function aroundConnection(
   rows: GlossaryTermIndexRow[],
   { startTerm, endTerm }: { startTerm: number; endTerm: number },
   totalCount: number,
-  withAttestations: boolean,
+  options: NameOptions,
 ): GlossaryTermConnection {
   const nodes = rows.map((row) =>
-    rowToGlossaryTermNode({ ...row, withAttestations }),
+    rowToGlossaryTermNode({ ...row, ...options }),
   );
   const hasMoreBefore = startTerm > 1;
   const hasMoreAfter = endTerm < totalCount;
@@ -377,6 +392,7 @@ export const getWorkGlossaryTermsPage = async ({
   cursor,
   direction = 'FORWARD',
   withAttestations = false,
+  withReconstructed,
   source = DEFAULT_CONTENT_SOURCE,
 }: {
   client: DataClient;
@@ -385,8 +401,10 @@ export const getWorkGlossaryTermsPage = async ({
   cursor?: string | null;
   direction?: ApiPaginationDirection;
   withAttestations?: boolean;
+  withReconstructed?: boolean;
   source?: ContentSource;
 }): Promise<GlossaryTermConnection> => {
+  const names = { withAttestations, withReconstructed };
   const clampedLimit = clampGlossaryLimit(limit);
 
   if (direction === 'AROUND') {
@@ -395,7 +413,7 @@ export const getWorkGlossaryTermsPage = async ({
       workUuid,
       limit: clampedLimit,
       cursor,
-      withAttestations,
+      ...names,
       source,
     });
   }
@@ -414,7 +432,7 @@ export const getWorkGlossaryTermsPage = async ({
     if (cursor && page.cursorTermNumber === null) {
       return emptyConnection(page.totalCount);
     }
-    return pageConnection(page.rows, page.totalCount, withAttestations);
+    return pageConnection(page.rows, page.totalCount, names);
   }
 
   const relation = relationFor('glossaryTerms', source);
@@ -514,7 +532,7 @@ export const getWorkGlossaryTermsPage = async ({
 
   const pageRows = (data ?? []) as GlossaryTermIndexRow[];
   const rows = ascending ? pageRows : [...pageRows].reverse();
-  return pageConnection(rows, totalCount, withAttestations);
+  return pageConnection(rows, totalCount, names);
 };
 
 export const getWorkGlossaryTermsAround = async ({
@@ -523,6 +541,7 @@ export const getWorkGlossaryTermsAround = async ({
   limit,
   cursor,
   withAttestations,
+  withReconstructed,
   source = DEFAULT_CONTENT_SOURCE,
 }: {
   client: DataClient;
@@ -530,8 +549,10 @@ export const getWorkGlossaryTermsAround = async ({
   limit: number;
   cursor?: string | null;
   withAttestations: boolean;
+  withReconstructed?: boolean;
   source?: ContentSource;
 }): Promise<GlossaryTermConnection> => {
+  const names = { withAttestations, withReconstructed };
   if (!cursor) {
     return getWorkGlossaryTermsPage({
       client,
@@ -539,7 +560,7 @@ export const getWorkGlossaryTermsAround = async ({
       limit,
       cursor: null,
       direction: 'FORWARD',
-      withAttestations,
+      ...names,
       source,
     });
   }
@@ -563,7 +584,7 @@ export const getWorkGlossaryTermsAround = async ({
         limit: clampedLimit,
         cursor: null,
         direction: 'FORWARD',
-        withAttestations,
+        ...names,
         source,
       });
     }
@@ -571,7 +592,7 @@ export const getWorkGlossaryTermsAround = async ({
       page.rows,
       aroundWindow(page.cursorTermNumber, clampedLimit, page.totalCount),
       page.totalCount,
-      withAttestations,
+      names,
     );
   }
 
@@ -605,7 +626,7 @@ export const getWorkGlossaryTermsAround = async ({
       limit,
       cursor: null,
       direction: 'FORWARD',
-      withAttestations,
+      ...names,
     });
   }
 
@@ -621,7 +642,7 @@ export const getWorkGlossaryTermsAround = async ({
       limit,
       cursor: null,
       direction: 'FORWARD',
-      withAttestations,
+      ...names,
     });
   }
 
@@ -667,6 +688,6 @@ export const getWorkGlossaryTermsAround = async ({
     (data ?? []) as GlossaryTermIndexRow[],
     { startTerm, endTerm },
     totalCount,
-    withAttestations,
+    names,
   );
 };

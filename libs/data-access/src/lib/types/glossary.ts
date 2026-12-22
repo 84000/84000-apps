@@ -46,6 +46,8 @@ export type GlossaryTermInstance = {
     tibetan?: string;
     wylie?: string;
     alternatives?: string;
+    /** The names in `sanskrit` that are reconstructed, when asked for. */
+    reconstructedSanskrit?: string[];
   };
 };
 
@@ -64,6 +66,8 @@ export type GlossaryTermInstanceDTO = {
     tibetan?: string;
     wylie?: string;
     alternatives?: string;
+    /** The names in `sanskrit` that are reconstructed, when asked for. */
+    reconstructedSanskrit?: string[];
   };
 };
 

@@ -92,6 +92,29 @@ describe('getGlossaryInstance', () => {
     });
   });
 
+  it('lists the reconstructed Sanskrit names when asked', async () => {
+    const { client } = createMockClient({
+      published_glossaries_live: {
+        data: {
+          ...indexRow,
+          sanskrit_attested: 'sanskrit (Reconstructed Phonetic)',
+        },
+        error: null,
+      },
+    });
+
+    const result = await getGlossaryInstance({
+      client,
+      uuid: 'parent-uuid',
+      withReconstructed: true,
+    });
+
+    expect(result?.names).toMatchObject({
+      sanskrit: 'sanskrit',
+      reconstructedSanskrit: ['sanskrit'],
+    });
+  });
+
   it('does not resolve a child uuid through glossary_edges', async () => {
     const { client, fromCalls } = createMockClient({
       published_glossaries_live: { data: null, error: null },

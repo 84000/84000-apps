@@ -614,6 +614,12 @@ export type GlossaryTermNames = {
   english?: Maybe<Scalars['String']['output']>;
   /** Pali name */
   pali?: Maybe<Scalars['String']['output']>;
+  /**
+   * The names in `sanskrit` that are reconstructed (reconstructedPhonetic or
+   * reconstructedSemantic), without attestation label or asterisk. Null from the
+   * deprecated `Work.glossary`.
+   */
+  reconstructedSanskrit?: Maybe<Array<Scalars['String']['output']>>;
   /** Sanskrit name */
   sanskrit?: Maybe<Scalars['String']['output']>;
   /** Tibetan name */

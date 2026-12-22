@@ -36,6 +36,13 @@ type GlossaryTermNames {
   Alternative names to the main English name (e.g. synonyms, variant translations)
   """
   alternatives: String
+
+  """
+  The names in `sanskrit` that are reconstructed (reconstructedPhonetic or
+  reconstructedSemantic), without attestation label or asterisk. Null from the
+  deprecated `Work.glossary`.
+  """
+  reconstructedSanskrit: [String!]
 }
 
 """

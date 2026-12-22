@@ -33,6 +33,7 @@ export const glossaryInstanceResolver = async (
   const instance = await getGlossaryInstance({
     client: ctx.supabase,
     uuid: args.uuid,
+    withReconstructed: true,
     source: ctx.source,
   });
 
@@ -123,6 +124,7 @@ export const workGlossaryTermsResolver = async (
     cursor: args.cursor ?? null,
     direction: args.direction ?? 'FORWARD',
     withAttestations: args.withAttestations ?? false,
+    withReconstructed: true,
     source: ctx.source,
   });
 };
@@ -142,6 +144,7 @@ export const searchWorkGlossaryTermsResolver = async (
     query: args.query,
     limit: args.limit,
     withAttestations: args.withAttestations ?? false,
+    withReconstructed: true,
     source: ctx.source,
   });
 };
