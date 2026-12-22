@@ -115,6 +115,24 @@ describe('decisionOps', () => {
     ]);
   });
 
+  it('refuses to change an entry relinked while the snapshot was taken', () => {
+    const torn = [
+      {
+        uuid: A,
+        authorityUuid: 'y',
+        authority: { uuid: 'x', headword: null, definition: '' },
+        definition: null,
+        names: [],
+      },
+    ] as StoredEntry[];
+    expect(() =>
+      decisionOps(
+        [{ uuid: A, action: 'apply', definition: '<p>Mind.</p>' }],
+        torn,
+      ),
+    ).toThrow(`${A} was relinked while the snapshot was taken`);
+  });
+
   it('refuses a file that is not an array', () => {
     expect(() => decisionOps({ [A]: 'skip' }, stored)).toThrow(/JSON array/);
   });

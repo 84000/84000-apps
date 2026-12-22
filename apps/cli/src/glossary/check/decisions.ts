@@ -44,8 +44,13 @@ function problem(
   if (d.action !== 'apply' && d.action !== 'skip')
     return `has action ${JSON.stringify(d.action)}: give apply or skip`;
   if (d.action === 'skip') return null;
-  if (!entries.get(uuid)?.authorityUuid)
+  const entry = entries.get(uuid) as StoredEntry;
+  if (!entry.authorityUuid)
     return 'has no authority in the snapshot, so a relink could not be refused: download it again';
+  // check chose its finding by `authority`, which a snapshot reads apart from
+  // the entry: an op expecting the entry's would let a relink in between pass.
+  if (entry.authority && entry.authority.uuid !== entry.authorityUuid)
+    return 'was relinked while the snapshot was taken, so its finding is for the old authority: skip it, and check a new download';
   if (!has(d, 'definition') && !has(d, 'definitionRend'))
     return 'is an apply with neither definition nor definitionRend';
   if (has(d, 'definition') && typeof d.definition !== 'string')
@@ -56,7 +61,7 @@ function problem(
     !RENDS.includes(d.definitionRend)
   )
     return `has definitionRend ${JSON.stringify(d.definitionRend)}: give null or one of ${GLOSSARY_DEFINITION_RENDS.join(', ')}`;
-  const stored = entries.get(uuid)?.definitionRend ?? null;
+  const stored = entry.definitionRend ?? null;
   // apply-work-edits takes only allowed values in expect, so it would refuse
   // the op's whole batch.
   if (has(d, 'definitionRend') && stored !== null && !RENDS.includes(stored))
@@ -67,9 +72,9 @@ function problem(
 /**
  * Each `apply` decision as one op setting only the fields it gives and
  * expecting the entry's authority and the stored value of each. Throws, naming
- * every entry, when a decision is malformed, names an entry the snapshot lacks
- * or an apply one with no stored authority, gives an apply nothing to set or a
- * rend outside the allowed values, or repeats an entry.
+ * every entry, when a decision is malformed, names an entry the snapshot lacks,
+ * applies to one with no authority or two that disagree, gives an apply nothing
+ * to set or a rend outside the allowed values, or repeats an entry.
  */
 export function decisionOps(
   decisions: unknown,
