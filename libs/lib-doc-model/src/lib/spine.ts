@@ -1,5 +1,7 @@
 import { Array as YArray, Doc, Map as YMap, transact } from 'yjs';
 import { renumberLabelsFrom } from './labels';
+import { numberOf, restoreLabelsFrom } from './restore-labels';
+import { collapseLabelChanges } from './label-changes';
 import {
   METAS_KEY,
   ORDER_KEY,
@@ -114,6 +116,9 @@ export class Spine {
       ...(typeof entry.get('sort') === 'number'
         ? { sort: entry.get('sort') as number }
         : {}),
+      ...(typeof entry.get('ownNumber') === 'string'
+        ? { ownNumber: entry.get('ownNumber') as string }
+        : {}),
       ...(entry.get('parent') ? { parent: entry.get('parent') as string } : {}),
       ...(entry.get('depth') ? { depth: entry.get('depth') as number } : {}),
     };
@@ -224,6 +229,7 @@ export class Spine {
           const entry = this.metas.get(uuid);
           if (entry) {
             entry.delete('sort');
+            entry.delete('ownNumber');
             this.restored.add(uuid);
           } else {
             this.deletedOnServer.add(uuid);
@@ -277,7 +283,11 @@ export class Spine {
         this.order.insert(at, [passage.uuid]);
         this.metas.set(
           passage.uuid,
-          metaMap(gone ? { ...passage, sort: undefined } : passage),
+          metaMap(
+            gone
+              ? { ...passage, sort: undefined, ownNumber: undefined }
+              : passage,
+          ),
         );
         if (gone) this.restored.add(passage.uuid);
         // Put back, e.g. by undo: nothing to delete after all.
@@ -296,6 +306,10 @@ export class Spine {
   /**
    * Remove passages, renumbering from the position the first removal left.
    *
+   * Passages that were never saved are the exception: the save has nothing to
+   * delete, so nothing after them is renumbered in the store, and here the
+   * labels go back to what they were without them. See `restoreLabelsFrom`.
+   *
    * Takes a set rather than one uuid because a cross-passage delete removes a
    * contiguous run, and doing that as one transaction keeps the intermediate
    * states — where the order and the metadata disagree — off the wire.
@@ -311,6 +325,14 @@ export class Spine {
         const firstIndex = current.findIndex((uuid) => targets.has(uuid));
         if (firstIndex < 0) return;
 
+        const unsaved = current.every(
+          (uuid) => !targets.has(uuid) || this.storedSort(uuid) === undefined,
+        );
+        if (unsaved && options.renumber !== false) {
+          labelChanges = this.removeUnsaved(current, targets);
+          return;
+        }
+
         const anchorIndex = Math.max(0, firstIndex - 1);
         const anchorLabel = this.meta(current[anchorIndex])?.label;
 
@@ -324,12 +346,48 @@ export class Spine {
           this.metas.delete(current[i]);
         }
         if (options.renumber !== false) {
-          labelChanges = this.renumberRun(anchorIndex, anchorLabel);
+          labelChanges = this.releaseNumbers(
+            this.renumberRun(anchorIndex, anchorLabel),
+          );
         }
       },
       SPINE_ORIGIN,
     );
     return labelChanges;
+  }
+
+  /** Remove passages the server never had, undoing what adding each did. */
+  private removeUnsaved(order: string[], targets: Set<string>): LabelChange[] {
+    const changes: LabelChange[] = [];
+    // Last first, so each index stays valid.
+    for (let at = order.length - 1; at >= 0; at--) {
+      if (!targets.has(order[at])) continue;
+      const removedLabel = this.meta(order[at])?.label ?? '';
+      this.order.delete(at, 1);
+      this.metas.delete(order[at]);
+      const entries = this.entries();
+      restoreLabelsFrom(entries, at, removedLabel).forEach((to, index) => {
+        const { uuid, label: from } = entries[index];
+        changes.push({ uuid, from, to });
+        this.metas.get(uuid)?.set('label', to);
+      });
+    }
+    return collapseLabelChanges(changes);
+  }
+
+  /**
+   * Take the passages a save will renumber off their own numbers: from here
+   * they follow the passage before them. Returns the changes with that
+   * recorded, for undo.
+   */
+  private releaseNumbers(changes: LabelChange[]): LabelChange[] {
+    return changes.map((change) => {
+      const entry = this.metas.get(change.uuid);
+      const own = entry?.get('ownNumber') as string | undefined;
+      if (!own || numberOf(change.from) === numberOf(change.to)) return change;
+      entry?.set('ownNumber', '');
+      return { ...change, own: { from: own, to: '' } };
+    });
   }
 
   /**
@@ -362,7 +420,9 @@ export class Spine {
         this.order.delete(from, 1);
         this.order.insert(to, [uuid]);
         if (options.renumber !== false) {
-          labelChanges = this.renumberRun(anchorIndex, anchorLabel);
+          labelChanges = this.releaseNumbers(
+            this.renumberRun(anchorIndex, anchorLabel),
+          );
         }
       },
       SPINE_ORIGIN,
@@ -370,11 +430,26 @@ export class Spine {
     return { moved: true, from, to, labelChanges };
   }
 
-  /** Set one passage's label, leaving the rest of the run alone. */
-  setLabel(uuid: string, label: string) {
+  /**
+   * Set one passage's label, leaving the rest of the run alone. A saved
+   * passage keeps it as its own, whatever unsaved passages come and go.
+   */
+  setLabel(uuid: string, label: string): LabelChange | null {
     const entry = this.metas.get(uuid);
-    if (!entry) return;
-    transact(this.doc, () => entry.set('label', label), SPINE_ORIGIN);
+    if (!entry) return null;
+    const change: LabelChange = {
+      uuid,
+      from: (entry.get('label') as string) ?? '',
+      to: label,
+    };
+    if (this.storedSort(uuid) !== undefined) {
+      change.own = {
+        from: entry.get('ownNumber') as string | undefined,
+        to: numberOf(label),
+      };
+    }
+    this.applyLabelChanges([change], 'to');
+    return change;
   }
 
   /** Set what rows nest under. An absent parent is the top level. */
@@ -500,21 +575,77 @@ export class Spine {
   }
 
   /**
-   * Set several labels at once, without renumbering.
+   * Set labels to one side of the changes given, without renumbering.
    *
    * The command log's route back to a previous labelling: it holds the exact
    * before/after pairs the original renumber produced, so restoring them is a
    * write, not a recomputation.
    */
-  applyLabels(changes: { uuid: string; label: string }[]) {
+  applyLabelChanges(changes: LabelChange[], side: 'from' | 'to') {
     if (!changes.length) return;
     transact(
       this.doc,
-      () => {
-        changes.forEach(({ uuid, label }) => {
-          this.metas.get(uuid)?.set('label', label);
-        });
-      },
+      () =>
+        changes.forEach((change) => {
+          const entry = this.metas.get(change.uuid);
+          if (!entry) return;
+          entry.set('label', change[side]);
+          if (!change.own) return;
+          const own = change.own[side];
+          if (own === undefined) entry.delete('ownNumber');
+          else entry.set('ownNumber', own);
+        }),
+      SPINE_ORIGIN,
+    );
+  }
+
+  /**
+   * Relabel passages for a move of saved passages, which the save renumbers
+   * for. Returns the changes to record.
+   */
+  relabel(changes: LabelChange[]): LabelChange[] {
+    this.applyLabelChanges(changes, 'to');
+    let recorded = changes;
+    transact(
+      this.doc,
+      () => (recorded = this.releaseNumbers(changes)),
+      SPINE_ORIGIN,
+    );
+    return recorded;
+  }
+
+  /** Adopt labels the server gave passages in a save. */
+  adoptLabels(rows: { uuid: string; label: string }[]) {
+    if (!rows.length) return;
+    transact(
+      this.doc,
+      () =>
+        rows.forEach(({ uuid, label }) => {
+          const entry = this.metas.get(uuid);
+          entry?.set('label', label);
+          entry?.set('ownNumber', numberOf(label));
+        }),
+      SPINE_ORIGIN,
+    );
+  }
+
+  /**
+   * Take every label as stored, after a save. While a passage added during it
+   * is still unsaved, the labels hold its shift, so the numbers from before
+   * the save are kept until the next one.
+   */
+  settleLabels() {
+    const entries = this.entries();
+    if (entries.some((entry) => entry.sort === undefined)) return;
+    transact(
+      this.doc,
+      () =>
+        entries.forEach(({ uuid, label, ownNumber }) => {
+          const number = numberOf(label);
+          if (ownNumber !== number) {
+            this.metas.get(uuid)?.set('ownNumber', number);
+          }
+        }),
       SPINE_ORIGIN,
     );
   }

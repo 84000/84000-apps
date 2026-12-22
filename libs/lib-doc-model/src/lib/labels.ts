@@ -85,13 +85,8 @@ export const renumberLabelsFrom = (
   const anchor = labels[anchorIndex];
   if (!anchor) return changed;
 
-  const parts = anchor.split('.');
-  const depth = parts.length;
-  const prefix = depth > 1 ? `${parts.slice(0, -1).join('.')}.` : '';
-  const hasToh = (index: number) => {
-    const toh = tohs?.[index];
-    return Array.isArray(toh) ? toh.length > 0 : !!toh;
-  };
+  const depth = labelDepth(anchor);
+  const prefix = seriesPrefix(anchor);
 
   let expected = incrementLabel(anchor);
   // The slot the last passage in the run was given, for its variants.
@@ -102,11 +97,11 @@ export const renumberLabelsFrom = (
     const label = labels[i];
     if (!label) continue;
 
-    const labelDepth = label.split('.').length;
+    const at = labelDepth(label);
     // Shallower means we have left the anchor's sequence entirely.
-    if (labelDepth < depth) break;
+    if (at < depth) break;
     // Deeper means a child of the passage above: it takes its parent's number.
-    if (labelDepth > depth) {
+    if (at > depth) {
       if (head.from !== head.to && label.startsWith(`${head.from}.`)) {
         changed.set(i, `${head.to}${label.slice(head.from.length)}`);
       }
@@ -115,7 +110,9 @@ export const renumberLabelsFrom = (
     if (prefix && !label.startsWith(prefix)) break;
 
     const variant =
-      label === labels[previous.index] && hasToh(i) && hasToh(previous.index);
+      label === labels[previous.index] &&
+      hasToh(tohs?.[i]) &&
+      hasToh(tohs?.[previous.index]);
     if (variant) {
       if (label !== previous.label) changed.set(i, previous.label);
       previous = { index: i, label: previous.label };
@@ -136,3 +133,11 @@ export const renumberLabelsFrom = (
 /** How many levels a label has: `1.2` has two, an empty label none. */
 export const labelDepth = (label: string) =>
   label ? label.split('.').length : 0;
+
+/** What every label of a series starts with: `1.2.` for `1.2.3`. */
+export const seriesPrefix = (label: string) =>
+  label.slice(0, label.lastIndexOf('.') + 1);
+
+/** Whether a passage belongs to particular Tohoku texts of its work. */
+export const hasToh = (toh: unknown) =>
+  Array.isArray(toh) ? toh.length > 0 : !!toh;

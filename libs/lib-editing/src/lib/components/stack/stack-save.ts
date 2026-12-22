@@ -371,7 +371,7 @@ export const saveStackWork = async (
   );
   // The labels the server settled on for what it saved, unless changed since.
   const sentLabels = new Map(passages.map((p) => [p.uuid, p.label]));
-  work.spine.applyLabels(
+  work.spine.adoptLabels(
     (result.passages ?? []).filter(
       (row) =>
         typeof row.label === 'string' &&
@@ -381,7 +381,7 @@ export const saveStackWork = async (
   );
   // Inserting or deleting renumbers the rest of a series server-side.
   if (result.renumberedPassages?.length) {
-    work.spine.applyLabels(result.renumberedPassages);
+    work.spine.adoptLabels(result.renumberedPassages);
   }
 
   // Placing shifted the sorts from the first placed passage on, including
@@ -389,6 +389,8 @@ export const saveStackWork = async (
   if (placed.length) {
     await refreshSorts(work, client, placedFrom, createdUuids);
   }
+  // Once every new passage has a stored sort.
+  work.spine.settleLabels();
   return { outcome: 'saved' };
 };
 

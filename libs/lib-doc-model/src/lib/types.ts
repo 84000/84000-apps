@@ -72,6 +72,14 @@ export type PassageMeta = {
    * Absent for a passage created locally and not yet saved.
    */
   sort?: number;
+  /**
+   * Its number in its series apart from the unsaved passages around it, for
+   * deleting one of those to go back to: the last part of the stored label,
+   * or of one given by hand. Empty once a change that a save renumbers for,
+   * such as deleting a saved passage, relabels it: it then follows the
+   * passage before it. Absent for a passage not saved yet.
+   */
+  ownNumber?: string;
   /** The row this one nests under, such as an entry's heading. */
   parent?: string;
   /** Nesting depth below the top level. Absent means zero. */
@@ -130,6 +138,8 @@ export type LabelChange = {
   uuid: string;
   from: string;
   to: string;
+  /** Its `ownNumber` before and after, when that changed too. */
+  own?: { from?: string; to?: string };
 };
 
 /** A passage's type changed by an operation. */

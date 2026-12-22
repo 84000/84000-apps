@@ -1,0 +1,187 @@
+import { WorkDocument } from './work-document';
+import { para, testSchema } from './schema.fixture';
+import { meta } from './work-document.fixture';
+
+/** A saved work of these labels: passages `p0`, `p1`… with stored sorts. */
+const saved = (labels: string[], tohs: Record<number, string> = {}) => {
+  const work = new WorkDocument({ workUuid: 'work-1', schema: testSchema });
+  work.seedSpine(
+    labels.map((label, i) => ({
+      ...meta(`p${i}`, label),
+      sort: 10 * (i + 1),
+      ...(tohs[i] ? { toh: tohs[i] as never } : {}),
+    })),
+  );
+  labels.forEach((_, i) => {
+    work.store.create(`p${i}`, [para(`text ${i}`, `a-${i}`)]);
+    work.store.peek(`p${i}`)?.markSynced();
+  });
+  return work;
+};
+
+const labels = (work: WorkDocument) =>
+  work.spine.entries().map((entry) => entry.label);
+
+const addAfter = (work: WorkDocument, uuid: string) =>
+  work.insert({ type: 'translation' }, work.spine.indexOf(uuid) + 1).uuid;
+
+const GAP = ['1.1.40', '1.1.41', '1.1.43', '1.1.44', '1.1.45'];
+
+describe('deleting a passage that was never saved', () => {
+  it('leaves a stored gap as it was', () => {
+    const work = saved(GAP);
+    const added = addAfter(work, 'p1');
+    expect(labels(work)[2]).toBe('1.1.42');
+    work.remove([added]);
+    expect(labels(work)).toEqual(GAP);
+  });
+
+  it('leaves the gap when a split is merged back', () => {
+    const work = saved(GAP);
+    const tail = work.split('p1', 3)?.uuid ?? '';
+    work.merge(tail);
+    expect(labels(work)).toEqual(GAP);
+  });
+
+  it.each([
+    ['no gap', ['1.1', '1.2', '1.3', '1.4']],
+    ['a gap further on', ['1.1', '1.2', '1.3', '1.5', '1.6']],
+    ['a wide gap', ['1.1', '1.4', '1.5']],
+    ['a repeated label', ['1.1', '1.2', '1.2', '1.3']],
+    ['child passages', ['1.1', '1.2', '1.2.1', '1.2.3', '1.3', '1.5']],
+    ['a series that starts late', ['1.3', '1.4', '1.6']],
+  ])('restores every label with %s', (_, stored) => {
+    stored.forEach((_label, i) => {
+      const work = saved(stored);
+      work.remove([addAfter(work, `p${i}`)]);
+      expect(labels(work)).toEqual(stored);
+    });
+  });
+
+  it('restores the labels after one added first in its series', () => {
+    const stored = ['n.1', 'n.2', 'n.4'];
+    const work = saved(stored);
+    const { uuid } = work.insert({ type: 'endnotes', label: 'n.1' }, 0);
+    expect(labels(work)).toEqual(['n.1', 'n.2', 'n.3', 'n.4']);
+    work.remove([uuid]);
+    expect(labels(work)).toEqual(stored);
+  });
+
+  it('keeps per-text variants on one number', () => {
+    const stored = ['1.1', '1.2', '1.2', '1.4'];
+    const work = saved(stored, { 1: 'toh1', 2: 'toh2' });
+    work.remove([addAfter(work, 'p0')]);
+    expect(labels(work)).toEqual(stored);
+  });
+
+  it('leaves the labels as if only the other unsaved passage was added', () => {
+    const only = saved(GAP);
+    addAfter(only, 'p0');
+    const both = saved(GAP);
+    const first = addAfter(both, 'p0');
+    const second = addAfter(both, first);
+    const third = addAfter(both, 'p1');
+
+    both.remove([third]);
+    both.remove([first]);
+    expect(labels(both)).toEqual(labels(only));
+    both.remove([second]);
+    expect(labels(both)).toEqual(GAP);
+  });
+
+  it('restores them when several are deleted at once', () => {
+    const work = saved(GAP);
+    const a = addAfter(work, 'p0');
+    const b = addAfter(work, 'p3');
+    work.remove([a, b]);
+    expect(labels(work)).toEqual(GAP);
+  });
+
+  it('restores a child series whose parent an unsaved passage moved', () => {
+    const work = saved(['1.1', '1.2', '1.2.1', '1.2.3', '1.3']);
+    const parent = addAfter(work, 'p0');
+    const child = addAfter(work, 'p2');
+    work.remove([child]);
+    expect(labels(work)).toEqual([
+      '1.1',
+      '1.2',
+      '1.3',
+      '1.3.1',
+      '1.3.3',
+      '1.4',
+    ]);
+    work.remove([parent]);
+    expect(labels(work)).toEqual(['1.1', '1.2', '1.2.1', '1.2.3', '1.3']);
+  });
+
+  it('keeps a label given by hand', () => {
+    const work = saved(GAP);
+    const added = addAfter(work, 'p0');
+    work.setLabel('p3', '1.1.50');
+    work.remove([added]);
+    expect(labels(work)).toEqual([
+      '1.1.40',
+      '1.1.41',
+      '1.1.43',
+      '1.1.50',
+      '1.1.45',
+    ]);
+  });
+
+  it('undoes and redoes to the labels each step had', () => {
+    const work = saved(GAP);
+    const added = addAfter(work, 'p0');
+    const shifted = labels(work);
+    work.remove([added]);
+    work.undo();
+    expect(labels(work)).toEqual(shifted);
+    work.undo();
+    expect(labels(work)).toEqual(GAP);
+    work.redo();
+    expect(labels(work)).toEqual(shifted);
+    work.redo();
+    expect(labels(work)).toEqual(GAP);
+  });
+
+  it('leaves the gap when it is moved away before it is deleted', () => {
+    const work = saved(GAP);
+    const added = addAfter(work, 'p1');
+    work.movePassages([added], { uuid: 'p3', edge: 'after' });
+    expect(labels(work)).toEqual([...GAP.slice(0, 4), '1.1.45', '1.1.46']);
+    work.remove([added]);
+    expect(labels(work)).toEqual(GAP);
+  });
+});
+
+describe('deleting a saved passage', () => {
+  it('still closes up the series, gap and all', () => {
+    const work = saved(GAP);
+    work.remove(['p0']);
+    expect(labels(work)).toEqual(['1.1.40', '1.1.41', '1.1.42', '1.1.43']);
+  });
+
+  it('keeps the series closed when an unsaved one is deleted after', () => {
+    const work = saved(GAP);
+    const before = addAfter(work, 'p0');
+    work.remove(['p1']);
+    expect(labels(work)).toEqual([
+      '1.1.40',
+      '1.1.41',
+      '1.1.42',
+      '1.1.43',
+      '1.1.44',
+    ]);
+    work.remove([addAfter(work, 'p2')]);
+    work.remove([before]);
+    expect(labels(work)).toEqual(['1.1.40', '1.1.41', '1.1.42', '1.1.43']);
+  });
+
+  it('leaves the gap again once that delete is undone', () => {
+    const work = saved(GAP);
+    work.remove(['p0']);
+    work.undo();
+    expect(labels(work)).toEqual(GAP);
+    work.remove([addAfter(work, 'p1')]);
+    expect(labels(work)).toEqual(GAP);
+  });
+});

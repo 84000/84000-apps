@@ -2,10 +2,8 @@ import {
   incrementLabel,
   labelDepth as depthOf,
   renumberLabelsFrom,
+  seriesPrefix,
 } from './labels';
-
-const prefixOf = (label: string) =>
-  depthOf(label) > 1 ? `${label.split('.').slice(0, -1).join('.')}.` : '';
 
 /**
  * The labels after a run of passages moved, by position in the new order.
@@ -46,7 +44,7 @@ export const labelsAfterMove = ({
     label && depthOf(label) === headDepth ? [start + i] : [],
   );
   const original = new Map(heads.map((at) => [at, labels[at]]));
-  const prefix = prefixOf(labels[heads[0]]);
+  const prefix = seriesPrefix(labels[heads[0]]);
   const inSeries = (label: string) =>
     depthOf(label) === headDepth && label.startsWith(prefix);
 

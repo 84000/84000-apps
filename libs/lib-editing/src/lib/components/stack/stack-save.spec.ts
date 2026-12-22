@@ -1158,3 +1158,90 @@ describe('trackEdits', () => {
     edits.stop();
   });
 });
+
+// DEV-1027: the save has nothing to write for a passage added and deleted
+// before it, so the labels shown must be the stored ones.
+describe('saving after a new passage was added beside a label gap', () => {
+  beforeEach(() => {
+    dataAccess.savePassagesWithDeletions.mockReset();
+    dataAccess.savePassagesWithDeletions.mockResolvedValue({ success: true });
+    dataAccess.getPassageSorts.mockReset();
+  });
+
+  const gapped = () => {
+    const work = new WorkDocument({ workUuid: 'w1', schema });
+    work.seedSpine(
+      ['1.1.41', '1.1.43', '1.1.44'].map((label, i) => ({
+        uuid: `p${i}`,
+        label,
+        type: 'translation' as const,
+        sort: 10 * (i + 1),
+      })),
+    );
+    ['p0', 'p1', 'p2'].forEach((uuid) => {
+      work.store.create(uuid, [para(uuid)]);
+      work.store.peek(uuid)?.markSynced();
+    });
+    return work;
+  };
+  const labelsOf = (work: WorkDocument) =>
+    work.spine.entries().map((entry) => entry.label);
+  const add = (work: WorkDocument) =>
+    work.insert({ type: 'translation' }, 1).uuid;
+
+  it('has nothing to save once it is deleted, and shows the gap', async () => {
+    const work = gapped();
+    work.remove([add(work)]);
+    expect(labelsOf(work)).toEqual(['1.1.41', '1.1.43', '1.1.44']);
+    expect(hasUnsavedStackChanges(work)).toBe(false);
+    expect((await saveStackWork(work)).outcome).toBe('none');
+  });
+
+  it('saves a later passage under its stored label', async () => {
+    const work = gapped();
+    work.remove([add(work)]);
+    edit(work, 'p2', 'changed');
+    await saveStackWork(work);
+    expect(
+      dataAccess.savePassagesWithDeletions.mock.calls[0][0].passages,
+    ).toEqual([expect.objectContaining({ uuid: 'p2', label: '1.1.44' })]);
+  });
+
+  it('closes the gap when it is saved before it is deleted', async () => {
+    const work = gapped();
+    const added = add(work);
+    dataAccess.getPassageSorts.mockResolvedValue(
+      new Map([
+        ['p1', 21],
+        ['p2', 31],
+        [added, 11],
+      ]),
+    );
+    await saveStackWork(work);
+    work.remove([added]);
+    expect(labelsOf(work)).toEqual(['1.1.41', '1.1.42', '1.1.43']);
+    await saveStackWork(work);
+    expect(
+      dataAccess.savePassagesWithDeletions.mock.calls[1][0].deletedUuids,
+    ).toEqual([added]);
+
+    // Stored now, so they are what a later add and delete goes back to.
+    work.remove([add(work)]);
+    expect(labelsOf(work)).toEqual(['1.1.41', '1.1.42', '1.1.43']);
+  });
+
+  it('goes back to the labels the save gave', async () => {
+    const work = gapped();
+    work.remove(['p0']);
+    dataAccess.savePassagesWithDeletions.mockResolvedValue({
+      success: true,
+      renumberedPassages: [
+        { uuid: 'p1', label: '1.1.41' },
+        { uuid: 'p2', label: '1.1.42' },
+      ],
+    });
+    await saveStackWork(work);
+    work.remove([add(work)]);
+    expect(labelsOf(work)).toEqual(['1.1.41', '1.1.42']);
+  });
+});

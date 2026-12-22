@@ -2,7 +2,7 @@ import type { CommandLog, StructuralCommand } from './command-log';
 import type { PassageDocStore } from './doc-store';
 import type { EndNoteLinkUpkeep } from './end-note-link-upkeep';
 import type { Spine } from './spine';
-import type { FocusTarget, LabelChange } from './types';
+import type { FocusTarget } from './types';
 
 /** Records a work's commands and replays them for undo and redo. */
 export class WorkHistory {
@@ -110,7 +110,7 @@ export class WorkHistory {
       if (change.after === null) return;
       this.store.ensure(change.uuid).replaceContent(change.after);
     });
-    this.applyLabels(command.labels, 'to');
+    this.spine.applyLabelChanges(command.labels, 'to');
     this.applyTypes(command, 'to');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
@@ -139,7 +139,7 @@ export class WorkHistory {
       if (change.before === null) return;
       this.store.ensure(change.uuid).replaceContent(change.before);
     });
-    this.applyLabels(command.labels, 'from');
+    this.spine.applyLabelChanges(command.labels, 'from');
     this.applyTypes(command, 'from');
     if (command.kind === 'label') this.markRelabeledDirty(command);
     if (command.kind === 'reorder') this.markMovedDirty(command);
@@ -182,11 +182,5 @@ export class WorkHistory {
       this.spine.setType(change.uuid, change[side]);
       this.store.markDirty(change.uuid);
     });
-  }
-
-  private applyLabels(changes: LabelChange[], side: 'from' | 'to') {
-    this.spine.applyLabels(
-      changes.map((change) => ({ uuid: change.uuid, label: change[side] })),
-    );
   }
 }
