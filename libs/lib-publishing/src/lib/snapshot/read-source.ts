@@ -9,6 +9,7 @@
 
 import {
   DRAFT_ONLY_ANNOTATIONS,
+  stripDefinitionSources,
   type ContentSource,
   type DataClient,
 } from '@eightyfourthousand/data-access';
@@ -162,7 +163,7 @@ export const readSourceGlossary = async (
     return readDraftGlossary({ client, workUuid: work.uuid });
   }
   const version = published(work);
-  const terms = await readKeyset<
+  const rows = await readKeyset<
     PublishedGlossaryTerm & Record<string, unknown>
   >({
     build: () =>
@@ -180,6 +181,10 @@ export const readSourceGlossary = async (
     nullableSort: true,
     what: 'published glossary',
   });
+  const terms = rows.map((term) => ({
+    ...term,
+    definition: term.definition && stripDefinitionSources(term.definition),
+  }));
   // Instances may cite a term's other names; edges are not versioned, as publish's own
   // check resolves them.
   const edges = await readByIn<GlossaryEdgeRow & Record<string, unknown>>({

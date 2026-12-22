@@ -156,4 +156,24 @@ describeLive('published definitions (live)', () => {
       htmlToText(`${UNMARKED} ${STANDARD}`),
     );
   });
+
+  it('the published copy marks its standard and work parts, and the draft term does not', async () => {
+    const published = await db
+      .from('published_glossaries')
+      .select('definition, search_text')
+      .eq('version_uuid', version)
+      .eq('glossary_uuid', composed)
+      .single();
+    check(published.error, 'read the published term');
+    expect(published.data?.definition).toBe(
+      `<div data-definition-source="work">${UNMARKED}</div> ` +
+        `<div data-definition-source="standard">${STANDARD}</div>`,
+    );
+    const draft = await db
+      .rpc('glossary_term_by_uuid', { p_glossary_uuid: composed })
+      .single<{ definition: string; search_text: string }>();
+    check(draft.error, 'read the draft term');
+    expect(draft.data?.definition).toBe(`${UNMARKED} ${STANDARD}`);
+    expect(published.data?.search_text).toBe(draft.data?.search_text);
+  });
 });

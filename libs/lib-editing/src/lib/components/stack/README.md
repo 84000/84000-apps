@@ -750,10 +750,13 @@ drop the kept markup.
 The row shows the definition as readers see it (`definitionLayout`, which
 agrees with `termDefinition`). The authority's standard definition is read
 with the entries (`GlossaryWork.standards`, by authority) and drawn read-only
-under a "Standard definition" label (`GlossaryRowStandard`): alone, with the
+under the label readers see (`GlossaryRowStandard`): alone, with the
 entry's own text hidden (`StackRow`'s `contentHidden`), for
 `overrideWithStandard`; after the editable own text for append, before it for
-prepend. The entry panel hands the standard of the authority it reads to
+prepend, where the own text gets its label too. `DefinitionSourceLabel` holds
+the wording and `isDefinitionSourceLabeled` the rule, for the row and for
+`GlossaryDefinitionHtml`, which draws published definitions from the wrappers
+publishing adds. The entry panel hands the standard of the authority it reads to
 `setGlossaryStandard`, so a relink redraws the row. Until an authority is
 read, the row shows only the entry's own text. A row whose own text is hidden
 takes no focus (`hidesContent`): keyboard navigation passes over it.

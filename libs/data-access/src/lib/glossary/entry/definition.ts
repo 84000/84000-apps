@@ -2,19 +2,21 @@ import {
   GLOSSARY_DEFINITION_ALLOWLIST,
   htmlHasText,
   sanitizeHtml,
+  stripDefinitionSources,
 } from '../../html';
 import { stripCommentMarks } from '../../html/comment-marks';
 
 /**
  * A definition as it is written: reduced to the glossary allowlist, and `null`
- * when no text is left.
+ * when no text is left. Text copied from a published definition loses the
+ * wrappers that mark its sources: only publishing adds them.
  */
 export const storedGlossaryDefinition = (
   definition: string | null,
 ): string | null => {
   if (definition === null) return null;
   const html = sanitizeHtml({
-    html: definition,
+    html: stripDefinitionSources(definition),
     allowlist: GLOSSARY_DEFINITION_ALLOWLIST,
     trim: false,
   });

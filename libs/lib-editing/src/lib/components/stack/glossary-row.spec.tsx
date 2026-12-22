@@ -161,7 +161,14 @@ describe('glossaryRowChrome', () => {
     const footer = render(<div>{chrome.footer}</div>).container;
     const standardIn = (container: HTMLElement) =>
       container.querySelector('[data-glossary-row-standard]');
+    const labels = (container: HTMLElement) =>
+      [
+        ...container.querySelectorAll<HTMLElement>(
+          '[data-definition-source-label]',
+        ),
+      ].map((label) => label.textContent);
     return {
+      labels: { above: labels(header), below: labels(footer) },
       hidden: chrome.contentHidden,
       inHeader: standardIn(header),
       inFooter: standardIn(footer),
@@ -176,7 +183,7 @@ describe('glossaryRowChrome', () => {
   it('shows the standard alone, read-only, and hides the own text, for overrideWithStandard', () => {
     const row = drawn('overrideWithStandard', '<p>A kind of being.</p>');
     expect(row.hidden).toBe(true);
-    expect(row.inHeader?.textContent).toContain('Standard definition');
+    expect(row.inHeader?.textContent).toContain('From the 84000 Glossary');
     expect(row.inHeader?.textContent).toContain('A kind of being.');
     expect(row.inFooter).toBeNull();
   });
@@ -192,10 +199,46 @@ describe('glossaryRowChrome', () => {
     expect(prepend.inFooter).toBeNull();
   });
 
+  it('labels the parts as the reader does', () => {
+    const standard = 'From the 84000 Glossary';
+    const work = 'In this text';
+    const labels = (rend: string, definition: string | null = '<p>S.</p>') =>
+      drawn(rend, definition).labels;
+    expect(labels('overrideWithStandard')).toEqual({
+      above: [standard],
+      below: [],
+    });
+    expect(labels('prependWithStandard')).toEqual({
+      above: [standard, work],
+      below: [],
+    });
+    expect(labels('appendWithStandard')).toEqual({
+      above: [],
+      below: [standard],
+    });
+    for (const blank of [null, '', '<p></p>']) {
+      expect(labels('overrideWithStandard', blank).above).toEqual([]);
+      expect(labels('prependWithStandard', blank).above).toEqual([]);
+    }
+  });
+
+  it('does not label an own text that has no words', () => {
+    for (const blank of ['', '<p></p>']) {
+      const row = drawn('prependWithStandard', '<p>S.</p>', blank);
+      expect(row.hidden).toBe(false);
+      expect(row.labels.above).toEqual(['From the 84000 Glossary']);
+    }
+  });
+
   it('draws no standard for an own definition, nor once the own text quotes it', () => {
     for (const rend of ['incompatibleWithStandard', null]) {
       const row = drawn(rend, '<p>Standard.</p>');
-      expect(row).toEqual({ hidden: false, inHeader: null, inFooter: null });
+      expect(row).toEqual({
+        labels: { above: [], below: [] },
+        hidden: false,
+        inHeader: null,
+        inFooter: null,
+      });
     }
     const quoted = drawn('appendWithStandard', '<p>A god.</p>');
     expect(quoted.inFooter).toBeNull();
@@ -204,7 +247,12 @@ describe('glossaryRowChrome', () => {
 
   it('shows the own text until the authority is read', () => {
     const row = drawn('overrideWithStandard', undefined);
-    expect(row).toEqual({ hidden: false, inHeader: null, inFooter: null });
+    expect(row).toEqual({
+      labels: { above: [], below: [] },
+      hidden: false,
+      inHeader: null,
+      inFooter: null,
+    });
   });
 
   it('says so when an override has no standard to show', () => {

@@ -9,6 +9,7 @@ import { GatedFeature } from '@eightyfourthousand/lib-instr';
 import { cn } from '@eightyfourthousand/lib-utils';
 import { useRef } from 'react';
 import { useGlossaryInstanceListener } from '../hooks/useGlossaryInstanceListener';
+import { GlossaryDefinitionHtml } from './GlossaryDefinitionHtml';
 import { GlossaryPassagesLink } from './GlossaryPassagesLink';
 
 export const GlossaryInstanceBody = ({
@@ -63,11 +64,9 @@ export const GlossaryInstanceBody = ({
         )}
       </Ul>
       {instance.definition && (
-        <div
-          ref={ref}
-          className="glossary-instance-definition"
-          dangerouslySetInnerHTML={{ __html: instance.definition }}
-        />
+        <div ref={ref}>
+          <GlossaryDefinitionHtml html={instance.definition} />
+        </div>
       )}
       {showPassages && (
         <GlossaryPassagesLink

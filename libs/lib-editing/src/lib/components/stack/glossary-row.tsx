@@ -3,11 +3,13 @@
 import { useSyncExternalStore } from 'react';
 import {
   englishNameOf,
+  isDefinitionSourceLabeled,
   type GlossaryEntry,
   type GlossaryEntryName,
 } from '@eightyfourthousand/data-access';
 import { Button } from '@eightyfourthousand/design-system';
 
+import { DefinitionSourceLabel } from '../shared/glossary/DefinitionSourceLabel';
 import { GlossaryPassagesLink } from '../shared/glossary/GlossaryPassagesLink';
 import {
   markedName,
@@ -21,7 +23,7 @@ import {
   keepMyGlossaryEntry,
   takeTheirGlossaryEntry,
 } from './glossary-save';
-import { glossaryRowLayout } from './glossary-row-layout';
+import { glossaryRowLayout, hasDefinitionText } from './glossary-row-layout';
 import { GlossaryRowStandard } from './GlossaryRowStandard';
 import { renderGlossaryRow, type GlossaryWork } from './glossary-work';
 import { useStackWork } from './stack-work-context';
@@ -183,6 +185,15 @@ export const glossaryRowChrome = (
   // Until the authority is read the row shows only what it holds.
   const standard = controller.getGlossaryStandard(entry.authorityUuid);
   const layout = glossaryRowLayout(entry, standard);
+  const ownLabeled =
+    layout.own &&
+    hasDefinitionText(entry.definition) &&
+    isDefinitionSourceLabeled(
+      'work',
+      layout.standard === 'before' && hasDefinitionText(standard)
+        ? 'standard'
+        : null,
+    );
   const standardRow = <GlossaryRowStandard definition={standard ?? null} />;
   return {
     contentHidden: !layout.own,
@@ -195,6 +206,7 @@ export const glossaryRowChrome = (
           uuid={uuid}
           onRemove={(passages) => controller.forgetGlossaryRow(uuid, passages)}
         />
+        {ownLabeled && <DefinitionSourceLabel source="work" />}
       </>
     ),
     footer: (

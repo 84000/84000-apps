@@ -61,6 +61,44 @@ describe('GlossaryInstanceBody', () => {
   });
 });
 
+describe('GlossaryInstanceBody definition sources', () => {
+  const STANDARD =
+    '<div data-definition-source="standard"><p>Standard.</p></div>';
+  const WORK = '<div data-definition-source="work"><p>Own.</p></div>';
+
+  /** The definition's text, block by block. */
+  const shown = (definition: string) => {
+    const { container } = render(
+      <GlossaryInstanceBody instance={{ ...instance, definition }} />,
+    );
+    return [
+      ...container.querySelectorAll(
+        '[data-definition-source-label], .glossary-instance-definition',
+      ),
+    ].map((block) => block.textContent?.trim());
+  };
+
+  it('labels the standard, and the own text only after it', () => {
+    expect(shown(STANDARD)).toEqual(['From the 84000 Glossary', 'Standard.']);
+    expect(shown(`${STANDARD} ${WORK}`)).toEqual([
+      'From the 84000 Glossary',
+      'Standard.',
+      'In this text',
+      'Own.',
+    ]);
+    expect(shown(`${WORK} ${STANDARD}`)).toEqual([
+      'Own.',
+      'From the 84000 Glossary',
+      'Standard.',
+    ]);
+  });
+
+  it('shows an unmarked definition whole, without a label', () => {
+    expect(shown('<p>Standard.</p> <p>Own.</p>')).toEqual(['Standard. Own.']);
+    expect(shown('')).toEqual([]);
+  });
+});
+
 describe('GlossaryInstanceBody authority link', () => {
   const ENTRY = 'a1a1a1a1-0000-4000-8000-000000000001';
   const AUTHORITY_A = 'b2b2b2b2-0000-4000-8000-00000000000a';
