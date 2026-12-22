@@ -51,7 +51,10 @@ export interface SearchActionContext {
     nextSelection?: SearchPendingSelection | null;
   }) => Promise<void>;
   searchQuery: string;
+  /** The results are not yet those of `searchQuery`, or are being refreshed. */
   searching: boolean;
+  /** The last search failed, so what it would have found is unknown. */
+  searchFailed: boolean;
   scrollActiveOccurrenceIntoView: () => void;
   setActiveOccurrenceIndex: (index: number) => void;
   setShouldScrollActiveOccurrence: (shouldScroll: boolean) => void;
@@ -98,6 +101,8 @@ export const SearchButton = ({
 }: SearchButtonProps) => {
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
+  // What the last finished search was for.
+  const [searched, setSearched] = useState('');
   const [hasResults, setHasResults] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -119,6 +124,9 @@ export const SearchButton = ({
   const pendingOccurrenceSelectionRef = useRef<SearchPendingSelection | null>(
     null,
   );
+  // The search on screen, so that an answer to an earlier one is dropped.
+  const currentSearchRef = useRef('');
+  const currentRefreshRef = useRef<() => Promise<void>>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const passageOccurrences = useMemo(
@@ -160,12 +168,20 @@ export const SearchButton = ({
     });
   }, []);
 
+  const searchKey = JSON.stringify([workUuid, toh, useRegex, searchQuery]);
   const refreshSearch = useCallback(
     async (options: { nextSelection?: SearchPendingSelection | null } = {}) => {
+      if (currentSearchRef.current !== searchKey) {
+        // Asked for by a replace that the user has typed past: what it changed
+        // may be in the results of the search on screen.
+        return currentRefreshRef.current?.();
+      }
       if (!searchQuery || !workUuid || !toh) {
         setResults(undefined);
         setHasResults(false);
         setSearchFailed(false);
+        setSearched(searchKey);
+        setSearching(false);
         return;
       }
 
@@ -182,6 +198,7 @@ export const SearchButton = ({
       } catch (error) {
         console.error('Search failed:', error);
       }
+      if (currentSearchRef.current !== searchKey) return;
       setSearchFailed(!nextResults);
       setHasResults(
         !!nextResults &&
@@ -191,6 +208,7 @@ export const SearchButton = ({
             nextResults.glossaries.length > 0),
       );
       setResults(nextResults);
+      setSearched(searchKey);
 
       if ('nextSelection' in options) {
         pendingOccurrenceSelectionRef.current = options.nextSelection ?? null;
@@ -198,8 +216,14 @@ export const SearchButton = ({
 
       setSearching(false);
     },
-    [searchQuery, toh, useRegex, workUuid],
+    [searchKey, searchQuery, toh, useRegex, workUuid],
   );
+
+  // Before the effect that searches, which reads them.
+  useEffect(() => {
+    currentSearchRef.current = searchKey;
+    currentRefreshRef.current = refreshSearch;
+  }, [refreshSearch, searchKey]);
 
   const setActiveOccurrenceIndex = useCallback(
     (nextIndex: number) => {
@@ -388,7 +412,8 @@ export const SearchButton = ({
       passages: results?.passages || [],
       refreshSearch,
       searchQuery,
-      searching,
+      searching: searching || searched !== searchKey,
+      searchFailed,
       scrollActiveOccurrenceIntoView,
       setActiveOccurrenceIndex,
       setShouldScrollActiveOccurrence,
@@ -405,7 +430,10 @@ export const SearchButton = ({
       results?.alignments,
       results?.passages,
       scrollActiveOccurrenceIntoView,
+      searchFailed,
+      searchKey,
       searchQuery,
+      searched,
       searching,
       setActiveOccurrenceIndex,
       useRegex,

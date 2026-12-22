@@ -22,7 +22,11 @@ import {
   saveBibliographyWork,
   unsavedBibliographyChanges,
 } from './bibliography-work';
-import { saveGlossaryWork, unsavedGlossaryChanges } from './glossary-save';
+import {
+  adoptGlossaryDefinitions,
+  saveGlossaryWork,
+  unsavedGlossaryChanges,
+} from './glossary-save';
 import {
   applyServerPassages,
   hasUnsavedStackChanges,
@@ -135,6 +139,9 @@ export const StackWorkProvider = ({
       unsavedChanges: () => unsavedStackChanges(work) + unsavedOthers(),
       revision: edits.revision,
       applyReplaced: (passages) => applyServerPassages(work, passages),
+      applyReplacedDefinitions: (entries) => {
+        if (glossary) adoptGlossaryDefinitions(glossary, entries);
+      },
       deleteEndnote: (endNote) => deleteStackEndnote({ stack, endNote }),
       // The passages and glossary entries named load first, so anchors
       // outside the window go too.

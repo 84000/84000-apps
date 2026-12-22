@@ -3,7 +3,10 @@
 import { createContext } from 'react';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { Work } from '@eightyfourthousand/data-access';
-import { type ReplacedPassage } from '@eightyfourthousand/client-graphql';
+import {
+  type ReplacedGlossaryDefinition,
+  type ReplacedPassage,
+} from '@eightyfourthousand/client-graphql';
 import { toast } from '@eightyfourthousand/design-system';
 import { type DirtyStore } from './hooks/useDirtyStore';
 
@@ -58,6 +61,8 @@ export type SaveHandler = {
   revision?: () => string;
   /** Take in passages the server rewrote, such as by a replace. */
   applyReplaced?: (passages: ReplacedPassage[]) => void;
+  /** Take in glossary definitions the server rewrote, such as by a replace. */
+  applyReplacedDefinitions?: (entries: ReplacedGlossaryDefinition[]) => void;
   /** Delete an endnote and its links, if the handler holds the endnotes. */
   deleteEndnote?: (uuid: string) => Promise<boolean>;
   /**
@@ -108,6 +113,8 @@ export interface EditorContextState {
    */
   setReadOnlyChosen: (readOnly: boolean) => Promise<void>;
   applyReplacedPassages: (passages: ReplacedPassage[]) => Promise<void>;
+  /** Show glossary definitions as a replace left them. */
+  applyReplacedDefinitions: (entries: ReplacedGlossaryDefinition[]) => void;
   /** Delete an endnote through the passage stack. False when it can't. */
   deleteEndnote: (uuid: string) => Promise<boolean>;
   /**
@@ -182,6 +189,9 @@ export const EditorContext = createContext<EditorContextState>({
     // No-op when outside provider (reader mode)
   },
   applyReplacedPassages: async () => {
+    // No-op when outside provider
+  },
+  applyReplacedDefinitions: () => {
     // No-op when outside provider
   },
   deleteEndnote: async () => false,

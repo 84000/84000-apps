@@ -5,6 +5,7 @@ import type {
 } from '@eightyfourthousand/data-access';
 
 import {
+  adoptGlossaryDefinitions,
   discardGlossaryEdit,
   keepMyGlossaryEntry,
   saveGlossaryWork,
@@ -380,5 +381,32 @@ describe('resolving a conflict', () => {
     await conflicted();
     keepMyGlossaryEntry(glossary, 't2');
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('adoptGlossaryDefinitions', () => {
+  it('shows what the server wrote, and saves later edits against it', async () => {
+    adoptGlossaryDefinitions(glossary, [
+      { uuid: 't2', definition: '<p>A ruler.</p>' },
+      { uuid: 'not-held', definition: '<p>x</p>' },
+    ]);
+
+    expect(textOf(glossary, 't2')).toBe('A ruler.');
+    expect(unsavedGlossaryChanges(glossary)).toBe(0);
+
+    edit(glossary, 't2', 'A great ruler.');
+    mockSave.mockResolvedValue(saved(entry('t2', '<p>A great ruler.</p>')));
+    await saveGlossaryWork(glossary, client);
+    expect(mockSave.mock.calls[0][0].before.definition).toBe('<p>A ruler.</p>');
+  });
+
+  it('keeps a row with unsaved edits, and the entry they were made to', () => {
+    edit(glossary, 't2', 'Mine.');
+    adoptGlossaryDefinitions(glossary, [
+      { uuid: 't2', definition: '<p>A ruler.</p>' },
+    ]);
+
+    expect(textOf(glossary, 't2')).toBe('Mine.');
+    expect(glossary.entries.get('t2')?.definition).toBe(STORED['t2']);
   });
 });
