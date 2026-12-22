@@ -92,6 +92,13 @@ describe('markReconstructedTitle', () => {
     ).toBe('*Devi');
   });
 
+  it('goes by the title-page titles, not an other title worded the same', () => {
+    const other = title({ type: 'otherTitle', attestation: undefined });
+
+    expect(markReconstructedTitle('Devi', [title({}), other])).toBe('*Devi');
+    expect(markReconstructedTitle('Devi', [other])).toBe('Devi');
+  });
+
   it('leaves it when no Sanskrit title has that wording', () => {
     expect(
       markReconstructedTitle('Devi', [

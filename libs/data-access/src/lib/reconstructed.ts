@@ -3,6 +3,7 @@ import {
   isReconstructed,
   TITLE_ATTESTATIONS,
   type Titles,
+  type TitleType,
 } from './types/title';
 
 /** The label `sanskrit_attested` puts after a reconstructed name. */
@@ -47,17 +48,27 @@ export const markReconstructedNames = (
     .join(', ');
 };
 
+/** The title types a title page draws its lines from. */
+const TITLE_PAGE_TYPES: readonly TitleType[] = [
+  'mainTitle',
+  'longTitle',
+  'subtitle',
+];
+
 /**
  * A Sanskrit title as the title page shows it: marked when every Sanskrit
- * title of the work with that wording is reconstructed, and left alone when
- * none has it or they disagree.
+ * title-page title of the work with that wording is reconstructed, and left
+ * alone when none has it or they disagree.
  */
 export const markReconstructedTitle = (
   content: string,
   titles: Titles = [],
 ): string => {
   const matches = titles.filter(
-    (title) => title.language === 'Sa-Ltn' && title.title === content,
+    (title) =>
+      title.language === 'Sa-Ltn' &&
+      title.title === content &&
+      TITLE_PAGE_TYPES.includes(title.type),
   );
   return matches.length &&
     matches.every((title) => isReconstructed(title.attestation))
