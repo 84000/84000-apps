@@ -5,7 +5,7 @@
  */
 
 import { GLOSSARY_DEFINITION_RENDS } from '@eightyfourthousand/data-access/ops';
-import type { StoredEntry } from '../import/entry-diff';
+import { authorityFault, type StoredEntry } from '../import/entry-diff';
 
 /** One decision in decisions.json. */
 export interface Decision {
@@ -45,11 +45,12 @@ function problem(
     return `has action ${JSON.stringify(d.action)}: give apply or skip`;
   if (d.action === 'skip') return null;
   const entry = entries.get(uuid) as StoredEntry;
-  if (!entry.authorityUuid)
+  const fault = authorityFault(entry);
+  if (fault === 'missing')
     return 'has no authority in the snapshot, so a relink could not be refused: download it again';
   // check chose its finding by `authority`, which a snapshot reads apart from
   // the entry: an op expecting the entry's would let a relink in between pass.
-  if (entry.authority && entry.authority.uuid !== entry.authorityUuid)
+  if (fault === 'relinked')
     return 'was relinked while the snapshot was taken, so its finding is for the old authority: skip it, and check a new download';
   if (!has(d, 'definition') && !has(d, 'definitionRend'))
     return 'is an apply with neither definition nor definitionRend';

@@ -171,6 +171,10 @@ export function buildOps(
       continue;
     }
     if (row.status === 'update' && row.patch) {
+      if (!row.patch.expect.authority)
+        throw new Error(
+          'comparison.json was written by an older eft, whose updates would not catch a relink: run compare again.',
+        );
       planned.push({
         row: row.row,
         op: { op: 'patch-glossary-entry', ...row.patch },

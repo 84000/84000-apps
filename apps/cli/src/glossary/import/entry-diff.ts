@@ -36,6 +36,18 @@ export interface StoredEntry {
   readerDefinition?: string;
 }
 
+/**
+ * Why a patch of a stored entry could not be guarded against a relink, or null
+ * when it can: the patch expects `authorityUuid`, and a snapshot reads
+ * `authority` apart from it.
+ */
+export function authorityFault(entry: StoredEntry) {
+  if (!entry.authorityUuid) return 'missing';
+  if (entry.authority && entry.authority.uuid !== entry.authorityUuid)
+    return 'relinked';
+  return null;
+}
+
 /** A name as an op's `names` or `expect.names` takes it. */
 export type OpName = {
   glossaryUuid?: string;
@@ -50,6 +62,7 @@ export type OpName = {
 export interface EntryDiff {
   set: { names?: OpName[]; definition?: string };
   expect: {
+    authority: string;
     names?: OpName[];
     definition?: string | null;
     definitionRend?: string | null;
@@ -304,7 +317,13 @@ export function diffEntry(row: ParsedRow, stored: StoredEntry): EntryDiff {
       s.attestation = n.attestation;
     }
   }
-  const diff: EntryDiff = { set: {}, expect: {}, changes, problems, warnings };
+  const diff: EntryDiff = {
+    set: {},
+    expect: { authority: stored.authorityUuid },
+    changes,
+    problems,
+    warnings,
+  };
   if (changes.length) {
     diff.set.names = names;
     diff.expect.names = stored.names.map(asOpName).map(asExpectName);

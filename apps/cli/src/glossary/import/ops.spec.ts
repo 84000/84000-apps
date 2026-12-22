@@ -36,7 +36,7 @@ const updated = (row: number, glossMode = 'match'): RowResult => ({
   patch: {
     uuid: `e${row}`,
     set: { definition: '<p>x</p>' },
-    expect: { definition: null },
+    expect: { authority: `a${row}`, definition: null },
   },
 });
 
@@ -80,7 +80,7 @@ describe('buildOps', () => {
         op: 'patch-glossary-entry',
         uuid: 'e3',
         set: { definition: '<p>x</p>' },
-        expect: { definition: null },
+        expect: { authority: 'a3', definition: null },
       },
       {
         op: 'upsert-glossary-entry',
@@ -97,6 +97,15 @@ describe('buildOps', () => {
         },
       },
     ]);
+  });
+
+  it('refuses a comparison whose update expects no authority, unless it is skipped', () => {
+    const old = updated(2);
+    delete (old.patch?.expect as { authority?: string }).authority;
+    const build = (decisions: Record<string, string>) =>
+      buildOps(comparisonOf([old]), decisions, [], options);
+    expect(() => build({})).toThrow(/older eft.*run compare again/);
+    expect(build({ '2': 'skip' }).batches).toEqual([]);
   });
 
   it('leaves out skipped rows and new rows without a usable decision', () => {

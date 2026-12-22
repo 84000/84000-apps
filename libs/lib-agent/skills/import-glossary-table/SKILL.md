@@ -102,7 +102,9 @@ picks one. Each row is then:
   a new or respelled Wylie name without Tibetan script whose script can't be
   spelled from it with certainty,
   matching several entries, an English that matches an entry whose Tibetan
-  differs, or another row matching the same entry or giving the same term.
+  differs, another row matching the same entry or giving the same term, or an
+  update of an entry the snapshot gives no authority or that was relinked while
+  the snapshot was taken (download it again and compare again).
 
 Entries of the glossary no row matches are listed as missing from the table,
 under **not in the table**. They are never deleted.
@@ -190,6 +192,13 @@ many batches there are. A batch in `plan.json`'s `oversized` holds one op whose
 dry run may not fit in a tool result: tell the editor which row it is, and
 write it only after they have checked it in the report.
 
+Each `patch-glossary-entry` expects the entry's authority, so
+`apply-work-edits` refuses it if the entry has been relinked since the
+snapshot. If one's `expect` has no `authority`, this eft is older than the
+skill and would not catch a relink: stop, write nothing, and tell the editor
+the import needs the newer eft release that arrives with the next release of
+the 84000 plugins.
+
 For each file, in order:
 
 1. Call `apply-work-edits` with its `workUuid`, its `ops` and `dryRun: true`.
@@ -199,9 +208,9 @@ For each file, in order:
 3. Call it again without `dryRun`.
 
 If a call is refused, stop and report it: a refused `expect` means the entry
-changed since the snapshot, so download it again and start from step 3. If a
-group comes back `applied: "unknown"`, follow `reference/import-model/glossary.md`
-before sending anything again.
+changed or was relinked since the snapshot, so download it again and start from
+step 3. If a group comes back `applied: "unknown"`, follow
+`reference/import-model/glossary.md` before sending anything again.
 
 ## 8. Hand-off
 

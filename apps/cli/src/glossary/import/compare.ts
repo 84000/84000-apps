@@ -1,6 +1,7 @@
 import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import { englishKey } from '../candidates';
 import {
+  authorityFault,
   diffEntry,
   newEntry,
   tibetanKeys,
@@ -58,6 +59,14 @@ export interface Comparison {
     missing: number;
   };
 }
+
+/** Why an update of an entry is not written, by its `authorityFault`. */
+const UNGUARDED = {
+  missing:
+    'the entry has no authority in the snapshot, so a relink could not be refused: download it again',
+  relinked:
+    'the entry was relinked while the snapshot was taken: download it again',
+};
 
 const englishOf = (e: StoredEntry) =>
   (
@@ -181,6 +190,8 @@ export function compareRows(
       result.reasons.push(...diff.problems);
       result.warnings.push(...diff.warnings);
       if (diff.authorityDefinition) result.authorityDefinition = true;
+      const fault = diff.changes.length ? authorityFault(stored) : null;
+      if (fault) result.reasons.push(UNGUARDED[fault]);
       if (result.reasons.length) continue;
       if (diff.changes.length) {
         result.status = 'update';
