@@ -115,6 +115,29 @@ describe('getGlossaryInstance', () => {
     });
   });
 
+  it("returns the entry's number", async () => {
+    const stored: Record<string, unknown> = { ...indexRow, term_number: 332 };
+    let columns: string[] = [];
+    const builder = {
+      select: (selected: string) => {
+        columns = selected.split(',').map((column) => column.trim());
+        return builder;
+      },
+      eq: () => builder,
+      limit: () => builder,
+      maybeSingle: () =>
+        Promise.resolve({
+          data: Object.fromEntries(columns.map((c) => [c, stored[c]])),
+          error: null,
+        }),
+    };
+    const client = { from: () => builder } as unknown as DataClient;
+
+    const result = await getGlossaryInstance({ client, uuid: 'parent-uuid' });
+
+    expect(result?.termNumber).toBe(332);
+  });
+
   it('does not resolve a child uuid through glossary_edges', async () => {
     const { client, fromCalls } = createMockClient({
       published_glossaries_live: { data: null, error: null },
@@ -144,7 +167,7 @@ describe('getGlossaryInstance, draft source', () => {
     authority: 'authority-uuid',
     workUuid: 'work-uuid',
     definition: 'a definition',
-    termNumber: 0,
+    termNumber: 332,
     names: {
       english: 'English',
       tibetan: 'tibetan',
@@ -156,7 +179,11 @@ describe('getGlossaryInstance, draft source', () => {
     },
   };
 
-  /** glossary_term_by_uuid answers from `rows` by uuid; glossary_edges answers `edge`. */
+  /**
+   * glossary_term_by_uuid answers from `rows` by uuid, numbering nothing;
+   * glossary_terms_page numbers the entry it is read around; glossary_edges
+   * answers `edge`.
+   */
   const createDraftClient = ({
     rows,
     rpcError = null,
@@ -171,6 +198,17 @@ describe('getGlossaryInstance, draft source', () => {
     const client = {
       rpc: jest.fn((fn: string, args: Record<string, unknown>) => {
         rpcCalls.push({ fn, args });
+        if (fn === 'glossary_terms_page') {
+          const cursor = args['p_cursor'] as string;
+          return Promise.resolve({
+            data: {
+              total_count: 400,
+              cursor_term_number: 332,
+              terms: [{ ...(rows[cursor] as object), term_number: 332 }],
+            },
+            error: null,
+          });
+        }
         const uuid = args['p_glossary_uuid'] as string;
         return {
           maybeSingle: () =>
@@ -221,6 +259,15 @@ describe('getGlossaryInstance, draft source', () => {
     expect(result).toEqual(expected);
     expect(rpcCalls).toEqual([
       { fn: 'glossary_term_by_uuid', args: { p_glossary_uuid: 'parent-uuid' } },
+      {
+        fn: 'glossary_terms_page',
+        args: {
+          p_work_uuid: 'work-uuid',
+          p_cursor: 'parent-uuid',
+          p_direction: 'AROUND',
+          p_limit: 1,
+        },
+      },
     ]);
     expect(fromCalls).toEqual([]);
   });
@@ -237,11 +284,13 @@ describe('getGlossaryInstance, draft source', () => {
       source: 'draft',
     });
 
+    // The parent's entry and number.
     expect(result).toEqual(expected);
-    expect(rpcCalls.map((call) => call.args['p_glossary_uuid'])).toEqual([
-      'child-uuid',
-      'parent-uuid',
-    ]);
+    expect(
+      rpcCalls.map(
+        (call) => call.args['p_glossary_uuid'] ?? call.args['p_cursor'],
+      ),
+    ).toEqual(['child-uuid', 'parent-uuid', 'parent-uuid']);
     expect(fromCalls).toEqual(['glossary_edges']);
   });
 
@@ -354,6 +403,14 @@ describe('getGlossaryInstances, published source', () => {
     ]);
   });
 
+  it("returns each entry's number", async () => {
+    const { client } = createPagedClient([{ ...term(1), term_number: 181 }]);
+
+    const [result] = await getGlossaryInstances({ client, uuid: 'work-uuid' });
+
+    expect(result.termNumber).toBe(181);
+  });
+
   it('returns attested Sanskrit only when asked for attestations', async () => {
     const { client } = createPagedClient([term(1)]);
 
@@ -370,38 +427,56 @@ describe('getGlossaryInstances, published source', () => {
 });
 
 describe('getGlossaryInstances, draft source', () => {
-  it('reads show_glossary_entries with the attestation flag, sorted by English name', async () => {
-    const rpc = jest.fn(() =>
-      Promise.resolve({
-        data: {
-          work_uuid: 'work-uuid',
-          glossary_entries: [
-            {
-              uuid: 'g-b',
-              authority_uuid: 'a',
+  const entry = (uuid: string, english: string) => ({
+    uuid,
+    authority_uuid: 'a',
+    work_uuid: 'work-uuid',
+    names: { english },
+  });
+
+  /** `show_glossary_entries` numbers nothing; `glossary_terms_for_work` does. */
+  const createListClient = (numbersError: unknown = null) => {
+    const numbers = {
+      select: () => numbers,
+      order: () => numbers,
+      limit: () =>
+        Promise.resolve({
+          data: numbersError
+            ? null
+            : [
+                { glossary_uuid: 'g-a', term_number: 1 },
+                { glossary_uuid: 'g-b', term_number: 2 },
+              ],
+          error: numbersError,
+        }),
+    };
+    const rpc = jest.fn((fn: string) =>
+      fn === 'glossary_terms_for_work'
+        ? numbers
+        : Promise.resolve({
+            data: {
               work_uuid: 'work-uuid',
-              names: { english: 'Beta' },
+              glossary_entries: [entry('g-b', 'Beta'), entry('g-a', 'Alpha')],
             },
-            {
-              uuid: 'g-a',
-              authority_uuid: 'a',
-              work_uuid: 'work-uuid',
-              names: { english: 'Alpha' },
-            },
-          ],
-        },
-        error: null,
-      }),
+            error: null,
+          }),
     );
     const from = jest.fn();
-    const client = { rpc, from } as unknown as DataClient;
+    return { client: { rpc, from } as unknown as DataClient, rpc, from };
+  };
 
-    const result = await getGlossaryInstances({
+  const read = (client: DataClient) =>
+    getGlossaryInstances({
       client,
       uuid: 'work-uuid',
       withAttestations: true,
       source: 'draft',
     });
+
+  it('reads show_glossary_entries with the attestation flag, sorted by English name', async () => {
+    const { client, rpc, from } = createListClient();
+
+    const result = await read(client);
 
     expect(rpc).toHaveBeenCalledWith('show_glossary_entries', {
       v_work_uuid: 'work-uuid',
@@ -409,5 +484,28 @@ describe('getGlossaryInstances, draft source', () => {
     });
     expect(from).not.toHaveBeenCalled();
     expect(result.map((instance) => instance.uuid)).toEqual(['g-a', 'g-b']);
+  });
+
+  it("returns each entry's number", async () => {
+    const { client, rpc } = createListClient();
+
+    const result = await read(client);
+
+    expect(rpc).toHaveBeenCalledWith('glossary_terms_for_work', {
+      p_work_uuid: 'work-uuid',
+    });
+    expect(result.map((instance) => instance.termNumber)).toEqual([1, 2]);
+  });
+
+  it('keeps the entries, unnumbered, when the numbers cannot be read', async () => {
+    const spy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const { client } = createListClient({ message: 'boom' });
+
+    const result = await read(client);
+
+    expect(result.map((instance) => instance.termNumber)).toEqual([0, 0]);
+    spy.mockRestore();
   });
 });

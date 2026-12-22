@@ -58,6 +58,8 @@ export type GlossaryTermInstanceDTO = {
   authority_uuid: string;
   work_uuid: string;
   definition?: string;
+  /** Absent from a read that does not number entries. */
+  term_number?: number;
   names: {
     chinese?: string;
     english?: string;
@@ -108,7 +110,7 @@ export const glossaryTermInstanceFromDTO = (
     authority: dto.authority_uuid,
     workUuid: dto.work_uuid,
     definition: dto.definition,
-    termNumber: 0,
+    termNumber: dto.term_number ?? 0,
     names: dto.names,
   };
 };
