@@ -527,6 +527,19 @@ describe('Titles reconstructed Sanskrit', () => {
     expect(container.querySelector('.title-main')?.textContent).toBe('*Devi');
   });
 
+  it('goes by the row it shows, not a long title worded the same', () => {
+    const { container } = render(
+      <Titles
+        titles={[
+          ...RECONSTRUCTED,
+          { uuid: 'r-2', title: 'Devi', language: 'Sa-Ltn', type: 'longTitle' },
+        ]}
+      />,
+    );
+
+    expect(container.querySelector('.title-main')?.textContent).toBe('*Devi');
+  });
+
   it('edits the stored text, without the asterisk', async () => {
     await openDialog({ titles: RECONSTRUCTED });
 

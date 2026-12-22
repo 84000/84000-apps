@@ -7,6 +7,7 @@ import {
   Imprint,
   markReconstructedTitle,
   saveWorkTitles,
+  Title as TitleData,
   Titles as TitlesData,
   TitleType,
 } from '@eightyfourthousand/data-access';
@@ -83,16 +84,20 @@ export const Titles = ({
   let main = '';
   const authors = imprint?.tibetanAuthors || [];
 
-  const footer =
-    imprint?.mainTitles?.['Sa-Ltn'] ||
-    mainTitles.find((t) => t.language === 'Sa-Ltn')?.title;
+  // A title read from its own row goes by that row's attestation.
+  const shown = (title?: TitleData) =>
+    title?.language === 'Sa-Ltn'
+      ? markReconstructedTitle(title.title, [title])
+      : title?.title;
+
+  const imprintSanskrit = imprint?.mainTitles?.['Sa-Ltn'];
+  const footer = imprintSanskrit
+    ? markReconstructedTitle(imprintSanskrit, titles)
+    : shown(mainTitles.find((t) => t.language === 'Sa-Ltn'));
 
   // The first main title stands in for a missing English one, and may be the
   // Sanskrit one.
-  const standIn =
-    mainTitles[0]?.language === 'Sa-Ltn'
-      ? markReconstructedTitle(mainTitles[0].title, titles)
-      : mainTitles[0]?.title;
+  const standIn = shown(mainTitles[0]);
 
   switch (variant) {
     case 'tibetan': {
@@ -183,7 +188,7 @@ export const Titles = ({
       <TitlesCard
         header={header}
         main={main}
-        footer={footer && markReconstructedTitle(footer, titles)}
+        footer={footer}
         toh={imprint?.toh}
         section={imprint?.section}
         authors={authors}

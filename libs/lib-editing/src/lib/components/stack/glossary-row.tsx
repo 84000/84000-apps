@@ -3,15 +3,16 @@
 import { useSyncExternalStore } from 'react';
 import {
   englishNameOf,
-  isReconstructed,
-  markReconstructed,
   type GlossaryEntry,
   type GlossaryEntryName,
 } from '@eightyfourthousand/data-access';
 import { Button } from '@eightyfourthousand/design-system';
 
 import { GlossaryPassagesLink } from '../shared/glossary/GlossaryPassagesLink';
-import { nameLanguageLabel } from '../shared/glossary/glossary-languages';
+import {
+  markedName,
+  nameLanguageLabel,
+} from '../shared/glossary/glossary-languages';
 import type { WorkDocument } from '@eightyfourthousand/lib-doc-model';
 import type { StackController } from './StackController';
 import { glossaryDefinitionToContent } from './glossary-codec';
@@ -33,11 +34,6 @@ const languageLabel = ({ language, termType }: GlossaryEntryName) => {
   if (language === 'en' && termType === ALTERNATIVE) return 'Alternative';
   return nameLanguageLabel(language);
 };
-
-const nameText = ({ language, content, attestation }: GlossaryEntryName) =>
-  language === 'Sa-Ltn' && isReconstructed(attestation)
-    ? markReconstructed(content)
-    : content;
 
 /**
  * An entry's names above its definition: the English in bold, the others
@@ -67,7 +63,7 @@ export const GlossaryRowNames = ({ entry }: { entry: GlossaryEntry }) => {
                 </span>
               )}
               <span className={name.language === 'en' ? '' : 'italic'}>
-                {nameText(name)}
+                {markedName(name)}
               </span>
             </li>
           ))}

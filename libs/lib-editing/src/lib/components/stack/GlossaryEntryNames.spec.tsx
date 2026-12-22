@@ -836,3 +836,23 @@ describe('GlossaryEntryNames', () => {
     });
   });
 });
+
+describe('GlossaryEntryNames reconstructed Sanskrit', () => {
+  const names = [
+    MAIN,
+    name('abala', 'Sa-Ltn', { attestation: 'reconstructedPhonetic' }),
+  ];
+
+  it('marks the name when it cannot be edited, keeping the label', async () => {
+    await setup({ names, readOnly: true });
+
+    expect(row('abala').textContent).toContain('*abala');
+    expect(row('abala').textContent).toContain('Reconstructed');
+  });
+
+  it('shows an editor the stored text', async () => {
+    await setup({ names });
+
+    expect(row('abala').textContent).not.toContain('*');
+  });
+});
