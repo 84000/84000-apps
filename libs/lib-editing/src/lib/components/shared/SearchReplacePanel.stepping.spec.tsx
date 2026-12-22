@@ -16,13 +16,20 @@ let mockPassages: Record<string, string> = {};
 // The search's own code runs; only the database behind it is stood in for.
 jest.mock('@eightyfourthousand/data-access/ssr', () => ({
   createServerClient: async () => ({
-    rpc: async (_name: string, { search_term }: { search_term: string }) => ({
+    rpc: async (
+      _name: string,
+      args: { search_term: string; use_regex: boolean },
+    ) => ({
       data: {
         passage_matches: [],
         bibliography_matches: [],
         glossary_matches: [],
         alignment_matches: Object.entries(mockPassages)
-          .filter(([, english]) => english.includes(search_term))
+          .filter(([, english]) =>
+            args.use_regex
+              ? new RegExp(args.search_term, 'i').test(english)
+              : english.includes(args.search_term),
+          )
           .map(([label, english]) => ({
             passage_uuid: label,
             english_label: label,
@@ -41,6 +48,18 @@ const replaceMock = jest.mocked(replace);
 replaceMock.mockImplementation(
   async ({ searchText, replaceText, targetUuids, cursorStart = 0 }) => {
     const [uuid] = targetUuids;
+    const nothing = {
+      success: true,
+      passages: [],
+      replacedOccurrenceCount: 0,
+      updatedCount: 0,
+      updatedAnnotationCount: 0,
+      deletedAnnotationCount: 0,
+      nextPassageUuid: null,
+      nextOccurrenceStart: null,
+    };
+    // Replacing a search with itself changes nothing.
+    if (searchText === replaceText) return nothing;
     const before = mockPassages[uuid];
     const at = before.indexOf(searchText, cursorStart);
     const after =
@@ -50,12 +69,10 @@ replaceMock.mockImplementation(
     const onwards = after.indexOf(searchText, at + replaceText.length);
     const next = onwards >= 0 ? onwards : after.indexOf(searchText);
     return {
-      success: true,
+      ...nothing,
       passages: [{ uuid }],
       replacedOccurrenceCount: 1,
       updatedCount: 1,
-      updatedAnnotationCount: 0,
-      deletedAnnotationCount: 0,
       nextPassageUuid: next >= 0 ? uuid : null,
       nextOccurrenceStart: next >= 0 ? next : null,
     };
@@ -70,8 +87,12 @@ const button = (name: string) =>
 
 const place = (text: string) => screen.findByText(`Occurrence ${text}`);
 
-/** Searches for "dharma" and opens Replace with a replacement typed in. */
-const open = async (found: Record<string, string>, replacement: string) => {
+/** Searches, and opens Replace with a replacement typed in. */
+const open = async (
+  found: Record<string, string>,
+  replacement: string,
+  { query = 'dharma', regex = false } = {},
+) => {
   mockPassages = { ...found };
   render(
     <SearchButton
@@ -84,15 +105,16 @@ const open = async (found: Record<string, string>, replacement: string) => {
     />,
   );
   await userEvent.click(screen.getByRole('button'));
+  if (regex) await userEvent.click(screen.getByTitle('Regex mode off'));
   fireEvent.change(screen.getByPlaceholderText('Type to search...'), {
-    target: { value: 'dharma' },
+    target: { value: query },
   });
   await userEvent.click(
     await screen.findByRole('button', { name: 'Replace', expanded: false }),
   );
   await userEvent.type(
     screen.getByPlaceholderText('Replace with...'),
-    replacement,
+    replacement.replace(/\[/g, '[['),
   );
   await waitFor(() => expect(button('Replace').disabled).toBe(false));
 };
@@ -165,6 +187,30 @@ describe('SearchReplacePanel, replacing one match at a time', () => {
 
     await place('2 of 2 in p2');
     expect(mockPassages.p1).toBe('dharma and law');
+  });
+
+  it('does not revisit its own text when the passage changed meanwhile', async () => {
+    await open({ p1: 'dharma dharma' }, 'true dharma');
+    // Someone else puts words in front of the matches after the search.
+    mockPassages.p1 = 'other dharma dharma';
+
+    await replaceOne();
+
+    expect(mockPassages.p1).toBe('other true dharma dharma');
+    await place('2 of 2 in p1');
+    await replaceOne();
+    expect(mockPassages.p1).toBe('other true dharma true dharma');
+  });
+
+  it('moves on when a regex replaced with itself changes nothing', async () => {
+    await open({ p1: 'dharma dharma' }, '[d]harma', {
+      query: '[d]harma',
+      regex: true,
+    });
+
+    await replaceOne();
+
+    await place('2 of 2 in p1');
   });
 
   it('rings a result whose active match starts the passage', async () => {

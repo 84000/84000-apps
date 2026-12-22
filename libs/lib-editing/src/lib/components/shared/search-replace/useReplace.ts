@@ -215,10 +215,18 @@ export const useReplace = ({
 
     await onPassagesReplaced?.(response.passages);
 
-    // Chosen from the list as it was: this passage can drop out of the next
-    // one, and can still match in what was just written.
-    const following =
-      passageOccurrences[searchContext.activeOccurrenceIndex + 1];
+    // The mutation looks only in this passage, and round to its start, so take
+    // its next match just when that is further on. The list as it was gives the
+    // rest: this passage can drop out of the next one.
+    const at = searchContext.activeOccurrenceIndex;
+    const onward = response.nextOccurrenceStart;
+    const following = !response.replacedOccurrenceCount
+      ? passageOccurrences[at + 1]
+      : onward != null && onward >= passage.start + replaceText.length
+        ? { passageUuid: passage.passageUuid, start: onward }
+        : passageOccurrences
+            .slice(at + 1)
+            .find((each) => each.passageUuid !== passage.passageUuid);
     // Past the last one in passages come the definitions.
     if (!following && definitions.occurrences.length) {
       goToDefinition(0);
@@ -229,10 +237,7 @@ export const useReplace = ({
         ? {
             kind: 'cursor',
             passageUuid: following.passageUuid,
-            start:
-              following.passageUuid === passage.passageUuid
-                ? passage.start + replaceText.length
-                : following.start,
+            start: following.start,
           }
         : // With nothing further on, round to the start again.
           { kind: 'index', index: 0 },
