@@ -24,7 +24,7 @@ const MAX_WORDS = 5;
 
 /** Letters, openings and endings that Wylie has and Sanskrit in IAST does not. */
 const WYLIE =
-  /['’wf]|zh|ts|dz|(?:^|\s)(?:r[kgtdbmnlszjñ]|b[kgcdtszl]|[gm][cdgszjkt]|d[gknmpb]|s[gdbl]|sn[gy]|l[kgcjtdpbh])|(?:g|ng|gs|bs|ms|[bdl])(?=\s|$)/u;
+  /[wf]|zh|dz|(?<![eo])['’]|['’](?=[iuo\s]|$)|(?:^|\s)(?:ts|r[kgtdbmnlszjñ]|b[kgcdtszl]|[gm][cdgszjkt]|d[gknmpb]|s[gdbl]|sn[gy]|l[kgcjtdpbh])|(?:g|ng|gs|bs|ms|[bdl])(?=\s|$)/u;
 
 const asTerm = (text: string): string | undefined => {
   const term = text
@@ -40,7 +40,7 @@ const asTerm = (text: string): string | undefined => {
     .replace(/^= .* (?=\S*[āīūṛṃḥṅñṭḍṇśṣ]\S*$)/, '')
     .split('=')[0]
     .trim();
-  if (!term || /[^\p{L}\p{M}\s-]/u.test(term)) return undefined;
+  if (!term || /[^\p{L}\p{M}'’\s-]/u.test(term)) return undefined;
   if (term.split(' ').length > MAX_WORDS || WYLIE.test(term)) return undefined;
   return term;
 };

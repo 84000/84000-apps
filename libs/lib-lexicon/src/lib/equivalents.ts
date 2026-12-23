@@ -65,7 +65,7 @@ const glossaryTerm = (term: string): string | undefined => {
     : term;
   if (!GLOSSARY_LETTERS.test(form)) return term;
   if (form.includes('/')) return undefined;
-  const joined = form.replace(/[aA]?\^[aA]/g, 'A').replace(/\^/g, '');
+  const joined = form.replace(/[aA]?\^[aA]/g, 'A').replace(/[\^-]/g, '');
   return normalizeSanskrit(harvardKyotoToIast(joined));
 };
 
