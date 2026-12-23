@@ -74,6 +74,10 @@ describe('term-list', () => {
     expect(glossary('mun^indra')).toEqual(['munīndra']);
   });
 
+  it('drops a hyphen and keeps the space after it', () => {
+    expect(glossary('deva- Alaya')).toEqual(['deva ālaya']);
+  });
+
   it('gives each term once', () => {
     expect(glossary('prabhAsvara. pra-bhAsvara; zUnya')).toEqual([
       'prabhāsvara',
