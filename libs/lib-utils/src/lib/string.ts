@@ -20,6 +20,35 @@ export const decodeHtmlEntities = (str: string) =>
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&amp;/g, '&');
 
+/** A numeric entity's character, or the entity as written when out of range. */
+const codePoint = (entity: string, n: number) =>
+  n <= 0x10ffff ? String.fromCodePoint(n) : entity;
+
+const NAMED_ENTITIES = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', '\u00a0'],
+]);
+
+/**
+ * Decodes numeric and common named entities in one pass, so `&amp;#160;` stays
+ * the text `&#160;`. Names are case-sensitive, as browsers read them, and an
+ * unknown one stays as written.
+ */
+export const decodeEntities = (str: string) =>
+  str.replace(
+    /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-z]+));/g,
+    (entity, hex?: string, dec?: string, name?: string) =>
+      hex
+        ? codePoint(entity, parseInt(hex, 16))
+        : dec
+          ? codePoint(entity, Number(dec))
+          : (NAMED_ENTITIES.get(name ?? '') ?? entity),
+  );
+
 /** Plain text from an HTML fragment: tags dropped, entities decoded, whitespace collapsed. */
 export const htmlToText = (html: string) =>
   decodeHtmlEntities(html.replace(/<[^>]*>/g, ''))
@@ -54,8 +83,9 @@ export const parseToh = (toh: string) =>
 // runs so each part is compared in turn, and only the first Toh in a list of
 // them decides the order.
 const tohParts = (toh: string) =>
-  (toh.trim().split(/[\s,]+/)[0] || '').replace(/^toh/i, '').match(/\d+|\D+/g) ??
-  [];
+  (toh.trim().split(/[\s,]+/)[0] || '')
+    .replace(/^toh/i, '')
+    .match(/\d+|\D+/g) ?? [];
 
 const comparePart = (a: string, b: string) => {
   const numA = Number.parseInt(a, 10);
@@ -99,8 +129,7 @@ export const compareIgnoringArticles = (a: string, b: string) =>
 export const isUuid = (str: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(str);
 
-export const isXmlId = (str: string) =>
-  /^UT\d+-\d+-\d+(-[\w]+)*$/.test(str);
+export const isXmlId = (str: string) => /^UT\d+-\d+-\d+(-[\w]+)*$/.test(str);
 
 /**
  * Escapes text for interpolation into HTML markup.

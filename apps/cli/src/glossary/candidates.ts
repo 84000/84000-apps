@@ -8,6 +8,7 @@
 import { join } from 'node:path';
 import { toEwtsWithWarnings } from '@eightyfourthousand/lib-tibetan';
 import {
+  decodeEntities,
   removeDiacritics,
   removeSoftHyphens,
 } from '@eightyfourthousand/lib-utils/string';
@@ -143,39 +144,9 @@ const values = (cell: string) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
-/** A numeric entity's character, or the entity as written when out of range. */
-const codePoint = (entity: string, n: number) =>
-  n <= 0x10ffff ? String.fromCodePoint(n) : entity;
-
 /** Tags that end a line of text: replaced by a space, so lines stay apart. */
 const BREAKING_TAG =
   /<\/?(?:p|br|div|li|ul|ol|h[1-6]|blockquote|tr|td|th)\b[^>]*>/gi;
-
-const NAMED = new Map([
-  ['amp', '&'],
-  ['lt', '<'],
-  ['gt', '>'],
-  ['quot', '"'],
-  ['apos', "'"],
-  ['nbsp', '\u00a0'],
-]);
-
-/**
- * Entities decoded in one pass, so `&amp;#160;` stays the text `&#160;`.
- * lib-utils' `decodeHtmlEntities` decodes one name after another and knows
- * no numeric entities. Names are case-sensitive, as browsers read them; an
- * unknown one stays as written.
- */
-const decodeEntities = (s: string) =>
-  s.replace(
-    /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-z]+));/g,
-    (e, hex?: string, dec?: string, name?: string) =>
-      hex
-        ? codePoint(e, parseInt(hex, 16))
-        : dec
-          ? codePoint(e, Number(dec))
-          : (NAMED.get(name ?? '') ?? e),
-  );
 
 /**
  * Visible text of HTML whose tags are handled: entities decoded after tags

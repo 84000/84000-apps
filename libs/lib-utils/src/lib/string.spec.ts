@@ -1,6 +1,7 @@
 import {
   compareIgnoringArticles,
   compareToh,
+  decodeEntities,
   decodeHtmlEntities,
   escapeHtml,
   escapeHtmlAttribute,
@@ -87,9 +88,7 @@ describe('stripLeadingArticles', () => {
     expect(stripLeadingArticles('Theft of the Jewel')).toBe(
       'Theft of the Jewel',
     );
-    expect(stripLeadingArticles('Play in Full, The')).toBe(
-      'Play in Full, The',
-    );
+    expect(stripLeadingArticles('Play in Full, The')).toBe('Play in Full, The');
   });
 });
 
@@ -149,6 +148,24 @@ describe('decodeHtmlEntities', () => {
 
   it('decodes &amp; last, so an escaped entity stays escaped', () => {
     expect(decodeHtmlEntities('&amp;lt;')).toBe('&lt;');
+  });
+});
+
+describe('decodeEntities', () => {
+  it('decodes numeric and named entities', () => {
+    expect(decodeEntities('pak&#7779;ika &#x101; &lt;b&gt;&nbsp;')).toBe(
+      'pakṣika ā <b>\u00a0',
+    );
+  });
+
+  it('decodes once, so an escaped entity stays escaped', () => {
+    expect(decodeEntities('&amp;#160; &amp;lt;')).toBe('&#160; &lt;');
+  });
+
+  it('leaves unknown names and impossible numbers as written', () => {
+    expect(decodeEntities('&tod; &AMP; &#9999999;')).toBe(
+      '&tod; &AMP; &#9999999;',
+    );
   });
 });
 
