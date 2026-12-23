@@ -1,4 +1,4 @@
-import { beforeCitationTerms } from './before-citation';
+import { beforeCitationTerms, TIBETAN_WORD } from './before-citation';
 import { normalizeSanskrit } from './normalize';
 import { devanagariToIast, harvardKyotoToIast } from './transliterate';
 
@@ -26,12 +26,14 @@ const wholeDefinition = (text: string): string[] =>
     );
 
 /**
- * Text between pipes, where a comma separates several terms. Double pipes hold
- * the editor's notes, as in `||or||`.
+ * Text between pipes, where a comma or `=` separates several terms. Double pipes
+ * hold the editor's notes, as in `||or||`. An unpaired pipe can pair with the
+ * wrong one, so a term with Tibetan in it is dropped.
  */
 const betweenPipes = (text: string): string[] =>
   [...text.replace(/\|\|[^|]*\|\|/g, ' ').matchAll(/\|([^|{}]+)\|/g)].flatMap(
-    ([, terms]) => terms.split(','),
+    ([, terms]) =>
+      terms.split(/[,=]/).filter((term) => !TIBETAN_WORD.test(term)),
   );
 
 /**
@@ -68,8 +70,9 @@ const GLOSSARY_LETTERS = /^[A-Za-z'^/: -]*$/;
 
 /**
  * A glossary term as IAST. `upa-saM-/hR:upasaMharati` is a root and its form,
- * and only the form is a word. `^` marks a join: before `a` it stands for the
- * lengthened vowel (`kul^aGgAra`), otherwise the vowel is written as it sounds.
+ * and only the form is a word. `^` marks a join: before a simple `a`, `i` or `u`
+ * it stands for the lengthened vowel (`kul^aGgAra`, `s^upasthita`), otherwise
+ * the vowel is written as it sounds (`tath^aiva`, `phal^opabhoga`).
  * A term with damaged characters stays as it is.
  */
 const glossaryTerm = (term: string): string | undefined => {
@@ -78,7 +81,10 @@ const glossaryTerm = (term: string): string | undefined => {
     : term;
   if (!GLOSSARY_LETTERS.test(form)) return term;
   if (form.includes('/')) return undefined;
-  const joined = form.replace(/[aA]?\^[aA]/g, 'A').replace(/[\^-]/g, '');
+  const joined = form
+    .replace(/[aA]?\^/g, '^')
+    .replace(/\^(?:[iu]|a(?![iu]))/g, (join) => join[1].toUpperCase())
+    .replace(/[\^-]/g, '');
   return normalizeSanskrit(harvardKyotoToIast(joined));
 };
 

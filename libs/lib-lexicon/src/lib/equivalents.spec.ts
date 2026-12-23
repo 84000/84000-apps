@@ -20,6 +20,14 @@ describe('pipes', () => {
     ]);
   });
 
+  it('splits terms at =', () => {
+    expect(terms('|kuja = maṃgala|', 'pipes')).toEqual(['kuja', 'maṃgala']);
+  });
+
+  it('skips Tibetan caught by an unpaired pipe', () => {
+    expect(terms('|nas gzhan| |kaścid|', 'pipes')).toEqual(['kaścid']);
+  });
+
   it('skips a note between double pipes', () => {
     expect(terms('|dharma| ||or|| |saṃgha|', 'pipes')).toEqual([
       'dharma',
@@ -60,6 +68,10 @@ describe('term-list', () => {
   it('joins vowels at ^', () => {
     expect(glossary('kul^aGgAra')).toEqual(['kulāṅgāra']);
     expect(glossary('mah^opAya')).toEqual(['mahopāya']);
+    expect(glossary('bhaya^opAya')).toEqual(['bhayopāya']);
+    expect(glossary('tath^aiva')).toEqual(['tathaiva']);
+    expect(glossary('s^upasthita')).toEqual(['sūpasthita']);
+    expect(glossary('rUp^indriya')).toEqual(['rūpīndriya']);
   });
 
   it('gives each term once', () => {
@@ -98,6 +110,8 @@ describe('before-citation', () => {
     ["dga' ba — kha", []],
     ['= gzhan zhig/', []],
     ['nas prathamaḥ — kha', []],
+    ['sna ghrāṇam — kha', []],
+    ['tadyathā — kha', []],
     ['gzhan zhig — kha', []],
   ])('%s', (text, expected) => {
     expect(terms(text, 'before-citation')).toEqual(expected);

@@ -26,9 +26,15 @@ const MAX_WORDS = 5;
 const WYLIE =
   /[wf]|zh|dz|(?<![eo])['’]|['’](?=[iuo\s]|$)|(?:^|\s)(?:ts|r[kgtdbmnlszjñ]|b[kgcdtszl]|[gm][cdgszjkt]|d[gknmpb]|s[gdbl]|sn[gy]|l[kgcjtdpbh])|(?:g|ng|gs|bs|ms|[bdl])(?=\s|$)/u;
 
-/** A Tibetan particle or ending beside another word: `nas gṛhītvā`. */
-const TIBETAN_WORD =
-  /(?:^|\s)(?:pa|po|ba|bo|mi|nas|du|de|las|don|kyi|gyi)\s|\s(?:pa|po|ba|bo|nas|du|las|don)$/;
+/**
+ * A Tibetan word beside another one, as in `nas gṛhītvā`. The second group is
+ * from numbered lists, as in `2. sna ghrāṇam`.
+ */
+export const TIBETAN_WORD =
+  /tsh|(?:^|\s)(?:pa|po|ba|bo|mi|nas|du|de|las|don|kyi|gyi)\s|^(?:sna|nya|dri|lus|ser|bra|mar|le|brgya)\s|\s(?:pa|po|ba|bo|nas|du|las|don)$/;
+
+/** Words that open a quotation: "as follows" and "its synonyms". */
+const OPENS_QUOTATION = /^(?:tadyathā|tatparyāyāḥ)$/;
 
 const asTerm = (text: string): string | undefined => {
   const term = text
@@ -47,6 +53,7 @@ const asTerm = (text: string): string | undefined => {
   if (!term || /[^\p{L}\p{M}'’\s-]/u.test(term)) return undefined;
   if (term.split(' ').length > MAX_WORDS) return undefined;
   if (WYLIE.test(term) || TIBETAN_WORD.test(term)) return undefined;
+  if (OPENS_QUOTATION.test(term)) return undefined;
   return term;
 };
 
