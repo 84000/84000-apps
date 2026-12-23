@@ -40,10 +40,12 @@ read. Once all its rows are stored, one request gives it the dictionary's slug a
 old version to `<slug>--old`. The old version is then deleted. So:
 
 - Readers find the old version or the new one, never part of one.
-- A run that fails leaves the previous version in place. Run the same command again: it clears
-  what the failed run left behind, then finishes.
+- A run that fails while loading leaves the previous version in place. One that fails while
+  deleting the old version leaves the new one in place. Either way, run the same command again:
+  it clears what the failed run left behind, then finishes.
 - A dictionary takes twice its space while it is being replaced.
-- **Don't run two imports at once.** Each would delete what the other is loading.
+- **Don't run two imports at once.** Each deletes what the other is loading, and a dictionary can
+  end up empty. If that happens, run one import again on its own.
 
 ### What is checked
 
@@ -62,8 +64,10 @@ back, so it won't notice a row that someone edited by hand.
    their own folder under the dictionaries folder.
 3. **Dry run.** Run the slug with `--dry-run`. Compare the entry count with the `.ifo`, and
    look at how many entries have no equivalent.
-4. **Local import.** Import it into your local database, look up a few entries, and run it
-   again: the second run should say `unchanged`.
+4. **Local import.** Export the local stack's `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`,
+   which `supabase status` prints. Exported values win over the `.env` file. Import the
+   dictionary, check that the `project:` line names your machine, look up a few entries, and run
+   it again: the second run should say `unchanged`.
 5. **Production.** After the manifest change is merged, follow the steps below.
 
 A StarDict bundle in a spelling listed here needs no code. Another format, spelling or way of
@@ -122,8 +126,15 @@ database password.
      apps/node-scripts/src/dictionaries/import.ts --all --dry-run
    ```
 
-4. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `apps/node-scripts/.env`, and import
-   the smallest dictionary first:
+4. Give this shell production's URL and key. The second command waits for you to paste the key,
+   which keeps it out of the shell's history:
+
+   ```bash
+   export SUPABASE_URL=<production's URL>
+   read -rs SUPABASE_SERVICE_ROLE_KEY && export SUPABASE_SERVICE_ROLE_KEY
+   ```
+
+   Then import the smallest dictionary:
 
    ```bash
    npx tsx --tsconfig tsconfig.base.json \
@@ -141,7 +152,7 @@ database password.
    ```
 
    `verbinator` should end with `unchanged` and the others with `added`. If the run stops, fix
-   the cause and run the same command again: finished dictionaries say `unchanged`.
+   the cause and run the import again: finished dictionaries say `unchanged`.
 
 6. Compare the row counts with the printed ones. The list should hold only the dictionaries,
    and no slug ending in `--loading` or `--old`:
@@ -154,9 +165,11 @@ database password.
    from lexicon.sources s order by s.slug;
    ```
 
-To undo one dictionary, delete its source in the SQL editor. Its entries, keys and equivalents
-go with it:
+7. Run `unset SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY`, or close the shell.
+
+To undo one dictionary, delete its source in the SQL editor, along with anything a failed run
+left. The entries, keys and equivalents go with it:
 
 ```sql
-delete from lexicon.sources where slug = '<slug>';
+delete from lexicon.sources where slug in ('<slug>', '<slug>--loading', '<slug>--old');
 ```

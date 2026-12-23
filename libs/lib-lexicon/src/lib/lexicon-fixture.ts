@@ -100,7 +100,8 @@ export const fakeLexicon = (onWrite?: (write: Write) => void) => {
               throw new Error('duplicate slug');
             }
             const old = tables.sources.find((s) => s['uuid'] === row['uuid']);
-            return Object.assign(old ?? {}, row);
+            if (!old) tables.sources.push(row);
+            return old ? Object.assign(old, row) : row;
           }),
         ),
       delete: () => write('delete', [], remove),

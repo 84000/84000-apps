@@ -182,6 +182,21 @@ describe('loadDictionary', () => {
   });
 });
 
+describe('a request that fails', () => {
+  it('says why the network failed', async () => {
+    const lexicon = fakeLexicon(() => {
+      throw {
+        message: 'TypeError: fetch failed',
+        details:
+          'TypeError: fetch failed\n\nCaused by: Error: no route\n  at x',
+      };
+    });
+    await expect(
+      loadDictionary(lexicon.client, dictionary, version('one')),
+    ).rejects.toThrow('TypeError: fetch failed (Error: no route)');
+  });
+});
+
 describe('projectHost', () => {
   it('names the host of the client', () => {
     expect(projectHost(fakeLexicon().client)).toBe('localhost');

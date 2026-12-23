@@ -18,11 +18,20 @@ type StoredSource = { uuid: string; slug: string; permission: string } & Record<
   string,
   unknown
 >;
-type Result<T> = { data: T | null; error: { message: string } | null };
+type ApiError = { message: string; details?: string | null } | null;
 
-const succeed = async <T>(request: PromiseLike<Result<T>>) => {
+const throwIf = (error: ApiError) => {
+  if (!error) return;
+  // A network failure says only "fetch failed" and keeps the reason in here.
+  const cause = /^Caused by: (.+)$/m.exec(error.details ?? '')?.[1];
+  throw new Error(cause ? `${error.message} (${cause})` : error.message);
+};
+
+const succeed = async <T>(
+  request: PromiseLike<{ data: T | null; error: ApiError }>,
+) => {
   const { data, error } = await request;
-  if (error) throw new Error(error.message);
+  throwIf(error);
   return data;
 };
 
@@ -146,7 +155,7 @@ const holdsAllRows = async (
       .select('position', { count: 'exact' })
       .eq('source_uuid', source)
       .limit(1);
-    if (error) throw new Error(error.message);
+    throwIf(error);
     return count === expected;
   };
   return (
@@ -162,8 +171,9 @@ const holdsAllRows = async (
  * the dictionary's slug in a single request once it is complete. A reader finds
  * the old version or the new one, and a failed run leaves the old one in place.
  *
- * Two imports of the same dictionary must not run at once: each would clear
- * the other's temporary source.
+ * Two imports of the same dictionary must not run at once. Each clears the
+ * other's temporary source, which can leave the dictionary empty until the next
+ * run.
  */
 export const loadDictionary = async (
   client: SupabaseClient,
