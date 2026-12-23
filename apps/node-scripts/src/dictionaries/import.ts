@@ -9,11 +9,12 @@
 import '../load-env';
 import {
   buildRows,
-  connect,
   loadDictionary,
+  projectHost,
   selectDictionaries,
   type DictionaryRows,
 } from '@eightyfourthousand/lib-lexicon/ssr';
+import { createServiceRoleClient } from '@eightyfourthousand/lib-publishing/ssr';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,18 +22,16 @@ import { parseArgs } from 'node:util';
 const USAGE =
   'usage: import.ts <slug>... | --all [--dry-run] [--manifest <file>] [--files <dir>]';
 
-const required = (name: string): string => {
-  const value = process.env[name];
-  if (!value) throw new Error(`set ${name}`);
-  return value;
-};
-
-/** The message alone: a connection error can carry the URL and its password. */
+/** The error's message, without the key: a malformed one is quoted in it. */
 const messageOf = (error: unknown): string => {
-  if (error instanceof AggregateError) {
-    return error.errors.map(messageOf).join('; ');
-  }
-  return error instanceof Error ? error.message : 'the import failed';
+  const message = error instanceof Error ? error.message : 'the import failed';
+  return ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY'].reduce(
+    (text, name) => {
+      const key = process.env[name]?.trim();
+      return key ? text.replaceAll(key, `<${name}>`) : text;
+    },
+    message,
+  );
 };
 
 const printCounts = (slug: string, rows: DictionaryRows) => {
@@ -75,7 +74,8 @@ const run = async () => {
     JSON.parse(readFileSync(values.manifest, 'utf8')),
     values.all ? 'all' : positionals,
   );
-  const filesDir = values.files ?? required('LEXICON_FILES_DIR');
+  const filesDir = values.files ?? process.env['LEXICON_FILES_DIR'];
+  if (!filesDir) throw new Error('set LEXICON_FILES_DIR or pass --files');
   for (const slug of excluded) console.log(`${slug}: skipped, excluded`);
 
   if (values['dry-run']) {
@@ -88,19 +88,15 @@ const run = async () => {
     return;
   }
 
-  const { sql, target } = connect(required('LEXICON_DATABASE_URL'));
-  console.log(`database: ${target}`);
-  try {
-    for (const dictionary of selected) {
-      const outcome = await named(dictionary.slug, () => {
-        const rows = buildRows(dictionary, filesDir);
-        printCounts(dictionary.slug, rows);
-        return loadDictionary(sql, dictionary, rows);
-      });
-      console.log(`${dictionary.slug}: ${outcome}`);
-    }
-  } finally {
-    await sql.end();
+  const client = createServiceRoleClient();
+  console.log(`project: ${projectHost(client)}`);
+  for (const dictionary of selected) {
+    const outcome = await named(dictionary.slug, () => {
+      const rows = buildRows(dictionary, filesDir);
+      printCounts(dictionary.slug, rows);
+      return loadDictionary(client, dictionary, rows);
+    });
+    console.log(`${dictionary.slug}: ${outcome}`);
   }
 };
 

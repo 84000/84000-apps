@@ -7,8 +7,8 @@
  *
  * This deliberately lives in lib-publishing rather than data-access. data-access is
  * published to npm and consumed by public-reading-room and scholars-room; a service-role
- * factory does not belong in a package those apps install. Keeping it here also keeps the
- * key handling next to the only code that needs it.
+ * factory does not belong in a package those apps install. Other operational scripts, such
+ * as the dictionary import, take it from here too.
  *
  * Authorization is still the caller's job: resolvers check `editor.admin` against the
  * REQUESTING user's client first, then hand the pipeline this one. Never derive
@@ -31,9 +31,8 @@ export const createServiceRoleClient = (): DataClient => {
 
   if (!url || !key) {
     throw new Error(
-      'Publishing requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or ' +
-        'SUPABASE_SERVICE_KEY). The translation-versions bucket has no storage policy, ' +
-        'so a user-scoped client cannot write artifacts.',
+      'Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SERVICE_KEY). ' +
+        'A user-scoped client cannot do this work.',
     );
   }
 

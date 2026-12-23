@@ -1,212 +1,225 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
-import postgres from 'postgres';
+import { isDeepStrictEqual } from 'node:util';
+import { batches } from './batches';
 import type { Dictionary } from './manifest';
 import type { DictionaryRows } from './rows';
 
+/** What an import did to a source. */
 export type LoadOutcome = 'added' | 'replaced' | 'source updated' | 'unchanged';
 
-type Transaction = postgres.TransactionSql;
+// The API stops any statement after 8 seconds, so each request is kept small.
+const INSERT_LIMITS = { rows: 2_000, bytes: 1_000_000 };
+/** Entries per delete. Their keys and equivalents go with them. */
+const DELETE_ROWS = 2_000;
 
-const BATCH = 5000;
-/** Between a row's values when it is hashed. */
-const SEPARATOR = '\x1f';
-const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+type RowTable = 'entries' | 'lookup_keys' | 'equivalents';
+type StoredSource = { uuid: string; slug: string; permission: string } & Record<
+  string,
+  unknown
+>;
+type Result<T> = { data: T | null; error: { message: string } | null };
 
-/**
- * Opens one connection. A remote one is encrypted unless its URL says
- * otherwise. `target` names the database without its credentials.
- */
-export const connect = (databaseUrl: string) => {
-  const url = URL.canParse(databaseUrl) ? new URL(databaseUrl) : undefined;
-  if (!url || !/^postgres(ql)?:$/.test(url.protocol)) {
-    throw new Error('the database URL is not a postgres:// URL');
-  }
-  // An unescaped `/`, `?` or `#` ends the password early, and the rest of it
-  // would be read as the database name and printed.
-  if (/:\/\/[^/?#]*[/?#].*@/.test(databaseUrl)) {
-    throw new Error(
-      'the database URL has a special character in its password that must be percent-encoded',
-    );
-  }
-  // The client lets the last `?host=` replace the host.
-  const host = url.searchParams.getAll('host').at(-1) ?? url.hostname;
-  const encrypt =
-    !LOCAL_HOSTS.includes(host) && !url.searchParams.get('sslmode');
-  const sql = postgres(databaseUrl, {
-    max: 1,
-    // Supabase's pooler doesn't support prepared statements.
-    prepare: false,
-    onnotice: false,
-    ...(encrypt && { ssl: 'require' }),
-  });
-  const { host: hosts, port, database } = sql.options;
-  return { sql, target: `${hosts}:${port}/${database}` };
+const succeed = async <T>(request: PromiseLike<Result<T>>) => {
+  const { data, error } = await request;
+  if (error) throw new Error(error.message);
+  return data;
 };
 
-type Digest = { rows: number; md5: string };
-const digest = <T>(rows: T[], values: (row: T) => (string | number)[]) => {
-  const all = createHash('md5');
-  for (const row of rows) {
-    all.update(
-      createHash('md5').update(values(row).join(SEPARATOR)).digest('hex'),
-    );
+const lexicon = (client: SupabaseClient) => client.schema('lexicon');
+
+/** The host that `client` sends its requests to. */
+export const projectHost = (client: SupabaseClient): string =>
+  new URL(lexicon(client).url).host;
+
+/** Changes whenever any row does, so a source's rows needn't be read back. */
+const fingerprint = ({ entries, keys, equivalents }: DictionaryRows) => {
+  const hash = createHash('sha256');
+  for (const table of [entries, keys, equivalents]) {
+    hash.update(`${table.length}\n`);
+    for (const row of table) hash.update(JSON.stringify(row));
   }
-  return { rows: rows.length, md5: all.digest('hex') };
+  return hash.digest('hex');
 };
 
-/** A count and hash per table, which `storedDigests` computes in the database. */
-const expectedDigests = ({ entries, keys, equivalents }: DictionaryRows) => ({
-  entries: digest(entries, (r) => [
-    r.position,
-    r.headword,
-    r.headwordNormalized,
-    r.definition,
-    r.definitionText,
-  ]),
-  keys: digest(keys, (r) => [
-    r.entryPosition,
-    r.position,
-    r.key,
-    r.keyNormalized,
-  ]),
-  equivalents: digest(equivalents, (r) => [
-    r.entryPosition,
-    r.position,
-    r.language,
-    r.term,
-    r.termNormalized,
-  ]),
+const sourceDetails = (dictionary: Dictionary, rows: DictionaryRows) => ({
+  title: dictionary.title,
+  citation: dictionary.citation,
+  license_note: dictionary.license,
+  permission: dictionary.permission,
+  headword_language: dictionary.languages.headword,
+  definition_languages: dictionary.languages.definition,
+  machine_generated: dictionary.machine_generated,
+  file_checksums: { ...rows.checksums, rows: fingerprint(rows) },
 });
-type Digests = ReturnType<typeof expectedDigests>;
 
-const storedDigests = async (
-  tx: Transaction,
-  source: string,
-): Promise<Digests> => {
-  const [entries] = await tx<Digest[]>`
-    select count(*)::int as rows, md5(coalesce(string_agg(md5(concat_ws(${SEPARATOR}::text,
-      position, headword, headword_normalized, definition, definition_text)), ''
-      order by position), '')) as md5
-    from lexicon.entries where source_uuid = ${source}`;
-  const [keys] = await tx<Digest[]>`
-    select count(*)::int as rows, md5(coalesce(string_agg(md5(concat_ws(${SEPARATOR}::text,
-      entry_position, position, key, key_normalized)), ''
-      order by position), '')) as md5
-    from lexicon.lookup_keys where source_uuid = ${source}`;
-  const [equivalents] = await tx<Digest[]>`
-    select count(*)::int as rows, md5(coalesce(string_agg(md5(concat_ws(${SEPARATOR}::text,
-      entry_position, position, language, term, term_normalized)), ''
-      order by entry_position, position), '')) as md5
-    from lexicon.equivalents where source_uuid = ${source}`;
-  return { entries, keys, equivalents };
+const findSource = async (
+  client: SupabaseClient,
+  slug: string,
+): Promise<StoredSource | undefined> => {
+  const found = await succeed<StoredSource[]>(
+    lexicon(client).from('sources').select('*').eq('slug', slug),
+  );
+  return found?.[0];
 };
 
-const sameDigests = (a: Digests, b: Digests) =>
-  (Object.keys(a) as (keyof Digests)[]).every(
-    (table) => a[table].rows === b[table].rows && a[table].md5 === b[table].md5,
+/** Removes a source a batch of entries at a time, so no request runs long. */
+const removeSource = async (client: SupabaseClient, slug: string) => {
+  const source = await findSource(client, slug);
+  if (!source) return;
+  for (;;) {
+    const last = await succeed<{ position: number }[]>(
+      lexicon(client)
+        .from('entries')
+        .select('position')
+        .eq('source_uuid', source.uuid)
+        .order('position', { ascending: false })
+        .limit(1),
+    );
+    if (!last?.length) break;
+    await succeed(
+      lexicon(client)
+        .from('entries')
+        .delete()
+        .eq('source_uuid', source.uuid)
+        .gt('position', last[0].position - DELETE_ROWS),
+    );
+  }
+  await succeed(
+    lexicon(client).from('sources').delete().eq('uuid', source.uuid),
   );
-
-const batches = <T>(rows: T[]): T[][] =>
-  Array.from({ length: Math.ceil(rows.length / BATCH) }, (_, i) =>
-    rows.slice(i * BATCH, (i + 1) * BATCH),
-  );
+};
 
 const insertRows = async (
-  tx: Transaction,
-  source: string,
+  client: SupabaseClient,
+  source_uuid: string,
   { entries, keys, equivalents }: DictionaryRows,
 ) => {
-  for (const batch of batches(entries)) {
-    await tx`
-      insert into lexicon.entries
-        (source_uuid, position, headword, headword_normalized, definition, definition_text)
-      select ${source}::uuid, * from unnest(
-        ${batch.map((r) => r.position)}::int[],
-        ${batch.map((r) => r.headword)}::text[],
-        ${batch.map((r) => r.headwordNormalized)}::text[],
-        ${batch.map((r) => r.definition)}::text[],
-        ${batch.map((r) => r.definitionText)}::text[])`;
-  }
-  for (const batch of batches(keys)) {
-    await tx`
-      insert into lexicon.lookup_keys
-        (source_uuid, entry_position, position, key, key_normalized)
-      select ${source}::uuid, * from unnest(
-        ${batch.map((r) => r.entryPosition)}::int[],
-        ${batch.map((r) => r.position)}::int[],
-        ${batch.map((r) => r.key)}::text[],
-        ${batch.map((r) => r.keyNormalized)}::text[])`;
-  }
-  for (const batch of batches(equivalents)) {
-    await tx`
-      insert into lexicon.equivalents
-        (source_uuid, entry_position, position, language, term, term_normalized)
-      select ${source}::uuid, * from unnest(
-        ${batch.map((r) => r.entryPosition)}::int[],
-        ${batch.map((r) => r.position)}::int[],
-        ${batch.map((r) => r.language)}::text[],
-        ${batch.map((r) => r.term)}::text[],
-        ${batch.map((r) => r.termNormalized)}::text[])`;
-  }
+  const insert = async (table: RowTable, rows: Record<string, unknown>[]) => {
+    for (const batch of batches(rows, INSERT_LIMITS)) {
+      await succeed(lexicon(client).from(table).insert(batch));
+    }
+  };
+  await insert(
+    'entries',
+    entries.map((r) => ({
+      source_uuid,
+      position: r.position,
+      headword: r.headword,
+      headword_normalized: r.headwordNormalized,
+      definition: r.definition,
+      definition_text: r.definitionText,
+    })),
+  );
+  await insert(
+    'lookup_keys',
+    keys.map((r) => ({
+      source_uuid,
+      entry_position: r.entryPosition,
+      position: r.position,
+      key: r.key,
+      key_normalized: r.keyNormalized,
+    })),
+  );
+  await insert(
+    'equivalents',
+    equivalents.map((r) => ({
+      source_uuid,
+      entry_position: r.entryPosition,
+      position: r.position,
+      language: r.language,
+      term: r.term,
+      term_normalized: r.termNormalized,
+    })),
+  );
+};
+
+const holdsAllRows = async (
+  client: SupabaseClient,
+  source: string,
+  { entries, keys, equivalents }: DictionaryRows,
+): Promise<boolean> => {
+  const holds = async (table: RowTable, expected: number) => {
+    // Not a HEAD request, which would lose the message of an error.
+    const { count, error } = await lexicon(client)
+      .from(table)
+      .select('position', { count: 'exact' })
+      .eq('source_uuid', source)
+      .limit(1);
+    if (error) throw new Error(error.message);
+    return count === expected;
+  };
+  return (
+    (await holds('entries', entries.length)) &&
+    (await holds('lookup_keys', keys.length)) &&
+    (await holds('equivalents', equivalents.length))
+  );
 };
 
 /**
- * Makes `lexicon` hold exactly these rows for one source, in one transaction.
- * Rows are compared by hash, so a source whose rows are already right keeps
- * them, and a load that stored anything else than was read is rolled back.
+ * Makes `lexicon` hold exactly these rows for one source. A new version is
+ * loaded under a temporary slug that only `editor.admin` can read, and takes
+ * the dictionary's slug in a single request once it is complete. A reader finds
+ * the old version or the new one, and a failed run leaves the old one in place.
+ *
+ * Two imports of the same dictionary must not run at once: each would clear
+ * the other's temporary source.
  */
-export const loadDictionary = (
-  sql: postgres.Sql,
+export const loadDictionary = async (
+  client: SupabaseClient,
   dictionary: Dictionary,
   rows: DictionaryRows,
-): Promise<LoadOutcome> =>
-  sql.begin(async (tx) => {
-    await tx`set local statement_timeout = 0`;
-    const details = tx`
-      (${dictionary.title}::text, ${dictionary.citation}::text, ${dictionary.license}::text,
-       ${dictionary.permission}::public.app_permission, ${dictionary.languages.headword}::text,
-       ${dictionary.languages.definition}::text[], ${dictionary.machine_generated}::boolean,
-       ${tx.json(rows.checksums)}::jsonb)`;
-    const expected = expectedDigests(rows);
+): Promise<LoadOutcome> => {
+  const { slug } = dictionary;
+  // A manifest slug can't hold two hyphens in a row, so these are never taken.
+  const loadingSlug = `${slug}--loading`;
+  const oldSlug = `${slug}--old`;
+  await removeSource(client, loadingSlug);
+  await removeSource(client, oldSlug);
 
-    const [current] = await tx<{ uuid: string }[]>`
-      select uuid from lexicon.sources where slug = ${dictionary.slug} for update`;
-    const hasRows =
-      current && sameDigests(await storedDigests(tx, current.uuid), expected);
+  const details = sourceDetails(dictionary, rows);
+  const current = await findSource(client, slug);
+  const stored = current?.['file_checksums'] as { rows?: string } | undefined;
+  if (
+    current &&
+    stored?.rows === details.file_checksums.rows &&
+    (await holdsAllRows(client, current.uuid, rows))
+  ) {
+    if (isDeepStrictEqual({ ...current, ...details }, current)) {
+      return 'unchanged';
+    }
+    await succeed(
+      lexicon(client).from('sources').update(details).eq('uuid', current.uuid),
+    );
+    return 'source updated';
+  }
 
-    let source = current?.uuid;
-    let detailsChanged = false;
-    if (source) {
-      const updated = await tx`
-        update lexicon.sources
-        set (title, citation, license_note, permission, headword_language,
-             definition_languages, machine_generated, file_checksums) = ${details}
-        where uuid = ${source}
-          and (title, citation, license_note, permission, headword_language,
-               definition_languages, machine_generated, file_checksums)
-            is distinct from ${details}`;
-      detailsChanged = updated.count > 0;
-    } else {
-      const [added] = await tx<{ uuid: string }[]>`
-        insert into lexicon.sources
-          (slug, title, citation, license_note, permission, headword_language,
-           definition_languages, machine_generated, file_checksums)
-        select ${dictionary.slug}, d.* from (values ${details}) d
-        returning uuid`;
-      source = added.uuid;
-    }
-    if (hasRows) return detailsChanged ? 'source updated' : 'unchanged';
+  const added = await succeed<StoredSource[]>(
+    lexicon(client)
+      .from('sources')
+      .insert({ ...details, slug: loadingSlug, permission: 'editor.admin' })
+      .select('*'),
+  );
+  if (!added?.length) throw new Error('the new source was not stored');
+  const [next] = added;
+  await insertRows(client, next.uuid, rows);
+  if (!(await holdsAllRows(client, next.uuid, rows))) {
+    throw new Error('the stored row counts differ from the files');
+  }
 
-    if (current) {
-      // Keys and equivalents go with their entries.
-      await tx`delete from lexicon.entries where source_uuid = ${source}`;
-      await tx`update lexicon.sources set imported_at = now() where uuid = ${source}`;
-    }
-    await insertRows(tx, source, rows);
-    if (!sameDigests(await storedDigests(tx, source), expected)) {
-      throw new Error(
-        'the stored rows differ from the files, so nothing was kept',
-      );
-    }
-    return current ? 'replaced' : 'added';
-  });
+  // One request, so one transaction. The old version comes first, because it
+  // has to give up the slug before the new one can take it.
+  const live = { ...next, slug, permission: details.permission };
+  const retired = current && {
+    ...current,
+    slug: oldSlug,
+    permission: 'editor.admin',
+  };
+  await succeed(
+    lexicon(client)
+      .from('sources')
+      .upsert(retired ? [retired, live] : [live], { onConflict: 'uuid' }),
+  );
+  await removeSource(client, oldSlug);
+  return current ? 'replaced' : 'added';
+};

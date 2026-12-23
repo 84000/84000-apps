@@ -1,6 +1,6 @@
 export { readStarDict } from './lib/stardict';
 export type { StarDict, StarDictEntry, StarDictKey } from './lib/stardict';
-export { connect, loadDictionary } from './lib/load';
+export { loadDictionary, projectHost } from './lib/load';
 export type { LoadOutcome } from './lib/load';
 export { selectDictionaries } from './lib/manifest';
 export type { Dictionary } from './lib/manifest';

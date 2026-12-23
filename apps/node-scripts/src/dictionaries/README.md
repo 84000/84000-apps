@@ -9,29 +9,50 @@ them or extracts from them.
 
 ## Running it
 
-From the repo root, with the dictionaries folder in `LEXICON_FILES_DIR` and the database in
-`LEXICON_DATABASE_URL` (a `postgres://` URL):
+From the repo root, with the dictionaries folder in `LEXICON_FILES_DIR`:
 
 ```bash
 npx tsx --tsconfig tsconfig.base.json apps/node-scripts/src/dictionaries/import.ts \
   <slug>... | --all [--dry-run] [--manifest <file>] [--files <dir>]
 ```
 
-`--dry-run` reads and checks the files and prints the counts. It opens no connection.
+It writes through the Supabase API, to the project in `SUPABASE_URL` with the key in
+`SUPABASE_SERVICE_ROLE_KEY`. Both come from the environment or from `apps/node-scripts/.env`,
+as for [the other scripts](../../README.md#prerequisites). **That file may point at
+production**, so check it before you import. The `project:` line names the host.
 
-Each dictionary is one transaction, so a run that fails leaves the previous rows in place.
-The last line for each says what happened:
+`--dry-run` reads and checks the files and prints the counts. It needs no key and makes no
+request.
+
+The last line for each dictionary says what happened:
 
 | Line             | Meaning                                                                     |
 | ---------------- | --------------------------------------------------------------------------- |
 | `added`          | First import                                                                |
 | `replaced`       | The files, or the rules that read them, changed. All its rows were replaced |
 | `source updated` | Only the source's details changed, such as its title or permission          |
-| `unchanged`      | The database already holds exactly this                                     |
+| `unchanged`      | The database already holds this                                             |
 
-Every import is checked twice. Reading fails if a count or offset disagrees with the bundle's
-own header. After writing, the stored rows are hashed in the database and compared with what
-was read, and a difference rolls the import back.
+### How a dictionary is replaced
+
+The new version loads beside the old one, as `<slug>--loading`, which only `editor.admin` can
+read. Once all its rows are stored, one request gives it the dictionary's slug and renames the
+old version to `<slug>--old`. The old version is then deleted. So:
+
+- Readers find the old version or the new one, never part of one.
+- A run that fails leaves the previous version in place. Run the same command again: it clears
+  what the failed run left behind, then finishes.
+- A dictionary takes twice its space while it is being replaced.
+- **Don't run two imports at once.** Each would delete what the other is loading.
+
+### What is checked
+
+Reading fails if a count or offset disagrees with the bundle's own header. Before a new version
+goes live, its stored row counts must match what was read.
+
+A hash of the rows is kept with the source, as `rows` in `file_checksums`. When the hash and the
+row counts still match, a run says `unchanged` and writes nothing. It doesn't read the rows
+back, so it won't notice a row that someone edited by hand.
 
 ## Adding a dictionary
 
@@ -81,14 +102,12 @@ a wrong one.
 
 ## Production
 
-Grant runs this. It needs the database password, from the Supabase dashboard under
-**Connect**. Use the **session pooler** or direct connection string, and percent-encode any
-special characters in the password. The connection is encrypted, without checking the server's
-certificate, unless the URL sets its own `sslmode`.
+Grant runs this, with production's `SUPABASE_URL` and service role key. It doesn't need the
+database password.
 
 1. On an up-to-date `main`, run `npm ci`.
 
-2. Check that the `lexicon` schema is there and note the database size:
+2. In the SQL editor, check that the `lexicon` schema is there and note the database size:
 
    ```sql
    select slug, imported_at from lexicon.sources order by slug;
@@ -103,29 +122,29 @@ certificate, unless the URL sets its own `sslmode`.
      apps/node-scripts/src/dictionaries/import.ts --all --dry-run
    ```
 
-4. Import the smallest dictionary first. Reading the URL this way keeps the password out of the
-   shell's history:
+4. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `apps/node-scripts/.env`, and import
+   the smallest dictionary first:
 
    ```bash
-   read -rs LEXICON_DATABASE_URL && export LEXICON_DATABASE_URL
    npx tsx --tsconfig tsconfig.base.json \
      apps/node-scripts/src/dictionaries/import.ts verbinator
    ```
 
-   The `database:` line names the host it wrote to. If it's the wrong one, undo it as below.
+   Check that the `project:` line names production. If it doesn't, undo the import there as
+   below.
 
 5. Import the rest:
 
    ```bash
    npx tsx --tsconfig tsconfig.base.json \
      apps/node-scripts/src/dictionaries/import.ts --all
-   unset LEXICON_DATABASE_URL
    ```
 
    `verbinator` should end with `unchanged` and the others with `added`. If the run stops, fix
    the cause and run the same command again: finished dictionaries say `unchanged`.
 
-6. Compare the row counts with the printed ones:
+6. Compare the row counts with the printed ones. The list should hold only the dictionaries,
+   and no slug ending in `--loading` or `--old`:
 
    ```sql
    select s.slug,
@@ -135,7 +154,8 @@ certificate, unless the URL sets its own `sslmode`.
    from lexicon.sources s order by s.slug;
    ```
 
-To undo one dictionary, delete its source. Its entries, keys and equivalents go with it:
+To undo one dictionary, delete its source in the SQL editor. Its entries, keys and equivalents
+go with it:
 
 ```sql
 delete from lexicon.sources where slug = '<slug>';
