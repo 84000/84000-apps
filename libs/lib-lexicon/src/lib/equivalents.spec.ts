@@ -20,6 +20,13 @@ describe('pipes', () => {
     ]);
   });
 
+  it('skips a note between double pipes', () => {
+    expect(terms('|dharma| ||or|| |saṃgha|', 'pipes')).toEqual([
+      'dharma',
+      'saṃgha',
+    ]);
+  });
+
   it('skips an unpaired pipe', () => {
     expect(terms('|dharma {ref. 1} |saṃgha|', 'pipes')).toEqual(['saṃgha']);
   });
@@ -90,6 +97,7 @@ describe('before-citation', () => {
     ["so'pi — kha", ["so'pi"]],
     ["dga' ba — kha", []],
     ['= gzhan zhig/', []],
+    ['nas prathamaḥ — kha', []],
     ['gzhan zhig — kha', []],
   ])('%s', (text, expected) => {
     expect(terms(text, 'before-citation')).toEqual(expected);
@@ -104,6 +112,10 @@ describe('after-skt', () => {
     ['Skt. prajna and upaya. Two', ['prajna', 'upaya']],
     ['[Skt] water', []],
     ['Skt. for {ka}', []],
+    ['Skt. For {ka}', []],
+    ['Skt. Syn {ka}', []],
+    ['"wheel master," Skt. chakravartin', ['chakravartin']],
+    ['a title. Skt "in the language"', []],
   ])('%s', (text, expected) => {
     expect(terms(text, 'after-skt')).toEqual(expected);
   });

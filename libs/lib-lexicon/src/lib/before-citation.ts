@@ -26,6 +26,10 @@ const MAX_WORDS = 5;
 const WYLIE =
   /[wf]|zh|dz|(?<![eo])['’]|['’](?=[iuo\s]|$)|(?:^|\s)(?:ts|r[kgtdbmnlszjñ]|b[kgcdtszl]|[gm][cdgszjkt]|d[gknmpb]|s[gdbl]|sn[gy]|l[kgcjtdpbh])|(?:g|ng|gs|bs|ms|[bdl])(?=\s|$)/u;
 
+/** A Tibetan particle or ending beside another word: `nas gṛhītvā`. */
+const TIBETAN_WORD =
+  /(?:^|\s)(?:pa|po|ba|bo|mi|nas|du|de|las|don|kyi|gyi)\s|\s(?:pa|po|ba|bo|nas|du|las|don)$/;
+
 const asTerm = (text: string): string | undefined => {
   const term = text
     .replace(/\([^()]*\)|\[[^[\]]*\.[^[\]]*\]/g, ' ')
@@ -41,7 +45,8 @@ const asTerm = (text: string): string | undefined => {
     .split('=')[0]
     .trim();
   if (!term || /[^\p{L}\p{M}'’\s-]/u.test(term)) return undefined;
-  if (term.split(' ').length > MAX_WORDS || WYLIE.test(term)) return undefined;
+  if (term.split(' ').length > MAX_WORDS) return undefined;
+  if (WYLIE.test(term) || TIBETAN_WORD.test(term)) return undefined;
   return term;
 };
 

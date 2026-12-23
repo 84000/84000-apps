@@ -25,21 +25,34 @@ const wholeDefinition = (text: string): string[] =>
       i % 2 && /[+/]/.test(part) ? [] : part.split(/[.,;\n]/),
     );
 
-/** Text between pipes, where a comma separates several terms. */
+/**
+ * Text between pipes, where a comma separates several terms. Double pipes hold
+ * the editor's notes, as in `||or||`.
+ */
 const betweenPipes = (text: string): string[] =>
-  [...text.matchAll(/\|([^|{}]+)\|/g)].flatMap(([, terms]) => terms.split(','));
+  [...text.replace(/\|\|[^|]*\|\|/g, ' ').matchAll(/\|([^|{}]+)\|/g)].flatMap(
+    ([, terms]) => terms.split(','),
+  );
 
 /**
  * The words after `Skt.`, up to the next punctuation, or a quoted word before
- * it. `[Skt]` says the headword itself is Sanskrit, and `Skt. for` introduces
- * an explanation.
+ * it. In `"wheel master," Skt. chakravartin` the quotation is the English.
+ * `[Skt]` says the headword itself is Sanskrit.
  */
 const AFTER_SKT =
-  /["“]([^"“”]{2,40})["”],? Skt\b|\bSkt\b(?!\])[.:]?[ \t]*["“]?(?!for\b)([\p{L}\p{M}'’-]+(?: [\p{L}\p{M}'’-]+)*)/gu;
+  /["“]([^"“”,]{2,40})["”] Skt\b|\bSkt\b(?!\])[.:]?[ \t]*([\p{L}\p{M}'’-]+(?: [\p{L}\p{M}'’-]+)*)/gu;
+
+/**
+ * What follows `Skt.` in place of a term when the headword is the Sanskrit
+ * word, as in `Skt. for {slob dpon}`. Nothing else marks these as English, so
+ * they are the ones Rangjung Yeshe has.
+ */
+const NOT_A_TERM = /^(?:for|fivefold|homage|lit|loving|name|syn)\b/i;
 
 const afterSkt = (text: string): string[] =>
   [...text.matchAll(AFTER_SKT)]
     .map(([, before, after]) => before ?? after.split(/ -|- /)[0])
+    .filter((words) => !NOT_A_TERM.test(words))
     .flatMap((words) => words.split(/ (?:and|or) /));
 
 const extract: Record<EquivalentPattern, (text: string) => string[]> = {
