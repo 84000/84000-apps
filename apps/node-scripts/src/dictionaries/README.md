@@ -43,7 +43,8 @@ old version to `<slug>--old`. The old version is then deleted. So:
 - A run that fails while loading leaves the previous version in place. One that fails while
   deleting the old version leaves the new one in place. Either way, run the same command again:
   it clears what the failed run left behind, then finishes.
-- A dictionary takes twice its space while it is being replaced.
+- Replacing a dictionary makes the database grow by about that dictionary's size. Postgres reuses
+  the space for later imports, but the database doesn't shrink back.
 - **Don't run two imports at once.** Each deletes what the other is loading, and a dictionary can
   end up empty. If that happens, run one import again on its own.
 
