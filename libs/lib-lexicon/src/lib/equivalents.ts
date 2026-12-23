@@ -16,7 +16,7 @@ export type TermSpelling = (typeof TERM_SPELLINGS)[number];
 
 export type Equivalent = { term: string; termNormalized: string };
 
-/** `prema (preman. premaḥ)` is three terms; `(latā+arka)` is a note on the first. */
+/** `prema (preman. premaḥ)` is three terms; `(deva+ālaya)` is a note on the first. */
 const wholeDefinition = (text: string): string[] =>
   text
     .replace(/\[[a-z]\]/g, '')
@@ -38,7 +38,7 @@ const betweenPipes = (text: string): string[] =>
 
 /**
  * The words after `Skt.`, up to the next punctuation, or a quoted word before
- * it. In `"wheel master," Skt. chakravartin` the quotation is the English.
+ * it. In `"red horse," Skt. ashva` the quotation is the English.
  * `[Skt]` says the headword itself is Sanskrit.
  */
 const AFTER_SKT =
@@ -71,8 +71,8 @@ const GLOSSARY_LETTERS = /^[A-Za-z'^/: -]*$/;
 /**
  * A glossary term as IAST. `upa-saM-/hR:upasaMharati` is a root and its form,
  * and only the form is a word. `^` marks a join: before a simple `a`, `i` or `u`
- * it stands for the lengthened vowel (`kul^aGgAra`, `s^upasthita`), otherwise
- * the vowel is written as it sounds (`tath^aiva`, `phal^opabhoga`).
+ * it stands for the lengthened vowel (`kul^aGgAra`, `gaj^udaka`), otherwise
+ * the vowel is written as it sounds (`nar^aiva`, `mah^opAya`).
  * A term with damaged characters stays as it is.
  */
 const glossaryTerm = (term: string): string | undefined => {

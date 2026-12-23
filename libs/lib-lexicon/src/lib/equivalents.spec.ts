@@ -21,7 +21,7 @@ describe('pipes', () => {
   });
 
   it('splits terms at =', () => {
-    expect(terms('|kuja = maṃgala|', 'pipes')).toEqual(['kuja', 'maṃgala']);
+    expect(terms('|agni = vahni|', 'pipes')).toEqual(['agni', 'vahni']);
   });
 
   it('skips Tibetan caught by an unpaired pipe', () => {
@@ -51,8 +51,8 @@ describe('whole-definition', () => {
   });
 
   it('leaves out a note on how the word is formed', () => {
-    expect(terms('latārka (latā+arka)', 'whole-definition')).toEqual([
-      'latārka',
+    expect(terms('devālaya (deva+ālaya)', 'whole-definition')).toEqual([
+      'devālaya',
     ]);
   });
 });
@@ -69,9 +69,9 @@ describe('term-list', () => {
     expect(glossary('kul^aGgAra')).toEqual(['kulāṅgāra']);
     expect(glossary('mah^opAya')).toEqual(['mahopāya']);
     expect(glossary('bhaya^opAya')).toEqual(['bhayopāya']);
-    expect(glossary('tath^aiva')).toEqual(['tathaiva']);
-    expect(glossary('s^upasthita')).toEqual(['sūpasthita']);
-    expect(glossary('rUp^indriya')).toEqual(['rūpīndriya']);
+    expect(glossary('nar^aiva')).toEqual(['naraiva']);
+    expect(glossary('gaj^udaka')).toEqual(['gajūdaka']);
+    expect(glossary('mun^indra')).toEqual(['munīndra']);
   });
 
   it('gives each term once', () => {
@@ -110,7 +110,7 @@ describe('before-citation', () => {
     ["dga' ba — kha", []],
     ['= gzhan zhig/', []],
     ['nas prathamaḥ — kha', []],
-    ['sna ghrāṇam — kha', []],
+    ['sna prathamam — kha', []],
     ['tadyathā — kha', []],
     ['gzhan zhig — kha', []],
   ])('%s', (text, expected) => {
@@ -128,8 +128,8 @@ describe('after-skt', () => {
     ['Skt. for {ka}', []],
     ['Skt. For {ka}', []],
     ['Skt. Syn {ka}', []],
-    ['"wheel master," Skt. chakravartin', ['chakravartin']],
-    ['a title. Skt "in the language"', []],
+    ['"red horse," Skt. ashva', ['ashva']],
+    ['a title. Skt "some words"', []],
   ])('%s', (text, expected) => {
     expect(terms(text, 'after-skt')).toEqual(expected);
   });

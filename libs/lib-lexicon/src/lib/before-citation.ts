@@ -27,8 +27,8 @@ const WYLIE =
   /[wf]|zh|dz|(?<![eo])['’]|['’](?=[iuo\s]|$)|(?:^|\s)(?:ts|r[kgtdbmnlszjñ]|b[kgcdtszl]|[gm][cdgszjkt]|d[gknmpb]|s[gdbl]|sn[gy]|l[kgcjtdpbh])|(?:g|ng|gs|bs|ms|[bdl])(?=\s|$)/u;
 
 /**
- * A Tibetan word beside another one, as in `nas gṛhītvā`. The second group is
- * from numbered lists, as in `2. sna ghrāṇam`.
+ * A Tibetan word beside another one, as in `nas prathamaḥ`. The second group is
+ * from numbered lists, as in `2. sna prathamam`.
  */
 export const TIBETAN_WORD =
   /tsh|(?:^|\s)(?:pa|po|ba|bo|mi|nas|du|de|las|don|kyi|gyi)\s|^(?:sna|nya|dri|lus|ser|bra|mar|le|brgya)\s|\s(?:pa|po|ba|bo|nas|du|las|don)$/;

@@ -66,6 +66,6 @@ describe('monierWilliamsKeyToIast', () => {
     expect(monierWilliamsKeyToIast('kaaaka', 'kaāka')).toBe('kaāka');
     expect(monierWilliamsKeyToIast('kaaaka', 'kāaka')).toBe('kāaka');
     expect(monierWilliamsKeyToIast('ka.rraaka', 'kaṛrāka')).toBe('kaṛrāka');
-    expect(monierWilliamsKeyToIast('H_pra_uga', 'prauga')).toBe('prauga');
+    expect(monierWilliamsKeyToIast('H_ka_ila', 'kaila')).toBe('kaila');
   });
 });
