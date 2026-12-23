@@ -21,15 +21,15 @@ export const connect = (databaseUrl: string) => {
   if (!url || !/^postgres(ql)?:$/.test(url.protocol)) {
     throw new Error('the database URL is not a postgres:// URL');
   }
-  // Without this, part of a password that holds `/`, `?` or `#` would be read as
-  // the database name and printed.
-  if (!/^\/[^/@]+$/.test(url.pathname) || url.hash) {
+  // An unescaped `/`, `?` or `#` ends the password early, and the rest of it
+  // would be read as the database name and printed.
+  if (/:\/\/[^/?#]*[/?#].*@/.test(databaseUrl)) {
     throw new Error(
-      'the database URL must end in one database name, and special characters in its password must be percent-encoded',
+      'the database URL has a special character in its password that must be percent-encoded',
     );
   }
-  // The client lets `?host=` replace the host.
-  const host = url.searchParams.get('host') ?? url.hostname;
+  // The client lets the last `?host=` replace the host.
+  const host = url.searchParams.getAll('host').at(-1) ?? url.hostname;
   const encrypt =
     !LOCAL_HOSTS.includes(host) && !url.searchParams.get('sslmode');
   const sql = postgres(databaseUrl, {

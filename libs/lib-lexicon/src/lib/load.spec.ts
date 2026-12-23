@@ -17,7 +17,7 @@ describe('connect', () => {
     'postgres://me.ref:123/hidden@db.test:5432/app',
     'postgres://me.ref:123?hidden@db.test:5432/app',
     'postgres://me.ref:123#hidden@db.test:5432/app',
-    'postgres://me:hidden@db.test',
+    'postgres://me.ref:123/hidden?hidden@db.test:5432/app',
     'https://me:hidden@db.test/app',
     'hidden',
   ])('refuses %s without repeating it', (url) => {
@@ -28,6 +28,7 @@ describe('connect', () => {
     ['postgres://me:pw@db.test/app', 'require'],
     ['postgres://me:pw@db.test/app?sslmode=', 'require'],
     ['postgres://me:pw@localhost/app?host=db.test', 'require'],
+    ['postgres://me:pw@localhost/app?host=localhost&host=db.test', 'require'],
     ['postgres://me:pw@localhost/app', false],
   ])('encrypts a remote connection: %s', async (url, ssl) => {
     expect((await opened(url)).ssl).toBe(ssl);
