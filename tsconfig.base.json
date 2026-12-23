@@ -67,6 +67,8 @@
       "@eightyfourthousand/lib-instr/static": [
         "./libs/lib-instr/src/static.ts"
       ],
+      "@eightyfourthousand/lib-lexicon": ["./libs/lib-lexicon/src/index.ts"],
+      "@eightyfourthousand/lib-lexicon/ssr": ["./libs/lib-lexicon/src/ssr.ts"],
       "@eightyfourthousand/lib-persistence": [
         "./libs/lib-persistence/src/index.ts"
       ],
