@@ -82,17 +82,20 @@ a wrong one.
 ## Production
 
 Grant runs this. It needs the database password, from the Supabase dashboard under
-**Connect**. Use the **session pooler** or direct connection string. The connection is
-encrypted unless the URL says otherwise.
+**Connect**. Use the **session pooler** or direct connection string, and percent-encode any
+special characters in the password. The connection is encrypted, without checking the server's
+certificate, unless the URL sets its own `sslmode`.
 
-1. Check that the `lexicon` schema is there and note the database size:
+1. On an up-to-date `main`, run `npm ci`.
+
+2. Check that the `lexicon` schema is there and note the database size:
 
    ```sql
    select slug, imported_at from lexicon.sources order by slug;
    select pg_size_pretty(pg_database_size(current_database()));
    ```
 
-2. Dry run, and compare the counts with the pull request's:
+3. Dry run, and compare the counts with the pull request's:
 
    ```bash
    export LEXICON_FILES_DIR=<the dictionaries folder>
@@ -100,20 +103,29 @@ encrypted unless the URL says otherwise.
      apps/node-scripts/src/dictionaries/import.ts --all --dry-run
    ```
 
-3. Import. Reading the URL this way keeps the password out of the shell's history:
+4. Import the smallest dictionary first. Reading the URL this way keeps the password out of the
+   shell's history:
 
    ```bash
    read -rs LEXICON_DATABASE_URL && export LEXICON_DATABASE_URL
+   npx tsx --tsconfig tsconfig.base.json \
+     apps/node-scripts/src/dictionaries/import.ts verbinator
+   ```
+
+   The `database:` line names the host it wrote to. If it's the wrong one, undo it as below.
+
+5. Import the rest:
+
+   ```bash
    npx tsx --tsconfig tsconfig.base.json \
      apps/node-scripts/src/dictionaries/import.ts --all
    unset LEXICON_DATABASE_URL
    ```
 
-   The `database:` line names the host it is writing to. Stop there if it's the wrong one.
-   Each dictionary should end with `added`. If the run stops, fix the cause and run the same
-   command again: finished dictionaries say `unchanged`.
+   `verbinator` should end with `unchanged` and the others with `added`. If the run stops, fix
+   the cause and run the same command again: finished dictionaries say `unchanged`.
 
-4. Compare the row counts with the printed ones:
+6. Compare the row counts with the printed ones:
 
    ```sql
    select s.slug,

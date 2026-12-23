@@ -8,7 +8,7 @@ export type LoadOutcome = 'added' | 'replaced' | 'source updated' | 'unchanged';
 type Transaction = postgres.TransactionSql;
 
 const BATCH = 5000;
-/** Between a row's values when it is hashed. No dictionary text holds it. */
+/** Between a row's values when it is hashed. */
 const SEPARATOR = '\x1f';
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -21,8 +21,17 @@ export const connect = (databaseUrl: string) => {
   if (!url || !/^postgres(ql)?:$/.test(url.protocol)) {
     throw new Error('the database URL is not a postgres:// URL');
   }
+  // Without this, part of a password that holds `/`, `?` or `#` would be read as
+  // the database name and printed.
+  if (!/^\/[^/@]+$/.test(url.pathname) || url.hash) {
+    throw new Error(
+      'the database URL must end in one database name, and special characters in its password must be percent-encoded',
+    );
+  }
+  // The client lets `?host=` replace the host.
+  const host = url.searchParams.get('host') ?? url.hostname;
   const encrypt =
-    !LOCAL_HOSTS.includes(url.hostname) && !url.searchParams.has('sslmode');
+    !LOCAL_HOSTS.includes(host) && !url.searchParams.get('sslmode');
   const sql = postgres(databaseUrl, {
     max: 1,
     // Supabase's pooler doesn't support prepared statements.
@@ -30,7 +39,8 @@ export const connect = (databaseUrl: string) => {
     onnotice: false,
     ...(encrypt && { ssl: 'require' }),
   });
-  return { sql, target: `${url.host}${url.pathname}` };
+  const { host: hosts, port, database } = sql.options;
+  return { sql, target: `${hosts}:${port}/${database}` };
 };
 
 type Digest = { rows: number; md5: string };
