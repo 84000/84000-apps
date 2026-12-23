@@ -84,7 +84,8 @@ describe('before-citation', () => {
       ['gatiḥ', 'gamanam', 'gāmī'],
     ],
     ['prathamaḥ, dvitīyaḥ — kha', ['prathamaḥ']],
-    ['vi. = gzhan zhig prathamaḥ — kha', ['prathamaḥ']],
+    ['vi. = gzhan zhig prathamaḥ, dvitīyaḥ — kha', ['prathamaḥ']],
+    ['prathamaḥ = gzhan zhig — kha', ['prathamaḥ']],
     ['= gzhan zhig/', []],
     ['gzhan zhig — kha', []],
   ])('%s', (text, expected) => {

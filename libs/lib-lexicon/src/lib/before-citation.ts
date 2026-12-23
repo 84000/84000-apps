@@ -34,9 +34,11 @@ const asTerm = (text: string): string | undefined => {
     .replace(LABELS, '')
     // `*` marks a reconstruction, `o ` the first part of a compound left out.
     .replace(/^(?:\*|o |tatparyāyāḥ )/, '')
+    // An explanation may follow a comma.
+    .split(/[,:*]/)[0]
     // `= rtag khyab kūṭasthaḥ` puts a Tibetan synonym before the term.
     .replace(/^= .* (?=\S*[āīūṛṃḥṅñṭḍṇśṣ]\S*$)/, '')
-    .split(/[,=:*]/)[0]
+    .split('=')[0]
     .trim();
   if (!term || /[^\p{L}\p{M}\s-]/u.test(term)) return undefined;
   if (term.split(' ').length > MAX_WORDS || WYLIE.test(term)) return undefined;
