@@ -188,6 +188,7 @@
         "allowed": false,
         "reason": "License terms are unconfirmed"
       },
+      "recover_cut_headwords": true,
       "machine_generated": false,
       "format": "stardict",
       "files": "tshig-mdzod-chen-mo/tshig mdzod chen mo.ifo"

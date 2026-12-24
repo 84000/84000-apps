@@ -33,6 +33,11 @@ const dictionarySchema = z.strictObject({
     allowed: z.boolean(),
     reason: z.string().min(1),
   }),
+  /**
+   * Set where headwords lost their last syllables to the start of the
+   * definition. The import adds the full word as a lookup key.
+   */
+  recover_cut_headwords: z.boolean().optional(),
   machine_generated: z.boolean(),
   format: z.string(),
   /** The bundle's `.ifo`, relative to the dictionaries folder. */

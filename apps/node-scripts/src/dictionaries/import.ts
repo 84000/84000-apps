@@ -38,6 +38,11 @@ const printCounts = (slug: string, rows: DictionaryRows) => {
   const { entries, keys, equivalents, withoutEquivalents, damaged } = rows;
   console.log(`${slug}: ${entries.length} entries`);
   console.log(`${slug}: ${keys.length} lookup keys`);
+  if (rows.cutHeadwordKeys !== undefined) {
+    console.log(
+      `${slug}: ${rows.cutHeadwordKeys} lookup keys from cut headwords`,
+    );
+  }
   console.log(`${slug}: ${equivalents.length} equivalents`);
   console.log(`${slug}: ${withoutEquivalents} entries without equivalents`);
   if (damaged) {
@@ -70,10 +75,15 @@ const run = async () => {
   // Either names or --all, never both and never neither.
   if (values.all === positionals.length > 0) throw new Error(USAGE);
 
+  const manifest: unknown = JSON.parse(readFileSync(values.manifest, 'utf8'));
   const { selected, excluded } = selectDictionaries(
-    JSON.parse(readFileSync(values.manifest, 'utf8')),
+    manifest,
     values.all ? 'all' : positionals,
   );
+  // Cut headwords are confirmed by other dictionaries, named here or not.
+  const loaded = selected.some((d) => d.recover_cut_headwords)
+    ? selectDictionaries(manifest, 'all').selected
+    : [];
   const filesDir = values.files ?? process.env['LEXICON_FILES_DIR'];
   if (!filesDir) throw new Error('set LEXICON_FILES_DIR or pass --files');
   for (const slug of excluded) console.log(`${slug}: skipped, excluded`);
@@ -81,7 +91,7 @@ const run = async () => {
   if (values['dry-run']) {
     for (const dictionary of selected) {
       await named(dictionary.slug, () =>
-        printCounts(dictionary.slug, buildRows(dictionary, filesDir)),
+        printCounts(dictionary.slug, buildRows(dictionary, filesDir, loaded)),
       );
       console.log(`${dictionary.slug}: dry run, nothing written`);
     }
@@ -92,7 +102,7 @@ const run = async () => {
   console.log(`project: ${projectHost(client)}`);
   for (const dictionary of selected) {
     const outcome = await named(dictionary.slug, () => {
-      const rows = buildRows(dictionary, filesDir);
+      const rows = buildRows(dictionary, filesDir, loaded);
       printCounts(dictionary.slug, rows);
       return loadDictionary(client, dictionary, rows);
     });
