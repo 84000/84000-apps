@@ -67,12 +67,10 @@ const TABLES = {
 type Read = { in: MatchedIn; forms: QueryForms; slugs: string[] };
 
 /** The tables that can hold a query, given the languages it is read in. */
-const readsFor = (
-  forms: QueryForms[],
-  sources: SearchedSource[],
-  mode: MatchMode,
-): Read[] =>
+const readsFor = (forms: QueryForms[], sources: SearchedSource[]): Read[] =>
   forms.flatMap((form) => {
+    // Punctuation alone, which as a prefix would match everything.
+    if (!form.exact) return [];
     const ofLanguage = sources
       .filter((source) => source.headword_language === form.language)
       .map((source) => source.slug);
@@ -87,9 +85,7 @@ const readsFor = (
         slugs: form.language === 'bo' ? [] : all,
       },
     ];
-    // Every string starts with an empty prefix.
-    const blank = mode === 'prefix' && !form.exact;
-    return blank ? [] : reads.filter((read) => read.slugs.length > 0);
+    return reads.filter((read) => read.slugs.length > 0);
   });
 
 /** The rows of one read. Joins the source, so a slug is resolved with its rows. */
@@ -147,7 +143,7 @@ export const findMatches = async (
       ? queryForms.map((form) => ({ ...form, variants: [] }))
       : queryForms;
   const reads = await Promise.all(
-    readsFor(forms, sources, mode).map(async (read) => {
+    readsFor(forms, sources).map(async (read) => {
       // Not a HEAD request, which would lose the message of an error.
       const { count, error } = await rowsOf(client, read, mode, {
         count: 'exact',

@@ -185,7 +185,8 @@ export const getDictionaryEntry = async (
   client: SupabaseClient,
   id: string,
 ): Promise<DictionaryEntry | null> => {
-  const [, slug, digits] = /^([a-z0-9-]+):(\d{1,9})$/.exec(id.trim()) ?? [];
+  const [, slug, digits] =
+    /^([a-z0-9-]+):(0|[1-9]\d{0,8})$/.exec(id.trim()) ?? [];
   if (!slug || !isLiveSlug(slug)) return null;
   const { entries } = await readEntries(client, slug, [Number(digits)]);
   return entries[0] ?? null;

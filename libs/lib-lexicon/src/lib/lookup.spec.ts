@@ -180,6 +180,13 @@ describe('searchDictionaries', () => {
     expect(found.results.map(({ id }) => id)).toEqual(['a:0', 'b:0']);
   });
 
+  it.each(['exact', 'prefix'] as const)(
+    'finds nothing for punctuation alone: %s',
+    async (match) => {
+      expect(await ids(LIBRARY, { query: '་', match })).toEqual([]);
+    },
+  );
+
   it('returns an empty answer when nothing matches', async () => {
     expect(await search(LIBRARY, { query: 'zzz' })).toEqual({
       total: 0,
@@ -305,12 +312,17 @@ describe('getDictionaryEntry', () => {
     });
   });
 
-  it.each(['glossary:9', 'nope:0', 'glossary', 'glossary:x', '', ':1'])(
-    'finds nothing for %j',
-    async (id) => {
-      expect(await getDictionaryEntry(client, id)).toBeNull();
-    },
-  );
+  it.each([
+    'glossary:9',
+    'glossary:00',
+    'nope:0',
+    'glossary',
+    'glossary:x',
+    '',
+    ':1',
+  ])('finds nothing for %j', async (id) => {
+    expect(await getDictionaryEntry(client, id)).toBeNull();
+  });
 });
 
 describe('cutEntry', () => {
