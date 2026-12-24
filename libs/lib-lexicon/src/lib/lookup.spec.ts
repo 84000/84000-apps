@@ -56,6 +56,22 @@ describe('searchDictionaries', () => {
     );
   });
 
+  it('finds the ways dictionaries spell a word in Tibetan script', async () => {
+    const library = [
+      tibetan('a', 'pad ma'),
+      tibetan('b', 'padma'),
+      tibetan('c', 'pad+ma'),
+    ];
+    const { results } = await search(library, { query: 'པདྨ' });
+    expect(results.map(({ id, match }) => [id, match.spellingVariant])).toEqual(
+      [
+        ['c:0', false],
+        ['b:0', true],
+        ['a:0', true],
+      ],
+    );
+  });
+
   it('finds Sanskrit in headwords and equivalents, and says what matched', async () => {
     const { results } = await search(LIBRARY, {
       query: 'vyūha',

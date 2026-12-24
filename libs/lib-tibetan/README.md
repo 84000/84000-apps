@@ -12,7 +12,8 @@ title, term or name quoted on its own; the default, `'keep'`, is for a quoted
 passage. Text outside the Tibetan block passes through unchanged.
 
 `toEwtsWithWarnings` returns the same string plus warnings for anything a
-reader should check against the Unicode.
+reader should check against the Unicode. `otherReading` gives the reading of an
+ambiguous syllable that `toEwts` doesn't: `dags` for `dgas`.
 
 Every caller — the `transliterate` MCP tool and the download layers — uses this
 one function, so the same input gives the same EWTS everywhere.

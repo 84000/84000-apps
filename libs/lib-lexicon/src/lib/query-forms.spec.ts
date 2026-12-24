@@ -17,19 +17,39 @@ describe('queryForms', () => {
     expect(queryForms('byang chub', 'bo')).toHaveLength(1);
   });
 
-  it.each(['བྱང་ཆུབ་སེམས', 'བྱང་ཆུབ་སེམས།', 'byang chub sems/'])(
-    'compares %s as Wylie',
+  it.each([
+    'བྱང་ཆུབ་སེམས',
+    'བྱང་ཆུབ་སེམས།',
+    'byang chub sems/',
+    '།བྱང་ཆུབ་སེམས།',
+    '༄༅། །བྱང་ཆུབ་སེམས།',
+    '@#/ /byang chub sems',
+    '།byang chub sems',
+  ])('compares %s as Wylie', (query) => {
+    expect(only(query, 'bo').exact).toBe('byang chub sems');
+  });
+
+  it.each([
+    'प्रभास्वर',
+    'prabhāsvara',
+    'PRABHĀSVARA',
+    'प्रभास्वर।',
+    '॥ प्रभास्वर ॥',
+    '“प्रभास्वर।”',
+  ])('compares %s as lower-case IAST', (query) => {
+    expect(only(query, 'sa').exact).toBe('prabhāsvara');
+  });
+
+  it.each(["atīte 'dhvani", 'atīte ’dhvani', 'atīte ‘dhvani', 'अतीते ऽध्वनि।'])(
+    'reads the avagraha in %s',
     (query) => {
-      expect(only(query, 'bo').exact).toBe('byang chub sems');
+      expect(only(query, 'sa').exact).toBe("atīte 'dhvani");
     },
   );
 
-  it.each(['प्रभास्वर', 'prabhāsvara', 'PRABHĀSVARA'])(
-    'compares %s as lower-case IAST',
-    (query) => {
-      expect(only(query, 'sa').exact).toBe('prabhāsvara');
-    },
-  );
+  it('reads a curly apostrophe in English', () => {
+    expect(only('Buddha’s', 'en').exact).toBe("buddha's");
+  });
 
   it('compares English as the import stores it, ignoring case', () => {
     expect(only('Wish-Fulfilling  Jewel', 'en')).toEqual({
@@ -67,6 +87,45 @@ describe('Tibetan spelling variants', () => {
     ]);
   });
 });
+
+describe('Tibetan script a dictionary may spell another way', () => {
+  it.each([
+    ['པདྨ', 'pad+ma', ['padma', 'pad ma']],
+    ['པཎྜི་ཏ', 'paN+Di ta', ['paNDi ta', 'paN Di ta']],
+    ['བནྡེ', 'ban+de', ['bande', 'ban de']],
+    ['ཙནྡན', 'tsan+dan', ['tsandan', 'tsan dan']],
+    ['སིདྡྷི', 'sid+d+hi', ['siddhi', 'sid dhi']],
+    ['ཏནྟྲ', 'tan+t+ra', ['tantra', 'tan tra']],
+    ['སིངྷ', 'sing+ha', ['singha', 'sing ha']],
+    ['རི་དགས', 'ri dgas', ['ri dags']],
+    ['བྱང་ཆུབ', 'byang chub', []],
+  ])('%s is %s, or one of %j', (query, exact, variants) => {
+    expect(only(query, 'bo')).toEqual({ language: 'bo', exact, variants });
+  });
+
+  it('leaves a syllable in Wylie as it was typed', () => {
+    expect(only('ri dgas', 'bo').variants).toEqual([]);
+  });
+
+  it('tries a stack with each reading of the syllables around it', () => {
+    expect(only('པདྨ་དགས', 'bo').variants.sort()).toEqual([
+      'pad ma dags',
+      'pad ma dgas',
+      'pad+ma dags',
+      'padma dags',
+      'padma dgas',
+    ]);
+  });
+});
+
+it.each(['གཡོ་དགས་པདྨ་', 'དགས་ཚ་ཚ་ཚ་ཚ་ཚ་ཚ་', 'धर्मः ', 'prabhāsvarā '])(
+  'keeps the forms of a passage of %s short enough for a URL',
+  (words) => {
+    const { exact, variants } = queryForms(words.repeat(500).slice(0, 500))[0];
+    const list = [exact, ...variants].map((form) => JSON.stringify(form));
+    expect(encodeURIComponent(list.join()).length).toBeLessThan(6_100);
+  },
+);
 
 describe('Sanskrit spelling variants', () => {
   it.each(['vyūha', 'vyūhaḥ', 'vyūham', 'vyūhaṃ'])(

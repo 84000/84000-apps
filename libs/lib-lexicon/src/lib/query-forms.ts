@@ -1,3 +1,4 @@
+import { otherReading } from '@eightyfourthousand/lib-tibetan';
 import { normalizeHeadword, normalizeTibetan } from './normalize';
 
 export const LEXICON_LANGUAGES = ['bo', 'sa', 'en'] as const;
@@ -21,26 +22,60 @@ const languagesOf = (query: string): readonly LexiconLanguage[] => {
   return LEXICON_LANGUAGES;
 };
 
-/** Beyond this many syllables, a query is only spelled one way throughout. */
+/**
+ * The most syllables whose two spellings are tried in every combination. Beyond
+ * it, a query is spelled one way throughout.
+ */
 const MAX_COMBINED = 3;
 
-/** Some dictionaries write `gyo` for `g.yo`, which is properly another word. */
-const tibetanSpellings = (word: string): string[] => {
-  const [first, ...rest] = word.split(/(?<=(?:^|\s)g)\.?(?=y)/);
-  const dotted: ((syllable: number) => boolean)[] =
-    rest.length <= MAX_COMBINED
-      ? Array.from(
-          { length: 2 ** rest.length },
-          (_, choice) => (i) => Boolean(choice & (1 << i)),
-        )
-      : [() => false, () => true];
-  return dotted.map((hasDot) =>
-    rest.reduce(
-      (spelling, part, i) => spelling + (hasDot(i) ? '.' : '') + part,
-      first,
-    ),
-  );
+/** The ways to spell a syllable that may differ between dictionaries. */
+const syllableSpellings = (syllable: string, fromScript: boolean): string[] => {
+  // Some dictionaries write `gyo` for `g.yo`, which is properly another word.
+  const [, rest] = /^g\.?(y.*)$/.exec(syllable) ?? [];
+  if (rest) return [`g${rest}`, `g.${rest}`];
+  const other = fromScript ? otherReading(syllable) : undefined;
+  return other ? [syllable, other] : [syllable];
 };
+
+const combined = (syllables: string[][]): string[] => {
+  const open = syllables.filter((spellings) => spellings.length > 1).length;
+  if (open > MAX_COMBINED) {
+    return [0, 1].map((way) =>
+      syllables.map((spellings) => spellings[way] ?? spellings[0]).join(' '),
+    );
+  }
+  return syllables
+    .reduce(
+      (phrases, spellings) =>
+        phrases.flatMap((phrase) =>
+          spellings.map((spelling) => [...phrase, spelling]),
+        ),
+      [[]] as string[][],
+    )
+    .map((phrase) => phrase.join(' '));
+};
+
+/** Joins an aspirate, which is one letter: `d+h`, but not the `ng+h` of `sing+ha`. */
+const joinAspirates = (word: string) =>
+  word.replace(/(?<=[kgcjtTdDpbz])(?<!ng)\+(?=h)/g, '');
+
+/**
+ * Dictionaries write the stack in `pad+ma` as `padma` or, breaking it after the
+ * consonant that closes the vowel, `pad ma`: `tan+t+ra` is `tan tra`.
+ */
+const stackSpellings = (word: string): string[] => [
+  word,
+  word.replaceAll('+', ''),
+  joinAspirates(word)
+    .replace(/([aeiou][^\s+aeiou]*)\+/gi, '$1 ')
+    .replaceAll('+', ''),
+];
+
+/** The script leaves some readings open that Wylie settles. */
+const tibetanSpellings = (word: string, fromScript: boolean): string[] =>
+  combined(
+    word.split(' ').map((syllable) => syllableSpellings(syllable, fromScript)),
+  ).flatMap((form) => (form.includes('+') ? stackSpellings(form) : [form]));
 
 /** Dictionaries differ in whether they print a word's nominative ending. */
 const sanskritSpellings = (word: string): string[] => {
@@ -50,24 +85,46 @@ const sanskritSpellings = (word: string): string[] => {
   return endings.map((ending) => stem + ending);
 };
 
+/** Shads, opening marks and spaces before a word, in script or Wylie. */
+const LEADING_MARKS = /^[\s\u0f01-\u0f14/|;:!@#$%*_]+/;
+
+/** Reads IAST too. No dictionary is stored with a curly apostrophe. */
+const normalizeRoman = (query: string) =>
+  normalizeHeadword(query.replace(/[‘’]/g, "'"), 'devanagari').replace(
+    /^[\s.,;:।॥]+|[\s.,;:।॥]+$/g,
+    '',
+  );
+
 const readings: Record<
   LexiconLanguage,
   {
     normalize: (query: string) => string;
-    spellings: (word: string) => string[];
+    spellings: (word: string, fromScript: boolean) => string[];
   }
 > = {
-  bo: { normalize: normalizeTibetan, spellings: tibetanSpellings },
-  // Reads IAST too, and the import normalizes marked equivalents the same way
-  // whichever language they are in.
-  sa: {
-    normalize: (query) => normalizeHeadword(query, 'devanagari'),
-    spellings: sanskritSpellings,
+  bo: {
+    normalize: (query) => normalizeTibetan(query.replace(LEADING_MARKS, '')),
+    spellings: tibetanSpellings,
   },
-  en: {
-    normalize: (query) => normalizeHeadword(query, 'devanagari'),
-    spellings: () => [],
-  },
+  // The import normalizes marked equivalents the same way whichever language
+  // they are in.
+  sa: { normalize: normalizeRoman, spellings: sanskritSpellings },
+  en: { normalize: normalizeRoman, spellings: () => [] },
+};
+
+/**
+ * The most room the forms may take in a request's URL, which the API refuses
+ * past about 8,000 characters. No stored word needs this much.
+ */
+const MAX_FORMS_LENGTH = 6_000;
+
+const thatFit = (exact: string, variants: string[]): string[] => {
+  let room = MAX_FORMS_LENGTH - encodeURIComponent(exact).length;
+  return variants.filter((form) => {
+    // The quotes and the comma around it take 9.
+    room -= encodeURIComponent(form).length + 9;
+    return room >= 0;
+  });
 };
 
 /**
@@ -81,8 +138,9 @@ export const queryForms = (
   (language ? [language] : languagesOf(query)).map((language) => {
     const { normalize, spellings } = readings[language];
     const exact = normalize(query);
-    const variants = spellings(exact).filter((form) => form !== exact);
-    return { language, exact, variants };
+    const all = new Set(spellings(exact, TIBETAN.test(query)));
+    all.delete(exact);
+    return { language, exact, variants: thatFit(exact, [...all]) };
   });
 
 /** The first string, in code point order, after every string that starts with `prefix`. */

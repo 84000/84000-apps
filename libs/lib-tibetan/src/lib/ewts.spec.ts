@@ -1,4 +1,10 @@
-import { toEwts, toEwtsWithWarnings, type FinalShad } from './ewts';
+import {
+  otherReading,
+  toEwts,
+  toEwtsWithWarnings,
+  type FinalShad,
+} from './ewts';
+import { fromEwts } from './from-ewts';
 
 const A_CHUNG = '’';
 
@@ -176,4 +182,24 @@ describe('toEwts', () => {
     const text = 'ཨོཾ་བཛྲ་ཏཱིཀྵྞ་དུཿཁ་ཙྪེ་ད།';
     expect(toEwts(text)).toBe(toEwtsWithWarnings(text).ewts);
   });
+});
+
+describe('otherReading', () => {
+  it.each([
+    ['dgas', 'dags'],
+    ['dags', 'dgas'],
+    ['dangs', 'dngas'],
+    ['’gas', '’ags'],
+    ["'bas", "'abs"],
+  ])('%s -> %s, in the same script', (syllable, other) => {
+    expect(otherReading(syllable)).toBe(other);
+    expect(fromEwts(syllable)).toBe(fromEwts(other));
+  });
+
+  it.each(['gangs', 'dga', 'bdags', 'dnags', 'dgos', 'sems', ''])(
+    'has none for "%s"',
+    (syllable) => {
+      expect(otherReading(syllable)).toBeUndefined();
+    },
+  );
 });

@@ -88,6 +88,23 @@ const AMBIGUOUS_ROOT: Record<string, number> = {
   dbs: 1,
 };
 
+/**
+ * The other way to read an EWTS syllable whose script is ambiguous: `dags` for
+ * `dgas`, both དགས. `toEwts` always gives the same one of the two. Undefined
+ * for any other syllable.
+ */
+export function otherReading(syllable: string): string | undefined {
+  const spelling = syllable.replace('a', '');
+  if (!Object.hasOwn(AMBIGUOUS_ROOT, spelling.replace(A_CHUNG, "'"))) {
+    return undefined;
+  }
+  const [first, middle] = [spelling[0], spelling.slice(1, -1)];
+  const readings = [`${first}a${middle}s`, `${first}${middle}as`];
+  return readings.includes(syllable)
+    ? readings.find((reading) => reading !== syllable)
+    : undefined;
+}
+
 interface Stack {
   /** Letters top to bottom; empty for an a-chen carrying a vowel. */
   cons: string[];
