@@ -22,6 +22,8 @@ const tablesOf = (dictionaries: FakeDictionary[], version: string) => {
     slug: dictionary.slug,
     title: `The ${dictionary.slug}`,
     citation: dictionary.citation ?? null,
+    license_note: `The license of ${dictionary.slug}`,
+    permission: 'editor.read',
     headword_language: dictionary.language,
     definition_languages: ['en'],
     machine_generated: false,
@@ -88,6 +90,7 @@ export const fakeDictionaries = (
     const filters: ((row: Row) => boolean)[] = [];
     let nested: unknown[] | undefined;
     const order: string[] = [];
+    let ascending = true;
     let window = [0, 999];
     const keep = (test: (row: Row) => boolean) => {
       filters.push(test);
@@ -108,12 +111,13 @@ export const fakeDictionaries = (
         const values = JSON.parse(`[${list.slice(1, -1)}]`);
         return keep((row) => values.includes(at(row, column)));
       },
-      gte: (column: string, value: string) =>
-        keep((row) => (at(row, column) as string) >= value),
-      lt: (column: string, value: string) =>
-        keep((row) => (at(row, column) as string) < value),
-      order: (column: string) => {
+      gte: (column: string, value: string | number) =>
+        keep((row) => (at(row, column) as string | number) >= value),
+      lt: (column: string, value: string | number) =>
+        keep((row) => (at(row, column) as string | number) < value),
+      order: (column: string, options = { ascending: true }) => {
         order.push(column);
+        ascending = options.ascending;
         return query;
       },
       limit: (rows: number) => {
@@ -133,7 +137,9 @@ export const fakeDictionaries = (
         rows.sort((a, b) => {
           const column = order.find((c) => a[c] !== b[c]);
           if (!column) return 0;
-          return (a[column] as string) < (b[column] as string) ? -1 : 1;
+          return (a[column] as string) < (b[column] as string) === ascending
+            ? -1
+            : 1;
         });
         const data = rows.slice(window[0], window[1] + 1).map((row) =>
           nested

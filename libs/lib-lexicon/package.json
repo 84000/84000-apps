@@ -1,0 +1,24 @@
+{
+  "name": "@eightyfourthousand/lib-lexicon",
+  "version": "0.0.1",
+  "description": "Third-party dictionaries for 84000 applications: import, lookup and matching.",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js",
+      "default": "./index.js"
+    },
+    "./ssr": {
+      "types": "./ssr.d.ts",
+      "import": "./ssr.js",
+      "default": "./ssr.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false
+}

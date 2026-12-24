@@ -23,3 +23,12 @@ export type {
 } from './lib/lookup';
 export type { MatchedIn, MatchMode } from './lib/matches';
 export type { LexiconLanguage } from './lib/query-forms';
+export {
+  readDictionaryForms,
+  readLexiconSources,
+  readWholeEntries,
+} from './lib/bulk-read';
+export type { LexiconSource, WholeEntry } from './lib/bulk-read';
+export { matchName, matchText } from './lib/match-terms';
+export { TERM_MATCHES, TermIndex } from './lib/term-index';
+export type { DictionaryForm, TermMatch } from './lib/term-index';
