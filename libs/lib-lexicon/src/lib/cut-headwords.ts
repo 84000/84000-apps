@@ -11,6 +11,15 @@ const OPENING = new RegExp(`^${SYLLABLE}(?:\\s+${SYLLABLE}){0,2}(?=/)`);
 /** Alone before a shad, these end the headword and need no confirming. */
 const PARTICLE = /^(?:pa|po|ma|mo)$/;
 
+/** A failure names the dictionary, which isn't the one being imported. */
+const entriesOf = (slug: string, ifoPath: string) => {
+  try {
+    return readStarDict(ifoPath).entries;
+  } catch (error) {
+    throw new Error(`reading ${slug}: ${(error as Error).message}`);
+  }
+};
+
 /** The headwords of every Tibetan dictionary but `slug`, as a lookup matches them. */
 const otherHeadwords = (
   slug: string,
@@ -20,7 +29,7 @@ const otherHeadwords = (
   const words = new Set<string>();
   for (const { slug: other, languages, files } of loaded) {
     if (other === slug || languages.headword !== 'bo') continue;
-    for (const { headword } of readStarDict(join(filesDir, files)).entries) {
+    for (const { headword } of entriesOf(other, join(filesDir, files))) {
       words.add(normalizeHeadword(headword, languages.headword_spelling));
     }
   }

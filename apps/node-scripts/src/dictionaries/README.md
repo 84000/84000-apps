@@ -120,8 +120,9 @@ A definition's opening syllables are rejoined when a shad follows them directly:
   dictionary that the manifest loads. This leaves synonyms alone.
 
 So importing such a dictionary reads the other Tibetan dictionaries' files too, whether or not
-you name them. A change to their headwords can change its keys. A few keys are wrong, where a
-synonym happens to make a word with the headword.
+you name them, and fails if a manifest entry that isn't excluded has a fault. A change to their
+headwords can change its keys, so then import it again, or use `--all`. A few keys are wrong,
+where a synonym happens to make a word with the headword.
 
 The import prints `lookup keys from cut headwords`, which `lookup keys` includes.
 

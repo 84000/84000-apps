@@ -122,6 +122,18 @@ describe('cut headwords', () => {
     expect(words(build(entries, []))).toEqual([]);
   });
 
+  it('names the other dictionary when its files are wrong', () => {
+    writeStarDict(dir, 'short', { entries: [['sprog', 'ma/']] });
+    writeStarDict(dir, 'other', {
+      entries: [['ka', 'x']],
+      header: { wordcount: 5 },
+    });
+    const short = dictionary('short', { recover_cut_headwords: true });
+    expect(() => buildRows(short, dir, [short, dictionary('other')])).toThrow(
+      'reading other: wordcount',
+    );
+  });
+
   it('numbers the added keys after the file’s own', () => {
     const rows = build([['sprog', 'ma/']], [], {}, [['sprogs', 0]]);
     expect(rows.keys).toEqual([
