@@ -180,13 +180,6 @@ describe('searchDictionaries', () => {
     expect(found.results.map(({ id }) => id)).toEqual(['a:0', 'b:0']);
   });
 
-  it.each(['exact', 'prefix'] as const)(
-    'finds nothing for punctuation alone: %s',
-    async (match) => {
-      expect(await ids(LIBRARY, { query: '་', match })).toEqual([]);
-    },
-  );
-
   it('returns an empty answer when nothing matches', async () => {
     expect(await search(LIBRARY, { query: 'zzz' })).toEqual({
       total: 0,
@@ -209,6 +202,26 @@ describe('searchDictionaries', () => {
     await expect(
       searchDictionaries(client, { ...request, dictionaries: ['b'] }),
     ).resolves.toMatchObject({ total: 1 });
+  });
+
+  it('refuses a prefix whose matches pass the limit only together', async () => {
+    const equivalents = (language: 'sa' | 'en') =>
+      Array(6_000).fill({
+        headword: 'x',
+        equivalents: [{ language, term: 'ka' }],
+      });
+    const dictionary: FakeDictionary = {
+      slug: 'one',
+      language: 'bo',
+      entries: [...equivalents('sa'), ...equivalents('en')],
+    };
+    const request = { query: 'k', match: 'prefix' } as const;
+    await expect(search([dictionary], request)).rejects.toThrow(
+      /longer prefix/,
+    );
+    await expect(
+      search([dictionary], { ...request, language: 'en' }),
+    ).resolves.toMatchObject({ total: 6_000 });
   });
 
   it.each([

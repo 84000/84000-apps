@@ -69,8 +69,6 @@ type Read = { in: MatchedIn; forms: QueryForms; slugs: string[] };
 /** The tables that can hold a query, given the languages it is read in. */
 const readsFor = (forms: QueryForms[], sources: SearchedSource[]): Read[] =>
   forms.flatMap((form) => {
-    // Punctuation alone, which as a prefix would match everything.
-    if (!form.exact) return [];
     const ofLanguage = sources
       .filter((source) => source.headword_language === form.language)
       .map((source) => source.slug);
@@ -142,8 +140,21 @@ export const findMatches = async (
     mode === 'prefix'
       ? queryForms.map((form) => ({ ...form, variants: [] }))
       : queryForms;
+  const candidates = readsFor(forms, sources);
+  if (mode === 'prefix') {
+    // One row past the limit is quick to look for, where counting every match of
+    // a short prefix may not finish in time.
+    const past = await Promise.all(
+      candidates.map((read) =>
+        succeed(
+          rowsOf(client, read, mode).range(MAX_PREFIX_ROWS, MAX_PREFIX_ROWS),
+        ),
+      ),
+    );
+    if (past.some((rows) => rows?.length)) throw new TooManyMatches();
+  }
   const reads = await Promise.all(
-    readsFor(forms, sources).map(async (read) => {
+    candidates.map(async (read) => {
       // Not a HEAD request, which would lose the message of an error.
       const { count, error } = await rowsOf(client, read, mode, {
         count: 'exact',
@@ -153,6 +164,7 @@ export const findMatches = async (
     }),
   );
   if (mode === 'prefix') {
+    // The same kind of match can come from two languages.
     for (const kind of MATCHED_IN) {
       const rows = reads
         .filter((read) => read.in === kind)
