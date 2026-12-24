@@ -22,6 +22,7 @@ import {
   replaceInGlossaryDefinitionsMutation,
 } from './schema/glossary/glossary-definitions';
 import { removeGlossaryTermInstancesMutation } from './schema/glossary/glossary.mutation';
+import { dictionaryQueries } from './schema/dictionary/dictionary.query';
 import { healthQueries } from './schema/health/health.query';
 import { lookupQueries } from './schema/lookup/lookup.query';
 import { passageQueries } from './schema/passage/passage.query';
@@ -86,6 +87,7 @@ export const resolvers = {
   JSON: JSONResolver,
 
   Query: {
+    ...dictionaryQueries,
     ...etextsQueries,
     ...healthQueries,
     ...lookupQueries,

@@ -1,0 +1,199 @@
+"""
+Tibetan, Sanskrit or English.
+"""
+enum DictionaryLanguage {
+  bo
+  sa
+  en
+}
+
+enum DictionaryMatchMode {
+  """
+  The whole headword, lookup key or equivalent, or a spelling variant of it.
+  """
+  exact
+
+  """
+  Any headword, lookup key or equivalent that starts with the query.
+  """
+  prefix
+}
+
+enum DictionaryMatchedIn {
+  headword
+  lookupKey
+  equivalent
+}
+
+"""
+A third-party dictionary the caller may read. Not 84000 content.
+"""
+type Dictionary {
+  slug: ID!
+  title: String!
+  citation: String
+  headwordLanguage: DictionaryLanguage!
+  definitionLanguages: [DictionaryLanguage!]!
+
+  """
+  No editor compiled or checked its entries.
+  """
+  machineGenerated: Boolean!
+  entryCount: Int!
+}
+
+"""
+The dictionary an entry comes from.
+"""
+type DictionaryReference {
+  slug: ID!
+  title: String!
+  citation: String
+}
+
+"""
+A term a dictionary entry gives for its headword.
+"""
+type DictionaryEquivalent {
+  language: DictionaryLanguage!
+
+  """
+  As the dictionary has it.
+  """
+  term: String!
+
+  """
+  As a search compares it.
+  """
+  normalized: String!
+}
+
+"""
+One dictionary entry, whole.
+"""
+type DictionaryEntry {
+  """
+  Stays the same when the dictionary is imported again from the same files.
+  """
+  id: ID!
+  dictionary: DictionaryReference!
+
+  """
+  As the dictionary has it.
+  """
+  headword: String!
+  headwordLanguage: DictionaryLanguage!
+  headwordNormalized: String!
+
+  """
+  Plain text.
+  """
+  definition: String!
+  equivalents: [DictionaryEquivalent!]!
+}
+
+"""
+What a query matched in an entry.
+"""
+type DictionaryMatch {
+  in: DictionaryMatchedIn!
+
+  """
+  As the dictionary has it.
+  """
+  text: String!
+  normalized: String!
+
+  """
+  The dictionary spells it another way than the query does.
+  """
+  spellingVariant: Boolean!
+}
+
+"""
+An entry that matches a search, with a long definition or list of equivalents cut.
+"""
+type DictionarySearchResult {
+  id: ID!
+  dictionary: DictionaryReference!
+  headword: String!
+  headwordLanguage: DictionaryLanguage!
+  headwordNormalized: String!
+  match: DictionaryMatch!
+
+  """
+  Plain text, at most 2,000 characters.
+  """
+  definition: String!
+  definitionTruncated: Boolean!
+
+  """
+  At most 20.
+  """
+  equivalents: [DictionaryEquivalent!]!
+  equivalentsTruncated: Boolean!
+}
+
+"""
+How many entries of one dictionary match a search.
+"""
+type DictionaryMatchCount {
+  slug: ID!
+  title: String!
+  count: Int!
+}
+
+type DictionarySearchResults {
+  """
+  Every entry that matches, each counted once.
+  """
+  total: Int!
+
+  """
+  More entries match than are returned.
+  """
+  truncated: Boolean!
+
+  """
+  The dictionaries with a match.
+  """
+  dictionaries: [DictionaryMatchCount!]!
+  results: [DictionarySearchResult!]!
+}
+
+extend type Query {
+  """
+  The third-party dictionaries the caller may read. Like the other dictionary
+  fields, it needs `editor.read`, and a dictionary may need more to be seen.
+  """
+  dictionaries: [Dictionary!]!
+
+  """
+  Look a word up in Tibetan (either script), Sanskrit (IAST or Devanagari) or
+  English. The query's script decides the languages when none is given.
+  """
+  searchDictionaries(
+    query: String!
+    language: DictionaryLanguage
+
+    """
+    Defaults to exact.
+    """
+    match: DictionaryMatchMode
+
+    """
+    Slugs. Every dictionary the caller may read when empty or not given.
+    """
+    dictionaries: [String!]
+
+    """
+    1 to 100. Defaults to 20.
+    """
+    limit: Int
+  ): DictionarySearchResults!
+
+  """
+  One entry by id. Null when there is none the caller may read.
+  """
+  dictionaryEntry(id: ID!): DictionaryEntry
+}
