@@ -22,7 +22,11 @@ export type Match = {
 export type MatchMode = 'exact' | 'prefix';
 
 /** A dictionary to search and the language of its headwords. */
-export type SearchedSource = { slug: string; headword_language: string };
+export type SearchedSource = {
+  uuid: string;
+  slug: string;
+  headword_language: string;
+};
 
 /** The most rows the API returns to one request. */
 const PAGE_ROWS = 1_000;
@@ -34,7 +38,6 @@ export const MAX_PREFIX_ROWS = 10_000;
 export class TooManyMatches extends Error {}
 
 type Row = Record<string, unknown>;
-type Parent = { uuid: string; slug: string };
 
 /** Where each kind of match is stored. */
 const TABLES = {
@@ -42,64 +45,63 @@ const TABLES = {
     table: 'entries',
     position: 'position',
     text: 'headword',
-    source: 'sources!inner(uuid, slug)',
-    slug: 'sources.slug',
     order: ['source_uuid', 'position'],
   },
   lookupKey: {
     table: 'lookup_keys',
     position: 'entry_position',
     text: 'key',
-    source: 'entries!inner(sources!inner(uuid, slug))',
-    slug: 'entries.sources.slug',
     order: ['source_uuid', 'entry_position', 'position'],
   },
   equivalent: {
     table: 'equivalents',
     position: 'entry_position',
     text: 'term',
-    source: 'entries!inner(sources!inner(uuid, slug))',
-    slug: 'entries.sources.slug',
     order: ['source_uuid', 'entry_position', 'position'],
   },
 } as const;
 
-type Read = { in: MatchedIn; forms: QueryForms; slugs: string[] };
+type Read = { in: MatchedIn; forms: QueryForms; sources: SearchedSource[] };
 
 /** The tables that can hold a query, given the languages it is read in. */
 const readsFor = (forms: QueryForms[], sources: SearchedSource[]): Read[] =>
   forms.flatMap((form) => {
-    const ofLanguage = sources
-      .filter((source) => source.headword_language === form.language)
-      .map((source) => source.slug);
-    const all = sources.map((source) => source.slug);
+    const ofLanguage = sources.filter(
+      (source) => source.headword_language === form.language,
+    );
     const reads: Read[] = [
-      { in: 'headword', forms: form, slugs: ofLanguage },
-      { in: 'lookupKey', forms: form, slugs: ofLanguage },
+      { in: 'headword', forms: form, sources: ofLanguage },
+      { in: 'lookupKey', forms: form, sources: ofLanguage },
       // No dictionary marks Tibetan equivalents.
       {
         in: 'equivalent',
         forms: form,
-        slugs: form.language === 'bo' ? [] : all,
+        sources: form.language === 'bo' ? [] : sources,
       },
     ];
-    return reads.filter((read) => read.slugs.length > 0);
+    return reads.filter((read) => read.sources.length > 0);
   });
 
-/** The rows of one read. Joins the source, so a slug is resolved with its rows. */
+/**
+ * The rows of one read. Filters on the source's uuid, because joining it for
+ * its slug reads every entry of these dictionaries.
+ */
 const rowsOf = (
   client: SupabaseClient,
   read: Read,
   mode: MatchMode,
   options?: { count: 'exact' },
 ) => {
-  const { table, position, text, source, slug } = TABLES[read.in];
+  const { table, position, text } = TABLES[read.in];
   const { language, exact, variants } = read.forms;
   const column = `${text}_normalized`;
   let query = lexicon(client)
     .from(table)
-    .select(`${position}, ${text}, ${column}, ${source}`, options)
-    .in(slug, read.slugs);
+    .select(`source_uuid, ${position}, ${text}, ${column}`, options)
+    .in(
+      'source_uuid',
+      read.sources.map((source) => source.uuid),
+    );
   if (read.in === 'equivalent') query = query.eq('language', language);
   if (mode === 'prefix') {
     // A range, because row-level security keeps LIKE from using the index.
@@ -112,11 +114,11 @@ const rowsOf = (
 
 const toMatch = (read: Read, row: Row): Match => {
   const { position, text } = TABLES[read.in];
-  const entry = (row['entries'] ?? row) as { sources: Parent };
+  const sourceUuid = row['source_uuid'] as string;
   const normalized = row[`${text}_normalized`] as string;
   return {
-    slug: entry.sources.slug,
-    sourceUuid: entry.sources.uuid,
+    slug: read.sources.find(({ uuid }) => uuid === sourceUuid)?.slug ?? '',
+    sourceUuid,
     position: row[position] as number,
     in: read.in,
     text: row[text] as string,
@@ -127,8 +129,9 @@ const toMatch = (read: Read, row: Row): Match => {
 
 /**
  * Everything in these dictionaries that a query matches, in no useful order.
- * An entry can appear more than once. Returns `undefined` when the data changed
- * between requests, so the answer would be incomplete.
+ * An entry can appear more than once. Returns `undefined` when rows went missing
+ * between requests. The caller must check that the sources are still the same:
+ * a dictionary that was replaced has no rows under its old uuid.
  */
 export const findMatches = async (
   client: SupabaseClient,
@@ -140,27 +143,8 @@ export const findMatches = async (
     mode === 'prefix'
       ? queryForms.map((form) => ({ ...form, variants: [] }))
       : queryForms;
-  const candidates = readsFor(forms, sources);
-  if (mode === 'prefix') {
-    // Looks for one row past the limit first: where there is one, finding it is
-    // quicker than counting every match.
-    const past = await Promise.allSettled(
-      candidates.map((read) =>
-        succeed(
-          rowsOf(client, read, mode).range(MAX_PREFIX_ROWS, MAX_PREFIX_ROWS),
-        ),
-      ),
-    );
-    // One hit settles it, even if another of these ran out of time.
-    if (
-      past.some((look) => look.status === 'fulfilled' && look.value?.length)
-    ) {
-      throw new TooManyMatches();
-    }
-    for (const look of past) if (look.status === 'rejected') throw look.reason;
-  }
   const reads = await Promise.all(
-    candidates.map(async (read) => {
+    readsFor(forms, sources).map(async (read) => {
       // Not a HEAD request, which would lose the message of an error.
       const { count, error } = await rowsOf(client, read, mode, {
         count: 'exact',
@@ -202,9 +186,5 @@ export const findMatches = async (
   }
 
   const expected = reads.reduce((sum, read) => sum + read.count, 0);
-  const versions = new Map(matches.map((m) => [m.slug, m.sourceUuid]));
-  const changed =
-    matches.length !== expected ||
-    matches.some((m) => versions.get(m.slug) !== m.sourceUuid);
-  return changed ? undefined : matches;
+  return matches.length === expected ? matches : undefined;
 };

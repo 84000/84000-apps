@@ -242,19 +242,24 @@ describe('searchDictionaries', () => {
     expect(await ids([dictionary], { query: 'a "b" \\c' })).toEqual(['one:0']);
   });
 
-  it('searches again when an import replaces a dictionary halfway', async () => {
-    // The first search takes five requests: the sources, two counts, one page,
-    // the entries. The uuid changes just before the entries are read.
+  // A search takes six requests: the sources, two counts, one page, then the
+  // entries and the sources again.
+  it.each([
+    ['before its rows are counted', 1],
+    ['before its entries are read', 4],
+  ])('searches again when a dictionary is replaced %s', async (_, last) => {
     const { client, requests } = fakeDictionaries(
       [tibetan('one', 'ka')],
-      (request) => (request < 5 ? 'v1' : 'v2'),
+      (request) => (request <= last ? 'v1' : 'v2'),
     );
     const { results } = await searchDictionaries(client, {
       query: 'ka',
       language: 'bo',
     });
     expect(results.map(({ id }) => id)).toEqual(['one:0']);
-    expect(requests).toHaveLength(10);
+    expect(requests.filter((table) => table === 'sources')).toHaveLength(
+      last === 1 ? 5 : 6,
+    );
   });
 
   it('gives up when the data never settles', async () => {

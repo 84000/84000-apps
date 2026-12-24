@@ -22,10 +22,10 @@ const ENTRY = {
   equivalents: [],
 };
 const KEY = {
+  source_uuid: 'u',
   entry_position: 7,
   key: 'ka',
   key_normalized: 'ka',
-  entries: { sources: { uuid: 'u', slug: 'one' } },
 };
 
 const connect = (answer: (table: string, url: URL) => Answer) => {
@@ -60,18 +60,16 @@ const oneKey = (table: string, url: URL): Answer => {
     const wanted = url.searchParams.has('entries.position');
     return { rows: [{ ...SOURCE, ...(wanted ? { entries: [ENTRY] } : {}) }] };
   }
-  const past = url.searchParams.get('offset') === '10000';
-  return table === 'lookup_keys' && !past
-    ? { rows: [KEY], total: 1 }
-    : { rows: [] };
+  return table === 'lookup_keys' ? { rows: [KEY], total: 1 } : { rows: [] };
 };
 
 const SOURCE_COLUMNS =
   'uuid,slug,title,citation,headword_language,definition_languages,machine_generated';
+const SOURCES = `sources?select=${SOURCE_COLUMNS}`;
 const KEY_ROWS =
-  'lookup_keys?select=entry_position,key,key_normalized,entries!inner(sources!inner(uuid,slug))&entries.sources.slug=in.(one)';
+  'lookup_keys?select=source_uuid,entry_position,key,key_normalized&source_uuid=in.(u)';
 const ENTRY_ROWS =
-  'entries?select=position,headword,headword_normalized,sources!inner(uuid,slug)&sources.slug=in.(one)';
+  'entries?select=source_uuid,position,headword,headword_normalized&source_uuid=in.(u)';
 const PAGE =
   '&order=source_uuid.asc,entry_position.asc,position.asc&offset=0&limit=1000';
 const READ_ENTRY = `sources?select=${SOURCE_COLUMNS},entries(position,headword,headword_normalized,definition_text,equivalents(position,language,term,term_normalized))&slug=eq.one&entries.position=in.(7)`;
@@ -86,15 +84,16 @@ describe('the requests of a lookup', () => {
     expect([total, results.map(({ id }) => id)]).toEqual([1, ['one:7']]);
     const spellings = 'in.("g.yo \\"\\\\","gyo \\"\\\\")';
     expectRequests(requests, [
-      `sources?select=${SOURCE_COLUMNS}`,
+      SOURCES,
       `${ENTRY_ROWS}&headword_normalized=${spellings}&limit=1`,
       `${KEY_ROWS}&key_normalized=${spellings}&limit=1`,
       `${KEY_ROWS}&key_normalized=${spellings}${PAGE}`,
       READ_ENTRY,
+      SOURCES,
     ]);
   });
 
-  it('asks for one row past the limit before counting a prefix', async () => {
+  it('compares a prefix search with a range', async () => {
     const { client, requests } = connect(oneKey);
     await searchDictionaries(client, {
       query: 'ka',
@@ -104,28 +103,13 @@ describe('the requests of a lookup', () => {
     const heads = '&headword_normalized=gte.ka&headword_normalized=lt.kb';
     const keys = '&key_normalized=gte.ka&key_normalized=lt.kb';
     expectRequests(requests, [
-      `sources?select=${SOURCE_COLUMNS}`,
-      `${ENTRY_ROWS}${heads}&offset=10000&limit=1`,
-      `${KEY_ROWS}${keys}&offset=10000&limit=1`,
+      SOURCES,
       `${ENTRY_ROWS}${heads}&limit=1`,
       `${KEY_ROWS}${keys}&limit=1`,
       `${KEY_ROWS}${keys}${PAGE}`,
       READ_ENTRY,
+      SOURCES,
     ]);
-  });
-
-  it.each([
-    ['refuses a prefix past the limit, though', [KEY], /longer prefix/],
-    ['passes the failure on when no read is past it and', [], 'timeout'],
-  ])('%s another read timed out', async (_, rows, message) => {
-    const { client } = connect((table, url) => {
-      if (table === 'sources') return oneKey(table, url);
-      return table === 'entries'
-        ? { rows: { message: 'timeout' }, status: 500 }
-        : { rows };
-    });
-    const search = { query: 's', language: 'bo', match: 'prefix' } as const;
-    await expect(searchDictionaries(client, search)).rejects.toThrow(message);
   });
 
   it('reads an entry in one request', async () => {

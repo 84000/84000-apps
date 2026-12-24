@@ -47,7 +47,6 @@ const tablesOf = (dictionaries: FakeDictionary[], version: string) => {
     source_uuid: entry.source_uuid,
     entry_position: entry.position,
     position,
-    entries: { sources: entry.sources },
   });
   return {
     sources: sources as Row[],

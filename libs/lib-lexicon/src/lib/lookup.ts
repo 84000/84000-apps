@@ -218,7 +218,7 @@ const readMatched = async (
 ): Promise<DictionarySearchResults['results'] | undefined> => {
   const slugs = [...new Set(matches.map((match) => match.slug))];
   const entries = new Map<string, DictionaryEntry>();
-  const unchanged = await Promise.all(
+  const complete = await Promise.all(
     slugs.map(async (slug) => {
       const wanted = matches.filter((match) => match.slug === slug);
       const read = await readEntries(
@@ -233,7 +233,7 @@ const readMatched = async (
       );
     }),
   );
-  if (unchanged.includes(false)) return undefined;
+  if (complete.includes(false)) return undefined;
   return matches.flatMap((match) => {
     const entry = entries.get(`${match.slug}:${match.position}`);
     const { in: matchedIn, text, normalized, spellingVariant } = match;
@@ -265,6 +265,12 @@ const checked = (search: DictionarySearch) => {
     );
   }
   return { query, limit };
+};
+
+/** Whether these dictionaries are all still there, none of them replaced. */
+const unchanged = async (client: SupabaseClient, sources: SourceRow[]) => {
+  const now = new Set((await readSources(client)).map(({ uuid }) => uuid));
+  return sources.every(({ uuid }) => now.has(uuid));
 };
 
 const chosenSources = (sources: SourceRow[], slugs: string[] = []) => {
@@ -306,8 +312,11 @@ export const searchDictionaries = async (
     );
     if (!matches) continue;
     const best = ranked(matches);
-    const results = await readMatched(client, best.slice(0, limit));
-    if (!results) continue;
+    const [results, settled] = await Promise.all([
+      readMatched(client, best.slice(0, limit)),
+      unchanged(client, sources),
+    ]);
+    if (!results || !settled) continue;
     return {
       total: best.length,
       truncated: best.length > results.length,
