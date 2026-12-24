@@ -9,6 +9,9 @@ pipeline entry points.
 All logic lives in `libs/lib-publishing`; these are thin wrappers, so the publish UI can
 call the same code path.
 
+`dictionaries/import.ts` loads third-party dictionaries from files into the `lexicon` schema.
+Its logic lives in `libs/lib-lexicon`. See [its README](src/dictionaries/README.md).
+
 Data migrations and backfills do not belong here — they are written as pure SQL and
 versioned as migrations in the `infra` repo, which runs them set-based in one round trip
 rather than paging rows through an application. A group of `migrate-*.ts` annotation

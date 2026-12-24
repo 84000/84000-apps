@@ -1,0 +1,288 @@
+{
+  "dictionaries": [
+    {
+      "slug": "apte",
+      "title": "Apte Sanskrit–English",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "sa",
+        "definition": ["en"],
+        "headword_spelling": "apte",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "apte/apte.ifo"
+    },
+    {
+      "slug": "edgerton-bhs",
+      "title": "Edgerton Buddhist Hybrid Sanskrit",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only. The entries link to the Cologne Sanskrit Lexicon's scans.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "sa",
+        "definition": ["en"],
+        "headword_spelling": "iast",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "edgerton-bhs/BuddhistHybridSanskrit-Edgerton-Dictionary.ifo"
+    },
+    {
+      "slug": "lokesh-chandra",
+      "title": "Lokesh Chandra Tibetan–Sanskrit",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["sa"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": {
+        "pattern": "pipes",
+        "language": "sa",
+        "spelling": "iast"
+      },
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "lokesh-chandra/Lokesh-Chandra-Tibetan-Sanskrit.ifo"
+    },
+    {
+      "slug": "mahavyutpatti",
+      "title": "Mahāvyutpatti Tibetan–Sanskrit",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["sa"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": {
+        "pattern": "whole-definition",
+        "language": "sa",
+        "spelling": "iast"
+      },
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "mahavyutpatti/Mahavyutpatti-Skt.ifo"
+    },
+    {
+      "slug": "monier-williams",
+      "title": "Monier-Williams Sanskrit–English",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only. The file's header says it was adapted for the Sanskrit Heritage site by Pawan Goyal and Gérard Huet, and compiled to StarDict by Thubtenrigzin.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "sa",
+        "definition": ["en"],
+        "headword_spelling": "devanagari",
+        "key_spelling": "monier-williams-keys"
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "monier-williams/mw-heritage_du_sanskrit_san-eng.ifo"
+    },
+    {
+      "slug": "negi",
+      "title": "Negi Tibetan–Sanskrit",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["sa", "bo"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": {
+        "pattern": "before-citation",
+        "language": "sa",
+        "spelling": "iast"
+      },
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "negi/Negi-Tib-Skt-transliterated.ifo"
+    },
+    {
+      "slug": "rangjung-yeshe",
+      "title": "Rangjung Yeshe Tibetan–English",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["en"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": {
+        "pattern": "after-skt",
+        "language": "sa",
+        "spelling": "iast"
+      },
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "rangjung-yeshe/RangjungYesheTibetanWylie.ifo"
+    },
+    {
+      "slug": "tshig-mdzod-chen-mo",
+      "title": "Tshig mdzod chen mo",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["bo"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "tshig-mdzod-chen-mo/tshig mdzod chen mo.ifo"
+    },
+    {
+      "slug": "verbinator",
+      "title": "Verbinator",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["bo", "en"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "verbinator/Verbinator.ifo"
+    },
+    {
+      "slug": "yogacarabhumi",
+      "title": "Yogācārabhūmi glossary",
+      "citation": null,
+      "license": "Unconfirmed. Grant decided on 2026-12-22 to load it for signed-in internal use only.",
+      "decision": "load",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["sa"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": {
+        "pattern": "term-list",
+        "language": "sa",
+        "spelling": "harvard-kyoto"
+      },
+      "external_processing": {
+        "allowed": false,
+        "reason": "License terms are unconfirmed"
+      },
+      "machine_generated": false,
+      "format": "stardict",
+      "files": "yogacarabhumi/Yoghacharabhumi-glossary.ifo"
+    },
+    {
+      "slug": "mitra-tib-skt",
+      "title": "MITRA Tibetan–Sanskrit (2026)",
+      "citation": "MITRA dictionaries, Dharmamitra, CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0, https://dharmamitra.github.io/dharmamitra-guides/mitra_dictionaries/",
+      "decision": "exclude",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "bo",
+        "definition": ["sa"],
+        "headword_spelling": "wylie",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "Not decided: the files have not been read"
+      },
+      "machine_generated": true,
+      "format": "stardict",
+      "files": "mitra/mitra-tib-skt.ifo"
+    },
+    {
+      "slug": "mitra-skt-tib",
+      "title": "MITRA Sanskrit–Tibetan (2026)",
+      "citation": "MITRA dictionaries, Dharmamitra, CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0, https://dharmamitra.github.io/dharmamitra-guides/mitra_dictionaries/",
+      "decision": "exclude",
+      "permission": "editor.read",
+      "languages": {
+        "headword": "sa",
+        "definition": ["bo"],
+        "headword_spelling": "iast",
+        "key_spelling": null
+      },
+      "equivalents": null,
+      "external_processing": {
+        "allowed": false,
+        "reason": "Not decided: the files have not been read"
+      },
+      "machine_generated": true,
+      "format": "stardict",
+      "files": "mitra/mitra-skt-tib.ifo"
+    }
+  ]
+}
