@@ -27,7 +27,7 @@ export function createGetDictionaryEntryTool(
       return data
         ? jsonResult(toOutput(data))
         : errorResult(
-            `There is no such entry: ${id}. Take ids from \`search-dictionaries\` results.`,
+            'There is no such dictionary entry. Take ids from `search-dictionaries` results.',
           );
     },
   };

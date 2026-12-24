@@ -164,6 +164,6 @@ describe('get-dictionary-entry', () => {
     const source = stub({ entry: async () => ({ data: null, error: null }) });
     const result = await run(source, 'get-dictionary-entry', { id: 'one:9' });
     expect(result.isError).toBe(true);
-    expect(result.text).toMatch(/no such entry: one:9/);
+    expect(result.text).toMatch(/no such dictionary entry/);
   });
 });
