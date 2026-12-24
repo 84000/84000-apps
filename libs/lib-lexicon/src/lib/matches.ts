@@ -116,8 +116,10 @@ const toMatch = (read: Read, row: Row): Match => {
   const { position, text } = TABLES[read.in];
   const sourceUuid = row['source_uuid'] as string;
   const normalized = row[`${text}_normalized`] as string;
+  const source = read.sources.find(({ uuid }) => uuid === sourceUuid);
+  if (!source) throw new Error(`A row of another source: ${sourceUuid}`);
   return {
-    slug: read.sources.find(({ uuid }) => uuid === sourceUuid)?.slug ?? '',
+    slug: source.slug,
     sourceUuid,
     position: row[position] as number,
     in: read.in,
@@ -143,7 +145,7 @@ export const findMatches = async (
     mode === 'prefix'
       ? queryForms.map((form) => ({ ...form, variants: [] }))
       : queryForms;
-  const reads = await Promise.all(
+  const counted = await Promise.allSettled(
     readsFor(forms, sources).map(async (read) => {
       // Not a HEAD request, which would lose the message of an error.
       const { count, error } = await rowsOf(client, read, mode, {
@@ -153,14 +155,21 @@ export const findMatches = async (
       return { ...read, count: count ?? 0 };
     }),
   );
+  const reads = counted.flatMap((result) =>
+    result.status === 'fulfilled' ? [result.value] : [],
+  );
   if (mode === 'prefix') {
-    // The same kind of match can come from two languages.
+    // The same kind of match can come from two languages. Too many is too many,
+    // even if another count ran out of time.
     for (const kind of MATCHED_IN) {
       const rows = reads
         .filter((read) => read.in === kind)
         .reduce((sum, read) => sum + read.count, 0);
       if (rows > MAX_PREFIX_ROWS) throw new TooManyMatches();
     }
+  }
+  for (const result of counted) {
+    if (result.status === 'rejected') throw result.reason;
   }
 
   const pages = reads.flatMap((read) =>

@@ -112,6 +112,20 @@ describe('the requests of a lookup', () => {
     ]);
   });
 
+  it.each([
+    ['refuses a prefix past the limit, though', 10_001, /longer prefix/],
+    ['passes the failure on when no count is past it and', 10_000, 'timeout'],
+  ])('%s another count timed out', async (_, total, message) => {
+    const { client } = connect((table, url) => {
+      if (table === 'sources') return oneKey(table, url);
+      return table === 'entries'
+        ? { rows: { message: 'timeout' }, status: 500 }
+        : { rows: [KEY], total };
+    });
+    const search = { query: 's', language: 'bo', match: 'prefix' } as const;
+    await expect(searchDictionaries(client, search)).rejects.toThrow(message);
+  });
+
   it('reads an entry in one request', async () => {
     const { client, requests } = connect(oneKey);
     expect((await getDictionaryEntry(client, 'one:7'))?.headword).toBe('ka');
