@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { lexicon, succeed, throwIf } from './api';
 import { batches } from './batches';
 import type { Dictionary } from './manifest';
 import type { DictionaryRows } from './rows';
@@ -18,24 +19,6 @@ type StoredSource = { uuid: string; slug: string; permission: string } & Record<
   string,
   unknown
 >;
-type ApiError = { message: string; details?: string | null } | null;
-
-const throwIf = (error: ApiError) => {
-  if (!error) return;
-  // A network failure says only "fetch failed" and keeps the reason in here.
-  const cause = /^Caused by: (.+)$/m.exec(error.details ?? '')?.[1];
-  throw new Error(cause ? `${error.message} (${cause})` : error.message);
-};
-
-const succeed = async <T>(
-  request: PromiseLike<{ data: T | null; error: ApiError }>,
-) => {
-  const { data, error } = await request;
-  throwIf(error);
-  return data;
-};
-
-const lexicon = (client: SupabaseClient) => client.schema('lexicon');
 
 /** The host that `client` sends its requests to. */
 export const projectHost = (client: SupabaseClient): string =>
