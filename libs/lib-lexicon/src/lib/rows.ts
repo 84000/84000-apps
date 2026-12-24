@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { cutHeadwords } from './cut-headwords';
 import { extractEquivalents, isDamaged } from './equivalents';
 import type { Dictionary } from './manifest';
 import { normalizeHeadword, normalizeKey } from './normalize';
@@ -33,13 +34,21 @@ export type DictionaryRows = {
   checksums: Record<string, string>;
   withoutEquivalents: number;
   damaged: number;
+  /** Keys rejoined from cut headwords, for a dictionary with that rule. */
+  cutHeadwordKeys?: number;
 };
 
-/** Reads a dictionary's files and works out every row to store. */
+/**
+ * Reads a dictionary's files and works out every row to store. `loaded` is every
+ * dictionary the manifest loads. Only a dictionary with `recover_cut_headwords`
+ * reads them.
+ */
 export const buildRows = (
-  { slug, files, languages, equivalents: marking }: Dictionary,
+  dictionary: Dictionary,
   filesDir: string,
+  loaded: Dictionary[],
 ): DictionaryRows => {
+  const { slug, files, languages, equivalents: marking } = dictionary;
   const bundle = readStarDict(join(filesDir, files));
 
   const entries = bundle.entries.map(
@@ -76,6 +85,18 @@ export const buildRows = (
     }),
   );
 
+  const cut = dictionary.recover_cut_headwords
+    ? cutHeadwords(slug, entries, loaded, filesDir)
+    : undefined;
+  for (const { entryPosition, word } of cut ?? []) {
+    keys.push({
+      entryPosition,
+      position: keys.length,
+      key: word,
+      keyNormalized: word,
+    });
+  }
+
   const equivalents: EquivalentRow[] = [];
   let withoutEquivalents = 0;
   let damaged = 0;
@@ -102,5 +123,6 @@ export const buildRows = (
     checksums: bundle.checksums,
     withoutEquivalents,
     damaged,
+    cutHeadwordKeys: cut?.length,
   };
 };

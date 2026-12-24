@@ -76,19 +76,20 @@ marking equivalents needs code in `libs/lib-lexicon`.
 
 ### Manifest fields
 
-| Field                 | Value                                                                                                                       |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `slug`                | Stable id, lower case with hyphens                                                                                          |
-| `title`, `citation`   | What readers see. `citation` may be `null`                                                                                  |
-| `license`             | What we know about the terms of use, and where that comes from                                                              |
-| `decision`            | `load`, `load-restricted` or `exclude`                                                                                      |
-| `permission`          | The least permission needed to read it: `editor.read`, `editor.edit` or `editor.admin`                                      |
-| `languages`           | `headword` (`bo` or `sa`), `definition` (a list of `bo`, `sa`, `en`), and the spellings below                               |
-| `equivalents`         | How definitions mark equivalents: `pattern`, `language` and `spelling` (`iast` or `harvard-kyoto`). `null` when they don't  |
-| `external_processing` | Whether the text may be sent to an outside service, and why                                                                 |
-| `machine_generated`   | `true` when no editor compiled or checked the entries                                                                       |
-| `format`              | `stardict`                                                                                                                  |
-| `files`               | The bundle's `.ifo`, relative to the dictionaries folder. The `.idx`, `.dict` or `.dict.dz`, and `.syn` files sit beside it |
+| Field                   | Value                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `slug`                  | Stable id, lower case with hyphens                                                                                          |
+| `title`, `citation`     | What readers see. `citation` may be `null`                                                                                  |
+| `license`               | What we know about the terms of use, and where that comes from                                                              |
+| `decision`              | `load`, `load-restricted` or `exclude`                                                                                      |
+| `permission`            | The least permission needed to read it: `editor.read`, `editor.edit` or `editor.admin`                                      |
+| `languages`             | `headword` (`bo` or `sa`), `definition` (a list of `bo`, `sa`, `en`), and the spellings below                               |
+| `equivalents`           | How definitions mark equivalents: `pattern`, `language` and `spelling` (`iast` or `harvard-kyoto`). `null` when they don't  |
+| `external_processing`   | Whether the text may be sent to an outside service, and why                                                                 |
+| `recover_cut_headwords` | Optional. `true` when the file cuts some headwords short. See below                                                         |
+| `machine_generated`     | `true` when no editor compiled or checked the entries                                                                       |
+| `format`                | `stardict`                                                                                                                  |
+| `files`                 | The bundle's `.ifo`, relative to the dictionaries folder. The `.idx`, `.dict` or `.dict.dz`, and `.syn` files sit beside it |
 
 `headword_spelling` is `wylie` (which also reads Tibetan script), `iast`, `devanagari`, `apte`
 or `harvard-kyoto`. `key_spelling` is for the lookup keys of a `.syn` file: one of the same, or
@@ -104,6 +105,26 @@ or `harvard-kyoto`. `key_spelling` is for the lookup keys of a `.syn` file: one 
 
 These rules miss some equivalents. They are written to skip a doubtful one rather than store
 a wrong one.
+
+### Headwords the file cut short
+
+Our file of the Tshig mdzod chen mo ends some headwords early, and the missing syllables open
+the definition: `thugs mug pa` is stored as `thugs mug`, defined `pa/ …`. With
+`recover_cut_headwords`, the import adds the full word as a lookup key. The headword and
+definition stay as they are.
+
+A definition's opening syllables are rejoined when a shad follows them directly:
+
+- a lone `pa`, `po`, `ma` or `mo`, always;
+- otherwise one to three syllables, only when the result is a headword in another Tibetan
+  dictionary that the manifest loads. This leaves synonyms alone.
+
+So importing such a dictionary reads the other Tibetan dictionaries' files too, whether or not
+you name them, and fails if a manifest entry that isn't excluded has a fault. A change to their
+headwords can change its keys, so then import it again, or use `--all`. A few keys are wrong,
+where a synonym happens to make a word with the headword.
+
+The import prints `lookup keys from cut headwords`, which `lookup keys` includes.
 
 ## Production
 

@@ -38,7 +38,7 @@ const dictionary = (change: Partial<Dictionary> = {}): Dictionary => ({
 
 const build = (fixture: Fixture, change?: Partial<Dictionary>) => {
   writeStarDict(dir, 'words', fixture);
-  return buildRows(dictionary(change), dir);
+  return buildRows(dictionary(change), dir, []);
 };
 
 describe('buildRows', () => {
