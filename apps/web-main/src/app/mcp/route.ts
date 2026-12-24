@@ -6,6 +6,7 @@ import {
   createComparisonTools,
   createCommentReadTools,
   createCommentWriteTools,
+  createDictionaryTools,
   createFeedbackTools,
   createMcpHandler,
   createHarnessTools,
@@ -35,6 +36,7 @@ import {
 import { COMPARISON_APP_HTML } from '@eightyfourthousand/comparison-mcp-app/html';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { POLICY_EDITOR_APP_HTML } from '@eightyfourthousand/policy-editor-mcp-app/html';
+import { dictionarySource } from './dictionaries';
 import { etextsSnapshotSource } from './etexts-snapshots';
 import { snapshotBundleSource } from './snapshot-bundles';
 import { workSnapshotSource } from './work-snapshots';
@@ -96,7 +98,8 @@ export async function POST(req: Request) {
   // ride the same gate and are checked per layer.
   //
   // The comparison view, its open tool and its app-only folio read, ride
-  // the same gate: the roles that work on translations with an agent.
+  // the same gate: the roles that work on translations with an agent. So do the
+  // dictionary tools, which api-graphql also checks on every call.
   const authorization = req.headers.get('authorization') ?? '';
   const canReadDraft = hasRole(auth.role, 'manager');
   const snapshots = canReadDraft
@@ -125,6 +128,9 @@ export async function POST(req: Request) {
           etextsSnapshotSource(authorization, req.signal),
           snapshotBundleSource(authorization, req.signal),
         )
+      : []),
+    ...(canReadDraft
+      ? createDictionaryTools(dictionarySource(authorization, req.signal))
       : []),
     ...(hasRole(auth.role, 'editor')
       ? [

@@ -93,6 +93,19 @@ export type {
   WorkSnapshotStatus,
 } from './lib/tools/snapshot';
 export {
+  createDictionaryTools,
+  DICTIONARY_TOOL_NAMES,
+} from './lib/tools/dictionaries';
+export type {
+  DictionaryAnswer,
+  DictionaryEntry,
+  DictionaryLanguage,
+  DictionaryListing,
+  DictionarySearch,
+  DictionarySearchResponse,
+  DictionarySource,
+} from './lib/tools/dictionaries';
+export {
   createFeedbackTools,
   createFeedbackIssue,
   linearFeedbackConfigFromEnv,

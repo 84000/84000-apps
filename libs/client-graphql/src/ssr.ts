@@ -58,6 +58,10 @@ export {
   type SnapshotLayerCatalog,
   type SnapshotLayerInfo,
   type SnapshotPreset,
+  getDictionaries,
+  getDictionaryEntry,
+  searchDictionaries,
+  type DictionaryAnswer,
 } from './lib/functions';
 
 // Re-export types from @eightyfourthousand/data-access for convenience
