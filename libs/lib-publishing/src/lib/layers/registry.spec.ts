@@ -85,6 +85,7 @@ describe('createLayerRegistry', () => {
       'work.draft',
       'work.folios',
       'work.glossary',
+      'work.lexicon',
       'work.passages',
       'work.passages.raw',
     ]);
@@ -175,9 +176,10 @@ describe('requestAccess', () => {
         await requestAccess(parsed.requests[0], context),
       ]).toEqual([request, { needs }]);
     }
-    expect(new Set(requests.map(([r]) => r['layer']))).toEqual(
-      new Set(snapshotLayerRegistry.layers.map((l) => l.name)),
-    );
+    // What work.lexicon needs depends on stored data; its own spec covers it.
+    expect(
+      new Set(requests.map(([r]) => r['layer'])).add('work.lexicon'),
+    ).toEqual(new Set(snapshotLayerRegistry.layers.map((l) => l.name)));
   });
 });
 
@@ -356,15 +358,16 @@ describe('Tibetan formats per layer', () => {
       ['work.draft', ['unicode']],
       ['work.folios', ['unicode', 'ewts', 'both']],
       ['work.glossary', ['unicode']],
+      ['work.lexicon', ['unicode', 'ewts', 'both']],
       ['work.passages', ['unicode']],
       ['work.passages.raw', ['unicode']],
     ]);
   });
 
-  it('says work.folios and the Tibetan-free glossary.library take ewts and both', () => {
+  it('names the layers that take ewts and both', () => {
     const [tibetan] = bundleFormatOptions(snapshotLayerRegistry.layers);
     expect(tibetan.description).toContain(
-      '`ewts` is written by `glossary.library`, `work.folios`; `both` is written by `glossary.library`, `work.folios`.',
+      '`ewts` is written by `glossary.library`, `work.folios`, `work.lexicon`; `both` is written by `glossary.library`, `work.folios`, `work.lexicon`.',
     );
     expect(tibetan.description).toContain(
       'Generated layers that write only `unicode` (`work.annotations`, `work.bibliography`, `work.glossary`, `work.passages`, `work.passages.raw`) refuse any other value',

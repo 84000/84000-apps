@@ -8,7 +8,10 @@
  * the `work` preset matches the snapshot `work-ls`, `work-read` and `work-grep` read.
  */
 
-import type { DataClient } from '@eightyfourthousand/data-access';
+import type {
+  DataClient,
+  GlossaryEntry,
+} from '@eightyfourthousand/data-access';
 import { z } from 'zod';
 import {
   NOTE_LINK_TYPE,
@@ -23,7 +26,7 @@ import {
   readGlossaryDetails,
   type GlossaryDetails,
 } from '../snapshot/glossary-records';
-import { readAlignments } from '../snapshot/read-draft';
+import { readAlignments, type DraftWork } from '../snapshot/read-draft';
 import {
   isPublishedVersionLive,
   readSourceAnnotations,
@@ -161,6 +164,24 @@ const sharedRows = (
     bibliographies: () => ctx.memo(key('bibliographies'), rows.bibliographies),
     alignments: () => ctx.memo(key('alignments'), rows.alignments),
   };
+};
+
+/**
+ * A draft glossary's entries, for a layer that reads them while it resolves. They are
+ * not shared with the layers here: those must read the draft's timestamp before its
+ * rows, or an edit between the two would be stored under the timestamp it moved.
+ */
+export const readDraftGlossaryEntries = async (
+  ctx: LayerContext,
+  draft: DraftWork,
+): Promise<GlossaryEntry[]> => {
+  const rows = databaseWorkSource.rows(ctx, {
+    ...draft,
+    source: 'draft',
+    versionUuid: null,
+  });
+  const { entries } = await rows.glossaryDetails(await rows.glossary());
+  return [...(entries?.values() ?? [])];
 };
 
 /** Used when no stored snapshot gives a better estimate. */
