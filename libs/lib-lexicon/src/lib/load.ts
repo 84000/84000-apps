@@ -149,6 +149,13 @@ const holdsAllRows = async (
 };
 
 /**
+ * Whether a source is a dictionary, and not a copy the import is loading or
+ * deleting. A manifest slug can't hold two hyphens in a row, so the copies'
+ * slugs are never taken.
+ */
+export const isLiveSlug = (slug: string): boolean => !slug.includes('--');
+
+/**
  * Makes `lexicon` hold exactly these rows for one source. A new version is
  * loaded under a temporary slug that only `editor.admin` can read, and takes
  * the dictionary's slug in a single request once it is complete. A reader finds
@@ -164,7 +171,6 @@ export const loadDictionary = async (
   rows: DictionaryRows,
 ): Promise<LoadOutcome> => {
   const { slug } = dictionary;
-  // A manifest slug can't hold two hyphens in a row, so these are never taken.
   const loadingSlug = `${slug}--loading`;
   const oldSlug = `${slug}--old`;
   await removeSource(client, loadingSlug);
