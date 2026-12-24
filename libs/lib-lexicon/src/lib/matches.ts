@@ -142,16 +142,22 @@ export const findMatches = async (
       : queryForms;
   const candidates = readsFor(forms, sources);
   if (mode === 'prefix') {
-    // One row past the limit is quick to look for, where counting every match of
-    // a short prefix may not finish in time.
-    const past = await Promise.all(
+    // Looks for one row past the limit first: where there is one, finding it is
+    // quicker than counting every match.
+    const past = await Promise.allSettled(
       candidates.map((read) =>
         succeed(
           rowsOf(client, read, mode).range(MAX_PREFIX_ROWS, MAX_PREFIX_ROWS),
         ),
       ),
     );
-    if (past.some((rows) => rows?.length)) throw new TooManyMatches();
+    // One hit settles it, even if another of these ran out of time.
+    if (
+      past.some((look) => look.status === 'fulfilled' && look.value?.length)
+    ) {
+      throw new TooManyMatches();
+    }
+    for (const look of past) if (look.status === 'rejected') throw look.reason;
   }
   const reads = await Promise.all(
     candidates.map(async (read) => {
