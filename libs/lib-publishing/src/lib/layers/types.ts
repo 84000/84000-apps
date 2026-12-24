@@ -18,6 +18,20 @@ import type { BundleFormat, TibetanFormat } from './format';
 /** The permission a layer requires, from the `editor.*` family. */
 export type LayerPermission = 'editor.read' | 'editor.edit' | 'editor.admin';
 
+/** Whether the caller holds a permission. */
+export type PermissionCheck = (permission: LayerPermission) => Promise<boolean>;
+
+/** What one request asks of its caller. */
+export interface LayerAccess {
+  /** Every one of these is needed. Empty when no `editor.*` permission is. */
+  needs: readonly LayerPermission[];
+  /**
+   * Set when the options can't be served, such as an unknown name: the message for
+   * this caller. Asked for only once the caller is known to hold `needs`.
+   */
+  invalid?(isGranted: PermissionCheck): Promise<string>;
+}
+
 /** Where a layer's data comes from, for layers that can serve both. */
 export type LayerSource = 'draft' | 'published';
 
@@ -27,8 +41,8 @@ export type LayerScope = 'work' | 'canon';
 /** What a layer is given while it resolves and generates. */
 export interface LayerContext {
   /**
-   * A service_role client. The caller's permission for the layer was checked before
-   * the layer runs; never infer authorization from this client.
+   * A service_role client. The caller's permissions were checked before `resolve`
+   * runs, but not before `accessFor`; never infer authorization from this client.
    */
   client: DataClient;
   /** Bundle-wide format options, already checked against this layer's `tibetanFormats`. */
@@ -36,7 +50,10 @@ export interface LayerContext {
   now: () => number;
   /** Runs work after the response, such as a background refresh. */
   schedule: (task: () => Promise<void>) => void;
-  /** One shared read per key across the layers of a request. */
+  /**
+   * One shared read per key across the layers of a request, and between a layer's
+   * `accessFor` and its `resolve`.
+   */
   memo<T>(key: string, load: () => Promise<T>): Promise<T>;
 }
 
@@ -122,13 +139,21 @@ export interface SnapshotLayer<Options extends z.ZodObject = z.ZodObject> {
   name: string;
   /** What the files hold and what they are for, for agents choosing layers. */
   description: string;
-  /** The permission the layer needs; with `permissionFor`, the most it can need. */
+  /**
+   * The permission discovery lists, and the one a request needs unless `accessFor`
+   * says otherwise. A layer whose requests can need more says so in `description`.
+   */
   permission: LayerPermission;
   /**
-   * The permission one request needs, when it depends on the options (a published
-   * source may need none). Null means no `editor.*` permission is required.
+   * What one request needs, when it depends on the options or on stored data. It
+   * replaces `permission`, so it names every permission needed. What it reads to
+   * decide, `resolve` must take from the same `context.memo`, so that the data
+   * checked is the data served. When it throws, nothing is built.
    */
-  permissionFor?(options: z.output<Options>): LayerPermission | null;
+  accessFor?(
+    options: z.output<Options>,
+    context: LayerContext,
+  ): Promise<LayerAccess>;
   scope: LayerScope;
   options: Options;
   /** The sources the layer serves; a single entry means `source` is not an option. */

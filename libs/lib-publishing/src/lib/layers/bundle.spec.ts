@@ -15,7 +15,12 @@ import {
 } from './bundle';
 import { SNAPSHOT_PRESETS, snapshotLayerRegistry } from './default-registry';
 import { createLayerRegistry, workOption } from './registry';
-import type { LayerResolution, SnapshotLayer } from './types';
+import type {
+  LayerContext,
+  LayerPermission,
+  LayerResolution,
+  SnapshotLayer,
+} from './types';
 
 const NOW = Date.parse('2026-10-21T12:00:00Z');
 const hash = (body: Buffer) => createHash('sha256').update(body).digest('hex');
@@ -432,6 +437,121 @@ describe('getSnapshotBundle', () => {
     );
     expect(resolve).not.toHaveBeenCalled();
     expect(writes).toEqual([]);
+  });
+
+  describe('a layer whose stored data decides who may have it', () => {
+    /** Serves `data.text`, and needs `data.needs` as well as `editor.read`. */
+    const guarded = (
+      data: { needs: LayerPermission[]; text: string },
+      read = jest.fn(async () => ({ ...data })),
+    ) => {
+      const shared = (context: LayerContext) => context.memo('data', read);
+      const layer: SnapshotLayer = {
+        ...generatedLayer(),
+        accessFor: async (_options, context) => ({
+          needs: ['editor.read', ...(await shared(context)).needs],
+        }),
+        resolve: async (context) => {
+          const { text } = await shared(context);
+          return {
+            status: 'ready',
+            kind: 'generated',
+            dir: 'etexts/ranges',
+            dataVersion: text,
+            estimatedBytes: 100,
+            generate: async () => new Map([['ranges.json', text]]),
+          };
+        },
+      };
+      return { layer, read };
+    };
+    const request = [{ layer: 'etexts.ranges' }];
+
+    it('checks and serves the same read', async () => {
+      const { layer, read } = guarded({ needs: ['editor.edit'], text: 'a' });
+      const { run } = setup({ layers: [layer] });
+      ready(await run(request));
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a caller who lacks one of several permissions', async () => {
+      const { layer } = guarded({
+        needs: ['editor.edit', 'editor.admin'],
+        text: 'a',
+      });
+      const { run, writes } = setup({
+        layers: [layer],
+        granted: async (permission) => permission !== 'editor.admin',
+      });
+      expect(await run(request)).toMatchObject({
+        status: 'refused',
+        refusedLayers: ['etexts.ranges'],
+        error: expect.stringMatching(/requires editor\.admin\./),
+      });
+      expect(writes).toEqual([]);
+    });
+
+    it('refuses the bundle a permitted caller had stored', async () => {
+      const { layer } = guarded({ needs: ['editor.edit'], text: 'a' });
+      let held = ['editor.read', 'editor.edit'];
+      const { run } = setup({
+        layers: [layer],
+        granted: async (permission) => held.includes(permission),
+      });
+      ready(await run(request));
+      expect(ready(await run(request)).cached).toBe(true);
+      held = ['editor.read'];
+      expect((await run(request)).status).toBe('refused');
+    });
+
+    it('builds nothing when what it needs cannot be read', async () => {
+      const { layer } = guarded(
+        { needs: [], text: 'a' },
+        jest.fn(async () => {
+          throw new Error('connection refused at db.internal');
+        }),
+      );
+      const log = jest.spyOn(console, 'error').mockImplementation(() => null);
+      const { run, writes } = setup({ layers: [layer] });
+      const result = await run(request);
+      log.mockRestore();
+      expect(result).toMatchObject({
+        status: 'error',
+        error: expect.stringMatching(/Nothing was built\. Try again/),
+      });
+      expect(JSON.stringify(result)).not.toContain('db.internal');
+      expect(writes).toEqual([]);
+    });
+
+    it('says why options cannot be served, but only to a caller it would serve', async () => {
+      const resolve = jest.fn();
+      const layer: SnapshotLayer = {
+        ...generatedLayer(),
+        resolve,
+        accessFor: async () => ({
+          needs: ['editor.read'],
+          invalid: async (isGranted) =>
+            `No such name. You may use: ${(await isGranted('editor.edit')) ? 'a, b' : 'a'}.`,
+        }),
+      };
+      const answer = async (...held: string[]) => {
+        const { run } = setup({
+          layers: [layer],
+          granted: async (permission) => held.includes(permission),
+        });
+        return run(request);
+      };
+      expect(await answer('editor.read')).toEqual({
+        status: 'invalid',
+        error: 'No such name. You may use: a.',
+      });
+      expect(await answer('editor.read', 'editor.edit')).toEqual({
+        status: 'invalid',
+        error: 'No such name. You may use: a, b.',
+      });
+      expect((await answer('editor.edit')).status).toBe('refused');
+      expect(resolve).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses a bundle over the size cap, naming the largest layers', async () => {
