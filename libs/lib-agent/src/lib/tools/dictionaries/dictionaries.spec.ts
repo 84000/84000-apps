@@ -107,6 +107,7 @@ describe('list-dictionaries', () => {
       headwordLanguage: 'bo' as const,
       definitionLanguages: ['en' as const],
       machineGenerated: true,
+      wordSearch: true,
       entryCount: 3,
     };
     const list = async () => ({
@@ -139,6 +140,21 @@ describe('search-dictionaries', () => {
       ...found,
       results: [{ ...found.results[0], ...output }],
     });
+  });
+
+  it('takes `words`, and says when to use each match', () => {
+    const { inputSchema, description } = toolNamed(
+      stub(),
+      'search-dictionaries',
+    );
+    const input = z.object(inputSchema as z.ZodRawShape);
+    const accepts = (match: string) =>
+      input.safeParse({ query: 'ka', match }).success;
+    for (const mode of ['exact', 'prefix', 'words']) {
+      expect(accepts(mode)).toBe(true);
+      expect(description).toContain(`\`${mode}\``);
+    }
+    expect(accepts('meaning')).toBe(false);
   });
 
   it('takes null for an optional input, and only limits from 1 to 100', () => {

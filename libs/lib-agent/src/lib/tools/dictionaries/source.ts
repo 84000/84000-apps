@@ -9,6 +9,7 @@ export type DictionaryListing = {
   headwordLanguage: DictionaryLanguage;
   definitionLanguages: DictionaryLanguage[];
   machineGenerated: boolean;
+  wordSearch: boolean;
   entryCount: number;
 };
 
@@ -30,7 +31,7 @@ export type DictionaryEntry = {
 export type DictionarySearch = {
   query: string;
   language?: DictionaryLanguage | null;
-  match?: 'exact' | 'prefix' | null;
+  match?: 'exact' | 'prefix' | 'words' | null;
   dictionaries?: string[] | null;
   limit?: number | null;
 };
