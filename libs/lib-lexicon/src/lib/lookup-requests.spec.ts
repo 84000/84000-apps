@@ -30,15 +30,22 @@ const KEY = {
 
 const connect = (answer: (table: string, url: URL) => Answer) => {
   const requests: string[] = [];
+  const posted: { schema: string | null; body: unknown }[] = [];
   const client = createClient('http://api.test', 'anon', {
     auth: { persistSession: false },
     global: {
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         const url = new URL(String(input));
         const table = url.pathname.split('/').pop() ?? '';
         requests.push(
           `${table}${decodeURIComponent(url.search.replace(/\+/g, ' '))}`,
         );
+        if (init?.method === 'POST') {
+          posted.push({
+            schema: new Headers(init.headers).get('Content-Profile'),
+            body: JSON.parse(String(init.body)),
+          });
+        }
         const { rows, total = 0, status = 200 } = answer(table, url);
         return new Response(JSON.stringify(rows), {
           status,
@@ -47,7 +54,7 @@ const connect = (answer: (table: string, url: URL) => Answer) => {
       },
     },
   });
-  return { client, requests };
+  return { client, requests, posted };
 };
 
 /** In any order, as some are sent together. */
@@ -124,6 +131,47 @@ describe('the requests of a lookup', () => {
     });
     const search = { query: 's', language: 'bo', match: 'prefix' } as const;
     await expect(searchDictionaries(client, search)).rejects.toThrow(message);
+  });
+
+  // The names are the database function's own: `search_definitions` in infra.
+  it('asks the database for a search by words', async () => {
+    const { client, requests, posted } = connect((table, url) =>
+      table === 'search_definitions'
+        ? {
+            rows: {
+              problem: null,
+              total: 1,
+              dictionaries: [{ slug: 'one', count: 1 }],
+              matches: [
+                {
+                  slug: 'one',
+                  source_uuid: 'u',
+                  position: 7,
+                  text: 'a letter',
+                },
+              ],
+            },
+          }
+        : oneKey(table, url),
+    );
+    const { total, results } = await searchDictionaries(client, {
+      query: 'letter',
+      match: 'words',
+      limit: 5,
+    });
+    expect([total, results.map(({ id }) => id)]).toEqual([1, ['one:7']]);
+    expectRequests(requests, [
+      SOURCES,
+      'search_definitions',
+      READ_ENTRY,
+      SOURCES,
+    ]);
+    expect(posted).toEqual([
+      {
+        schema: 'lexicon',
+        body: { search_text: 'letter', dictionaries: ['one'], max_results: 5 },
+      },
+    ]);
   });
 
   it('reads an entry in one request', async () => {

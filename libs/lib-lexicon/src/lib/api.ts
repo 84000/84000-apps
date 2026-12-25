@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/** A request that can't be answered as it stands, with a message for the caller. */
+export class DictionaryRequestError extends Error {}
+
 type ApiError = { message: string; details?: string | null } | null;
 
 /** Throws a failed request's error, with the reason for a network failure. */

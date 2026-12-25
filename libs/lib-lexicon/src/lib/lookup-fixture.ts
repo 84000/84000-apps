@@ -11,6 +11,8 @@ export type FakeDictionary = {
   slug: string;
   language: 'bo' | 'sa';
   citation?: string;
+  /** English when not given. */
+  definitions?: ('sa' | 'en')[];
   entries: FakeEntry[];
 };
 type Row = Record<string, unknown>;
@@ -25,7 +27,7 @@ const tablesOf = (dictionaries: FakeDictionary[], version: string) => {
     license_note: `The license of ${dictionary.slug}`,
     permission: 'editor.read',
     headword_language: dictionary.language,
-    definition_languages: ['en'],
+    definition_languages: dictionary.definitions ?? ['en'],
     machine_generated: false,
     entries: dictionary.entries.map((entry, position) => ({
       source_uuid: `${dictionary.slug}-${version}`,
@@ -76,7 +78,7 @@ const at = (row: Row, path: string): unknown =>
 
 /**
  * A client whose `lexicon` holds these dictionaries, answering at most 1,000
- * rows a request as the API does. `requests` counts each table's requests.
+ * rows a request as the API does. `requests` names what each request read.
  * `versionAt` renames the sources' uuids, as an import does, from a request on.
  */
 export const fakeDictionaries = (
@@ -156,6 +158,38 @@ export const fakeDictionaries = (
     };
     return query;
   };
-  const client = { schema: () => ({ from }) } as unknown as SupabaseClient;
+  /** Stands in for `search_definitions`: finds definitions with this text in them. */
+  const rpc = async (
+    name: string,
+    args: { search_text: string; dictionaries: string[]; max_results: number },
+  ) => {
+    requests.push(name);
+    const tables = tablesOf(dictionaries, versionAt(requests.length));
+    const matches = tables.entries
+      .filter((row) =>
+        (row['definition_text'] as string).includes(args.search_text),
+      )
+      .map((row) => ({
+        slug: at(row, 'sources.slug') as string,
+        source_uuid: row['source_uuid'],
+        position: row['position'],
+        text: row['definition_text'],
+      }))
+      .filter(({ slug }) => args.dictionaries.includes(slug));
+    const data = {
+      problem: null,
+      total: matches.length,
+      dictionaries: args.dictionaries
+        .map((slug) => ({
+          slug,
+          count: matches.filter((match) => match.slug === slug).length,
+        }))
+        .filter(({ count }) => count > 0),
+      matches: matches.slice(0, args.max_results),
+    };
+    return { data, error: null };
+  };
+  const schema = { from, rpc };
+  const client = { schema: () => schema } as unknown as SupabaseClient;
   return { client, requests };
 };

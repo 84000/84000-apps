@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { lexicon, succeed, throwIf } from './api';
+import { DictionaryRequestError, lexicon, succeed, throwIf } from './api';
+import { findByWords, hasEnglishDefinitions } from './definition-words';
 import { isLiveSlug } from './load';
 import {
   findMatches,
@@ -8,6 +9,7 @@ import {
   TooManyMatches,
   type Match,
   type MatchMode,
+  type TermMatchMode,
 } from './matches';
 import { queryForms, type LexiconLanguage } from './query-forms';
 
@@ -20,6 +22,8 @@ export type DictionarySource = {
   definitionLanguages: LexiconLanguage[];
   /** No editor compiled or checked its entries. */
   machineGenerated: boolean;
+  /** `words` searches its definitions. */
+  wordSearch: boolean;
 };
 
 export type EntryEquivalent = {
@@ -63,9 +67,6 @@ export type DictionarySearchResults = {
   dictionaries: { slug: string; title: string; count: number }[];
   results: (DictionaryEntry & { match: EntryMatch })[];
 };
-
-/** A request that can't be answered as it stands, with a message for the caller. */
-export class DictionaryRequestError extends Error {}
 
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 100;
@@ -133,6 +134,7 @@ export const listDictionaries = async (
         headwordLanguage: source.headword_language,
         definitionLanguages: source.definition_languages,
         machineGenerated: source.machine_generated,
+        wordSearch: hasEnglishDefinitions(source),
         entryCount: count ?? 0,
       };
     }),
@@ -264,6 +266,11 @@ const checked = (search: DictionarySearch) => {
       `The limit must be a whole number from 1 to ${MAX_SEARCH_LIMIT}.`,
     );
   }
+  if (search.match === 'words' && (search.language ?? 'en') !== 'en') {
+    throw new DictionaryRequestError(
+      '`words` searches English definitions, so the language must be `en` or left out.',
+    );
+  }
   return { query, limit };
 };
 
@@ -288,6 +295,46 @@ const chosenSources = (sources: SourceRow[], slugs: string[] = []) => {
     : sources;
 };
 
+/** The sources among these that a search by words covers. */
+const sourcesWithEnglish = (sources: SourceRow[], readable: SourceRow[]) => {
+  const searched = sources.filter(hasEnglishDefinitions);
+  if (searched.length === 0 && sources.length > 0) {
+    const valid = readable.filter(hasEnglishDefinitions);
+    throw new DictionaryRequestError(
+      `\`words\` searches only dictionaries with English definitions: ${valid.map(({ slug }) => slug).join(', ') || 'none that you can read'}.`,
+    );
+  }
+  return searched;
+};
+
+/** The best matches, and how many entries of each dictionary match. */
+type Found = { best: Match[]; counts: Map<string, number> };
+
+const findByTerm = async (
+  client: SupabaseClient,
+  { query, language }: DictionarySearch,
+  mode: TermMatchMode,
+  sources: SourceRow[],
+  limit: number,
+): Promise<Found | undefined> => {
+  const matches = await findMatches(
+    client,
+    queryForms(query, language),
+    sources,
+    mode,
+  ).catch((error: unknown) => {
+    if (!(error instanceof TooManyMatches)) throw error;
+    throw new DictionaryRequestError(
+      `The prefix "${query}" matches more than ${MAX_PREFIX_ROWS.toLocaleString('en-US')} headwords, lookup keys or equivalents. Use a longer prefix, or name a language or a dictionary.`,
+    );
+  });
+  if (!matches) return undefined;
+  const best = ranked(matches);
+  const counts = new Map<string, number>();
+  for (const { slug } of best) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  return { best: best.slice(0, limit), counts };
+};
+
 /**
  * Looks a word up in the dictionaries this client can read. Throws a
  * {@link DictionaryRequestError} for a search that can't be answered.
@@ -298,35 +345,36 @@ export const searchDictionaries = async (
 ): Promise<DictionarySearchResults> => {
   const { query, limit } = checked(search);
   const { language, match: mode = 'exact', dictionaries } = search;
-  const forms = queryForms(query, language);
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-    const sources = chosenSources(await readSources(client), dictionaries);
-    const matches = await findMatches(client, forms, sources, mode).catch(
-      (error: unknown) => {
-        if (!(error instanceof TooManyMatches)) throw error;
-        throw new DictionaryRequestError(
-          `The prefix "${query}" matches more than ${MAX_PREFIX_ROWS.toLocaleString('en-US')} headwords, lookup keys or equivalents. Use a longer prefix, or name a language or a dictionary.`,
-        );
-      },
-    );
-    if (!matches) continue;
-    const best = ranked(matches);
+    const readable = await readSources(client);
+    const chosen = chosenSources(readable, dictionaries);
+    const sources =
+      mode === 'words' ? sourcesWithEnglish(chosen, readable) : chosen;
+    const found =
+      mode === 'words'
+        ? await findByWords(
+            client,
+            query,
+            sources.map(({ slug }) => slug),
+            limit,
+          )
+        : await findByTerm(client, { query, language }, mode, sources, limit);
+    if (!found) continue;
     const [results, settled] = await Promise.all([
-      readMatched(client, best.slice(0, limit)),
+      readMatched(client, found.best),
       unchanged(client, sources),
     ]);
     if (!results || !settled) continue;
+    const counted = sources.flatMap(({ slug, title }) => {
+      const count = found.counts.get(slug);
+      return count ? [{ slug, title, count }] : [];
+    });
+    const total = counted.reduce((sum, { count }) => sum + count, 0);
     return {
-      total: best.length,
-      truncated: best.length > results.length,
-      dictionaries: sources
-        .map(({ slug, title }) => ({
-          slug,
-          title,
-          count: best.filter((match) => match.slug === slug).length,
-        }))
-        .filter(({ count }) => count > 0),
+      total,
+      truncated: total > results.length,
+      dictionaries: counted,
       results,
     };
   }

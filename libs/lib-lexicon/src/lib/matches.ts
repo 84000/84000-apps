@@ -4,22 +4,30 @@ import { batches } from './batches';
 import { afterPrefix, type QueryForms } from './query-forms';
 
 /** Where in an entry a query was found, best first. */
-export const MATCHED_IN = ['headword', 'lookupKey', 'equivalent'] as const;
+export const MATCHED_IN = [
+  'headword',
+  'lookupKey',
+  'equivalent',
+  'definition',
+] as const;
 export type MatchedIn = (typeof MATCHED_IN)[number];
 
-/** One headword, lookup key or equivalent that a query matches. */
+/** One headword, lookup key, equivalent or definition that a query matches. */
 export type Match = {
   slug: string;
   sourceUuid: string;
   position: number;
   in: MatchedIn;
-  /** As the dictionary has it. */
+  /** As the dictionary has it. Only a part of a long definition. */
   text: string;
   normalized: string;
   spellingVariant: boolean;
 };
 
-export type MatchMode = 'exact' | 'prefix';
+/** How a query is compared with headwords, lookup keys and equivalents. */
+export type TermMatchMode = 'exact' | 'prefix';
+/** `words` compares its words with those of the English definitions. */
+export type MatchMode = TermMatchMode | 'words';
 
 /** A dictionary to search and the language of its headwords. */
 export type SearchedSource = {
@@ -61,7 +69,11 @@ const TABLES = {
   },
 } as const;
 
-type Read = { in: MatchedIn; forms: QueryForms; sources: SearchedSource[] };
+type Read = {
+  in: keyof typeof TABLES;
+  forms: QueryForms;
+  sources: SearchedSource[];
+};
 
 /** The tables that can hold a query, given the languages it is read in. */
 const readsFor = (forms: QueryForms[], sources: SearchedSource[]): Read[] =>
@@ -89,7 +101,7 @@ const readsFor = (forms: QueryForms[], sources: SearchedSource[]): Read[] =>
 const rowsOf = (
   client: SupabaseClient,
   read: Read,
-  mode: MatchMode,
+  mode: TermMatchMode,
   options?: { count: 'exact' },
 ) => {
   const { table, position, text } = TABLES[read.in];
@@ -139,7 +151,7 @@ export const findMatches = async (
   client: SupabaseClient,
   queryForms: QueryForms[],
   sources: SearchedSource[],
-  mode: MatchMode,
+  mode: TermMatchMode,
 ): Promise<Match[] | undefined> => {
   const forms =
     mode === 'prefix'
