@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { lexicon, succeed, throwIf } from './api';
 import { batches } from './batches';
 import type { Dictionary } from './manifest';
 import type { DictionaryRows } from './rows';
@@ -18,24 +19,6 @@ type StoredSource = { uuid: string; slug: string; permission: string } & Record<
   string,
   unknown
 >;
-type ApiError = { message: string; details?: string | null } | null;
-
-const throwIf = (error: ApiError) => {
-  if (!error) return;
-  // A network failure says only "fetch failed" and keeps the reason in here.
-  const cause = /^Caused by: (.+)$/m.exec(error.details ?? '')?.[1];
-  throw new Error(cause ? `${error.message} (${cause})` : error.message);
-};
-
-const succeed = async <T>(
-  request: PromiseLike<{ data: T | null; error: ApiError }>,
-) => {
-  const { data, error } = await request;
-  throwIf(error);
-  return data;
-};
-
-const lexicon = (client: SupabaseClient) => client.schema('lexicon');
 
 /** The host that `client` sends its requests to. */
 export const projectHost = (client: SupabaseClient): string =>
@@ -166,6 +149,13 @@ const holdsAllRows = async (
 };
 
 /**
+ * Whether a source is a dictionary, and not a copy the import is loading or
+ * deleting. A manifest slug can't hold two hyphens in a row, so the copies'
+ * slugs are never taken.
+ */
+export const isLiveSlug = (slug: string): boolean => !slug.includes('--');
+
+/**
  * Makes `lexicon` hold exactly these rows for one source. A new version is
  * loaded under a temporary slug that only `editor.admin` can read, and takes
  * the dictionary's slug in a single request once it is complete. A reader finds
@@ -181,7 +171,6 @@ export const loadDictionary = async (
   rows: DictionaryRows,
 ): Promise<LoadOutcome> => {
   const { slug } = dictionary;
-  // A manifest slug can't hold two hyphens in a row, so these are never taken.
   const loadingSlug = `${slug}--loading`;
   const oldSlug = `${slug}--old`;
   await removeSource(client, loadingSlug);

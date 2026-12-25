@@ -50,7 +50,7 @@ CLI scripts for one-time data migrations (endnote processing, glossary instance 
 | **lib-editing**    | `@eightyfourthousand/lib-editing`    | TipTap editor integration. Passage ↔ editor node transformations, 42 custom extensions, exporters.                  |
 | **lib-explore**    | `@lib-explore`                       | Chat-based exploration interface. Lamatic API integration for AI workflows.                                         |
 | **lib-search**     | `@lib-search`                        | Search functionality. Server actions calling Supabase RPC. UI components for results.                               |
-| **lib-lexicon**    | `@eightyfourthousand/lib-lexicon`    | Third-party dictionaries: StarDict reader, Sanskrit transliteration, headword normalization, equivalents.           |
+| **lib-lexicon**    | `@eightyfourthousand/lib-lexicon`    | Third-party dictionaries: import (StarDict reader, transliteration, normalization) and lookup.                      |
 | **lib-user**       | `@lib-user`                          | User profile management, login components, session context, library pages.                                          |
 | **lib-agent**      | `@eightyfourthousand/lib-agent`      | Model Context Protocol server factory. Creates MCP tool handlers for Next.js API routes.                            |
 | **lib-instr**      | `@eightyfourthousand/lib-instr`      | PostHog analytics integration. Browser client, feature flags, provider, hooks.                                      |
@@ -72,5 +72,6 @@ Apps (web-main, web-reader, web-editor, api-mcp)
   └── data-access (direct Supabase access)
 
 api-graphql
+  ├── lib-lexicon (dictionary lookup)
   └── data-access (Supabase queries, types)
 ```

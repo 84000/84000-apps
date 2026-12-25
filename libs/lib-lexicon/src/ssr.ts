@@ -6,3 +6,20 @@ export { selectDictionaries } from './lib/manifest';
 export type { Dictionary } from './lib/manifest';
 export { buildRows } from './lib/rows';
 export type { DictionaryRows } from './lib/rows';
+export { cutEntry } from './lib/cut-entry';
+export {
+  DictionaryRequestError,
+  getDictionaryEntry,
+  listDictionaries,
+  searchDictionaries,
+} from './lib/lookup';
+export type {
+  DictionaryEntry,
+  DictionarySearch,
+  DictionarySearchResults,
+  DictionarySource,
+  EntryEquivalent,
+  EntryMatch,
+} from './lib/lookup';
+export type { MatchedIn, MatchMode } from './lib/matches';
+export type { LexiconLanguage } from './lib/query-forms';

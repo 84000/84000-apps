@@ -272,6 +272,116 @@ export type DeleteCommentResult = {
   success: Scalars['Boolean']['output'];
 };
 
+/** A third-party dictionary the caller may read. Not 84000 content. */
+export type Dictionary = {
+  __typename?: 'Dictionary';
+  citation?: Maybe<Scalars['String']['output']>;
+  definitionLanguages: Array<DictionaryLanguage>;
+  entryCount: Scalars['Int']['output'];
+  headwordLanguage: DictionaryLanguage;
+  /** No editor compiled or checked its entries. */
+  machineGenerated: Scalars['Boolean']['output'];
+  slug: Scalars['ID']['output'];
+  title: Scalars['String']['output'];
+};
+
+/** One dictionary entry, whole. */
+export type DictionaryEntry = {
+  __typename?: 'DictionaryEntry';
+  /** Plain text. */
+  definition: Scalars['String']['output'];
+  dictionary: DictionaryReference;
+  equivalents: Array<DictionaryEquivalent>;
+  /** As the dictionary has it. */
+  headword: Scalars['String']['output'];
+  headwordLanguage: DictionaryLanguage;
+  headwordNormalized: Scalars['String']['output'];
+  /** Stays the same when the dictionary is imported again from the same files. */
+  id: Scalars['ID']['output'];
+};
+
+/** A term a dictionary entry gives for its headword. */
+export type DictionaryEquivalent = {
+  __typename?: 'DictionaryEquivalent';
+  language: DictionaryLanguage;
+  /** As a search compares it. */
+  normalized: Scalars['String']['output'];
+  /** As the dictionary has it. */
+  term: Scalars['String']['output'];
+};
+
+/** Tibetan, Sanskrit or English. */
+export type DictionaryLanguage =
+  | 'bo'
+  | 'en'
+  | 'sa';
+
+/** What a query matched in an entry. */
+export type DictionaryMatch = {
+  __typename?: 'DictionaryMatch';
+  in: DictionaryMatchedIn;
+  normalized: Scalars['String']['output'];
+  /** The dictionary spells it another way than the query does. */
+  spellingVariant: Scalars['Boolean']['output'];
+  /** As the dictionary has it. */
+  text: Scalars['String']['output'];
+};
+
+/** How many entries of one dictionary match a search. */
+export type DictionaryMatchCount = {
+  __typename?: 'DictionaryMatchCount';
+  count: Scalars['Int']['output'];
+  slug: Scalars['ID']['output'];
+  title: Scalars['String']['output'];
+};
+
+export type DictionaryMatchMode =
+  /** The whole headword, lookup key or equivalent, or a spelling variant of it. */
+  | 'exact'
+  /** Any headword, lookup key or equivalent that starts with the query. */
+  | 'prefix';
+
+export type DictionaryMatchedIn =
+  | 'equivalent'
+  | 'headword'
+  | 'lookupKey';
+
+/** The dictionary an entry comes from. */
+export type DictionaryReference = {
+  __typename?: 'DictionaryReference';
+  citation?: Maybe<Scalars['String']['output']>;
+  slug: Scalars['ID']['output'];
+  title: Scalars['String']['output'];
+};
+
+/** An entry that matches a search, with a long definition or list of equivalents cut. */
+export type DictionarySearchResult = {
+  __typename?: 'DictionarySearchResult';
+  /** Plain text, at most 2,000 characters. */
+  definition: Scalars['String']['output'];
+  definitionTruncated: Scalars['Boolean']['output'];
+  dictionary: DictionaryReference;
+  /** At most 20. */
+  equivalents: Array<DictionaryEquivalent>;
+  equivalentsTruncated: Scalars['Boolean']['output'];
+  headword: Scalars['String']['output'];
+  headwordLanguage: DictionaryLanguage;
+  headwordNormalized: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  match: DictionaryMatch;
+};
+
+export type DictionarySearchResults = {
+  __typename?: 'DictionarySearchResults';
+  /** The dictionaries with a match. */
+  dictionaries: Array<DictionaryMatchCount>;
+  results: Array<DictionarySearchResult>;
+  /** Every entry that matches, each counted once. */
+  total: Scalars['Int']['output'];
+  /** More entries match than are returned. */
+  truncated: Scalars['Boolean']['output'];
+};
+
 /**
  * A lightweight reference to a searchable entity, used by the editor's mention
  * picker.
@@ -1274,6 +1384,13 @@ export type Query = {
    */
   commentsMentioning?: Maybe<Array<MentioningComment>>;
   /**
+   * The third-party dictionaries the caller may read. Like the other dictionary
+   * fields, it needs `editor.read`, and a dictionary may need more to be seen.
+   */
+  dictionaries: Array<Dictionary>;
+  /** One entry by id. Null when there is none the caller may read. */
+  dictionaryEntry?: Maybe<DictionaryEntry>;
+  /**
    * A signed download for one archive of the published eText build. `collection` is
    * required for TEXT. Requires editor.read.
    */
@@ -1379,6 +1496,11 @@ export type Query = {
    */
   search: Array<EntitySearchResult>;
   /**
+   * Look a word up in Tibetan (either script), Sanskrit (IAST or Devanagari) or
+   * English. The query's script decides the languages when none is given.
+   */
+  searchDictionaries: DictionarySearchResults;
+  /**
    * Every layer a bundle can hold, with its options and whether the caller may have it.
    * Requires sign-in.
    */
@@ -1435,6 +1557,12 @@ export type QueryCommentsMentioningArgs = {
   tag?: InputMaybe<Scalars['String']['input']>;
   toh?: InputMaybe<Scalars['String']['input']>;
   workUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root Query type - extend this in other schema files */
+export type QueryDictionaryEntryArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1549,6 +1677,16 @@ export type QuerySearchArgs = {
   toh?: InputMaybe<Scalars['String']['input']>;
   types?: InputMaybe<Array<Scalars['String']['input']>>;
   workUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+/** Root Query type - extend this in other schema files */
+export type QuerySearchDictionariesArgs = {
+  dictionaries?: InputMaybe<Array<Scalars['String']['input']>>;
+  language?: InputMaybe<DictionaryLanguage>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  match?: InputMaybe<DictionaryMatchMode>;
+  query: Scalars['String']['input'];
 };
 
 
