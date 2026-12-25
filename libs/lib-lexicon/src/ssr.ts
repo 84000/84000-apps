@@ -7,8 +7,8 @@ export type { Dictionary } from './lib/manifest';
 export { buildRows } from './lib/rows';
 export type { DictionaryRows } from './lib/rows';
 export { cutEntry } from './lib/cut-entry';
+export { DictionaryRequestError } from './lib/api';
 export {
-  DictionaryRequestError,
   getDictionaryEntry,
   listDictionaries,
   searchDictionaries,

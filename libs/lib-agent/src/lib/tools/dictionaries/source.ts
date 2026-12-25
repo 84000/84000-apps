@@ -41,7 +41,7 @@ export type DictionarySearchResponse = {
   dictionaries: { slug: string; title: string; count: number }[];
   results: (DictionaryEntry & {
     match: {
-      in: 'headword' | 'lookupKey' | 'equivalent';
+      in: 'headword' | 'lookupKey' | 'equivalent' | 'definition';
       text: string;
       normalized: string;
       spellingVariant: boolean;

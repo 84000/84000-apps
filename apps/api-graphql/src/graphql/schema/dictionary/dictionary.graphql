@@ -17,12 +17,20 @@ enum DictionaryMatchMode {
   Any headword, lookup key or equivalent that starts with the query.
   """
   prefix
+
+  """
+  Entries whose English definition holds every word of the query, best first. In
+  any order, and regular endings are ignored: `mind` finds `minds`. The language
+  must be `en` or not given. Only dictionaries with `wordSearch`.
+  """
+  words
 }
 
 enum DictionaryMatchedIn {
   headword
   lookupKey
   equivalent
+  definition
 }
 
 """
@@ -39,6 +47,11 @@ type Dictionary {
   No editor compiled or checked its entries.
   """
   machineGenerated: Boolean!
+
+  """
+  The match mode `words` searches its definitions.
+  """
+  wordSearch: Boolean!
   entryCount: Int!
 }
 
@@ -99,7 +112,8 @@ type DictionaryMatch {
   in: DictionaryMatchedIn!
 
   """
-  As the dictionary has it.
+  As the dictionary has it. For a definition, at most 300 characters around the
+  first word that matches.
   """
   text: String!
   normalized: String!

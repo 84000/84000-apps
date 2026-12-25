@@ -60,7 +60,7 @@ const SEARCH = `{ searchDictionaries(query: "ka", language: bo, match: prefix, d
   }
 } }`;
 const ENTRY = `{ dictionaryEntry(id: "one:0") { id definition equivalents { term } } }`;
-const LIST = `{ dictionaries { slug title citation headwordLanguage definitionLanguages machineGenerated entryCount } }`;
+const LIST = `{ dictionaries { slug title citation headwordLanguage definitionLanguages machineGenerated wordSearch entryCount } }`;
 
 const entry = {
   id: 'one:0',
@@ -134,6 +134,24 @@ describe('the dictionary fields', () => {
     });
   });
 
+  it('take `words`, and say that a definition matched', async () => {
+    const inDefinition = { ...match, in: 'definition' };
+    lookup.searchDictionaries.mockResolvedValue({
+      ...found,
+      results: [{ ...entry, match: inDefinition }],
+    });
+    const { data } = await ask(
+      '{ searchDictionaries(query: "ka", match: words) { results { match { in } } } }',
+    );
+    expect(lookup.searchDictionaries).toHaveBeenCalledWith(
+      supabase,
+      expect.objectContaining({ query: 'ka', match: 'words' }),
+    );
+    expect(data).toEqual({
+      searchDictionaries: { results: [{ match: { in: 'definition' } }] },
+    });
+  });
+
   it('return one entry whole, or null', async () => {
     const whole = await ask(ENTRY);
     expect(whole.data?.['dictionaryEntry']).toMatchObject({
@@ -150,6 +168,7 @@ describe('the dictionary fields', () => {
       headwordLanguage: 'bo',
       definitionLanguages: ['sa', 'en'],
       machineGenerated: false,
+      wordSearch: true,
       entryCount: 3,
     };
     lookup.listDictionaries.mockResolvedValue([dictionary]);

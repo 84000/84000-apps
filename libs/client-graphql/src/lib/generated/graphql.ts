@@ -45,9 +45,16 @@ export type DictionaryMatchMode =
   /** The whole headword, lookup key or equivalent, or a spelling variant of it. */
   | 'exact'
   /** Any headword, lookup key or equivalent that starts with the query. */
-  | 'prefix';
+  | 'prefix'
+  /**
+   * Entries whose English definition holds every word of the query, best first. In
+   * any order, and regular endings are ignored: `mind` finds `minds`. The language
+   * must be `en` or not given. Only dictionaries with `wordSearch`.
+   */
+  | 'words';
 
 export type DictionaryMatchedIn =
+  | 'definition'
   | 'equivalent'
   | 'headword'
   | 'lookupKey';

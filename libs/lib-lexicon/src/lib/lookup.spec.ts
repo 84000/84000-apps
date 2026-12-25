@@ -323,6 +323,7 @@ describe('listDictionaries', () => {
       headwordLanguage: 'sa',
       definitionLanguages: ['en'],
       machineGenerated: false,
+      wordSearch: true,
       entryCount: 1,
     });
   });
