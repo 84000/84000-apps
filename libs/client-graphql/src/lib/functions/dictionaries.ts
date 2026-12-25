@@ -16,6 +16,7 @@ const DICTIONARIES = graphql(`
       headwordLanguage
       definitionLanguages
       machineGenerated
+      wordSearch
       entryCount
     }
   }
