@@ -13,7 +13,8 @@
         "main": "libs/lib-lexicon/src/index.ts",
         "tsConfig": "libs/lib-lexicon/tsconfig.lib.json",
         "rootDir": "libs/lib-lexicon/src",
-        "generateExportsField": false
+        "generateExportsField": false,
+        "additionalEntryPoints": ["libs/lib-lexicon/src/ssr.ts"]
       }
     },
     "test": {

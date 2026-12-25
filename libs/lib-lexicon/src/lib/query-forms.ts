@@ -71,8 +71,11 @@ const stackSpellings = (word: string): string[] => [
     .replaceAll('+', ''),
 ];
 
-/** The script leaves some readings open that Wylie settles. */
-const tibetanSpellings = (word: string, fromScript: boolean): string[] =>
+/**
+ * Every spelling of a normalized Tibetan word that a lookup accepts, the word's
+ * own among them. The script leaves some readings open that Wylie settles.
+ */
+export const tibetanSpellings = (word: string, fromScript: boolean): string[] =>
   combined(
     word.split(' ').map((syllable) => syllableSpellings(syllable, fromScript)),
   ).flatMap((form) => (form.includes('+') ? stackSpellings(form) : [form]));
