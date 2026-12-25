@@ -80,7 +80,7 @@ marking equivalents needs code in `libs/lib-lexicon`.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `slug`                  | Stable id, lower case with hyphens                                                                                          |
 | `title`, `citation`     | What readers see. `citation` may be `null`                                                                                  |
-| `license`               | What we know about the terms of use, and where that comes from                                                              |
+| `license`               | What we know about the terms of use. Readers see it, so leave out who made the decision                                     |
 | `decision`              | `load`, `load-restricted` or `exclude`                                                                                      |
 | `permission`            | The least permission needed to read it: `editor.read`, `editor.edit` or `editor.admin`                                      |
 | `languages`             | `headword` (`bo` or `sa`), `definition` (a list of `bo`, `sa`, `en`), and the spellings below                               |
