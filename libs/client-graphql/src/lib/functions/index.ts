@@ -166,3 +166,9 @@ export {
   type SnapshotLayerInfo,
   type SnapshotPreset,
 } from './get-snapshot-layers';
+export {
+  getDictionaries,
+  getDictionaryEntry,
+  searchDictionaries,
+  type DictionaryAnswer,
+} from './dictionaries';
