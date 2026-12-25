@@ -9,11 +9,13 @@ import type { SnapshotLayer, SnapshotPreset } from './types';
 import { workDraftLayer } from './work-draft';
 import { workFoliosLayer } from './work-folios';
 import { createWorkLayers, WORK_LAYER_NAMES } from './work-layers';
+import { workLexiconLayer } from './work-lexicon';
 
 export const SNAPSHOT_LAYERS: readonly SnapshotLayer[] = [
   workDraftLayer,
   workFoliosLayer,
   ...createWorkLayers(),
+  workLexiconLayer,
   etextsCatalogLayer,
   etextsTextLayer,
   createGlossaryLibraryLayer(),

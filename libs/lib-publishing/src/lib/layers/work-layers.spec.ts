@@ -19,6 +19,7 @@ import { createLayerRegistry, parseLayerRequests } from './registry';
 import type { LayerSource } from './types';
 import {
   createWorkLayers,
+  readDraftGlossaryEntries,
   WORK_LAYER_NAMES,
   type WorkLayerSource,
 } from './work-layers';
@@ -639,5 +640,38 @@ describe('source', () => {
     expect(
       (await run([{ layer: 'work.glossary', work: 'toh145' }])).status,
     ).toBe('ready');
+  });
+});
+
+describe('readDraftGlossaryEntries', () => {
+  it('shares nothing with the work layers, which read the draft timestamp first', async () => {
+    const tables: string[] = [];
+    /** A query of an empty table, whatever is asked of it. */
+    const empty: unknown = new Proxy(() => undefined, {
+      get: (_target, method) =>
+        method === 'then'
+          ? (done: (result: unknown) => void) => done({ data: [], error: null })
+          : () => empty,
+    });
+    const client = {
+      from: (table: string) => {
+        tables.push(table);
+        return empty;
+      },
+    } as unknown as DataClient;
+    const memo = jest.fn();
+    const entries = await readDraftGlossaryEntries(
+      {
+        client,
+        memo,
+        format: { tibetan: 'unicode' },
+        now: () => NOW,
+        schedule: () => undefined,
+      },
+      { uuid: WORK, tohs: ['toh145'], title: null, draftTouchedAt: null },
+    );
+    expect(entries).toEqual([]);
+    expect(tables).toContain('glossaries');
+    expect(memo).not.toHaveBeenCalled();
   });
 });

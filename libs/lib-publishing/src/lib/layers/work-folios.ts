@@ -135,6 +135,23 @@ export const studioFoliosReader: WorkFoliosReader = {
   },
 };
 
+/** The text of the sides a layer resolved. Throws when they are no longer the same. */
+export const readTextsOf = async (
+  sides: readonly FolioSide[],
+  readTexts: () => Promise<FolioSideText[]>,
+): Promise<FolioSideText[]> => {
+  const texts = await readTexts();
+  if (
+    texts.length !== sides.length ||
+    texts.some((s, i) => s.folio_uuid !== sides[i].folio_uuid)
+  ) {
+    throw new Error(
+      'The folios of the work changed while the bundle was built. Try again shortly.',
+    );
+  }
+  return texts;
+};
+
 /** What resolving found: enough to version the layer and describe it. */
 export interface FoliosSummary {
   toh: string;
@@ -267,9 +284,9 @@ export const renderFolioFiles = ({
   return files;
 };
 
-const options = z.strictObject({
-  work: workOption(),
-  toh: z
+/** Which of a work's places in the Degé to read. */
+export const placementOption = () =>
+  z
     .string()
     .trim()
     .min(1)
@@ -277,7 +294,19 @@ const options = z.strictObject({
     .optional()
     .describe(
       'For a work at several places in the Degé, the placement to read ("toh628"). Defaults to the Toh given as `work`, else the work\'s first Toh.',
-    ),
+    );
+
+/** The Toh to read. A Toh given as `work` names its placement; a uuid takes the first. */
+export const placementOf = (
+  work: string,
+  requested: string | undefined,
+  found: DraftWork,
+): string | undefined =>
+  requested ?? (work.startsWith('toh') ? work : found.tohs[0]);
+
+const options = z.strictObject({
+  work: workOption(),
+  toh: placementOption(),
 });
 
 type Options = z.output<typeof options>;
@@ -314,8 +343,7 @@ export const createWorkFoliosLayer = (
           error: `No work matches "${work}". Pass a Toh key such as "toh502" or a work uuid.`,
         };
       }
-      // A Toh given as `work` names its placement; a uuid takes the first.
-      const toh = requested ?? (work.startsWith('toh') ? work : found.tohs[0]);
+      const toh = placementOf(work, requested, found);
       if (!toh) {
         return {
           status: 'not-found',
@@ -406,15 +434,9 @@ export const createWorkFoliosLayer = (
             }
           : {}),
         generate: async (): Promise<LayerFiles> => {
-          const texts = await reader.readSideTexts(client, found.uuid, toh);
-          if (
-            texts.length !== uuids.length ||
-            texts.some((s, i) => s.folio_uuid !== uuids[i])
-          ) {
-            throw new Error(
-              `The folios of ${toh} changed while the bundle was built`,
-            );
-          }
+          const texts = await readTextsOf(sides, () =>
+            reader.readSideTexts(client, found.uuid, toh),
+          );
           const files = renderFolioFiles({
             toh,
             sides: texts,
