@@ -353,8 +353,9 @@ const workLayer = (
   name: part.name,
   description: `${part.description} \`source\`: \`published\` (default, the live published version) or \`draft\` (needs editor.read).`,
   permission: 'editor.read',
-  permissionFor: ({ source }: WorkLayerOptions) =>
-    source === 'draft' ? 'editor.read' : null,
+  accessFor: async ({ source }: WorkLayerOptions) => ({
+    needs: source === 'draft' ? ['editor.read'] : [],
+  }),
   scope: 'work',
   options,
   sources: ['draft', 'published'],

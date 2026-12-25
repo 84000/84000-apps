@@ -7,17 +7,18 @@ import {
 } from './format';
 import {
   canonicalJson,
+  checkOnce,
   createLayerRegistry,
   describeLayers,
   MAX_LAYERS_PER_BUNDLE,
   normalizeWorkKey,
   parseLayerRequests,
   refusedLayers,
-  requiredPermission,
+  requestAccess,
   sourceOption,
   workOption,
 } from './registry';
-import type { LayerPermission, SnapshotLayer } from './types';
+import type { LayerContext, LayerPermission, SnapshotLayer } from './types';
 
 const layer = (
   name: string,
@@ -142,83 +143,103 @@ describe('parseLayerRequests', () => {
   });
 });
 
-describe('refusedLayers', () => {
-  const requests = (names: string[]) => {
-    const parsed = parseLayerRequests(
-      registry,
-      names.map((layer) => ({ layer, work: 'toh8' })),
-    );
-    if (!parsed.ok) throw new Error(parsed.error);
-    return parsed.requests;
-  };
+/** Nothing in these specs reads through it. */
+const context = {} as LayerContext;
 
-  it('names every layer whose permission is missing, checking each once', async () => {
-    const asked: string[] = [];
-    const refused = await refusedLayers(
-      requests(['work.notes', 'work.passages']),
-      async (permission) => {
-        asked.push(permission);
-        return permission === 'editor.read';
-      },
+describe('requestAccess', () => {
+  it('leaves what every studio layer needs as it was', async () => {
+    const work = { work: 'toh8' };
+    const requests: [Record<string, unknown>, LayerPermission[]][] = [
+      [{ layer: 'etexts.catalog' }, ['editor.read']],
+      [{ layer: 'etexts.text', collection: 'KD' }, ['editor.read']],
+      [{ layer: 'glossary.library' }, ['editor.read']],
+      [{ layer: 'work.draft', ...work }, ['editor.read']],
+      [{ layer: 'work.folios', ...work }, ['editor.read']],
+      ...[
+        'work.annotations',
+        'work.bibliography',
+        'work.glossary',
+        'work.passages',
+        'work.passages.raw',
+      ].flatMap((layer): [Record<string, unknown>, LayerPermission[]][] => [
+        [{ layer, ...work }, []],
+        [{ layer, ...work, source: 'published' }, []],
+        [{ layer, ...work, source: 'draft' }, ['editor.read']],
+      ]),
+    ];
+    for (const [request, needs] of requests) {
+      const parsed = parseLayerRequests(snapshotLayerRegistry, [request]);
+      if (!parsed.ok) throw new Error(parsed.error);
+      expect([
+        request,
+        await requestAccess(parsed.requests[0], context),
+      ]).toEqual([request, { needs }]);
+    }
+    expect(new Set(requests.map(([r]) => r['layer']))).toEqual(
+      new Set(snapshotLayerRegistry.layers.map((l) => l.name)),
     );
-    expect(refused).toEqual(['work.notes']);
-    expect(asked.sort()).toEqual(['editor.edit', 'editor.read']);
+  });
+});
+
+describe('refusedLayers', () => {
+  const need = (name: string, ...needs: LayerPermission[]) => ({
+    layer: layer(name),
+    access: { needs },
+  });
+
+  it('names every layer whose permission is missing, and what is missing', async () => {
+    const refused = await refusedLayers(
+      [need('work.notes', 'editor.edit'), need('work.text', 'editor.read')],
+      async (permission) => permission === 'editor.read',
+    );
+    expect(refused).toEqual({
+      layers: ['work.notes'],
+      missing: ['editor.edit'],
+    });
+  });
+
+  it('refuses a request that lacks one of several permissions', async () => {
+    const request = need('a.b', 'editor.read', 'editor.edit', 'editor.admin');
+    for (const lacked of request.access.needs) {
+      expect(await refusedLayers([request], async (p) => p !== lacked)).toEqual(
+        { layers: ['a.b'], missing: [lacked] },
+      );
+    }
+    expect(await refusedLayers([request], async () => true)).toEqual({
+      layers: [],
+      missing: [],
+    });
+  });
+
+  it('asks nothing of a request that needs nothing', async () => {
+    const isGranted = jest.fn(async () => false);
+    expect(await refusedLayers([need('a.b')], isGranted)).toEqual({
+      layers: [],
+      missing: [],
+    });
+    expect(isGranted).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkOnce', () => {
+  it('asks once per permission', async () => {
+    const isGranted = jest.fn(async (p: string) => p === 'editor.read');
+    const holds = checkOnce(isGranted);
+    expect(
+      await Promise.all([
+        holds('editor.read'),
+        holds('editor.edit'),
+        holds('editor.read'),
+      ]),
+    ).toEqual([true, false, true]);
+    expect(isGranted).toHaveBeenCalledTimes(2);
   });
 
   it('treats a failed check as refused', async () => {
-    const refused = await refusedLayers(
-      requests(['work.passages']),
-      async () => {
-        throw new Error('rpc down');
-      },
-    );
-    expect(refused).toEqual(['work.passages']);
-  });
-
-  it('checks the permission a request needs, and none when it needs none', async () => {
-    const gated = createLayerRegistry({
-      layers: [
-        {
-          ...layer(
-            'work.text',
-            'editor.read',
-            z.strictObject({
-              work: workOption(),
-              source: sourceOption('published'),
-            }),
-          ),
-          permissionFor: ({ source }) =>
-            source === 'draft' ? 'editor.read' : null,
-        },
-      ],
+    const holds = checkOnce(async () => {
+      throw new Error('rpc down');
     });
-    const parse = (source: string) => {
-      const parsed = parseLayerRequests(gated, [
-        { layer: 'work.text', work: 'toh8', source },
-      ]);
-      if (!parsed.ok) throw new Error(parsed.error);
-      return parsed.requests;
-    };
-    const asked: string[] = [];
-    const deny = async (permission: string) => {
-      asked.push(permission);
-      return false;
-    };
-    expect(requiredPermission(parse('draft')[0])).toBe('editor.read');
-    expect(requiredPermission(parse('published')[0])).toBeNull();
-    expect(await refusedLayers(parse('published'), deny)).toEqual([]);
-    expect(asked).toEqual([]);
-    expect(await refusedLayers(parse('draft'), deny)).toEqual(['work.text']);
-    expect(asked).toEqual(['editor.read']);
-  });
-
-  it('refuses nothing when every permission is held', async () => {
-    expect(
-      await refusedLayers(
-        requests(['work.notes', 'work.passages']),
-        async () => true,
-      ),
-    ).toEqual([]);
+    expect(await holds('editor.read')).toBe(false);
   });
 });
 

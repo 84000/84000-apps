@@ -6,9 +6,12 @@
 import { z } from 'zod';
 import { layerTibetanFormats, type TibetanFormat } from './format';
 import type {
+  LayerAccess,
+  LayerContext,
   LayerPermission,
   LayerScope,
   LayerSource,
+  PermissionCheck,
   SnapshotLayer,
   SnapshotPreset,
 } from './types';
@@ -161,45 +164,46 @@ export const parseLayerRequests = (
   return { ok: true, requests: [...requests.values()] };
 };
 
-/** The permission one request needs, or null when it needs none. */
-export const requiredPermission = ({
-  layer,
-  options,
-}: LayerRequest): LayerPermission | null =>
-  layer.permissionFor ? layer.permissionFor(options) : layer.permission;
+/** What one request needs of its caller. */
+export const requestAccess = async (
+  { layer, options }: LayerRequest,
+  context: LayerContext,
+): Promise<LayerAccess> =>
+  layer.accessFor
+    ? layer.accessFor(options, context)
+    : { needs: [layer.permission] };
+
+/** `isGranted`, asked once per permission. A failed check counts as refused. */
+export const checkOnce = (isGranted: PermissionCheck): PermissionCheck => {
+  const asked = new Map<LayerPermission, Promise<boolean>>();
+  return (permission) => {
+    const answer =
+      asked.get(permission) ?? isGranted(permission).catch(() => false);
+    asked.set(permission, answer);
+    return answer;
+  };
+};
 
 /**
- * The names of requested layers the caller may not have, checking each distinct
- * permission once. A failed check counts as refused.
+ * The names of requested layers the caller may not have, and the permissions they
+ * lack for them. A request is refused unless every permission it needs is held.
  */
 export const refusedLayers = async (
-  requests: readonly LayerRequest[],
-  isGranted: (permission: LayerPermission) => Promise<boolean>,
-): Promise<string[]> => {
-  const permissions = [
-    ...new Set(
-      requests
-        .map(requiredPermission)
-        .filter((p): p is LayerPermission => p !== null),
-    ),
-  ];
-  const granted = new Map(
-    await Promise.all(
-      permissions.map(
-        async (p) => [p, await isGranted(p).catch(() => false)] as const,
-      ),
-    ),
+  requests: readonly { layer: SnapshotLayer; access: LayerAccess }[],
+  isGranted: PermissionCheck,
+): Promise<{ layers: string[]; missing: LayerPermission[] }> => {
+  const layers = new Set<string>();
+  const missing = new Set<LayerPermission>();
+  const needed = requests.flatMap(({ layer, access }) =>
+    access.needs.map((permission) => ({ layer, permission })),
   );
-  return [
-    ...new Set(
-      requests
-        .filter((r) => {
-          const permission = requiredPermission(r);
-          return permission !== null && !granted.get(permission);
-        })
-        .map((r) => r.layer.name),
-    ),
-  ];
+  const held = await Promise.all(needed.map((n) => isGranted(n.permission)));
+  needed.forEach(({ layer, permission }, i) => {
+    if (held[i]) return;
+    layers.add(layer.name);
+    missing.add(permission);
+  });
+  return { layers: [...layers], missing: [...missing] };
 };
 
 /** A layer as discovery lists it. */

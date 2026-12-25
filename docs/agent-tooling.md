@@ -55,9 +55,12 @@ login.
 Example: the snapshot layers are built on a `service_role` client inside
 `apps/api-graphql` (see `apps/api-graphql/src/graphql/schema/snapshot/bundle.resolver.ts`), but only after
 the caller's own permission for each layer was checked; the layer declares it
-as `permission` (`work-draft.ts` requires `editor.read`; a layer's
-`permissionFor` can lower that for a request, such as a published source). The skill downloads
-the result through `download-snapshot` and never sees the key.
+as `permission` (`work-draft.ts` requires `editor.read`). When a request's
+options or stored data decide what it needs, the layer's `accessFor` says so
+instead: a published source needs nothing, and a request can need several
+permissions, all of which the caller must hold. If that can't be read, nothing
+is built. The skill downloads the result through `download-snapshot` and never
+sees the key.
 
 `apps/node-scripts` also holds a service-role key (see its README). It is
 operator tooling for the publishing pipeline, run by staff on a trusted

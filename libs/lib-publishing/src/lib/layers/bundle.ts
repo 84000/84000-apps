@@ -29,17 +29,20 @@ import {
 } from './format';
 import {
   canonicalJson,
+  checkOnce,
   parseLayerRequests,
   refusedLayers,
-  requiredPermission,
+  requestAccess,
   type LayerRegistry,
   type LayerRequest,
 } from './registry';
 import type {
+  LayerAccess,
   LayerContext,
-  LayerPermission,
+  PermissionCheck,
   PrebuiltArchive,
   ResolvedLayerOutput,
+  SnapshotLayer,
 } from './types';
 
 /** Bumped when the bundle's own files change shape; part of the cache key. */
@@ -395,9 +398,10 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * A bundle of `request.layers`, built or reused, with every part signed. Each layer's
- * permission is checked through `isGranted` (the caller's own credentials) before any
- * layer is resolved; one refusal refuses the whole request. Never throws.
+ * A bundle of `request.layers`, built or reused, with every part signed. Every
+ * permission a request needs is checked through `isGranted` (the caller's own
+ * credentials) before any layer is resolved or any stored bundle is looked for; one
+ * refusal refuses the whole request. Never throws.
  */
 export const getSnapshotBundle = async ({
   client,
@@ -413,7 +417,7 @@ export const getSnapshotBundle = async ({
   /** A service_role client. Authorization is `isGranted`'s job. */
   client: DataClient;
   request: { layers: unknown; format?: unknown };
-  isGranted: (permission: LayerPermission) => Promise<boolean>;
+  isGranted: PermissionCheck;
   schedule: (task: () => Promise<void>) => void;
   registry?: LayerRegistry;
   store?: BundleStore;
@@ -437,35 +441,50 @@ export const getSnapshotBundle = async ({
   );
   if (unsupported) return { status: 'invalid', error: unsupported };
 
-  const refused = await refusedLayers(requests, isGranted);
-  if (refused.length) {
-    const needs = [
-      ...new Set(
-        requests
-          .filter((r) => refused.includes(r.layer.name))
-          .map(requiredPermission)
-          .filter((p) => p !== null),
-      ),
-    ];
+  const memos = new Map<string, Promise<unknown>>();
+  const context: LayerContext = {
+    client,
+    format: format.format,
+    now,
+    schedule,
+    memo: <T>(key: string, load: () => Promise<T>) => {
+      if (!memos.has(key)) memos.set(key, load());
+      return memos.get(key) as Promise<T>;
+    },
+  };
+
+  const accesses: { layer: SnapshotLayer; access: LayerAccess }[] = [];
+  try {
+    for (const r of requests) {
+      accesses.push({
+        layer: r.layer,
+        access: await requestAccess(r, context),
+      });
+    }
+  } catch (error) {
+    console.error('Reading what a snapshot bundle needs failed:', error);
+    return {
+      status: 'error',
+      error:
+        'The permissions this request needs could not be read. Nothing was built. Try again shortly.',
+    };
+  }
+  const holds = checkOnce(isGranted);
+  const refused = await refusedLayers(accesses, holds);
+  if (refused.layers.length) {
+    const { layers, missing } = refused;
     return {
       status: 'refused',
-      refusedLayers: refused,
-      error: `Permission denied: ${refused.join(', ')} require${refused.length === 1 ? 's' : ''} ${needs.join(' or ')}. Nothing was built.`,
+      refusedLayers: layers,
+      error: `Permission denied: ${layers.join(', ')} require${layers.length === 1 ? 's' : ''} ${missing.join(' and ')}. Nothing was built.`,
     };
   }
 
   try {
-    const memos = new Map<string, Promise<unknown>>();
-    const context: LayerContext = {
-      client,
-      format: format.format,
-      now,
-      schedule,
-      memo: <T>(key: string, load: () => Promise<T>) => {
-        if (!memos.has(key)) memos.set(key, load());
-        return memos.get(key) as Promise<T>;
-      },
-    };
+    const invalid = await Promise.all(
+      accesses.flatMap(({ access }) => access.invalid?.(holds) ?? []),
+    );
+    if (invalid.length) return { status: 'invalid', error: invalid.join(' ') };
 
     // One at a time: a work's first snapshot is built inline while it resolves.
     const resolved: Resolved[] = [];
